@@ -50,7 +50,7 @@ check(w.journal.dir == os.path.abspath(a), "the first one stays")
 # notes written in one window show in the other one on the same journal
 w3 = w.newwindow()
 w3.notes.setPlainText("FVG")
-w3.savenotes()
+w3.saveact.trigger()
 w.reload()
 check(w.notes.toPlainText() == "FVG", "notes written in another window")
 
