@@ -1454,6 +1454,7 @@ class MainWindow(QMainWindow):
 			self.datanoteskey = None	# the notes shown now are a capture's
 			self.datamode = False
 			self.view.datalike = True
+			self.view.pricefn = None
 			self.leftstack.setCurrentIndex(0)
 			self.markcalendar()
 			e = self.capturefor(self.datakey)
@@ -1590,6 +1591,7 @@ class MainWindow(QMainWindow):
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont)
 		self.datageom = g if img is not None else None
+		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		return img
 
 	def fillindicators(self):
@@ -3066,7 +3068,9 @@ class MainWindow(QMainWindow):
 
 	def gototrade(self, r):
 		"""show the day of request r (link.parse) zoomed on its time, in the
-		data view, with lines at its entry and exit"""
+		data view: with its prices, a trade position added to the chart's
+		drawings (not saved until Save, deleted or hidden as any other);
+		else lines at its entry and exit"""
 		if self.data is None or not len(self.data):
 			return False
 		if not self.datamode:
@@ -3100,11 +3104,39 @@ class MainWindow(QMainWindow):
 			else:
 				info2 = info
 			self.datazooms[("d", d, tf)] = backtest.tradeview(g, info2)
+			if not info["mark"]:	# a position drawn on the chart
+				self.addtradeshape(("d", d), tf, g, info)
+				self.tradeshown = None
 		self.showdata(("d", d), force=True)
 		self.showNormal() if self.isMinimized() else None
 		self.raise_()
 		self.activateWindow()
 		return True
+
+	def addtradeshape(self, key, tf, g, info):
+		"""add trade info (see gototrade) to the drawing of chart key in tf,
+		of geometry g (the whole chart), as a position, replacing one of
+		the same trade there; pending until saved"""
+		from drawing import TradeShape
+		def at(ms, price):
+			return [round(g.X(g.tx(ms / 1000)), 1), round(g.Y(price), 1)]
+		xe = info["exitat"] or info["at"] + 3600 * 1000
+		e = at(info["at"], info["price"])
+		pts = [e, at(xe, info["sl"] if info["sl"] is not None else info["price"]),
+			at(xe, info["tp"] if info["tp"] is not None else info["price"])]
+		if info["exitprice"] is not None:
+			pts.append(at(xe, info["exitprice"]))
+		label = info.get("label") or ""
+		name = self.drawkey(key, tf)
+		drawing = self.pending[name] if name in self.pending else self.data.readdrawing(*key, tf)
+		drawing = dict(drawing or {"version": 1, "shapes": []})
+		shapes = [sh for sh in drawing.get("shapes", []) if not (sh.get("kind") == "trade" and sh.get("label") == label)]
+		shapes.append(TradeShape([QPointF(*q) for q in pts], label).todict())
+		drawing["shapes"] = shapes
+		if tf < 15:
+			drawing["width"] = g.W0
+		self.pending[name] = drawing
+		self.updatetitle()
 
 	def newwindow(self, tf=None):
 		"""another window, on the same journal and image, a bit lower and to

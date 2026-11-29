@@ -97,9 +97,14 @@ check(x.datamode and x.datakey == ("d", m15.dayof(at)) and x.tradeshown["mark"],
 z = x.datazooms.get(("d", x.datakey[1], x.datashowntf))
 check(z is not None, "zoomed on it")
 mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 5, "tp": 2})), w)
-tr = x.tradeshown
-check(not tr["mark"] and tr["price"] is not None and abs(tr["exitprice"] - tr["price"] - 2) < 1e-6
-	and abs(tr["price"] - tr["sl"] - 5) < 1e-6 and abs(tr["tp"] - tr["price"] - 2) < 1e-6, "with its points, drawn as a position at its prices")
+sh = [s for s in x.view.shapes() if s.kind == "trade"]
+check(x.tradeshown is None and len(sh) == 1 and sh[0].label == "Long #7", "with its points, a trade position on the chart")
+tags = dict((t.split()[0], t) for t, _, _ in sh[0].tags())
+check("(+2.00)" in tags["Target"] and "(-5.00)" in tags["Stop"], "at its prices, its points from them")
+check(x.drawkey(x.datakey, x.datashowntf) in x.pending, "kept as a drawing not saved yet")
+mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 5, "tp": 2})), w)
+check(len([s for s in x.view.shapes() if s.kind == "trade"]) == 1, "sent again, it replaces the one there")
+x.pending.clear()
 x.grab().save(os.path.join(tempfile.gettempdir(), "link.png"))
 # again: the same window, no new one
 got.clear()
