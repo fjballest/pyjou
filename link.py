@@ -11,6 +11,8 @@ import glob
 import json
 import os
 
+import numpy as np
+
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtNetwork import QLocalServer
@@ -92,6 +94,66 @@ def serve(app, handle):
 			s.readyRead.connect(read)
 	srv.newConnection.connect(accept)
 	return srv
+
+def candleat(data, s):
+	"""the index of the candle of data that has UTC time s, or None"""
+	if data is None or not len(data.t):
+		return None
+	k = int(np.searchsorted(data.t, s, "right")) - 1
+	if k < 0 or s >= data.t[k] + data.tf * 60:
+		return None
+	return k
+
+def infer(data, r):
+	"""the prices of trade request r (see parse) from the candles of data:
+	{price, exitprice, sl, tp}, or None without its entry candle. The
+	entry is in the candle of its time and, its points out from it, the
+	exit in the candle of the exit; of what that leaves, the part where
+	the candles between them don't touch the stop or the target (when they
+	can't have), and its middle"""
+	at, ex = r["at"], r.get("exitat")
+	k = candleat(data, at)
+	if k is None:
+		return None
+	d = 1 if r.get("dir", 1) > 0 else -1
+	out, stop, tp = (r.get(x) for x in ("out", "stop", "tp"))
+	stop = abs(stop) if stop else None
+	tp = abs(tp) if tp else None
+	lo, hi = float(data.l[k]), float(data.h[k])
+
+	def within(a, b):
+		"""[lo, hi] cut to [a, b], when that leaves some of it"""
+		nonlocal lo, hi
+		a, b = max(lo, a), min(hi, b)
+		if a <= b:
+			lo, hi = a, b
+
+	j = candleat(data, ex) if ex else None
+	if j is not None and out is not None and j >= k:
+		# the exit, entry + d * out, in the exit candle
+		a, b = float(data.l[j]) - d * out, float(data.h[j]) - d * out
+		if max(lo, a) <= min(hi, b):
+			within(a, b)
+		else:	# the candles don't agree with the points: as near as they can be
+			e = min(max((a + b) / 2, lo), hi)
+			lo = hi = e
+		if j > k + 1:
+			hs, ls = float(data.h[k + 1:j].max()), float(data.l[k + 1:j].min())
+			if d > 0:
+				if stop:
+					within(lo, ls + stop)	# not stopped before: entry - stop < lowest
+				if tp:
+					within(hs - tp, hi)	# no target before: entry + tp > highest
+			else:
+				if stop:
+					within(hs - stop, hi)	# entry + stop > highest
+				if tp:
+					within(lo, ls + tp)	# entry - tp < lowest
+	price = round((lo + hi) / 2, 2)
+	return {"price": price,
+		"exitprice": round(price + d * out, 2) if j is not None and out is not None else None,
+		"sl": round(price - d * stop, 2) if stop else None,
+		"tp": round(price + d * tp, 2) if tp else None}
 
 BLUE = QColor(37, 125, 224)
 

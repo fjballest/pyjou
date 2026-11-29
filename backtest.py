@@ -1131,7 +1131,9 @@ def tradepainter(info):
 			p.setBrush(col)
 			p.drawEllipse(QPointF(xe, yx), 5, 5)
 			p.setBrush(Qt.BrushStyle.NoBrush)
-			text = f"{'Long' if d > 0 else 'Short'} {info['points']:+.2f} pts  {money(info['profit'])}"
+			text = f"{info.get('label') or ('Long' if d > 0 else 'Short')} {info['points']:+.2f} pts"
+			if info.get("profit") is not None:
+				text += f"  {money(info['profit'])}"
 			w = fm.horizontalAdvance(text) + 12
 			x = min(xe + 8, g.L + g.pw - w)
 			r = QRectF(x, yx - fm.height() / 2 - 2, w, fm.height() + 4)

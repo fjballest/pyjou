@@ -2960,6 +2960,13 @@ class MainWindow(QMainWindow):
 		info = {"tf": None, "mark": True, "at": at * 1000, "exitat": int(ex) * 1000 if ex else None,
 			"price": None, "exitprice": None, "sl": None, "tp": None,
 			"label": f"{'Long' if r.get('dir', 1) > 0 else 'Short'}" + (f" #{r['trade']}" if r.get("trade") else "")}
+		import link
+		for src in (self.getlow(), self.data):	# its prices, from the lowest time frame there is
+			pr = link.infer(src, r)
+			if pr is not None:
+				if pr["exitprice"] is not None or pr["sl"] is not None or pr["tp"] is not None:
+					info.update(pr, mark=False, dir=1 if r.get("dir", 1) > 0 else -1, points=r.get("out"), profit=None)
+				break
 		self.tradeshown = info
 		d = m15.dayof(at)
 		tf = getattr(self, "datashowntf", self.datatf)

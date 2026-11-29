@@ -50,6 +50,17 @@ check(link.journalfor(["NASDAQ", "NQ*", "MNQ*"], [es, nq]) == nq, "the journal o
 check(link.parse("nonsense") is None and link.parse('{"at": 5, "instrument": "X", "names": ["Y"]}')["names"] == ["X", "Y"],
 	"requests read")
 
+# the prices of a trade from its candles
+from types import SimpleNamespace
+c = SimpleNamespace(tf=1, t=np.arange(6) * 60 + 6000,
+	l=np.array([100, 99, 103, 105, 106, 110.0]), h=np.array([102, 104, 106, 107, 108, 111.0]))
+pr = link.infer(c, {"at": 6010, "exitat": 6000 + 5 * 60 + 30, "dir": 1, "out": 10, "stop": 1.5, "tp": 12})
+check(pr == {"price": 100.25, "exitprice": 110.25, "sl": 98.75, "tp": 112.25},
+	"the entry where the exit candle has its points out, not stopped by the candles between")
+pr = link.infer(c, {"at": 6010, "exitat": 6000 + 5 * 60 + 30, "dir": 1, "out": 10})
+check(pr["price"] == 100.5 and pr["sl"] is None, "without a stop, the middle of what the exit leaves")
+check(link.infer(c, {"at": 100, "dir": 1}) is None, "none without its candle")
+
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import mainwin
@@ -85,6 +96,10 @@ x = shown[0]
 check(x.datamode and x.datakey == ("d", m15.dayof(at)) and x.tradeshown["mark"], "at the day of the trade, marked")
 z = x.datazooms.get(("d", x.datakey[1], x.datashowntf))
 check(z is not None, "zoomed on it")
+mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 5, "tp": 2})), w)
+tr = x.tradeshown
+check(not tr["mark"] and tr["price"] is not None and abs(tr["exitprice"] - tr["price"] - 2) < 1e-6
+	and abs(tr["price"] - tr["sl"] - 5) < 1e-6 and abs(tr["tp"] - tr["price"] - 2) < 1e-6, "with its points, drawn as a position at its prices")
 x.grab().save(os.path.join(tempfile.gettempdir(), "link.png"))
 # again: the same window, no new one
 got.clear()
