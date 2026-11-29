@@ -369,10 +369,12 @@ def inputsof(name, data, low, g, tf):
 
 # ---------------------------------------------------------------- the inputs, as TradingView shows them
 
-def inputsdialog(parent, name, specs, title, accept=None):
+def inputsdialog(parent, name, specs, title, accept=None, preview=None):
 	"""ask for the inputs specs of script name: True when they changed.
+	preview, when given, is called after the inputs are set while they are being
+	edited, so the chart shows them; Cancel puts back the old ones.
 	accept, for tests, is called with the dialog instead of showing it"""
-	from PySide6.QtCore import QDateTime, QTimeZone
+	from PySide6.QtCore import QDateTime, QTimer, QTimeZone
 	from PySide6.QtGui import QColor, QIcon, QPixmap
 	from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
 		QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox,
@@ -380,6 +382,7 @@ def inputsdialog(parent, name, specs, title, accept=None):
 	from pine import runtime as R
 
 	values = inputs(name)
+	old = {k: list(v) if isinstance(v, tuple) else v for k, v in values.items()}
 	dlg = QDialog(parent)
 	dlg.setWindowTitle(f"{title} — Inputs")
 	dlg.resize(600, 680)
@@ -404,6 +407,34 @@ def inputsdialog(parent, name, specs, title, accept=None):
 		pm.fill(qc(c))
 		return QIcon(pm)
 
+	def collect():
+		out = {}
+		for spec, get, put, w in editors:
+			x = get()
+			d = spec.defval
+			same = x == d or (R.isna(x) and R.isna(d)) or (isinstance(d, (int, float)) and isinstance(x, (int, float))
+				and not isinstance(d, bool) and not isinstance(x, bool) and abs(x - d) < 1e-9)
+			if not same:
+				out[spec.key] = list(x) if isinstance(x, tuple) else x
+		return out
+
+	shown = {"v": old, "ready": False}
+	def show():
+		# the chart runs the indicator with the inputs being edited
+		out = collect()
+		if preview is not None and out != shown["v"]:
+			shown["v"] = out
+			setinputs(name, out)
+			preview()
+	timer = QTimer(dlg)
+	timer.setSingleShot(True)
+	timer.setInterval(250)
+	timer.timeout.connect(show)
+	def changed(*_):
+		if shown["ready"] and preview is not None:
+			timer.start()
+	dlg.preview = show	# tests
+
 	def editor(spec):
 		v = values.get(spec.key, spec.defval)
 		a = spec.args
@@ -418,11 +449,13 @@ def inputsdialog(parent, name, specs, title, accept=None):
 				return opts[w.currentIndex()]
 			def put(x, w=w, opts=opts):
 				w.setCurrentIndex(opts.index(x) if x in opts else 0)
+			w.currentIndexChanged.connect(changed)
 		elif k == "bool":
 			w = QCheckBox(spec.title or "")
 			get = w.isChecked
 			def put(x, w=w):
 				w.setChecked(bool(x))
+			w.toggled.connect(changed)
 		elif k == "int":
 			w = QSpinBox()
 			lo, hi = a.get("minval"), a.get("maxval")
@@ -431,6 +464,7 @@ def inputsdialog(parent, name, specs, title, accept=None):
 			get = w.value
 			def put(x, w=w):
 				w.setValue(0 if R.isna(x) else int(x))
+			w.valueChanged.connect(changed)
 		elif k == "float":
 			w = QDoubleSpinBox()
 			step = str(a.get("step") or "")
@@ -441,6 +475,7 @@ def inputsdialog(parent, name, specs, title, accept=None):
 			get = w.value
 			def put(x, w=w):
 				w.setValue(0.0 if R.isna(x) else float(x))
+			w.valueChanged.connect(changed)
 		elif k == "color":
 			w = QPushButton()
 			state = {"c": v}
@@ -451,6 +486,7 @@ def inputsdialog(parent, name, specs, title, accept=None):
 				state["c"] = x
 				w.setIcon(swatch(x))
 				w.setText("none" if x is None or R.isna(x) else R.tostring(x) + ("" if not x[3] else f" {100 - x[3]:.0f}%"))
+				changed()
 			def pick(_=False, w=w, state=state, put=put):
 				q = QColorDialog.getColor(qc(state["c"]), dlg, spec.title or "Color",
 					QColorDialog.ColorDialogOption.ShowAlphaChannel)
@@ -466,6 +502,7 @@ def inputsdialog(parent, name, specs, title, accept=None):
 			def put(x, w=w):
 				if not R.isna(x):
 					w.setDateTime(QDateTime.fromMSecsSinceEpoch(int(x), ny))
+			w.dateTimeChanged.connect(changed)
 		elif k == "source":
 			w = QLabel("the chart's")
 			w.setEnabled(False)
@@ -478,6 +515,7 @@ def inputsdialog(parent, name, specs, title, accept=None):
 			get = w.text
 			def put(x, w=w):
 				w.setText("" if R.isna(x) else str(x))
+			w.editingFinished.connect(changed)
 		put(v)
 		tip = a.get("tooltip")
 		if tip and not R.isna(tip):
@@ -530,20 +568,21 @@ def inputsdialog(parent, name, specs, title, accept=None):
 		lambda: [put(spec.defval) for spec, get, put, w in editors])
 	top.addWidget(buttons)
 	dlg.editors = editors
+	shown["ready"] = True
 	ok = accept(dlg) if accept is not None else dlg.exec() == QDialog.DialogCode.Accepted
+	timer.stop()
 	if not ok:
+		if shown["v"] != old:	# the preview changed them
+			setinputs(name, old)
+			preview()
 		return False
-	out = {}
-	for spec, get, put, w in editors:
-		x = get()
-		d = spec.defval
-		same = x == d or (R.isna(x) and R.isna(d)) or (isinstance(d, (int, float)) and isinstance(x, (int, float))
-			and not isinstance(d, bool) and not isinstance(x, bool) and abs(x - d) < 1e-9)
-		if not same:
-			out[spec.key] = list(x) if isinstance(x, tuple) else x
-	old = {k: list(v) if isinstance(v, tuple) else v for k, v in inputs(name).items()}
+	out = collect()
 	setinputs(name, out)
-	return out != old
+	if preview is not None and out != shown["v"]:
+		shown["v"] = out
+		preview()
+		return False	# drawn already
+	return out != old and preview is None
 
 # ---------------------------------------------------------------- the other folders
 

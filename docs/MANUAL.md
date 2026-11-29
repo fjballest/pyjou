@@ -349,11 +349,11 @@ Notes** (⌘N) show their panel again.
 ## Drawing
 
 The buttons above the image, on the left, draw on it: **Pencil** (free hand), **Line**,
-**Arrow**, **Circle**, **Rect**, **Text** and **Fib**. Pick one and drag on the image (for
+**Arrow**, **Circle**, **Rect**, **Text**, **Fib** and **Trade**. Pick one and drag on the image (for
 Text, click where the box goes and type; click elsewhere or press Esc when
 done). Hold Shift while placing the end of a line or an arrow to keep it
 horizontal or vertical. With the image focused the keys S, P, L, A, C, R,
-T and F pick the tools too.
+T, F and O pick the tools too.
 
 **Line**, **Arrow** and **Circle** open a window when you double click
 them, to change their **Color**, **Width** and **Style** (solid, dashed,
@@ -499,6 +499,22 @@ Notes are kept the same way: Save writes them with the drawings.
 
 Drawings are kept in image coordinates, so they stay in place when zooming.
 The words in the text boxes and labels are found by the search, as the notes are.
+
+### Trade positions
+
+**Trade** (O) draws a position, as TradingView's long and short position
+tools: click at the entry, then at the stop, then at the target. While you
+place them the position follows the mouse, so you see how it will be; a
+right click (or Esc) drops it. A stop under the entry makes it a long, one
+above a short. It draws a green zone to the target and a red one to the
+stop, with their tags: on a data chart, their prices and points from the
+entry; elsewhere, the target's R. Like other drawings it can be selected,
+moved (its handles move the entry, the stop, the target and the end),
+hidden, deleted, copied and undone.
+
+A trade sent from RoadBook is drawn as one of these (see From RoadBook),
+with its exit as a dashed line, kept as a drawing of the day not yet saved:
+Save keeps it, and sending the same trade again replaces it.
 
 ## The data view (m15 data)
 
@@ -746,8 +762,10 @@ own; a double click on it puts it back at the last candle.
 **Indicators ▸ Settings** shows the inputs of an indicator as TradingView
 does, in their groups and rows, with their tooltips: numbers, choices,
 checkboxes, colors (with their opacity), texts and times. **Restore
-Defaults** puts back the script's values. The values changed are kept for
-every journal, and the charts are drawn again with them.
+Defaults** puts back the script's values. While you change them the chart
+is drawn again with the values in the window, so you see their effect; **OK**
+keeps them and **Cancel** puts back the ones there were. The values changed
+are kept for every journal.
 
 Only the part of Pine the journal's indicators use is understood: a script
 that uses something else, or fails as it runs, says why at the bottom of
@@ -1244,8 +1262,9 @@ trade here: DayJournal finds, among the journals open and the recent ones,
 the one with data of the trade's instrument (by its name, or the other
 names RoadBook has for it: `MNQ*`, `NQ*`), opens it if it is not open,
 and shows the day in the data view, zoomed on the trade. With its points
-out, to the stop and to the target, it is drawn as a position, as the
-Strategy Tester draws its trades: its entry is found in the candle of its
+out, to the stop and to the target, it is drawn as a trade position (see
+Trade positions). When RoadBook has its prices (see its Infer Prices) those
+are used; otherwise its entry is found in the candle of its
 time (on the lowest time frame imported, m1 when there is), where the exit
 candle is its points out away, and where the candles between them don't
 reach its stop or target; its middle, when that leaves a range. Without

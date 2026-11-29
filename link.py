@@ -104,6 +104,16 @@ def candleat(data, s):
 		return None
 	return k
 
+def given(r):
+	"""the prices request r brings, as infer gives them, or None without
+	its entry price"""
+	def num(x):
+		return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and x == x else None
+	price = num(r.get("price"))
+	if price is None:
+		return None
+	return {"price": price, "exitprice": num(r.get("exitprice")), "sl": num(r.get("sl")), "tp": num(r.get("tpprice"))}
+
 def infer(data, r):
 	"""the prices of trade request r (see parse) from the candles of data:
 	{price, exitprice, sl, tp}, or None without its entry candle. The

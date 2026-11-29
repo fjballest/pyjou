@@ -343,6 +343,18 @@ check(seen == {"Count": "QSpinBox", "Color": "QPushButton", "": "QComboBox", "Sh
 settle(w)
 check(lastlabel() == ["5 3 solid"], "and the indicator runs with the new values")
 check(set(indicators.inputs("Inputs")) == {"Main|Count|", "Main||a", "|Style|"}, "only those changed are kept")
+def cancel(dlg):
+	ed = {spec.title: (get, put, wd) for spec, get, put, wd in dlg.editors}
+	ed["Count"][1](7)
+	dlg.preview()
+	settle(w)
+	seen["live"] = lastlabel()
+	return False
+w.indicatorinputs("Inputs", cancel)
+settle(w)
+check(seen["live"] == ["7 3 solid"], "the chart shows the inputs while they are edited: " + str(seen["live"]))
+check(lastlabel() == ["5 3 solid"] and set(indicators.inputs("Inputs")) == {"Main|Count|", "Main||a", "|Style|"},
+	"and Cancel puts the old ones back")
 w.indicatorinputs("Inputs", lambda dlg: [put(spec.defval) for spec, get, put, wd in dlg.editors] and True)
 settle(w)
 check(lastlabel() == ["3 2 dotted"] and indicators.inputs("Inputs") == {}, "back to the defaults")

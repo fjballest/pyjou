@@ -1634,7 +1634,8 @@ class MainWindow(QMainWindow):
 		if not specs and g is None:
 			QMessageBox.information(self, "Indicator Settings", "Show a day or week of the data first.")
 			return
-		if indicators.inputsdialog(self, name, specs, title, accept):
+		# the chart follows the inputs while they are edited
+		if indicators.inputsdialog(self, name, specs, title, accept, preview=self.indicatorschanged):
 			self.indicatorschanged()
 
 	def setsessions(self, on):
@@ -3083,12 +3084,15 @@ class MainWindow(QMainWindow):
 			"price": None, "exitprice": None, "sl": None, "tp": None,
 			"label": f"{'Long' if r.get('dir', 1) > 0 else 'Short'}" + (f" #{r['trade']}" if r.get("trade") else "")}
 		import link
-		for src in (self.getlow(), self.data):	# its prices, from the lowest time frame there is
+		given = link.given(r)	# the prices RoadBook has for it, if any
+		for src in (() if given else (self.getlow(), self.data)):	# or from the lowest time frame there is
 			pr = link.infer(src, r)
 			if pr is not None:
 				if pr["exitprice"] is not None or pr["sl"] is not None or pr["tp"] is not None:
 					info.update(pr, mark=False, dir=1 if r.get("dir", 1) > 0 else -1, points=r.get("out"), profit=None)
 				break
+		if given:
+			info.update(given, mark=False, dir=1 if r.get("dir", 1) > 0 else -1, points=r.get("out"), profit=None)
 		self.tradeshown = info
 		d = m15.dayof(at)
 		tf = getattr(self, "datashowntf", self.datatf)
