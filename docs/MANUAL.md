@@ -276,7 +276,12 @@ Searching, the arrows and the calendar move through the images listed.
 **Real Size** (a magnifier with =) shows it at its size, and **Zoom +**/**Zoom
 −** (a magnifier with + or −) zoom. On a trackpad, a double tap with two
 fingers zooms in, zooms in again, and fits again, keeping the point tapped
-in place, and pinching zooms in and out. Drag to move around. **View ▸ Open
+in place, and pinching zooms in and out. Drag to move around. Scrolling
+works as on the data charts: around the center it zooms in or out there;
+by the left or right edge it stretches the image up and down, and by the
+top or bottom edge sideways; anywhere else it scrolls. A double click by
+an edge makes the image as tall as wide again, and **Fit** fits it
+unstretched. **View ▸ Open
 in Preview** opens it with the system viewer, with the drawings shown on
 it: a PNG at the image's size, made in a temporary folder (the image itself
 when nothing is drawn).
@@ -614,7 +619,10 @@ an hour of a day or two hours of a week, which then label their hours.
 Scrolling around the center of the chart zooms in or out on both, there.
 Scrolling anywhere else moves the chart: up and down over its prices,
 sideways (or with ⇧) over its times. A double click on an axis shows all of
-it again.
+it again. Scrolling or dragging on past the start of a day or week goes to
+the one before, in the same time frame, at its end, with as many hours and
+prices shown, around its candles there; past its end, to the one after, at
+its start.
 
 Zooming in a data chart (**Zoom +**/**Zoom −**, a double click, pinching
 on a trackpad) scales its prices and times instead of enlarging the image,
@@ -716,6 +724,14 @@ end. Drag it left to keep more room right of the last candle, or right to
 keep less: the room stays that share of the chart's width, zoomed or not,
 in every window, and with or without indicators. A double click on it goes
 back to the room the indicators need.
+
+The small orange triangle at the top of the chart marks the last candle
+the indicators are given, at first the last one shown. Drag it left to
+run them only up to the candle under it, to see what they drew then: the
+candles after it are still shown, with a dashed orange line where they
+start, and what the indicators draw past their last candle goes in the
+room right of the chart as usual. Each day and week of a window keeps its
+own; a double click on it puts it back at the last candle.
 
 **Indicators ▸ Settings** shows the inputs of an indicator as TradingView
 does, in their groups and rows, with their tooltips: numbers, choices,
@@ -1217,8 +1233,14 @@ The **Journal** button of RoadBook's graphics window shows the day of its
 trade here: DayJournal finds, among the journals open and the recent ones,
 the one with data of the trade's instrument (by its name, or the other
 names RoadBook has for it: `MNQ*`, `NQ*`), opens it if it is not open,
-and shows the day in the data view, zoomed on the trade, with a dashed line
-at its entry and one at its exit. If DayJournal is not running, RoadBook
+and shows the day in the data view, zoomed on the trade. With its points
+out, to the stop and to the target, it is drawn as a position, as the
+Strategy Tester draws its trades: its entry is found in the candle of its
+time (on the lowest time frame imported, m1 when there is), where the exit
+candle is its points out away, and where the candles between them don't
+reach its stop or target; its middle, when that leaves a range. Without
+them, a dashed line marks its entry and one its exit. If DayJournal is not
+running, RoadBook
 starts it. A journal not opened lately is not found: open it once with
 File ▸ Open Journal.
 

@@ -31,7 +31,7 @@ pylg, and uses easyocr for the OCR.
 | `pine/` | the Pine interpreter: `parse.py`, `compile.py` (to Python), `runtime.py` (series, built-ins, drawing objects), `feed.py` (bars of every time frame from the journal's data), `draw.py` (a run painted on a chart), `strategy.py` (the broker of strategies) |
 | `patterns.py` | when swings and retracements start (`byday`, `byweek`, `bymonth`), `PatternsWindow` (View ▸ Swing Times) and the macro times set in an indicator's source (`MacrosDialog`, `withmacros`) |
 | `query.py` | the language of View ▸ Queries: `Candles` (the data in a time frame, resampled from the lowest kept), `Model` (periods, their conditions from what price did in them (`findcond`, from the open, the high and the low in their order and the close, with the thresholds of `conditions.txt`; `zigzag` for the swings), macros (`MACROS`, the killzone :50–:10 ones of ICTlevels), `first`, where price goes past or touches a level, `reject`, where it comes to a level and bounces, `gap`, the RTHOG, NDOG and NWOG as ICTlevels finds them, and `fvglist`, the FVGs of a period in any time frame, with their volume imbalances), `Zone` (a range of prices: a gap, an FVG or a quarter of one), `Parser` (a recursive descent into tuples), `Run` (a query on each period counted) and `Result` (its table and chart); `expand` puts in the names of `definitions.txt` (`Journal.define` keeps them); `python3 query.py journal query` |
-| `link.py` | requests of other programs to show a time (RoadBook's Journal button): `serve` listens on the local socket `DayJournal-goto` (`dj.py` starts it, and reads `--goto` with the same text when RoadBook starts DayJournal), `journalfor` finds the recent journal with data of the instrument, and `markpainter` draws the entry and exit; `mainwin.gotorequest` picks or opens the window and `MainWindow.gototrade` shows the day |
+| `link.py` | requests of other programs to show a time (RoadBook's Journal button): `serve` listens on the local socket `DayJournal-goto` (`dj.py` starts it, and reads `--goto` with the same text when RoadBook starts DayJournal), `journalfor` finds the recent journal with data of the instrument, `infer` finds the entry, exit, stop and target prices in the candles from the trade's points, and `markpainter` draws the entry and exit when there are none (`backtest.tradepainter` draws the position otherwise); `mainwin.gotorequest` picks or opens the window and `MainWindow.gototrade` shows the day |
 | `querywin.py` | `QueryWindow` (View ▸ Queries and the gear): the query, the saved ones (`queries.txt`), the table and `Chart` (bars, or a grid of shares); a `QCompleter` offers the words of the language as they are typed |
 | `backtest.py` | `backtest` (a strategy run on the data), `Report` (its trades and figures) and `TesterWindow` (View ▸ Strategy Tester) |
 | `tests/` | headless tests; the OCR is faked |
@@ -108,7 +108,11 @@ them for the week labels and the count. `MainWindow.collapseto` is the
   all go through `shown`;
 - `items` and `groups`, the tree items of the list, and `expanded`, the keys
   of the groups open, which survive refilling the list;
-- `pending`, the drawings changed and not saved, by image name.
+- `pending`, the drawings changed and not saved, by image name, and the
+  notes typed and not saved, by `NOTESPFX` and the image's name (or
+  `notes:m15:kind:date` for a data row); `savenotes` only puts the notes
+  shown there (when they differ from the saved ones), and Save
+  (`savedrawings`, `writenotes`) writes them.
 
 **New Window** (`newwindow`) makes another `MainWindow` on the same journal,
 showing the same image with the same unsaved drawings; the extra windows
@@ -116,7 +120,7 @@ are kept in `mainwin.windows` until closed. Windows share nothing in memory:
 each has its own `Journal`, and `reload` (run by the directory watcher)
 shows notes and drawings that another window saved for the image shown.
 
-`show_(e)` is the one place an image is shown: it saves the notes, ends the
+`show_(e)` is the one place an image is shown: it keeps the notes typed, ends the
 editing of a text box, and loads the image, its notes, tags and drawing
 (`drawingof`: the pending one, or the saved one).
 
@@ -639,7 +643,15 @@ time frames say their `width`, since those charts were once wider
 The wheel on a chart (`wheelzone`) scales the prices near the left and
 right edges and the times near the top and bottom, zooms both at the
 center and pans elsewhere; each makes a new view (`Geom.zoomed`,
-`zoomedat`). While the chart moves (`datamoved`), indicator runs are not
+`zoomedat`). A scroll or drag past the start or end of its day or week
+(`Geom.atedge`) adds up in `edgepush`; past `EDGEPUSH` pixels,
+`toneighbour` shows the row before or after of the same kind with
+`dataview.edgeview`: as many times and prices, at its end or start, around
+its candles there. The orange grip at the top (`cutdrag`, `Geom.cutat`,
+`paintcut`) keeps in `indcuts[(kind, d)]` the UTC time the indicators run
+up to; `Geom.cut` carries it to `indicators.needed`, which cuts `upto`
+there. `ImageView.datalike` gives the captures the same wheel zones
+(`wheelzone`, `stretch`, `unstretch`), off in the data view. While the chart moves (`datamoved`), indicator runs are not
 started and those going on are stopped; one second after the last move
 (`QUIET`, `dataquiet`) they run where it went.
 

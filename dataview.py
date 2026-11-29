@@ -108,6 +108,7 @@ class Geom:
 			self.top, self.bot, self.t0, self.t1 = view
 		self.margin = 0
 		self.vt1 = self.t1
+		self.cut = None	# the UTC time (s) the indicators run up to, set by hand (None: the last candle shown)
 		if margin > 0:
 			self.margin = min(float(margin), marginof(MAXSHARE, self.t0, self.t1))
 			self.t1 = self.vt1 + self.margin
@@ -234,6 +235,30 @@ class Geom:
 		w0, w1 = self.whole[2], self.whole[3]
 		return (dt < 0 and self.t0 <= w0 + 1e-6) or (dt > 0 and self.vt1 >= w1 - 1e-6)
 
+	def cutx(self):
+		"""where the grip of the indicators' last candle is"""
+		if self.cut is None:
+			return self.X(self.vt1)
+		return min(self.X(self.tx(self.cut)), self.X(self.vt1))
+
+	def cutat(self, x):
+		"""the UTC time (s) where the candle at x ends, for the indicators
+		to run up to: None at or past the last one shown"""
+		wall = self.bars[0]
+		if not len(wall):
+			return None
+		t = min(max(self.t(x), self.t0), self.vt1)
+		if self.periods:
+			k = int(min(max(t // 1, 0), len(self.starts) - 1))
+			end = int(self.ends[k])
+		else:
+			tt = (wall - self.bars[5]) / self.unit
+			k = max(0, int(np.searchsorted(tt, t, "right")) - 1)
+			start = int(wall[k])
+			end = start - m15.nyoffset(start + 5 * 3600) + self.tf * 60
+		last = self.lastend()
+		return None if last is None or end >= last else end
+
 	def inplot(self, x, y):
 		"""where scene point x, y is: "p" over the price axis, "t" over the
 		time axis, "c" in the chart, None elsewhere"""
@@ -284,7 +309,7 @@ def edgeview(data, kind, d, tf, low, tspan, pspan, end):
 	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
 	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
-def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None):
+def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
 	low, the data of a lower time frame, under m15) as a QImage, saved at
 	path when given; None without candles. view is the part shown (see
@@ -295,6 +320,7 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	g = Geom(data, kind, d, tf, low, view, margin, width)
 	if not g.ok:
 		return None
+	g.cut = cut
 	img = QImage(g.W, g.H, QImage.Format.Format_RGB32)
 	img.fill(QColor("white"))
 	p = QPainter(img)
@@ -486,6 +512,26 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		hol = "   · " + ", ".join(h if kind == "d" else f"{day:%a} {h}" for day, h in hs) if hs else ""
 	p.drawText(QRectF(L, 8, pw, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title(data, kind, d, tf) + "   (New York time)" + hol)
 	paintgrip(p, g)
+	paintcut(p, g)
+
+CUTCOLOR = QColor(255, 152, 0)	# the grip of the indicators' last candle
+
+def paintcut(p, g):
+	"""the grip at the top of the chart that sets the last candle the
+	indicators see; a line down the chart when it is not the last one"""
+	x, y = g.cutx(), g.T
+	if g.cut is not None:
+		p.setPen(QPen(QColor(255, 152, 0, 170), 1, Qt.PenStyle.DashLine))
+		p.drawLine(QPointF(x, y), QPointF(x, g.T + g.ph))
+	path = QPainterPath()
+	path.moveTo(x, y - 2)
+	path.lineTo(x - GRIP, y - 2 - GRIP * 1.4)
+	path.lineTo(x + GRIP, y - 2 - GRIP * 1.4)
+	path.closeSubpath()
+	p.setPen(QPen(CUTCOLOR, 1.2))
+	p.setBrush(QColor(255, 152, 0, 90))
+	p.drawPath(path)
+	p.setBrush(Qt.BrushStyle.NoBrush)
 
 def paintgrip(p, g):
 	"""the grip on the time axis that sets the room right of the last candle"""

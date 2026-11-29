@@ -716,6 +716,7 @@ class MainWindow(QMainWindow):
 		self.data = None		# the m15 data of the journal (m15.Data)
 		self.datamode = False	# the data view is shown instead of the captures
 		self.datakey = None		# ("w" or "d", date) shown in the data view
+		self.indcuts = {}		# ("w" or "d", date) -> the UTC time its indicators run up to, set with the grip at the top
 		self.datatf = 15		# the time frame of its charts, minutes
 		self.lowdata = None		# the data of a time frame under m15, read when first needed
 		self.datapath = None	# the chart shown, and its time frame
@@ -1545,6 +1546,8 @@ class MainWindow(QMainWindow):
 		view = self.datazooms.get((kind, d, tf))
 		width = self.datawidth(kind, tf)
 		g = Geom(self.data, kind, d, tf, low, view, 0, width)
+		cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
+		g.cut = cut
 		self.dataoverlay = None
 		self.datapending = False
 		if g.ok and self.windowind():
@@ -1573,8 +1576,9 @@ class MainWindow(QMainWindow):
 			margin = min(max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * (g.vt1 - g.t0))
 		if margin:
 			g = Geom(self.data, kind, d, tf, low, view, margin, width)
+			g.cut = cut
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
-			self.journal.news if self.journal else None, self.dataoverlay, margin, width)
+			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut)
 		self.datageom = g if img is not None else None
 		return img
 
@@ -2025,10 +2029,66 @@ class MainWindow(QMainWindow):
 		y0 = g.T + g.ph
 		return abs(q.x() - dataview.gripx(g)) <= dataview.GRIP + 3 and y0 - 2 <= q.y() <= y0 + dataview.GRIP * 1.4 + 6
 
+	def oncut(self, ev):
+		"""whether the mouse of ev is on the grip at the top of the data
+		chart that sets the indicators' last candle"""
+		g = self.datageom
+		if not self.datamode or g is None or not self.view.hasimage():
+			return False
+		q = self.view.mapToScene(ev.position().toPoint())
+		return abs(q.x() - g.cutx()) <= dataview.GRIP + 3 and g.T - dataview.GRIP * 1.4 - 6 <= q.y() <= g.T + 2
+
+	def cutdrag(self, ev):
+		"""dragging the grip at the top of the chart sets the last candle the
+		indicators run on (they draw as they were then); a double click puts
+		it back at the last candle. True when taken"""
+		t = ev.type()
+		c = getattr(self, "cutting", None)
+		if t == QEvent.Type.MouseButtonDblClick and self.oncut(ev):
+			self.cutting = None
+			self.indcuts.pop(self.datakey, None)
+			self.showdata(self.datakey, force=True)
+			return True
+		if t == QEvent.Type.MouseButtonPress:
+			if ev.button() == Qt.MouseButton.LeftButton and self.view.tool == "select" and self.oncut(ev):
+				self.cutting = {"g": self.datageom, "key": self.datakey, "timer": False}
+				return True
+			return False
+		if c is None:
+			return False
+		if t == QEvent.Type.MouseMove:
+			g = c["g"]
+			cut = g.cutat(self.view.mapToScene(ev.position().toPoint()).x())
+			if cut is None:
+				self.indcuts.pop(c["key"], None)
+			else:
+				self.indcuts[c["key"]] = cut
+			if not c["timer"]:
+				c["timer"] = True
+				QTimer.singleShot(30, self.cutapply)
+			return True
+		if t == QEvent.Type.MouseButtonRelease:
+			self.cutting = None
+			if self.datakey == c["key"]:
+				self.showdata(self.datakey, force=True)
+			return True
+		return False
+
+	def cutapply(self):
+		c = getattr(self, "cutting", None)
+		if c is None:
+			return
+		c["timer"] = False
+		if self.datakey == c["key"]:
+			self.datamoved()	# the indicators run again once it stops
+			self.showdata(self.datakey, force=True)
+
 	def margindrag(self, ev):
 		"""dragging the grip on the time axis sets the room right of the last
 		candle, as a share of the chart's width; a double click on it gives
 		it back to the indicators. True when taken"""
+		if self.cutdrag(ev):
+			return True
 		t = ev.type()
 		m = getattr(self, "gripping", None)
 		if t == QEvent.Type.MouseButtonDblClick and self.ongrip(ev):
@@ -2043,7 +2103,7 @@ class MainWindow(QMainWindow):
 			return False
 		if t == QEvent.Type.MouseMove:
 			if m is None:
-				over = not ev.buttons() and self.ongrip(ev)
+				over = not ev.buttons() and (self.ongrip(ev) or self.oncut(ev))
 				if over != getattr(self, "gripcursor", False):
 					self.gripcursor = over
 					if over:

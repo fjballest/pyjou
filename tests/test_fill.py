@@ -134,5 +134,30 @@ grip = at(dataview.gripx(g3), g3.T + g3.ph + 6)
 QTest.mouseDClick(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, grip)
 settle(w)
 check(w.marginshare() is None and w.datageom.margin == 0, "a double click on it: as the indicators need again")
+
+# the grip at the top sets the last candle the indicators see
+w.datazooms.clear()
+w.showdata(("d", d), force=True)
+settle(w)
+g = w.datageom
+check(g.cut is None and abs(g.cutx() - g.X(g.vt1)) < 1e-6, "the indicators' grip at the last candle")
+cut = at(g.cutx(), g.T - 6)
+QTest.mousePress(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, cut)
+to = at(g.L + g.pw * 0.5, g.T - 6)
+ev = QMouseEvent(QEvent.Type.MouseMove, QPointF(to), QPointF(vp.mapToGlobal(to)), _Qt.MouseButton.NoButton,
+	_Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier)
+app.sendEvent(vp, ev)
+settle(w)
+QTest.mouseRelease(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, to)
+settle(w)
+g2 = w.datageom
+c = w.indcuts.get(("d", d))
+check(c is not None and g2.cut == c and abs(g2.cutx() - (g2.L + g2.pw * 0.5)) < g2.pw * g2.cw / (g2.t1 - g2.t0) + 1,
+	"dragged to the middle: the end of the candle there")
+import indicators
+check(indicators.needed(data, None, g2, 15, names=[])[1] == c, "the indicators run up to it")
+QTest.mouseDClick(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, at(g2.cutx(), g2.T - 6))
+settle(w)
+check(("d", d) not in w.indcuts and w.datageom.cut is None, "a double click: the last candle again")
 print("ALL OK")
 os._exit(0)

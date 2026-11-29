@@ -242,6 +242,8 @@ def needed(data, low, g, tf, names=None):
 	upto = lastend(g, tf)
 	if upto is None:
 		return None, None, []
+	if getattr(g, "cut", None) is not None:	# up to a candle set by hand
+		upto = min(upto, int(g.cut))
 	chart = (id(data), g.kind, g.d, tf)
 	paths = dict(scripts())
 	todo = []
