@@ -650,7 +650,7 @@ center and pans elsewhere; each makes a new view (`Geom.zoomed`,
 its candles there. The orange grip at the top (`cutdrag`, `Geom.cutat`,
 `paintcut`) keeps in `indcuts[(kind, d)]` the UTC time the indicators run
 up to; `Geom.cut` carries it to `indicators.needed`, which cuts `upto`
-there. `ImageView.datalike` gives the captures the same wheel zones
+there. In the continuous view (`contact`, the `datacontinuous` setting) `Geom(cont=True)` adds the candles of `CONTN` days or weeks each way (`addsegs`): their wall times moved by a day or a week per step (`segs`, `per`), their real UTC starts in `utcs` for `tx`, `lastend` and `cutat`; `lim` is what the view can move over, and `reanchor` shows the day or week the view's middle went into, the view moved by as many steps. ⇧ with a scroll always zooms around the mouse. `ImageView.datalike` gives the captures the same wheel zones
 (`wheelzone`, `stretch`, `unstretch`), off in the data view. While the chart moves (`datamoved`), indicator runs are not
 started and those going on are stopped; one second after the last move
 (`QUIET`, `dataquiet`) they run where it went.

@@ -279,7 +279,8 @@ fingers zooms in, zooms in again, and fits again, keeping the point tapped
 in place, and pinching zooms in and out. Drag to move around. Scrolling
 works as on the data charts: around the center it zooms in or out there;
 by the left or right edge it stretches the image up and down, and by the
-top or bottom edge sideways; anywhere else it scrolls. A double click by
+top or bottom edge sideways; anywhere else it scrolls. With ⇧ held,
+scrolling anywhere zooms in or out around the mouse. A double click by
 an edge makes the image as tall as wide again, and **Fit** fits it
 unstretched. **View ▸ Open
 in Preview** opens it with the system viewer, with the drawings shown on
@@ -618,11 +619,20 @@ inside by the top or bottom edge, shows more or fewer hours, down to half
 an hour of a day or two hours of a week, which then label their hours.
 Scrolling around the center of the chart zooms in or out on both, there.
 Scrolling anywhere else moves the chart: up and down over its prices,
-sideways (or with ⇧) over its times. A double click on an axis shows all of
-it again. Scrolling or dragging on past the start of a day or week goes to
-the one before, in the same time frame, at its end, with as many hours and
-prices shown, around its candles there; past its end, to the one after, at
-its start.
+sideways over its times. With ⇧ held, scrolling anywhere zooms in or out on
+both, around the mouse. A double click on an axis shows all of it again.
+
+The **Page** button of the toolbar (a sheet; in the data view only) picks
+how charts go on past their day or week. As pages, scrolling or dragging
+on past the start of a day or week goes to the one before, in the same
+time frame, at its end, with as many hours and prices shown, around its
+candles there; past its end, to the one after, at its start. Click it to
+make it **Continuous** (a strip): the chart then shows the candles of the
+days or weeks around it too, right after one another (with no gaps for
+nights or weekends between days), and scrolling or dragging moves on over
+them as a window on all the data; once the middle of the chart is in
+another day or week, that one is the one shown, in the list and in the
+title, with its notes and drawings. Every window follows the choice.
 
 Zooming in a data chart (**Zoom +**/**Zoom −**, a double click, pinching
 on a trackpad) scales its prices and times instead of enlarging the image,

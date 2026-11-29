@@ -837,6 +837,12 @@ class MainWindow(QMainWindow):
 		self.syncact.setCheckable(True)
 		self.syncact.setIconText("Sync")
 		self.syncact.setVisible(False)	# only in the windows made with New Window
+		self.contact = self.mkaction("&Continuous Data", self.togglecont, None, None,
+			"page: scrolling past the start or end of a day or week goes to the one before or after; "
+			"continuous: the chart moves on over the candles before and after, as a window on all the data")
+		self.contact.setCheckable(True)
+		self.contact.setChecked(self.continuous())
+		self.setconticon()
 		self.exportselact = self.mkaction("&Export Selected…", lambda: self.export(False), None, "Ctrl+E",
 			"save the capture selected, or those of the week, month or year selected, as PNGs with their drawings in a zip file")
 		self.exportallact = self.mkaction("Export &All…", lambda: self.export(True), None, "Ctrl+Shift+E",
@@ -946,6 +952,8 @@ class MainWindow(QMainWindow):
 		self.tfcombo.activated.connect(lambda i: self.setdatatf(self.tfcombo.itemData(i)))
 		self.tfcomboact = tb.addWidget(self.tfcombo)
 		self.tfcomboact.setVisible(False)	# in the data view
+		tb.addAction(self.contact)
+		self.contact.setVisible(False)	# in the data view
 		tb.addSeparator()
 		for a in (self.fitact, self.realact, self.zoominact, self.zoomoutact):
 			tb.addAction(a)
@@ -1417,6 +1425,7 @@ class MainWindow(QMainWindow):
 		on = bool(on) and self.journal is not None
 		self.dataact.setText("&Capture View" if on else "&Data View")
 		self.tfcomboact.setVisible(on)
+		self.contact.setVisible(on)
 		if hasattr(self, "indbtnact"):
 			self.indbtnact.setVisible(on)
 		self.tfmenu.setEnabled(on)
@@ -1545,7 +1554,8 @@ class MainWindow(QMainWindow):
 		run now with wait"""
 		view = self.datazooms.get((kind, d, tf))
 		width = self.datawidth(kind, tf)
-		g = Geom(self.data, kind, d, tf, low, view, 0, width)
+		cont = self.continuous()
+		g = Geom(self.data, kind, d, tf, low, view, 0, width, cont)
 		cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
 		g.cut = cut
 		self.dataoverlay = None
@@ -1575,10 +1585,10 @@ class MainWindow(QMainWindow):
 		elif far is not None and g.ok:	# room right of the last candle for what they draw there
 			margin = min(max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * (g.vt1 - g.t0))
 		if margin:
-			g = Geom(self.data, kind, d, tf, low, view, margin, width)
+			g = Geom(self.data, kind, d, tf, low, view, margin, width, cont)
 			g.cut = cut
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
-			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut)
+			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont)
 		self.datageom = g if img is not None else None
 		return img
 
@@ -1838,6 +1848,48 @@ class MainWindow(QMainWindow):
 		self.setdataview(v)
 		return True
 
+	def continuous(self):
+		"""whether the data charts are continuous (see contact) instead of pages"""
+		return settings().value("datacontinuous", False) in (True, "true", "1")
+
+	def setconticon(self):
+		on = self.contact.isChecked()
+		self.contact.setIcon(glyph("strip" if on else "page", self.palette().color(QPalette.ColorRole.ButtonText)))
+		self.contact.setIconText("Continuous" if on else "Page")
+
+	def togglecont(self):
+		"""switch the data charts between pages and continuous, in every window"""
+		on = self.contact.isChecked()
+		settings().setValue("datacontinuous", on)
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, MainWindow):
+				w.contact.setChecked(on)
+				w.setconticon()
+		self.redrawall()
+
+	def reanchor(self, v):
+		"""in the continuous view, view v of the chart shown with its middle
+		on a day or week around it: show that one instead, at the same
+		place; True when it did"""
+		g = self.datageom
+		if v is None or g is None or not g.segs or self.datakey is None:
+			return False
+		r0, r1 = dataview.trange(g.kind)
+		per = g.per()
+		mid = (v[2] + v[3]) / 2
+		k = round((mid - (r0 + r1) / 2) / per)
+		if k == 0:
+			return False
+		seg = next((sg for sg in g.segs if sg[0] == k), None)
+		if seg is None:
+			return False
+		to = (g.kind, seg[1])
+		tf = self.datashowntf
+		self.datazooms[(*to, tf)] = (v[0], v[1], v[2] - k * per, v[3] - k * per)
+		self.datazooms.pop((*self.datakey, tf), None)
+		self.showdata(to)
+		return True
+
 	EDGEPUSH = 150	# pixels of scrolling past the start or end of a chart that go to the one before or after
 
 	def edgepush(self, dx, cur):
@@ -1923,6 +1975,8 @@ class MainWindow(QMainWindow):
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
+		if self.reanchor(v):
+			return
 		if getattr(self, "dataviewsoon", False):	# drawn when the last one is a moment old
 			self.dataviewdirty = True
 			return
@@ -1957,11 +2011,11 @@ class MainWindow(QMainWindow):
 				self.view.fit()
 				q = self.view.mapToScene(ev.position().toPoint())
 			ad, pd = ev.angleDelta(), ev.pixelDelta()
+			if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:	# zoom on both, around the mouse, anywhere
+				axis = "z"
 			if axis == "s":
 				s = self.view.transform().m11() or 1
 				dx, dy = (pd.x(), pd.y()) if not pd.isNull() else (ad.x() / 3, ad.y() / 3)
-				if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier and not dx:
-					dx, dy = dy, 0
 				if not dx and not dy:
 					return True
 				cur = self.pendinggeom(g)
@@ -1969,7 +2023,7 @@ class MainWindow(QMainWindow):
 				dp = dy / s / g.ph * (cur.top - cur.bot)
 				if dx and time.monotonic() < getattr(self, "edgequiet", 0):
 					return True	# the rest of the scroll that went to another chart
-				if dx and cur.atedge(dt) and abs(dx) >= abs(dy) and self.edgepush(dx, cur):
+				if dx and not cur.segs and cur.atedge(dt) and abs(dx) >= abs(dy) and self.edgepush(dx, cur):
 					return True
 				self.setdataview(cur.panned(dt, dp))
 				return True
@@ -2151,7 +2205,7 @@ class MainWindow(QMainWindow):
 		if t == QEvent.Type.MouseButtonPress:
 			self.panning = None
 			g = self.datageom
-			if (not self.datamode or g is None or g.view() is None or ev.button() != Qt.MouseButton.LeftButton
+			if (not self.datamode or g is None or (g.view() is None and not g.segs) or ev.button() != Qt.MouseButton.LeftButton
 					or self.view.tool != "select" or self.adjuster is not None):
 				return False
 			at = ev.position().toPoint()
@@ -2169,6 +2223,7 @@ class MainWindow(QMainWindow):
 		if not ev.buttons() & Qt.MouseButton.LeftButton:
 			self.panning = None
 			return False
+		p["last"] = QPointF(ev.position())
 		d = ev.position() - p["at"]
 		if not p["on"]:
 			if abs(d.x()) + abs(d.y()) < 4:
@@ -2184,7 +2239,7 @@ class MainWindow(QMainWindow):
 		dp = dy / g.ph * (g.top - g.bot)
 		w0, w1 = g.whole[2], g.whole[3]
 		past = max(w0 - (g.t0 + dt), (g.vt1 + dt) - w1, 0) / (g.t1 - g.t0) * g.pw * s	# pixels dragged past its start or end
-		if past >= self.EDGEPUSH and abs(d.x()) >= abs(d.y()) and self.toneighbour(-1 if dt < 0 else 1, self.pendinggeom(g)):
+		if not g.segs and past >= self.EDGEPUSH and abs(d.x()) >= abs(d.y()) and self.toneighbour(-1 if dt < 0 else 1, self.pendinggeom(g)):
 			self.panning = None
 			return True
 		p["view"] = g.panned(dt, dp)
@@ -2207,6 +2262,9 @@ class MainWindow(QMainWindow):
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
+		if self.reanchor(v):	# on into the day or week around: the drag goes on from there
+			p.update(g=self.datageom, key=(*self.datakey, self.datashowntf), at=p.get("last", p["at"]), view=None)
+			return
 		self.showdata(self.datakey, force=True)
 
 	def datastep(self, delta=None, last=None, week=False):

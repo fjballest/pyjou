@@ -155,6 +155,30 @@ check(w.datakey == ("d", date(2026, 11, 9)), "a little back, it stays")
 hwheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, -300)
 check(w.datakey == ("d", date(2026, 11, 10)) and abs(w.datageom.t0 - w0) < 1e-6, "insisting, to the day after, at its start")
 
+# continuous: the chart moves on over the candles of the days around it
+w.contact.setChecked(True)
+w.togglecont()
+check(mainwin.MainWindow.continuous(w) and w.contact.iconText() == "Continuous", "continuous, from its button")
+w.edgequiet = 0
+w.datazooms.clear()
+w.datazooms[(*w.datakey, w.datashowntf)] = (g.whole[0], g.whole[0] - pspan, w0, w0 + span)
+w.showdata(w.datakey, force=True)
+g = w.datageom
+check(len(g.segs) > 1 and g.lim[0] < w0, "with the days around it")
+lefts = [g.when(g.L, g.T)[0]]
+for _ in range(30):
+	hwheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, 300)
+	lefts.append(w.datageom.when(w.datageom.L, w.datageom.T)[0])
+check(w.datakey == ("d", date(2026, 11, 9)), "scrolling back moves on into the day before")
+check(all(b < a for a, b in zip(lefts, lefts[1:])) and max(a - b for a, b in zip(lefts, lefts[1:])) < 2,
+	"little by little, with no jumps")
+n = w.datageom
+check(abs((n.vt1 - n.t0) - span) < 1e-6, "as zoomed")
+q = n.where(*n.when(n.L + 50, n.T + 50))
+check(q is not None and abs(q[0] - n.L - 50) < 0.5, "times and points agree there")
+w.contact.setChecked(False)
+w.togglecont()
+
 # NFP, and the calendars fetched again
 check(news.News().names(date(2026, 12, 4)) == ["NFP"], "NFP days")
 pages = {

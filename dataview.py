@@ -45,6 +45,7 @@ SHOWSESSIONS = True	# the session rectangles of the days are drawn (View ▸ Ses
 SHOWPROFILE = True	# the profile lines are drawn, with the drawings (View ▸ Profile Lines)
 MINW, MAXW = 1000, 4000	# the widths a chart can take to fill its window
 MAXMARGIN = 0.25	# of the times shown, at most, kept right of the last candle for what indicators draw there
+CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has around its own
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
@@ -73,14 +74,18 @@ class Geom:
 	"""where the chart of day or week d in time frame tf puts times and
 	prices: the same size in every time frame (the lower ones are seen
 	zooming in, on the image or its time axis)"""
-	def __init__(self, data, kind, d, tf=15, low=None, view=None, margin=0, width=None):
+	def __init__(self, data, kind, d, tf=15, low=None, view=None, margin=0, width=None, cont=False):
 		"""view, when given, is the (top, bottom, t0, t1) shown instead of
 		the whole day or week (see zoomed); margin, in t, is room right of
 		t1 for what indicators draw past the last candle: t1 moves right
 		by it, and the candles, profile and sessions end at vt1. width, in
 		pixels, makes the chart that wide (to fill a window) instead of
-		its own width (what drawings are kept in: see mapped)"""
+		its own width (what drawings are kept in: see mapped). cont, for
+		the continuous view, adds the candles of the days or weeks around
+		it, CONTN each way, right before and after its own (see segs), so
+		the view can move on over them"""
 		self.kind, self.d, self.tf = kind, d, tf
+		self.segs = []	# with cont: [(k, date, shift)], the k-th day or week from d, its candles' wall times moved by shift (s)
 		self.periods = tf in m15.PERIODS	# candles of days, weeks or months, up to d: t counts them
 		if self.periods:
 			st, o, h, l, c, en = data.periodbars(kind, d, tf)
@@ -88,10 +93,15 @@ class Geom:
 			self.bars = (np.arange(len(st), dtype=float), o, h, l, c, 0)
 			self.unit, self.cw = 1, 1
 		else:
-			self.bars = source(data, low, tf).bars(kind, d, tf)
+			src = source(data, low, tf)
+			self.bars = src.bars(kind, d, tf)
 			self.unit = 3600 if kind == "d" else 86400
 			self.cw = tf * 60 / self.unit	# a candle's width in t
-		wall, o, h, l, c, zero = self.bars
+		own = self.bars
+		self.utcs = None	# the UTC starts of the candles, when their wall times were moved
+		if cont and not self.periods and len(own[0]):
+			self.addsegs(data, src, own)
+		wall, o, h, l, c, zero = own
 		self.ok = len(wall) > 0
 		self.W, self.H = (2000, 1000) if self.periods else (1800, 1000) if kind == "d" else (2400, 1100)
 		self.W0 = self.W	# its own width
@@ -100,6 +110,11 @@ class Geom:
 		self.L, self.R, self.T, self.B = 16, 100, 44, 40
 		self.pw, self.ph = self.W - self.L - self.R, self.H - self.T - self.B
 		self.t0, self.t1 = (-0.5, len(wall) + 2.5) if self.periods else trange(kind)
+		self.lim = (self.t0, self.t1)	# the times the view can move over
+		if self.segs:
+			r0, r1 = trange(kind)
+			ks = [k for k, _, _ in self.segs]
+			self.lim = (r0 + min(ks) * self.per(), r1 + max(ks) * self.per())
 		hi, lo = (float(h.max()), float(l.min())) if self.ok else (1, 0)
 		pad = (hi - lo) * 0.04 or 1
 		self.top, self.bot = hi + pad, lo - pad
@@ -112,6 +127,49 @@ class Geom:
 		if margin > 0:
 			self.margin = min(float(margin), marginof(MAXSHARE, self.t0, self.t1))
 			self.t1 = self.vt1 + self.margin
+
+	def per(self):
+		"""the t from one day or week to the next in the continuous view: a
+		day, with no gaps for nights or weekends, or a week"""
+		return 24 if self.kind == "d" else 7
+
+	def addsegs(self, data, src, own):
+		"""put the candles of the days or weeks around d next to its own"""
+		ns = getattr(data, "_daynos", None)
+		if ns is None or len(ns) != getattr(data, "_daynosof", -1):
+			ns = np.unique(data.dayno)
+			ns = ns[(ns + 3) % 7 < 5]	# Monday to Friday
+			data._daynos, data._daynosof = ns, len(ns)
+		n = m15.Data.dayn(self.d)
+		if self.kind == "w":
+			ns = np.unique(ns - (ns + 3) % 7)	# their Mondays
+		i = int(np.searchsorted(ns, n))
+		zero = own[5]
+		parts = []
+		n = CONTN[self.kind]
+		for k in range(-n, n + 1):
+			if not 0 <= i + k < len(ns):
+				continue
+			dd = self.d if k == 0 else m15.Data.daydate(int(ns[i + k]))
+			b = own if k == 0 else src.bars(self.kind, dd, self.tf)
+			if not len(b[0]):
+				continue
+			shift = k * self.per() * self.unit - (b[5] - zero)
+			self.segs.append((k, dd, int(shift)))
+			parts.append((b, shift))
+		walls = np.concatenate([b[0] + sh for b, sh in parts])
+		realwall = np.concatenate([b[0] for b, sh in parts])
+		self.shifts = walls - realwall
+		self.utcs = (realwall - m15.nyoffsets(realwall + 5 * 3600)).astype(np.int64)
+		self.bars = (walls, *(np.concatenate([b[j] for b, _ in parts]) for j in range(1, 5)), zero)
+		self.ownbars = own
+
+	def segof(self, t):
+		"""the segment (k, date, shift) of time t of a continuous view"""
+		r0 = trange(self.kind)[0]
+		k = int((t - r0) // self.per())
+		best = min(self.segs, key=lambda sg: abs(sg[0] - k))
+		return best
 
 	def view(self):
 		"""the prices and times shown: None for the whole day or week"""
@@ -128,7 +186,11 @@ class Geom:
 		if self.periods:
 			s = self.utc(t)
 			return EPOCH1 * 24 + (s + m15.nyoffset(s)) / 3600, self.price(y)
-		return self.d.toordinal() * 24 + (t if self.kind == "d" else t * 24), self.price(y)
+		d = self.d
+		if self.segs:
+			k, d, _ = self.segof(t)
+			t -= k * self.per()
+		return d.toordinal() * 24 + (t if self.kind == "d" else t * 24), self.price(y)
 
 	def utc(self, t):
 		"""the UTC time (s) at t of a chart of periods"""
@@ -139,6 +201,11 @@ class Geom:
 	def tx(self, s):
 		"""the t of UTC time s (seconds), where candles start at their time"""
 		if not self.periods:
+			if self.segs:	# in the segment of the candles around s
+				i = int(np.searchsorted(self.utcs, s, "right")) - 1
+				i = min(max(i, 0), len(self.utcs) - 1)
+				shift = self.shifts[i]
+				return (s + m15.nyoffset(s) + shift - self.bars[5]) / self.unit
 			return (s + m15.nyoffset(s) - self.bars[5]) / self.unit
 		st, en = self.starts, self.ends
 		n = len(st)
@@ -162,6 +229,8 @@ class Geom:
 			return None
 		if self.periods:
 			return int(self.ends[k])
+		if self.utcs is not None:
+			return int(self.utcs[k]) + self.tf * 60
 		start = int(wall[k])
 		return start - m15.nyoffset(start + 5 * 3600) + self.tf * 60
 
@@ -173,10 +242,16 @@ class Geom:
 			if not self.t0 <= t <= self.t1:
 				return None
 			return self.X(t), self.Y(price)
-		t = hours - self.d.toordinal() * 24
-		if self.kind == "w":
-			t /= 24
-		if not self.t0 <= t <= self.t1:
+		t = None
+		for k, d, _ in (self.segs or [(0, self.d, 0)]):
+			u = hours - d.toordinal() * 24
+			if self.kind == "w":
+				u /= 24
+			r0, r1 = trange(self.kind)
+			if r0 <= u <= r1 or not self.segs:
+				t = u + k * self.per()
+				break
+		if t is None or not self.t0 <= t <= self.t1:
 			return None
 		return self.X(t), self.Y(price)
 
@@ -202,7 +277,7 @@ class Geom:
 			bot = top - span
 		else:
 			span = (t1 - t0) * factor
-			w0, w1 = self.whole[2], self.whole[3]
+			w0, w1 = self.lim
 			least = 10 if self.periods else (0.5 if self.kind == "d" else 2 / 24)	# ten candles, half an hour, two hours
 			span = max(least, min(span, w1 - w0))
 			k = (at - t0) / (t1 - t0)
@@ -223,7 +298,7 @@ class Geom:
 		"""the view moved dt in time and dp in price: the times stay in
 		the day or week"""
 		top, bot, t0, t1 = self.top + dp, self.bot + dp, self.t0 + dt, self.vt1 + dt
-		w0, w1 = self.whole[2], self.whole[3]
+		w0, w1 = self.lim
 		span = t1 - t0
 		t0 = min(max(t0, w0), w1 - span)
 		v = (top, bot, t0, t0 + span)
@@ -232,7 +307,7 @@ class Geom:
 	def atedge(self, dt):
 		"""whether the view can't move dt in time: at the start of its day or
 		week for a dt to the left, at its end for one to the right"""
-		w0, w1 = self.whole[2], self.whole[3]
+		w0, w1 = self.lim
 		return (dt < 0 and self.t0 <= w0 + 1e-6) or (dt > 0 and self.vt1 >= w1 - 1e-6)
 
 	def cutx(self):
@@ -254,8 +329,11 @@ class Geom:
 		else:
 			tt = (wall - self.bars[5]) / self.unit
 			k = max(0, int(np.searchsorted(tt, t, "right")) - 1)
-			start = int(wall[k])
-			end = start - m15.nyoffset(start + 5 * 3600) + self.tf * 60
+			if self.utcs is not None:
+				end = int(self.utcs[k]) + self.tf * 60
+			else:
+				start = int(wall[k])
+				end = start - m15.nyoffset(start + 5 * 3600) + self.tf * 60
 		last = self.lastend()
 		return None if last is None or end >= last else end
 
@@ -309,7 +387,7 @@ def edgeview(data, kind, d, tf, low, tspan, pspan, end):
 	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
 	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
-def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None):
+def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
 	low, the data of a lower time frame, under m15) as a QImage, saved at
 	path when given; None without candles. view is the part shown (see
@@ -317,7 +395,7 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	releases are marked, overlay a function painting more on it (painter,
 	geometry), margin room right of the last candle, width the image's
 	(see Geom)"""
-	g = Geom(data, kind, d, tf, low, view, margin, width)
+	g = Geom(data, kind, d, tf, low, view, margin, width, cont)
 	if not g.ok:
 		return None
 	g.cut = cut
@@ -421,27 +499,35 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	if g.periods:
 		pass
 	elif kind == "d":
-		p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
-		p.drawLine(QPointF(X(0), T), QPointF(X(0), T + ph))
-	else:
-		p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DashLine))
-		p.drawLine(QPointF(X(-0.25), T), QPointF(X(-0.25), T + ph))
-		for k in range(5):
+		for sk, sd, _ in (g.segs or [(0, d, 0)]):
+			x0 = X(sk * 24)
 			p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
-			p.drawLine(QPointF(X(k), T), QPointF(X(k), T + ph))
-			if hours > 60:	# the names of the days, in what shows of them
-				a, b = max(X(k), L), min(X(k + 0.7), L + pw)
-				if b - a > 30:
-					p.setPen(axis)
-					day = d + timedelta(days=k)
-					p.drawText(QRectF(a, T + ph + 6, b - a, 20), Qt.AlignmentFlag.AlignCenter, f"{day:%a %d}")
+			p.drawLine(QPointF(x0, T), QPointF(x0, T + ph))
+			if g.segs:	# which day each one is
+				p.setPen(axis)
+				p.drawText(QRectF(x0 + 4, T + 2, 120, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, f"{sd:%a %d %b}")
+	else:
+		for sk in [k for k, _, _ in g.segs] or [0]:
+			o = sk * 7
+			p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DashLine))
+			p.drawLine(QPointF(X(o - 0.25), T), QPointF(X(o - 0.25), T + ph))
+			for k in range(5):
+				p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
+				p.drawLine(QPointF(X(o + k), T), QPointF(X(o + k), T + ph))
+				if hours > 60:	# the names of the days, in what shows of them
+					a, b = max(X(o + k), L), min(X(o + k + 0.7), L + pw)
+					if b - a > 30:
+						p.setPen(axis)
+						day = d + timedelta(days=o + k)
+						p.drawText(QRectF(a, T + ph + 6, b - a, 20), Qt.AlignmentFlag.AlignCenter, f"{day:%a %d}")
 	p.restore()
 
 	p.save()
 	p.setClipRect(QRectF(L, T, min(pw, X(g.vt1) - L), ph))	# levels of the m15 data may be off a lower time frame's; none in the margin
 	# the sessions of a day, as boxes from their high to their low
 	if kind == "d" and SHOWSESSIONS and not g.periods:
-		for name, a, b, sh, sl, _, _, color in data.sessions(d):
+		for name, a, b, sh, sl, _, _, color in [(n, a + sk * 24, b + sk * 24, *rest)
+				for sk, sd, _ in (g.segs or [(0, d, 0)]) for n, a, b, *rest in data.sessions(sd)]:
 			c = QColor(color)
 			fill = QColor(c)
 			fill.setAlpha(38)
