@@ -9,6 +9,7 @@ from datetime import date, timedelta
 import json
 import os
 import sys
+import time
 import zipfile
 
 from PySide6.QtCore import QDate, QEvent, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, QUrl
@@ -1430,6 +1431,7 @@ class MainWindow(QMainWindow):
 			self.view.commitedit()
 			back = self.current
 			self.datamode = True
+			self.view.datalike = False	# the chart's own scrolls (see dataaxis)
 			self.current = None	# no notes or drawings are saved for the data
 			self.capturekey = back.name if back else None
 			self.leftstack.setCurrentIndex(1)
@@ -1441,6 +1443,7 @@ class MainWindow(QMainWindow):
 			self.savenotes()
 			self.datanoteskey = None	# the notes shown now are a capture's
 			self.datamode = False
+			self.view.datalike = True
 			self.leftstack.setCurrentIndex(0)
 			self.markcalendar()
 			e = self.capturefor(self.datakey)
@@ -1831,6 +1834,52 @@ class MainWindow(QMainWindow):
 		self.setdataview(v)
 		return True
 
+	EDGEPUSH = 150	# pixels of scrolling past the start or end of a chart that go to the one before or after
+
+	def edgepush(self, dx, cur):
+		"""a scroll of dx pixels (to the right: earlier times) that the chart
+		cur can't follow: once EDGEPUSH of them add up, the day or week
+		before or after, in the same time frame, with as much of its times
+		and prices shown; True when it went"""
+		now = time.monotonic()
+		a = getattr(self, "edgeacc", None)
+		if a is None or (a[0] > 0) != (dx > 0) or now - a[1] > 0.6:
+			a = [0, now]
+		a[0] += dx
+		a[1] = now
+		self.edgeacc = a
+		if abs(a[0]) < self.EDGEPUSH:
+			return False
+		self.edgeacc = None
+		if not self.toneighbour(-1 if dx > 0 else 1, cur):
+			return False
+		self.edgequiet = now + 0.5
+		return True
+
+	def toneighbour(self, step, cur):
+		"""show the day or week step (-1, 1) from the one of geometry cur,
+		as much of it shown as of cur, from where cur was left; True when
+		there is one"""
+		if cur.periods or self.datakey is None:
+			return False
+		kind = self.datakey[0]
+		keys = [k for k in self.datapanel.keys() if k[0] == kind]
+		if self.datakey not in keys:
+			return False
+		i = keys.index(self.datakey) + step
+		if not 0 <= i < len(keys):
+			return False
+		to, tf = keys[i], self.datashowntf
+		low = self.getlow() if tf < 15 else None
+		v = dataview.edgeview(self.data, to[0], to[1], tf, low, cur.vt1 - cur.t0, cur.top - cur.bot, step < 0)
+		key = (*to, tf)
+		if v is None:
+			self.datazooms.pop(key, None)
+		else:
+			self.datazooms[key] = v
+		self.showdata(to)
+		return True
+
 	def pendinggeom(self, g):
 		"""g with the view the chart is to show (scrolls not drawn yet included)"""
 		cur = copy.copy(g)
@@ -1914,6 +1963,10 @@ class MainWindow(QMainWindow):
 				cur = self.pendinggeom(g)
 				dt = -dx / s / g.pw * (cur.vt1 - cur.t0)
 				dp = dy / s / g.ph * (cur.top - cur.bot)
+				if dx and time.monotonic() < getattr(self, "edgequiet", 0):
+					return True	# the rest of the scroll that went to another chart
+				if dx and cur.atedge(dt) and abs(dx) >= abs(dy) and self.edgepush(dx, cur):
+					return True
 				self.setdataview(cur.panned(dt, dp))
 				return True
 			dy = ad.y() or ad.x()
@@ -2069,6 +2122,11 @@ class MainWindow(QMainWindow):
 			return False
 		dt = -dx / g.pw * (g.t1 - g.t0)
 		dp = dy / g.ph * (g.top - g.bot)
+		w0, w1 = g.whole[2], g.whole[3]
+		past = max(w0 - (g.t0 + dt), (g.vt1 + dt) - w1, 0) / (g.t1 - g.t0) * g.pw * s	# pixels dragged past its start or end
+		if past >= self.EDGEPUSH and abs(d.x()) >= abs(d.y()) and self.toneighbour(-1 if dt < 0 else 1, self.pendinggeom(g)):
+			self.panning = None
+			return True
 		p["view"] = g.panned(dt, dp)
 		if not p.get("timer"):
 			p["timer"] = True
@@ -2827,6 +2885,7 @@ class MainWindow(QMainWindow):
 		self.current = None
 		self.initialgroups()
 		self.datamode = False
+		self.view.datalike = True
 		self.datapanel.expanded = None	# the last month open
 		self.loaddata()
 		self.applysearch(keep=False)

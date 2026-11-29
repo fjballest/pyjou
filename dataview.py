@@ -228,6 +228,12 @@ class Geom:
 		v = (top, bot, t0, t0 + span)
 		return None if all(abs(a - b) < 1e-9 for a, b in zip(v, self.whole)) else v
 
+	def atedge(self, dt):
+		"""whether the view can't move dt in time: at the start of its day or
+		week for a dt to the left, at its end for one to the right"""
+		w0, w1 = self.whole[2], self.whole[3]
+		return (dt < 0 and self.t0 <= w0 + 1e-6) or (dt > 0 and self.vt1 >= w1 - 1e-6)
+
 	def inplot(self, x, y):
 		"""where scene point x, y is: "p" over the price axis, "t" over the
 		time axis, "c" in the chart, None elsewhere"""
@@ -257,6 +263,26 @@ class Geom:
 
 	def frompx(self, px):
 		return [(round(self.t(x), 4), round(self.price(y), 2)) for x, y in px]
+
+def edgeview(data, kind, d, tf, low, tspan, pspan, end):
+	"""the view of day or week d showing tspan of its times, at its end
+	(end) or at its start, and pspan of prices around the candles there:
+	where a chart scrolled past the start of the next one (or the end of
+	the one before) goes. None without candles"""
+	g = Geom(data, kind, d, tf, low)
+	if not g.ok or g.periods:
+		return None
+	w0, w1 = g.whole[2], g.whole[3]
+	tspan = min(tspan, w1 - w0)
+	t0 = w1 - tspan if end else w0
+	wall, o, h, l, c, zero = g.bars
+	t = (wall - zero) / g.unit
+	on = (t + g.cw >= t0) & (t <= t0 + tspan)
+	if not on.any():
+		on = np.ones(len(t), dtype=bool)
+	mid = (float(h[on].max()) + float(l[on].min())) / 2
+	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
+	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
 def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None):
 	"""the chart of day d or week d (its Monday) in time frame tf (from

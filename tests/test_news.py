@@ -127,6 +127,34 @@ w.savedrawings()
 check(abs(data.readdrawing("d", date(2026, 11, 10))["shapes"][0]["p1"][1] - g.Y(1010)) < 0.5, "saved as on the whole chart")
 w.pending.clear()
 
+# scrolling on past the start of a day goes to the day before, as zoomed
+def hwheel(x, y, dx):
+	end = time.time() + 0.05
+	while time.time() < end:
+		app.processEvents()
+	pos = QPointF(w.view.mapFromScene(QPointF(x, y)))
+	ev = QWheelEvent(pos, QPointF(w.view.viewport().mapToGlobal(pos.toPoint())), QPoint(0, 0), QPoint(dx, 0),
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+	return w.eventFilter(w.view.viewport(), ev)
+g = w.datageom
+w0, w1 = g.whole[2], g.whole[3]
+span, pspan = (w1 - w0) * 0.3, (g.whole[0] - g.whole[1]) * 0.5
+w.datazooms[(*w.datakey, w.datashowntf)] = (g.whole[0], g.whole[0] - pspan, w0, w0 + span)
+w.showdata(w.datakey, force=True)
+hwheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, 300)
+check(w.datakey == ("d", date(2026, 11, 10)), "a little past the start stays")
+for _ in range(3):
+	hwheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, 300)
+n = w.datageom
+check(w.datakey == ("d", date(2026, 11, 9)), "insisting goes to the day before")
+check(abs((n.vt1 - n.t0) - span) < 1e-6 and abs(n.vt1 - n.whole[3]) < 1e-6 and abs((n.top - n.bot) - pspan) < 1e-6,
+	"at its end, as much of it shown")
+w.edgequiet = 0
+hwheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, -300)
+check(w.datakey == ("d", date(2026, 11, 9)), "a little back, it stays")
+hwheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, -300)
+check(w.datakey == ("d", date(2026, 11, 10)) and abs(w.datageom.t0 - w0) < 1e-6, "insisting, to the day after, at its start")
+
 # NFP, and the calendars fetched again
 check(news.News().names(date(2026, 12, 4)) == ["NFP"], "NFP days")
 pages = {
