@@ -227,18 +227,22 @@ check(isopen("y", 2026) and isopen("m", 2026, 10) and isopen("w", 2026, 10, date
 	not isopen("w", 2026, 10, date(2026, 10, 12)), "collapse to months, the last one open with its last week")
 check(journal.weekno(date(2026, 11, 2), date(2026, 10, 12)) == 4, "weeks without images count")
 
-# notes are saved
+# notes are kept until saved
 w.jump(False)
 w.notes.setPlainText("a classic week")
-QTest.qWait(mainwin.SAVEDELAY + 200)
+QTest.qWait(300)
 p = os.path.join(d, "day261011weekprof.txt")
-check(open(p).read() == "a classic week", "notes saved after typing")
-w.notes.setPlainText("now changed")
-w.step(1)	# leaving saves at once
-check(open(p).read() == "now changed", "notes saved when leaving")
-w.step(-1)
-w.notes.setPlainText("")
+check(not os.path.exists(p) and w.windowTitle().endswith("(unsaved)") and w.saveact.isEnabled(), "notes are not saved as typed")
 w.step(1)
+w.step(-1)
+check(w.notes.toPlainText() == "a classic week" and not os.path.exists(p), "and kept when leaving and coming back")
+w.saveact.trigger()
+check(open(p).read() == "a classic week" and not w.windowTitle().endswith("(unsaved)"), "Save writes them")
+w.notes.setPlainText("now changed")
+w.notes.setPlainText("a classic week")
+check(not w.saveact.isEnabled(), "typed back as saved, nothing is pending")
+w.notes.setPlainText("")
+w.saveact.trigger()
 check(not os.path.exists(p), "empty notes remove the file")
 
 # search box

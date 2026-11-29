@@ -489,7 +489,7 @@ images and draw there too before saving, and Save writes them all.
 Quitting or opening another journal with unsaved drawings asks whether to
 save them. They go in a file with the image's name and a `.drw` extension
 (`day261014.drw`), and saving an image without drawings removes its file.
-Notes are still saved as you type.
+Notes are kept the same way: Save writes them with the drawings.
 
 Drawings are kept in image coordinates, so they stay in place when zooming.
 The words in the text boxes and labels are found by the search, as the notes are.
@@ -1234,7 +1234,9 @@ are hidden ones. A capture with nothing drawn goes as it is.
 
 ## Notes
 
-Write under the image. Notes are saved as you type, in a file with the
+Write under the image. Notes are kept as you type them, also when you go
+to other images, and File ▸ Save writes them (the title says unsaved
+until then; quitting asks), in a file with the
 image's name and a `.txt` extension (`day261014.txt`). Emptying the notes
 removes the file. The days and weeks of the data view have notes too, kept
 in the journal's `m15draw` folder (`d261117.txt`, `w261116.txt`), marked ¶

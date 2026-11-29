@@ -293,7 +293,7 @@ check("pencil" in kinds(), "redo the stroke")
 w.toolacts["select"].trigger()
 
 # saved only when asked
-QTest.qWait(mainwin.SAVEDELAY + 300)
+QTest.qWait(300)
 p = os.path.join(d, "day261013" + journal.DRAWEXT)
 check(not os.path.exists(p) and w.windowTitle().endswith("(unsaved)") and w.saveact.isEnabled(),
 	"unsaved drawings in the title")

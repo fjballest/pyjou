@@ -45,7 +45,6 @@ import tempfile
 
 RECENTMAX = 10
 CLIPMIME = "application/x-pyjou-capture"	# {"dir", "name", "cut"} of a capture cut or copied
-SAVEDELAY = 800		# ms after the last key before notes are saved
 SEARCHTIP = ("<p>Show the images whose tags or notes have these words, ignoring case.</p>"
 	"<p>Words one after another must all be there, <b>|</b> means or, <b>!</b> means not, "
 	"and parentheses group: <code>(a b) | !(c d)</code>.</p>"
@@ -140,6 +139,7 @@ NAMESROLE = Qt.ItemDataRole.UserRole + 3	# the captures of a day row, in order
 
 MATCHCOLOR = QColor("#e53935")
 DATAPFX = "m15:"	# a week of the m15 data in Match Week: m15:2026-11-16
+NOTESPFX = "notes:"	# notes not saved yet in pending: notes:day221010.png, notes:m15:w:2026-11-16 (a data row)
 DRAWPFX = "m15draw:"	# the drawing of a data chart in pending: m15draw:w:2026-11-16:15 (its time frame)
 
 def drawprofile(painter, box, pts, pal, selected=False, upto=None):
@@ -697,8 +697,6 @@ class MainWindow(QMainWindow):
 		self.ocrworker = None
 		self.ocrpending = []
 
-		self.savetimer = QTimer(self, singleShot=True, interval=SAVEDELAY)
-		self.savetimer.timeout.connect(self.savenotes)
 		self.searchtimer = QTimer(self, singleShot=True, interval=250)
 		self.searchtimer.timeout.connect(self.applysearch)
 		self.reloadtimer = QTimer(self, singleShot=True, interval=1000)
@@ -726,7 +724,7 @@ class MainWindow(QMainWindow):
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
 		self.panning = None		# dragging a zoomed data chart: see datapan
 
-		self.pending = {}		# image name -> its drawing not saved yet (None: no drawings)
+		self.pending = {}		# image name -> its drawing not saved yet (None: no drawings); NOTESPFX+name -> its notes
 		self.mkactions()
 		self.mkwidgets()
 		self.mktoolbar()
@@ -780,8 +778,8 @@ class MainWindow(QMainWindow):
 		S = QStyle.StandardPixmap
 		self.openact = self.mkaction("&Open Journal…", self.choosejournal, S.SP_DirOpenIcon,
 			QKeySequence.StandardKey.Open, "open a journal directory")
-		self.saveact = self.mkaction("&Save Drawings", self.savedrawings, S.SP_DialogSaveButton,
-			QKeySequence.StandardKey.Save, "save the drawings made")
+		self.saveact = self.mkaction("&Save", self.savedrawings, S.SP_DialogSaveButton,
+			QKeySequence.StandardKey.Save, "save the drawings and notes written")
 		self.saveact.setIconText("Save")
 		self.aliasact = self.mkaction("&Aliases…", self.editaliases, None, None,
 			"words a search word also finds, like news: NFP, PPI, CPI")
@@ -1179,7 +1177,7 @@ class MainWindow(QMainWindow):
 		self.tagslabel.setToolTip("tags read from the image; click one to search it")
 		self.tagslabel.linkActivated.connect(self.tagclicked)
 		self.notes = QPlainTextEdit()
-		self.notes.setPlaceholderText("Notes for this image. They are saved as you type, "
+		self.notes.setPlaceholderText("Notes for this image. File ▸ Save keeps them, "
 			"in a .txt file next to it.")
 		self.notes.textChanged.connect(self.noteschanged)
 		bottom = self.bottom = QWidget()
@@ -1441,6 +1439,7 @@ class MainWindow(QMainWindow):
 			if self.adjuster is not None:
 				self.adjuster.finish(False)
 			self.savenotes()
+			self.datanoteskey = None	# the notes shown now are a capture's
 			self.datamode = False
 			self.leftstack.setCurrentIndex(0)
 			self.markcalendar()
@@ -1502,9 +1501,9 @@ class MainWindow(QMainWindow):
 		self.tagslabel.setText((f"<b>Tags:</b> {links}<br>" if tags else "") + (f"<b>News:</b> {html.escape(', '.join(lines))}<br>" if lines else "")
 			+ html.escape(self.data.summary(kind, d)))
 		self.notes.blockSignals(True)
-		self.notes.setPlainText(self.data.readnotes(kind, d))
-		self.notes.blockSignals(False)
 		self.datanoteskey = key
+		self.notes.setPlainText(self.pending.get(self.noteskey(), self.data.readnotes(kind, d)))
+		self.notes.blockSignals(False)
 		self.notes.setEnabled(True)
 		self.datapanel.select(key)
 		self.calendar.blockSignals(True)
@@ -2165,7 +2164,12 @@ class MainWindow(QMainWindow):
 		"""write the drawings not saved yet; False if one could not be"""
 		self.view.commitedit()
 		ok = True
+		self.savenotes()
 		for name, data in list(self.pending.items()):
+			if name.startswith(NOTESPFX):
+				if not self.writenotes(name, data):
+					ok = False
+				continue
 			if name.startswith(DRAWPFX):	# a chart of the data view
 				kind, d, tf = (name[len(DRAWPFX):].split(":") + ["15"])[:3]
 				try:
@@ -2189,7 +2193,7 @@ class MainWindow(QMainWindow):
 		if self.data is not None:
 			self.datapanel.mark()
 		if ok:
-			self.statusBar().showMessage("Drawings saved", 1500)
+			self.statusBar().showMessage("Saved", 1500)
 		self.updatetitle()
 		return ok
 
@@ -2197,12 +2201,17 @@ class MainWindow(QMainWindow):
 		"""ask what to do with the drawings not saved, before why.
 		False if the user cancels"""
 		self.view.commitedit()
+		self.savenotes()
 		if not self.pending:
 			return True
-		n = len(self.pending)
+		n = len({k[len(NOTESPFX):] if k.startswith(NOTESPFX) else k.replace(DRAWPFX, "m15:", 1).rsplit(":", 1)[0] if k.startswith(DRAWPFX) else k
+			for k in self.pending})
+		what = "drawings and notes" if any(k.startswith(NOTESPFX) for k in self.pending) else "drawings"
+		if all(k.startswith(NOTESPFX) for k in self.pending):
+			what = "notes"
 		qm = QMessageBox
-		r = qm.question(self, "Unsaved drawings",
-			f"The drawings of {n} image{'s' if n > 1 else ''} are not saved. Save them before {why}?",
+		r = qm.question(self, f"Unsaved {what}",
+			f"The {what} of {n} image{'s' if n > 1 else ''} are not saved. Save them before {why}?",
 			qm.StandardButton.Save | qm.StandardButton.Discard | qm.StandardButton.Cancel, qm.StandardButton.Save)
 		if r == qm.StandardButton.Cancel:
 			return False
@@ -2322,9 +2331,10 @@ class MainWindow(QMainWindow):
 			QMessageBox.warning(self, "Reorder", f"Can't reorder: {x}")
 			self.reload()
 			return
-		pend = {a: self.pending.pop(a) for a in new if a in self.pending}
-		for a, v in pend.items():
-			self.pending[new[a]] = v
+		for pfx in ("", NOTESPFX):
+			pend = {a: self.pending.pop(pfx + a) for a in new if pfx + a in self.pending}
+			for a, v in pend.items():
+				self.pending[pfx + new[a]] = v
 		c = self.clipped()
 		if c and c["name"] in new and new[c["name"]] != c["name"] \
 				and os.path.realpath(c["dir"]) == os.path.realpath(self.journal.dir):
@@ -2501,7 +2511,7 @@ class MainWindow(QMainWindow):
 		if e is None:
 			return
 		self.savenotes()
-		if e.name in self.pending and not self.keepdrawings("copying it"):
+		if (e.name in self.pending or NOTESPFX + e.name in self.pending) and not self.keepdrawings("copying it"):
 			return
 		md = QMimeData()
 		md.setData(CLIPMIME, json.dumps({"dir": self.journal.dir, "name": e.name, "cut": cut}).encode())
@@ -2700,7 +2710,7 @@ class MainWindow(QMainWindow):
 	def forget(self, name):
 		"""drop what is kept of a capture removed: its drawing not saved, and
 		the clipboard if it has it"""
-		if self.pending.pop(name, None) is not None:
+		if self.pending.pop(name, None) is not None or self.pending.pop(NOTESPFX + name, None) is not None:
 			self.updatetitle()
 		c = self.clipped()
 		if c and c["name"] == name and os.path.realpath(c["dir"]) == os.path.realpath(self.journal.dir):
@@ -2759,8 +2769,9 @@ class MainWindow(QMainWindow):
 			QMessageBox.warning(self, what, f"Can't rename {e.name}: {x}")
 			self.showcalendarday()
 			return
-		if e.name in self.pending:
-			self.pending[name] = self.pending.pop(e.name)
+		for a, b in ((e.name, name), (NOTESPFX + e.name, NOTESPFX + name)):
+			if a in self.pending:
+				self.pending[b] = self.pending.pop(a)
 		self.statusBar().showMessage(f"{e.name} is now {name}", 3000)
 		n = self.journal.find(name)
 		self.current = None	# its notes were saved; don't save the ones shown into it
@@ -2842,7 +2853,7 @@ class MainWindow(QMainWindow):
 			# the image or its drawing changed on disk (in another window);
 			# otherwise keep its drawing and undo
 			self.show_(e, force=True)
-		elif e is not None and e.notes != self.notes.toPlainText():
+		elif e is not None and NOTESPFX + e.name not in self.pending and e.notes != self.notes.toPlainText():
 			self.notes.blockSignals(True)	# written in another window
 			self.notes.setPlainText(e.notes)
 			self.notes.blockSignals(False)
@@ -3473,7 +3484,7 @@ class MainWindow(QMainWindow):
 			self.titlelabel.setText(e.label())
 			self.titlelabel.setToolTip(self.journal.path(e))
 			self.showtags(e)
-			self.notes.setPlainText(e.notes)
+			self.notes.setPlainText(self.pending.get(NOTESPFX + e.name, e.notes))
 			self.notes.setEnabled(True)
 			self.selectitem(e)
 			self.calendar.blockSignals(True)
@@ -3784,38 +3795,59 @@ class MainWindow(QMainWindow):
 
 	# ---- notes ----
 	def noteschanged(self):
-		self.savetimer.start()
+		self.savenotes()
+
+	def noteskey(self):
+		"""the name in pending of the notes shown, or None"""
+		if self.datamode:
+			k = getattr(self, "datanoteskey", None)
+			return None if k is None or self.data is None else f"{NOTESPFX}m15:{k[0]}:{k[1].isoformat()}"
+		e = self.current
+		return None if e is None or self.journal is None else NOTESPFX + e.name
+
+	def savednotes(self, name):
+		"""the notes of pending name as saved, or None if gone"""
+		name = name[len(NOTESPFX):]
+		if name.startswith("m15:"):
+			if self.data is None:
+				return None
+			_, kind, d = name.split(":")
+			return self.data.readnotes(kind, date.fromisoformat(d))
+		e = self.journal.find(name) if self.journal else None
+		return None if e is None else e.notes
 
 	def savenotes(self):
-		self.savetimer.stop()
-		if self.datamode:	# the notes of a day or week of the data
-			k = getattr(self, "datanoteskey", None)
-			if k is None or self.data is None:
-				return
-			text = self.notes.toPlainText()
-			if text == self.data.readnotes(*k):
-				return
-			try:
-				self.data.savenotes(*k, text)
-			except OSError as x:
-				self.statusBar().showMessage(f"Can't save the notes: {x}", 5000)
-				return
-			self.datapanel.mark()
-			self.statusBar().showMessage("Notes saved", 1500)
-			return
-		e = self.current
-		if e is None or self.journal is None:
+		"""the notes shown, as typed, are pending until saved (File ▸ Save)"""
+		name = self.noteskey()
+		if name is None:
 			return
 		text = self.notes.toPlainText()
-		if text == e.notes:
-			return
+		was = name in self.pending
+		if text == self.savednotes(name):
+			self.pending.pop(name, None)
+		else:
+			self.pending[name] = text
+		if was != (name in self.pending):
+			self.updatetitle()
+
+	def writenotes(self, name, text):
+		"""write the notes pending as name; False if they could not be"""
+		key = name[len(NOTESPFX):]
 		try:
-			self.journal.savenotes(e, text)
+			if key.startswith("m15:"):
+				_, kind, d = key.split(":")
+				if self.data is not None:
+					self.data.savenotes(kind, date.fromisoformat(d), text)
+			else:
+				e = self.journal.find(key) if self.journal else None
+				if e is not None:
+					self.journal.savenotes(e, text)
+					self.refreshitem(e)
 		except OSError as x:
-			self.statusBar().showMessage(f"Can't save the notes: {x}", 5000)
-			return
-		self.refreshitem(e)
-		self.statusBar().showMessage("Notes saved", 1500)
+			self.statusBar().showMessage(f"Can't save the notes of {key}: {x}", 5000)
+			return False
+		self.pending.pop(name, None)
+		return True
 
 	def refreshitem(self, e):
 		"""show e's mark in the list as it is now"""
