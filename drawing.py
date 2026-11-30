@@ -1033,7 +1033,8 @@ class TradeShape(QGraphicsItem):
 	def levelat(self, q, reach):
 		"""the point (1 stop, 2 target, 0 entry) whose level, the line of
 		its zone from the entry to the right of it, is within reach of
-		scene point q, the nearest; or None"""
+		scene point q, the nearest; else the stop or target whose zone q
+		is in; or None"""
 		p = self.mapFromScene(q)
 		e = self.pts[0]
 		if not e.x() - reach <= p.x() <= self.right() + reach:
@@ -1043,7 +1044,14 @@ class TradeShape(QGraphicsItem):
 			d = abs(p.y() - self.pts[i].y())
 			if d <= reach and (best is None or d < best[0]):
 				best = (d, i)
-		return best[1] if best else None
+		if best:
+			return best[1]
+		if p.x() <= self.right():	# inside its stop or target zone: that level
+			for i in (1, 2):
+				lo, hi = sorted((e.y(), self.pts[i].y()))
+				if lo <= p.y() <= hi:
+					return i
+		return None
 
 	def tags(self):
 		"""(text, y, color) of the target, stop and exit, and the label"""

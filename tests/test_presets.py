@@ -171,7 +171,11 @@ def rectform(dl):
 later(rectform)
 v.editshape(r)
 check("OB" in menu("rect") and drawbar.savedshapes("rect")["OB"]["label"] == "OB", "a rectangle saved by name")
+r.setSelected(True)
+v.settool("select")
 bar.setshape("rect", "OB")
+check(v.tool == "rect", "picking a look in the tool's menu takes that tool, though a rectangle is selected")
+r.setSelected(False)
 r2 = newshape(RectShape, QPoint(500, 200), QPoint(700, 300))
 check(r2 is not r and r2.label == "OB" and r2.fill, "new rectangles look like it")
 

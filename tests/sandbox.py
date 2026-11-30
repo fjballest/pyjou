@@ -20,6 +20,8 @@ def ini(name):
 
 mainwin.settings = ini("DayJournal")
 drawbar.fibsettings = ini("drawing")
+import link
+link.rbsettings = ini("RoadBook")	# RoadBook's, read for its last roadbook
 
 class Paths:
 	"""QStandardPaths, with the writable locations in DIR"""

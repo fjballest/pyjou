@@ -1012,8 +1012,7 @@ class DrawBar(QToolBar):
 		if kind == "rect":
 			self.rectname = name
 		self.view.setpreset(kind, self.shapesets(kind).get(name))
-		if not any(getattr(it, "kind", "") == kind for it in self.view.scene().selectedItems()):
-			self.view.settool(kind)
+		self.view.settool(kind)	# picked to draw one (those selected change too)
 
 	def setrect(self, name):
 		self.setshape("rect", name)
@@ -1060,8 +1059,7 @@ class DrawBar(QToolBar):
 		self.fibname = name
 		self.fibacts[name].setChecked(True)
 		self.view.setfiblevels(levels, diagonal, from2, style)
-		if not any(getattr(it, "kind", "") == "fib" for it in self.view.scene().selectedItems()):
-			self.view.settool("fib")	# else it was for the fibs selected
+		self.view.settool("fib")	# picked to draw one (those selected change too)
 
 	def fibdefaults(self, preset=None):
 		"""the (width, dash, color) a fib set's form starts with: those it

@@ -362,7 +362,9 @@ and the file itself when nothing is drawn.
   draws the handles of the items selected in `drawForeground`, in pixels,
   `handleat` finds the one pressed: on a press, also within `GRAB` pixels of
   a point of any drawing, selected or not, or on the line of a level of a
-  position, `TradeShape.levelat`, whose point then keeps its x, `reshapex`;
+  position or inside its stop or target zone, `TradeShape.levelat`, whose
+  point then keeps its x, `reshapex` (as does a stop or target point
+  grabbed within `GRAB`);
   `reshaping` holds it while dragged),
   `TextCmd`, `StyleCmd`, `LevelsCmd` (fib levels) and `PropsCmd` (a
   rectangle's fill, middle line and label and their colors, set in
@@ -712,10 +714,13 @@ there.
 (in `datazooms`), its cut at `end` (`indcuts`, so the indicators run up to
 it), and the trade shown in `tradeshown`. `multiendof(key)` is the end:
 `indcuts[key]` (Earlier and Later, `multistep`, or the host's own cut
-grip), a while after the exit of `tradeshown` on its day (its minute plus
-`multitf.after`: up to an hour, less for long trades so their entry stays
-in the m1 pane, at least a quarter of an hour, but no further than the
-day's last candle), or the end of the day's last candle. In the view the
+grip), a while after the exit of `tradeshown` on its day (`tradeend(key,
+tf)` for the lowest tf: its minute plus `multitf.after(at, ex, tf)`, a tenth
+of the hours of tf, at least three of its candles and an hour, less for long
+trades so their entry stays in the pane, at least a quarter of an hour, but
+no further than the day's last candle), or the end of the day's last
+candle. `alignpanes(key, end, follow=True)`, with no cut set, ends each
+pane at its own `tradeend`, kept as its `indcuts` (its now, `multinow`). In the view the
 cut grip of a pane (`cutdrag`) sets only that pane's `indcuts`, past its
 last candle shown its end, and a double click sets it back to `multiend`;
 `alignpanes` sets them all again. `moved`
@@ -952,3 +957,11 @@ into an indicator: `marked` finds the lines with `// @dj-macros`,
 `withmacros` replaces the first string of each, and the file is saved
 through a temporary one after the user confirms the change, the old one
 kept as `.bak`.
+
+Send to RoadBook asks RoadBook's `{"known"}` first: its answer has the
+`roadbook` it has open, which the trades go to (`link.rbknown(items,
+open_)`). The item sent has `texts`, `mainwin.drawntexts`: the text and
+labels of the drawings of the panes and the names of the fib sets their
+levels are, for RoadBook's AutoFeatures. The tests read RoadBook's settings
+through `link.rbsettings`, which `tests/sandbox.py` points at a file of
+their own, so they never change RoadBook's last roadbook.

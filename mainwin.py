@@ -1425,6 +1425,36 @@ class MainWindow(QMainWindow):
 		self.startocr()
 		self.statusBar().showMessage(f"Added {name} to the captures", 5000)
 
+	def drawntexts(self):
+		"""the texts of the drawings of the multi-TF view (or of the chart):
+		text boxes, labels, and the names of fib sets (OTE), one per line,
+		for RoadBook's AutoFeatures"""
+		from drawing import FIBSETS
+		import drawbar
+		host = self.host or self
+		sets = {tuple(round(x, 4) for x in v): n for n, v in FIBSETS.items()}
+		try:
+			for n, v in drawbar.savedfibs().items():
+				sets.setdefault(tuple(round(x, 4) for x in v.get("levels", ())), n)
+		except Exception:
+			pass
+		texts = []
+		wins = [w for _, w in host.multiwins()] if host.multion() else [self]
+		for w in wins:
+			for it in w.view.shapes():
+				d = it.todict() if hasattr(it, "todict") else {}
+				if d.get("kind") == "trade":
+					continue
+				for k in ("text", "label"):
+					t = str(d.get(k) or "").strip()
+					if t:
+						texts.append(t)
+				if d.get("kind") == "fib":
+					n = sets.get(tuple(round(x, 4) for x in d.get("levels", ())))
+					if n:
+						texts.append(n)
+		return "\n".join(dict.fromkeys(texts))
+
 	def takecapture(self):
 		"""the camera: the multi-TF view as it is (its six panes, with what is
 		drawn on them and the indicators run) added to the captures of its
@@ -2158,7 +2188,7 @@ class MainWindow(QMainWindow):
 			self.alignedkey = None
 			key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
 			if key is not None:
-				self.alignpanes(key, self.multiendof(key))
+				self.alignpanes(key, self.multiendof(key), True)
 		else:
 			for _, w in self.multiwins():
 				w.view.commitedit()
@@ -2256,13 +2286,8 @@ class MainWindow(QMainWindow):
 		cut = self.indcuts.get(key)
 		if cut is not None:
 			return int(cut)
-		tr = getattr(self, "tradeshown", None)
-		if tr is not None and kind == "d" and m15.dayof(tr["at"] / 1000) == d:
-			at, ex = tr["at"] / 1000, (tr.get("exitat") or tr["at"]) / 1000
-			end = int(ex) + 60	# its minute included
-			last = multitf.dayend(self.data, d)
-			if last is not None and last > end:	# and the candles after it, as many as there are
-				end = min(last, end + multitf.after(at, ex))
+		end = self.tradeend(key, min(multitf.tfs()))
+		if end is not None:
 			return end
 		for k in (range(4, -1, -1) if kind == "w" else (0,)):
 			end = multitf.dayend(self.data, d + timedelta(days=k))
@@ -2270,9 +2295,28 @@ class MainWindow(QMainWindow):
 				return end
 		return None
 
-	def alignpanes(self, key, end):
+	def tradeend(self, key, tf):
+		"""the UTC time (s) the pane of tf ends at for the trade shown, when
+		it is on the day of data row key: a while after its exit, as the
+		candles there are (see multitf.after); else None"""
+		import multitf
+		kind, d = key
+		tr = getattr(self, "tradeshown", None)
+		if tr is None or kind != "d" or m15.dayof(tr["at"] / 1000) != d:
+			return None
+		at, ex = tr["at"] / 1000, (tr.get("exitat") or tr["at"]) / 1000
+		end = int(ex) + 60	# its minute included
+		last = multitf.dayend(self.data, d)
+		if last is not None and last > end:	# and the candles after it, as many as there are
+			end = min(last, end + multitf.after(at, ex, tf))
+		return end
+
+	def alignpanes(self, key, end, follow=False):
 		"""every pane of the multi-TF view to the chart of its time frame up
-		to UTC time end, the day of key; its indicators run up to it"""
+		to UTC time end, the day of key; its indicators run up to it. With
+		follow, and a trade shown that day with no cut set, each pane
+		goes on after its exit as long as fits its time frame (tradeend)"""
+		follow = follow and self.indcuts.get(key) is None
 		import multitf
 		if end is None or not self.multion():
 			return
@@ -2282,7 +2326,8 @@ class MainWindow(QMainWindow):
 		low = self.getlow()
 		for _, w in self.multiwins():
 			tf = w.datatf
-			v = multitf.view(self.data, low, tf, end, tr)
+			e = (self.tradeend(key, tf) if follow else None) or end
+			v = multitf.view(self.data, low, tf, e, tr)
 			if w is not self:
 				w.tradeshown = tr
 			if v is None:
@@ -2292,7 +2337,7 @@ class MainWindow(QMainWindow):
 				continue
 			k, zoom = v
 			w.datazooms[(*k, tf)] = zoom
-			w.indcuts[k] = end
+			w.indcuts[k] = e
 			if w is self:
 				self.alignedkey = k
 			w.showdata(k, force=True)
@@ -3657,7 +3702,7 @@ class MainWindow(QMainWindow):
 				if edit:	# its position goes there: the others mark it with lines
 					self.tradeedit = (lowest, info.get("label") or "")
 				self.indcuts.pop(key, None)
-				self.alignpanes(key, self.multiendof(key))
+				self.alignpanes(key, self.multiendof(key), True)
 				self.selectpane(lowest)
 				if edit:
 					self.editposition(lowest, info)
@@ -3919,7 +3964,7 @@ class MainWindow(QMainWindow):
 		if self.multion() and self.datakey is not None and self.datakey != self.alignedkey:
 			key = self.datakey if self.datakey[0] == "d" else self.dayrow()
 			if key is not None:
-				self.alignpanes(key, self.multiendof(key))
+				self.alignpanes(key, self.multiendof(key), True)
 		if following or not self.isVisible():	# a window being made doesn't move the others
 			return
 		k = self.shownkey()

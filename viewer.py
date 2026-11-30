@@ -25,7 +25,7 @@ from drawing import (
 DCLICKZOOM = 2.0
 DRAWMIME = "application/x-drawings"	# drawings copied, as saved (see drawingdata)
 HANDLE = 7	# the size of the handles of a drawing selected, in pixels
-GRAB = 10	# how near a point of a drawing (or a level of a position) a drag takes it, in pixels
+GRAB = 16	# how near a point of a drawing (or a level of a position) a drag takes it, in pixels
 TOOLS = ("select", "pencil", "line", "arrow", "circle", "rect", "text", "fib", "trade")
 TOOLKEYS = {Qt.Key.Key_S: "select", Qt.Key.Key_P: "pencil", Qt.Key.Key_L: "line", Qt.Key.Key_A: "arrow",
 	Qt.Key.Key_C: "circle", Qt.Key.Key_R: "rect", Qt.Key.Key_T: "text", Qt.Key.Key_F: "fib",
@@ -689,6 +689,9 @@ class ImageView(QGraphicsView):
 			and it not in sel and it.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable]
 		h = nearest(sel, GRAB) or nearest(others, GRAB)
 		if h is not None:
+			it, i = h
+			if hasattr(it, "levelat") and i in (1, 2):	# near the stop or target of a position: its level, up or down
+				return it, i, it.handles()[i].x()
 			return h
 		q = self.mapToScene(at)
 		s = self.transform().m11() or 1

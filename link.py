@@ -149,10 +149,14 @@ def rbask(text, wait=30000):
 	s.abort()
 	return bytes(got).decode("utf-8", "replace").strip() if got else None
 
+def rbsettings():
+	"""RoadBook's settings (the tests use their own)"""
+	from PySide6.QtCore import QSettings
+	return QSettings("pylg", "RoadBook")
+
 def rbdefault():
 	"""the roadbook RoadBook opens when started (the last one it used), or None"""
-	from PySide6.QtCore import QSettings
-	v = QSettings("pylg", "RoadBook").value("recent", [])
+	v = rbsettings().value("recent", [])
 	v = [v] if isinstance(v, str) else list(v or [])
 	return next((p for p in v if p and os.path.isdir(p)), None)
 
@@ -187,13 +191,17 @@ def torb(items, setup=None, roadbook=None):
 		return {"error": f"Can't start RoadBook: {e}"}
 	return {"started": True}
 
-def rbknown(items):
+def rbknown(items, open_=None):
 	"""the numbers of the trades of RoadBook that are those of items (see
-	torb), None for each it hasn't; None when RoadBook isn't running"""
+	torb), None for each it hasn't; None when RoadBook isn't running. The
+	roadbook it has open goes in open_ (a list), when given"""
 	got = rbask(json.dumps({"known": items}), 5000)
 	try:
-		return json.loads(got)["known"] if got else None
-	except (ValueError, KeyError, TypeError):
+		got = json.loads(got) if got else None
+		if got is not None and open_ is not None and got.get("roadbook"):
+			open_.append(got["roadbook"])
+		return got["known"] if got else None
+	except (ValueError, KeyError, TypeError, AttributeError):
 		return None
 
 def candleat(data, s):
