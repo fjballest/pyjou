@@ -97,6 +97,7 @@ class ImageView(QGraphicsView):
 		# the crosshair: a horizontal and a vertical line through the mouse,
 		# across the image, to compare levels; cross is where, in the scene
 		self.crosshair = True
+		self.axesfn = None	# a data chart's: () -> (x of its price axis, y of its time axis, the time at x as text)
 		self.cross = None
 		self.hidden = False	# the drawings are hidden, for this image and the next ones
 		self.scaler = None	# while scaling a panel: see startscale
@@ -186,6 +187,7 @@ class ImageView(QGraphicsView):
 		elif isinstance(it, TradeShape):
 			it.pricefn = lambda y, it=it: self.priceat(it, y)
 			it.edit = self.edittrade
+			it.axesfn = lambda: self.axesfn() if self.axesfn is not None else None
 
 	def priceat(self, it, y):
 		"""the price at y of shape it, on a data chart, or None"""

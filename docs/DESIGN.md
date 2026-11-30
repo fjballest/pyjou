@@ -744,7 +744,16 @@ Operations), `gototrade` gives a trade without stop or target
 drawing (`tradeedit` is that pane and the label, set before `alignpanes`
 so the other panes paint `tradeshown` as `link.markpainter` lines, not
 as a position; that pane doesn't paint it). A capture of the trade shown
-already leaves all of it as it is. `drawchanged` of that pane calls `positionmoved`, which
+already leaves all of it as it is, its zooms too (`gototrade` sets
+`datazooms` only out of the multi-TF view). `marktrade` adds `LineShape`s
+labelled IN/OUT (across) and in/out (up and down, not in the position's
+pane) to each pane's view and keeps them with `drawchanged`;
+`dropposition` takes them out with the position (`TRADELINES`). A pane's
+drawing always says its width, so `widened` doesn't take one of the m15
+or higher panes for an old wider chart. `TradeShape.axistags` tags the
+axes with the entry's and exit's prices and times through `axesfn`
+(`MainWindow.chartaxes`, set on the view like `pricefn`).
+`takecapture` (the camera) saves `savemulti` (or `addchart`) as a capture. `drawchanged` of that pane calls `positionmoved`, which
 reads the stop and target from the shape's points (a move under a pixel
 and a half keeps the price), keeps them in `tradeshown` for the other
 panes, puts the entry back if it was moved, and tells `OpsWindow.adjusted`,

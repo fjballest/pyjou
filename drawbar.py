@@ -499,7 +499,7 @@ def lineswatch(d, kind):
 
 def glyph(kind, color):
 	"""a drawn icon: "undo" and "redo" (a curved arrow), "delete" (a bin), "zoomin",
-	"zoomout", "realsize" and "fit" (a magnifier), "copy", "eye", "eyeoff", "gear", "page" and "strip" (paging or continuous data charts), the drawing tools ("select", "pencil", "line", "arrow",
+	"zoomout", "realsize" and "fit" (a magnifier), "copy", "eye", "eyeoff", "gear", "camera", "page" and "strip" (paging or continuous data charts), the drawing tools ("select", "pencil", "line", "arrow",
 	"circle", "rect", "text", "fib", "trade") and "detach" """
 	pm = QPixmap(36, 36)
 	pm.setDevicePixelRatio(2)
@@ -576,6 +576,12 @@ def glyph(kind, color):
 		p.drawEllipse(QPointF(9, 9), 2.4, 2.4)
 		if kind == "eyeoff":
 			p.drawLine(QPointF(3.5, 15.5), QPointF(14.5, 2.5))
+	elif kind == "camera":	# a body with its lens and its top bump
+		p.drawRoundedRect(QRectF(2.5, 5.5, 13, 9.5), 2, 2)
+		p.drawLine(QPointF(6.5, 5.5), QPointF(7.8, 3.5))
+		p.drawLine(QPointF(7.8, 3.5), QPointF(10.2, 3.5))
+		p.drawLine(QPointF(10.2, 3.5), QPointF(11.5, 5.5))
+		p.drawEllipse(QPointF(9, 10.2), 2.8, 2.8)
 	elif kind == "gear":
 		path = QPainterPath()
 		for i in range(16):	# 8 teeth
