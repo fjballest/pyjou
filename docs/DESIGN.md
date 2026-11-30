@@ -767,8 +767,9 @@ so the other panes paint `tradeshown` as `link.markpainter` lines, not
 as a position; that pane doesn't paint it). A capture of the trade shown
 already leaves all of it as it is, its zooms too (`gototrade` sets
 `datazooms` only out of the multi-TF view). `marktrade` adds `LineShape`s
-labelled IN/OUT (across) and in/out (up and down, not in the position's
-pane) to each pane's view and keeps them with `drawchanged`;
+labelled IN/OUT, across and up and down (not in the position's pane),
+dashed and 1.5 wide, the ones up and down at `Geom.candlet`, the middle of
+the candle of the time; `paintchart` draws no day lines above h1 to each pane's view and keeps them with `drawchanged`;
 `dropposition` takes them out with the position (`TRADELINES`). A pane's
 drawing always says its width, so `widened` doesn't take one of the m15
 or higher panes for an old wider chart. `TradeShape.axistags` tags the

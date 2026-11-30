@@ -224,6 +224,18 @@ class Geom:
 			return k + 1 + (s - en[-1]) / {m15.DAILY: 86400, m15.WEEKLY: 7 * 86400}.get(self.tf, 30.4 * 86400)
 		return k + min(1.0, (s - st[k]) / max(1, en[k] - st[k]))
 
+	def candlet(self, s):
+		"""the t of the middle of the candle UTC time s is in (where a line
+		at it is drawn on the candle), else that of s"""
+		t = self.tx(s)
+		if self.periods or not len(self.bars[0]):
+			return t
+		tt = (self.bars[0] - self.bars[5]) / self.unit
+		k = int(np.searchsorted(tt, t + 1e-9, "right")) - 1
+		if 0 <= k and t < tt[k] + self.cw:
+			return float(tt[k] + self.cw / 2)
+		return t
+
 	def lastend(self):
 		"""the UTC time (s) where the last candle shown ends, or None"""
 		wall = self.bars[0]
@@ -516,8 +528,9 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	elif kind == "d":
 		for sk, sd, _ in (g.segs or [(0, d, 0)]):
 			x0 = X(sk * 24)
-			p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
-			p.drawLine(QPointF(x0, T), QPointF(x0, T + ph))
+			if tf <= 60:	# above h1 the days are a few candles: no lines between them
+				p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
+				p.drawLine(QPointF(x0, T), QPointF(x0, T + ph))
 			if g.segs and X(24) - X(0) > 130:	# which day each one is, when there is room for it
 				p.setPen(axis)
 				p.drawText(QRectF(x0 + 4, T + 2, 120, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, f"{sd:%a %d %b}")

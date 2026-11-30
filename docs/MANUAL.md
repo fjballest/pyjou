@@ -1375,9 +1375,10 @@ time frame (m1) selected, wherever the CSV was dropped. There the trade is
 a position object of the drawing (see Trade positions): drag its stop and
 its target to where they were, and those are the trade's (in the list and
 in what goes to RoadBook); its entry and exit stay at the trade's. Every
-pane has lines across at its entry and exit prices, labelled IN and OUT
-on the right, and the other panes lines up and down at its entry and exit
-times (in at the top, out at the bottom), so their candles are seen. They
+pane has dashed lines across at its entry and exit prices, labelled IN and OUT
+on the right, and the other panes lines up and down through the middle of
+the candles of its entry and exit (IN at the top, OUT at the bottom), so
+their candles are seen. Above h1 the panes have no lines between days. They
 are drawings like any other: **Clear** takes them away with the position. A list of trades has no stops, so each
 one starts with a small one (a little past the worst price before its
 exit, or at its exit when it lost) and its target at its exit (twice the

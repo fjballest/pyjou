@@ -387,8 +387,9 @@ check(all(t[0][0] in "+-" or t[0].startswith("Short") for t in sh.tags()) and sh
 others = w.panes[240]
 from drawing import LineShape
 def lines(p):
-	return sorted(it.label for it in p.view.shapes() if isinstance(it, LineShape) and it.label in mainwin.MainWindow.TRADELINES)
-check(lines(m1) == ["IN", "OUT"] and all(lines(p) == ["IN", "OUT", "in", "out"] for _, p in w.multiwins() if p is not m1),
+	return sorted(it.label + ("|" if it.line().dx() == 0 else "-") for it in p.view.shapes()
+		if isinstance(it, LineShape) and it.label in mainwin.MainWindow.TRADELINES)
+check(lines(m1) == ["IN-", "OUT-"] and all(lines(p) == ["IN-", "IN|", "OUT-", "OUT|"] for _, p in w.multiwins() if p is not m1),
 	"lines at its entry and exit, across in every pane, up and down where its position isn't: " + str(lines(others)))
 ax = sh.axistags()
 check(len(ax) >= 2 and any(t == f"{p3:.2f}" or abs(float(t) - p3) < 0.05 for _, t, _ in ax if ":" not in t)
@@ -430,9 +431,12 @@ check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl
 	"with its capture, stop and target, setup and notes, its times local")
 check("seen" in (d.get("texts") or "").split("\n"), "and the texts drawn on the panes, for AutoFeatures: " + repr(d.get("texts")))
 g15 = w.datageom
-v15 = [it for it in w.view.shapes() if isinstance(it, LineShape) and it.label == "in"]
-check(v15 and abs(v15[0].mapToScene(v15[0].line().p1()).x() - g15.X(g15.tx(w.tradeshown["at"] / 1000))) < 2,
+v15 = [it for it in w.view.shapes() if isinstance(it, LineShape) and it.label == "IN" and it.line().dx() == 0]
+check(v15 and abs(v15[0].mapToScene(v15[0].line().p1()).x() - g15.X(g15.candlet(w.tradeshown["at"] / 1000))) < 2,
 	"the lines stay at the trade when a pane is drawn again at another size (m15 too)")
+k = int(np.searchsorted(g15.utcs, w.tradeshown["at"] / 1000, "right")) - 1
+check(abs(g15.candlet(w.tradeshown["at"] / 1000) - (g15.tx(g15.utcs[k]) + g15.cw / 2)) < 1e-6 and v15[0].width >= 1.5 and v15[0].dash == "dash",
+	"in the middle of the candle of its time, not between candles, and easier to see")
 shot = QImage(d["graph"]).convertToFormat(live.format())
 diff = sum(1 for y in range(0, live.height(), 3) for x in range(0, live.width(), 3) if live.pixel(x, y) != shot.pixel(x, y)) if shot.size() == live.size() else -1
 check(shot.size() == live.size() and diff < live.width() * live.height() / 9 * 0.005 and w.multiend == end0,

@@ -3751,14 +3751,14 @@ class MainWindow(QMainWindow):
 					(info.get("exitat"), info.get("exitprice"), "OUT", "#ff6d00")):
 				if at is None:
 					continue
-				x = g.X(g.tx(at / 1000))
+				x = g.X(g.candlet(at / 1000))	# on its candle
 				if price is not None:
 					y = g.Y(price)
-					w.view.additem(LineShape(QPointF(x, y), QPointF(x + 40, y), col, 1.0, False, "dash", label, None,
+					w.view.additem(LineShape(QPointF(x, y), QPointF(x + 40, y), col, 1.5, False, "dash", label, None,
 						"above", "right", 12, True))
 				if ed is None or ed[0] is not w:
-					w.view.additem(LineShape(QPointF(x, g.T + 10), QPointF(x, g.T + 60), col, 1.0, False, "dot",
-						label.lower(), None, "center", "left" if label == "IN" else "right", 12, True))	# in at the top, out at the bottom
+					w.view.additem(LineShape(QPointF(x, g.T + 10), QPointF(x, g.T + 60), col, 1.5, False, "dash",
+						label, None, "center", "left" if label == "IN" else "right", 12, True))	# IN at the top, OUT at the bottom
 			w.drawchanged()
 
 	def dropposition(self):
