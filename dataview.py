@@ -74,7 +74,7 @@ class Geom:
 	"""where the chart of day or week d in time frame tf puts times and
 	prices: the same size in every time frame (the lower ones are seen
 	zooming in, on the image or its time axis)"""
-	def __init__(self, data, kind, d, tf=15, low=None, view=None, margin=0, width=None, cont=False):
+	def __init__(self, data, kind, d, tf=15, low=None, view=None, margin=0, width=None, cont=False, contn=None):
 		"""view, when given, is the (top, bottom, t0, t1) shown instead of
 		the whole day or week (see zoomed); margin, in t, is room right of
 		t1 for what indicators draw past the last candle: t1 moves right
@@ -83,8 +83,10 @@ class Geom:
 		its own width (what drawings are kept in: see mapped). cont, for
 		the continuous view, adds the candles of the days or weeks around
 		it, CONTN each way, right before and after its own (see segs), so
-		the view can move on over them"""
+		the view can move on over them; contn, how many each way instead
+		of CONTN's"""
 		self.kind, self.d, self.tf = kind, d, tf
+		self.contn = contn or CONTN[kind]
 		self.segs = []	# with cont: [(k, date, shift)], the k-th day or week from d, its candles' wall times moved by shift (s)
 		self.periods = tf in m15.PERIODS	# candles of days, weeks or months, up to d: t counts them
 		if self.periods:
@@ -146,7 +148,7 @@ class Geom:
 		i = int(np.searchsorted(ns, n))
 		zero = own[5]
 		parts = []
-		n = CONTN[self.kind]
+		n = self.contn
 		for k in range(-n, n + 1):
 			if not 0 <= i + k < len(ns):
 				continue
@@ -445,10 +447,11 @@ def periodaxis(p, g, grid, axis):
 	f.setBold(False)
 	p.setFont(f)
 
-def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, overlay=None):
+def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, overlay=None, grips=True):
 	"""paint the chart of geometry g with painter p, in its coordinates
 	(the image's pixels); clip, a QRectF, leaves out the candles off it;
-	overlay(p, g), when given, paints over the candles (the indicators)"""
+	overlay(p, g), when given, paints over the candles (the indicators);
+	grips, whether the grips of the margin and the indicators' cut are drawn"""
 	p.setRenderHint(QPainter.RenderHint.Antialiasing)
 	wall, bo, bh, bl, bc, zero = g.bars
 	W, H, L, R, T, B, pw, ph = g.W, g.H, g.L, g.R, g.T, g.B, g.pw, g.ph
@@ -492,6 +495,9 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 				p.setPen(axis)
 				hh = h % 24
 				label = f"{int(hh):02d}:{int(round(hh % 1 * 60)):02d}"
+				if kind == "d" and step >= 24 and g.segs:	# days apart: their dates
+					sd = next((sd for sk, sd, _ in g.segs if sk == int(h // 24)), None)
+					label = f"{sd:%a %d}" if sd is not None else ""
 				if kind == "w" and hh == 0:
 					label = f"{d + timedelta(days=int(h // 24)):%a %d}"
 				p.drawText(QRectF(x - 40, T + ph + 6, 80, 20), Qt.AlignmentFlag.AlignCenter, label)
@@ -503,7 +509,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 			x0 = X(sk * 24)
 			p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
 			p.drawLine(QPointF(x0, T), QPointF(x0, T + ph))
-			if g.segs:	# which day each one is
+			if g.segs and X(24) - X(0) > 130:	# which day each one is, when there is room for it
 				p.setPen(axis)
 				p.drawText(QRectF(x0 + 4, T + 2, 120, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, f"{sd:%a %d %b}")
 	else:
@@ -597,8 +603,9 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		hs = [(day, news.holiday(day)) for day in days if news.holiday(day)]
 		hol = "   · " + ", ".join(h if kind == "d" else f"{day:%a} {h}" for day, h in hs) if hs else ""
 	p.drawText(QRectF(L, 8, pw, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title(data, kind, d, tf) + "   (New York time)" + hol)
-	paintgrip(p, g)
-	paintcut(p, g)
+	if grips:
+		paintgrip(p, g)
+		paintcut(p, g)
 
 CUTCOLOR = QColor(255, 152, 0)	# the grip of the indicators' last candle
 

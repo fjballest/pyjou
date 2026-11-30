@@ -661,6 +661,29 @@ on the image) hides the profile line too; **View ▸ Profile Lines** (on by
 default) shows or hides the profile lines on their own, so the drawings
 can be shown without them.
 
+### Multi-TF view
+
+**View ▸ Multi-TF View** (⇧⌘T, or the **Multi-TF** button on the toolbar of
+the data view) shows six charts of the same moment, as a layout of six
+panes in TradingView: m15 and m1 large in the middle, one over the other,
+h4 and h1 on the left and m5 and m3 on the right. Every chart ends at the
+same time, its "now", and shows before it as much as suits its time frame:
+ten days in h4, three in h1, thirty hours in m15, seven hours in m5 and
+three and a half in m3 and m1, with some room to the right. The low time
+frames need m1 data (see Lower time frames); without it their panes say so.
+
+The "now" is, in this order: the time set with the orange grip at the top
+of a chart (or with **View ▸ Multi-TF Earlier** and **Later**, ⌘⌥← and
+⌘⌥→, five minutes each); the exit of the trade RoadBook sent, on its day;
+or the end of the day (of the week's last day, on a week). The indicators
+on are drawn in each chart, run up to it, and a trade from RoadBook is
+drawn as its position in all of them. What you draw on it is kept while
+the window is open, and goes into the captures made of it (**Edit ▸ Add
+Chart as Capture**, or RoadBook's Import Operations) but is not saved with
+the charts. Turn it off to go back to one chart.
+
+![A trade sent from RoadBook in the multi-TF view](img/multitf.png)
+
 ### Synced windows
 
 **File ▸ New Window** opens a window with the image taking almost all of
@@ -1272,6 +1295,13 @@ them, a dashed line marks its entry and one its exit. If DayJournal is not
 running, RoadBook
 starts it. A journal not opened lately is not found: open it once with
 File ▸ Open Journal.
+
+RoadBook's **Import Operations** steps through the trades of a CSV of
+TradingView's: each one picked there is shown here in the multi-TF view,
+up to its exit, and the trades imported take as their graph a capture of
+that view, as it is then (with what you drew on it, and the indicators
+run up to the exit). DayJournal must be running, with the journal of the
+instrument open or among the recent ones.
 
 ## Exporting
 
