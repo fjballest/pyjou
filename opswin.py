@@ -341,7 +341,11 @@ class OpsWindow(QDialog):
 		path = os.path.join(tempfile.mkdtemp(prefix="dj-ops-"), f"op{o.number}.png")
 		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		try:
-			ok = self.show1(o, capture=path) and os.path.exists(path)
+			if self.shown == o.number and self.win.multion() and self.win.multiend:	# shown: the view as it is now
+				ok = self.win.savemulti(path) and os.path.exists(path)
+				self.raise_()
+			else:
+				ok = self.show1(o, capture=path) and os.path.exists(path)
 		finally:
 			QApplication.restoreOverrideCursor()
 		if not ok:
