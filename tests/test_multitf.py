@@ -278,7 +278,7 @@ def accept():
 				r = json.loads(bytes(buf).split(b"\n")[0])
 				log.write(json.dumps(r) + "\n"); log.flush()
 				if "known" in r:
-					a = {"known": [None for _ in r["known"]]}
+					a = {"known": [None for _ in r["known"]], "roadbook": sys.argv[2]}	# the one it has open
 				else:
 					a = {"added": [[d["number"], 100 + d["number"]] for d in r["import"]], "known": [], "saved": True}
 				s.write((json.dumps(a) + "\n").encode()); s.flush(); s.disconnectFromServer()
@@ -288,16 +288,16 @@ QTimer.singleShot(60000, app.quit)
 app.exec()
 """
 LOG = os.path.join(tempfile.mkdtemp(), "rb.log")
-rb = subprocess.Popen([sys.executable, "-c", fake, LOG], env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+RBDIR = tempfile.mkdtemp()	# the roadbook RoadBook has open, with its setups
+rb = subprocess.Popen([sys.executable, "-c", fake, LOG, RBDIR], env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
 for _ in range(100):
 	if link.rbask('{"known": []}', 300) is not None:
 		break
 	time.sleep(0.1)
 n0 = len(w.data)
-RBDIR = tempfile.mkdtemp()	# the roadbook they go to, with its setups
 with open(os.path.join(RBDIR, "setups.csv"), "w", encoding="utf-8") as f:
 	f.write('SETUP;DESCR\n"Rebote";"rebote en zona"\n"ICT";"ICT 2022"\n')
-mainwin.settings().setValue(opswin.RBKEY, RBDIR)
+mainwin.settings().setValue(opswin.RBKEY, tempfile.mkdtemp())	# another one set here (or left by a test)
 w.setmultitf(True)
 app.processEvents()
 w.panes[240].importdata([orders])	# dropped on the top-left pane
@@ -308,11 +308,16 @@ check(ow is not None and ow.isVisible() and ow.table.rowCount() == 2 and len(w.d
 check(ow.windowFlags() & QtC.WindowType.Tool and ow.parent() is w, "a window kept above DayJournal's")
 check(ow.rbrunning and ow.table.item(0, opswin.RBCOL).text() == "", "RoadBook was asked which ones it has")
 check(ow.rb == RBDIR and [ow.setupbox.itemText(i) for i in range(ow.setupbox.count())] == ["", "ICT", "Rebote"],
-	"the roadbook of the settings, its setups offered")
+	"the roadbook RoadBook has open, not the one set here, its setups offered")
+check("open in RoadBook" in ow.rblabel.text(), "and says so: " + ow.rblabel.text())
 ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(w.multion() and w.tradeshown is not None and w.tradeshown["sl"] == p3 + 20 and w.tradeshown["tp"] == p3 - 30
 	and w.multiend == tradeend(t3, t4), "going to one shows it in the multi-TF view, with its stop and target")
+last = multitf.dayend(data, m15.dayof(t3))
+nows = {p.datatf: p.multinow() for _, p in w.multiwins()}
+check(all(nows[tf] == min(last, t4 + 60 + multitf.after(t3, t4, tf)) for tf in nows) and nows[240] > nows[1] and nows[15] > nows[1],
+	"the higher time frames go on longer after the exit, as their candles are: " + str({tf: (n - t4) // 60 for tf, n in nows.items()}))
 check(all(p.tradeshown is w.tradeshown for _, p in w.multiwins() if p is not w.panes[1]) and w.selected is w.panes[1],
 	"drawn in every pane, the lowest time frame selected, though dropped on another")
 # its position, on the m1 pane: its stop and target moved there are the trade's
@@ -397,6 +402,9 @@ ow.notesbox.setPlainText("entered late")
 ow.table.setCurrentCell(0, 1)
 app.processEvents()
 check(ow.notesbox.toPlainText() == "", "each one has its own notes")
+ow.resize(900, 700)
+app.processEvents()
+check(ow.notesbox.width() > ow.width() * 0.7 and ow.notesbox.height() > 80, "the notes take the room of the form: " + str(ow.notesbox.size()))
 ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(ow.notesbox.toPlainText() == "entered late" and ow.setupbox.currentText() == "ICT", "kept as written")
@@ -420,6 +428,7 @@ d = sent[0]["import"][0]
 check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl) < 0.5 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
 	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0) and d["notes"] == "entered late" and d["setup"] == "ICT",
 	"with its capture, stop and target, setup and notes, its times local")
+check("seen" in (d.get("texts") or "").split("\n"), "and the texts drawn on the panes, for AutoFeatures: " + repr(d.get("texts")))
 g15 = w.datageom
 v15 = [it for it in w.view.shapes() if isinstance(it, LineShape) and it.label == "in"]
 check(v15 and abs(v15[0].mapToScene(v15[0].line().p1()).x() - g15.X(g15.tx(w.tradeshown["at"] / 1000))) < 2,
@@ -449,7 +458,7 @@ rb.wait()
 from PySide6.QtCore import QSettings
 check(not link.rbup(), "RoadBook is not running")
 rbd = tempfile.mkdtemp()
-QSettings("pylg", "RoadBook").setValue("recent", ["/no/such/rb", rbd])
+link.rbsettings().setValue("recent", ["/no/such/rb", rbd])
 check(link.rbdefault() == rbd, "its last roadbook, from its settings")
 ARGV = os.path.join(tempfile.mkdtemp(), "argv.json")
 link.rbcommand = lambda: [sys.executable, "-c", f"import sys, json; json.dump(sys.argv[1:], open({ARGV!r}, 'w'))"]

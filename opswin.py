@@ -18,7 +18,7 @@ import tempfile
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-	QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
+	QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout,
 	QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
 	QVBoxLayout, QWidget
 )
@@ -121,15 +121,20 @@ class OpsWindow(QDialog):
 		split.addWidget(self.table)
 		# the form of the one selected, as RoadBook's trade form asks for them
 		box = QGroupBox("Trade")
-		form = QFormLayout(box)
+		form = QGridLayout(box)	# the notes take the room left, width and height (a QFormLayout keeps them small on macOS)
 		self.setupbox = QComboBox()
 		self.setupbox.setEditable(True)
 		self.setupbox.setMinimumWidth(220)
 		self.setupbox.setToolTip("its setup in RoadBook: those of the roadbook, or a new one")
-		form.addRow("Setup", self.setupbox)
+		form.addWidget(QLabel("Setup"), 0, 0)
+		form.addWidget(self.setupbox, 0, 1, Qt.AlignmentFlag.AlignLeft)
 		self.notesbox = QPlainTextEdit()
 		self.notesbox.setPlaceholderText("your notes")
-		form.addRow("Notes", self.notesbox)
+		notes = QLabel("Notes")
+		form.addWidget(notes, 1, 0, Qt.AlignmentFlag.AlignTop)
+		form.addWidget(self.notesbox, 1, 1)
+		form.setColumnStretch(1, 1)
+		form.setRowStretch(1, 1)
 		split.addWidget(box)
 		split.setStretchFactor(0, 3)
 		split.setStretchFactor(1, 2)
@@ -168,10 +173,11 @@ class OpsWindow(QDialog):
 		z = self.zone()
 		return dataclasses.replace(o, at=tvops.tolocal(o.at, z), exitat=tvops.tolocal(o.exitat, z) if o.exitat else None)
 
-	def setroadbook(self, rb):
-		"""the trades go to roadbook rb (a folder, or None): its setups offered"""
+	def setroadbook(self, rb, isopen=False):
+		"""the trades go to roadbook rb (a folder, or None): its setups
+		offered; isopen when it is the one RoadBook has open"""
 		self.rb = rb
-		self.rblabel.setText(rb or "RoadBook's own")
+		self.rblabel.setText((rb or "RoadBook's own") + (" (open in RoadBook)" if isopen else ""))
 		self.rblabel.setToolTip(rb or "the one RoadBook opens")
 		text = self.setupbox.currentText()
 		self.setupbox.blockSignals(True)
@@ -189,7 +195,10 @@ class OpsWindow(QDialog):
 
 	def refill(self):
 		"""the table again, asking RoadBook which ones it has (when it is running)"""
-		got = link.rbknown([tvops.todict(self.local(o)) for o in self.ops]) if self.ops else None
+		opened = []
+		got = link.rbknown([tvops.todict(self.local(o)) for o in self.ops], opened)
+		if opened and opened[0] != self.rb:	# RoadBook running: the trades go to the roadbook it has open
+			self.setroadbook(opened[0], True)
 		self.known = got if isinstance(got, list) and len(got) == len(self.ops) else [None] * len(self.ops)
 		self.rbrunning = got is not None
 		self.fill()
@@ -334,7 +343,11 @@ class OpsWindow(QDialog):
 		self.keepform()
 		setup, notes = self.notes.get(o.number, ("", ""))
 		start = None
-		if not link.rbup():
+		opened = []
+		if link.rbknown([], opened) is not None:	# running: to the roadbook it has open now
+			if opened and opened[0] != self.rb:
+				self.setroadbook(opened[0], True)
+		else:
 			start = self.startroadbook()
 			if start is None:
 				return
@@ -354,7 +367,8 @@ class OpsWindow(QDialog):
 			return
 		if setup:
 			settings().setValue("opssetup", setup)
-		item = dict(tvops.todict(self.local(o)), graph=path, setup=setup or None, notes=notes or None)
+		item = dict(tvops.todict(self.local(o)), graph=path, setup=setup or None, notes=notes or None,
+			texts=self.win.drawntexts() or None)	# for RoadBook's AutoFeatures, with the notes
 		res = link.torb([item], setup or None, self.rb)
 		if res.get("error"):
 			QMessageBox.warning(self, "Import Operations", res["error"])

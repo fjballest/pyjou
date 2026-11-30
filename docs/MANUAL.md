@@ -466,6 +466,8 @@ configurations of its kind: the fib sets, or the rectangle looks and the
 ones saved for lines, arrows and circles. The one it has is checked, and
 picking another changes it to that one (and the others of its kind
 selected with it), in one **Undo** step. The bar keeps what it draws next.
+Picking one in the menu of a drawing button (OTE in the fib one, say) also
+takes that tool, to draw one, and changes those of its kind selected.
 
 The **Detach** button (a window with an arrow out of it) at the start of the drawing buttons detaches them as a
 small floating bar that stays on top of every window, so you can keep it
@@ -480,10 +482,11 @@ a fib. Drag one to move just that point: a side's handle moves only that
 side (the right one widens a box keeping its top and bottom). With shift, a
 line's end stays level or plumb with the other, and a corner moves only
 across or only up and down, as the mouse goes most. A drag that starts
-within a few pixels of a point of a drawing moves that point, selected or
+within about 16 pixels of a point of a drawing moves that point, selected or
 not, rather than the whole drawing; on a trade position, a drag on or near
-the line of its stop, target or entry moves only that level, up or down.
-Drag from elsewhere inside it to move all of it. **Undo** puts it back. Double click a text box to change its text; emptying it
+the line of its stop, target or entry, or anywhere inside its stop or
+target zone, moves only that level, up or down. Drag from elsewhere inside
+it (by its exit area) to move all of it. **Undo** puts it back. Double click a text box to change its text; emptying it
 removes it. Dragging the image itself moves around it, as before.
 
 The color button, the width list, the line style list (solid, dashed,
@@ -706,9 +709,11 @@ its time frame (ten days in h4, three in h1, thirty hours in m15, seven
 hours in m5 and three and a half in m3 and m1), with some room after it, and
 their indicators run up to it. The "now" is the time set with **View ▸
 Multi-TF Earlier** and **Later** (⌘⌥← and ⌘⌥→, five minutes each), else the
-a while after the exit of the trade shown, on its day (up to an hour, less
-for a long trade so its entry stays in the m1 pane, as far as there are
-candles; drawn as its position in every pane), else the end of the day. No
+a while after the exit of the trade shown, on its day, as far as there are
+candles: in each pane a tenth of the hours it shows, at least three of its
+candles and an hour (m1, m3 and m5 an hour, m15 three, h1 about seven, h4 a
+day), less for a long trade so its entry stays in the pane; drawn as its
+position in every pane. Else the end of the day. No
 candles are drawn after it, so the view shows only what was known then.
 Each pane has its own orange grip at the top: dragging it moves that pane's
 "now" only, to the left to go back, to the right (over the room after it)
@@ -1358,7 +1363,11 @@ RoadBook is running and has it. **Times in** is the time zone of the
 TradingView account (picked as the one where the prices of the file are in
 the candles), and **Roadbook** the roadbook the trades go to: RoadBook's
 last one (or `~/u/trade/rb`) until you pick another with **Change…**,
-which is kept for the next times.
+which is kept for the next times. While RoadBook is running, the trades go
+to the roadbook it has open, shown as "(open in RoadBook)". Send to
+RoadBook also sends the texts drawn on the panes (text boxes, labels, the
+names of fib sets such as OTE), and RoadBook runs AutoFeatures on them and
+the notes.
 
 The one selected (clicking it, the arrows, **Previous** and **Next**) is
 shown in the multi-TF view up to a while after its exit, with the pane of the lowest

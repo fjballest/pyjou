@@ -56,4 +56,7 @@ v.undo.undo()
 check(not [s for s in v.shapes() if s.kind == "trade"], "undo takes it away")
 # a short, with an exit
 s2 = drawing.TradeShape([QPointF(100, 300), QPointF(150, 250), QPointF(180, 400), QPointF(170, 380)], "Short #3")
+check(s2.levelat(QPointF(120, 251), 4) == 1 and s2.levelat(QPointF(120, 280), 4) == 1 and s2.levelat(QPointF(120, 350), 4) == 2
+	and s2.levelat(QPointF(120, 302), 4) == 0 and s2.levelat(QPointF(300, 280), 4) is None,
+	"a drag on a level, or inside the stop or target zone, takes that level")
 check(s2.dir() == -1 and s2.todict()["label"] == "Short #3" and len(s2.todict()["points"]) == 4, "a short with its exit")
