@@ -479,7 +479,11 @@ the sides of a rectangle or circle, and the two points and the right end of
 a fib. Drag one to move just that point: a side's handle moves only that
 side (the right one widens a box keeping its top and bottom). With shift, a
 line's end stays level or plumb with the other, and a corner moves only
-across or only up and down, as the mouse goes most. **Undo** puts it back. Double click a text box to change its text; emptying it
+across or only up and down, as the mouse goes most. A drag that starts
+within a few pixels of a point of a drawing moves that point, selected or
+not, rather than the whole drawing; on a trade position, a drag on or near
+the line of its stop, target or entry moves only that level, up or down.
+Drag from elsewhere inside it to move all of it. **Undo** puts it back. Double click a text box to change its text; emptying it
 removes it. Dragging the image itself moves around it, as before.
 
 The color button, the width list, the line style list (solid, dashed,
@@ -702,12 +706,16 @@ its time frame (ten days in h4, three in h1, thirty hours in m15, seven
 hours in m5 and three and a half in m3 and m1), with some room after it, and
 their indicators run up to it. The "now" is the time set with **View ▸
 Multi-TF Earlier** and **Later** (⌘⌥← and ⌘⌥→, five minutes each), else the
-exit of the trade RoadBook sent, on its day (drawn as its position in every
-pane), else the end of the day. No candles are drawn after it, in any pane,
-so the view shows only what was known then. Dragging the orange grip at the
-top of any pane moves the "now" of all of them: to the left to go back, to
-the right (over the room after it) to go on, into the next day if you drag
-past the end of this one. A double click on the grip puts it back. Turn it
+a while after the exit of the trade shown, on its day (up to an hour, less
+for a long trade so its entry stays in the m1 pane, as far as there are
+candles; drawn as its position in every pane), else the end of the day. No
+candles are drawn after it, so the view shows only what was known then.
+Each pane has its own orange grip at the top: dragging it moves that pane's
+"now" only, to the left to go back, to the right (over the room after it)
+to see more of it, while the others stay where they are; the title says
+the "now" of the pane selected. A double click on a grip puts that pane
+back at the "now" of the others, and Earlier, Later or another trade or day
+put them all together again. Turn it
 off to go back to one chart, in the time frame it had.
 
 **File ▸ Import Operations** makes the captures of the trades it sends to
@@ -1353,7 +1361,7 @@ last one (or `~/u/trade/rb`) until you pick another with **Change…**,
 which is kept for the next times.
 
 The one selected (clicking it, the arrows, **Previous** and **Next**) is
-shown in the multi-TF view up to its exit, with the pane of the lowest
+shown in the multi-TF view up to a while after its exit, with the pane of the lowest
 time frame (m1) selected, wherever the CSV was dropped. There the trade is
 a position object of the drawing (see Trade positions): drag its stop and
 its target to where they were, and those are the trade's (in the list and

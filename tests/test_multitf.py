@@ -121,23 +121,43 @@ check(w.multiend == e3 and all(p.datakey == ("d", m15.Data.daydate(days[-3])) fo
 w.multistep(-1)
 check(w.multiend == e3 - 300 and all(p.indcuts.get(p.datakey) == e3 - 300 for p in w.panes.values()), "Earlier moves them all back five minutes")
 check(all(p.datageom.upto == w.multiend for _, p in w.multiwins()), "no candles drawn after the now")
-# the cut grip of a pane moves the now of all
+# the cut grip of a pane moves its own now, the others stay
 m5 = w.panes[5]
 g = m5.datageom
 vp = m5.view.viewport()
+was = w.multiend
 pt = m5.view.mapFromScene(QPointF(g.cutx(), g.T - 4))
 QTest.mousePress(vp, QtC.MouseButton.LeftButton, pos=pt)
 QTest.mouseMove(vp, pt + QPoint(-60, 0))
 app.processEvents()
 QTest.mouseRelease(vp, QtC.MouseButton.LeftButton, pos=pt + QPoint(-60, 0))
 app.processEvents()
-now = w.multiend
-check(now < e3 - 300 and all(p.indcuts.get(p.datakey) == now and p.datageom.upto == now for _, p in w.multiwins()),
-	"the cut grip of a pane moves the now of every pane")
+now = m5.indcuts.get(m5.datakey)
+check(now < was and m5.datageom.upto == now and m5.multinow() == now and w.multiend == was
+	and all(p.datageom.upto == was for _, p in w.multiwins() if p is not m5),
+	"the cut grip of a pane moves its own now; the others stay at theirs")
+w.selectpane(m5)
+app.processEvents()
+ny = datetime.fromtimestamp(now, ZoneInfo("America/New_York"))
+check(f"up to {ny:%a %d %b %H:%M}" in w.titlelabel.text(), "the title says the now of the pane selected: " + w.titlelabel.text())
+g = m5.datageom
+pt = m5.view.mapFromScene(QPointF(g.cutx(), g.T - 4))
+QTest.mousePress(vp, QtC.MouseButton.LeftButton, pos=pt)
+QTest.mouseMove(vp, pt + QPoint(2000, 0))
+app.processEvents()
+QTest.mouseRelease(vp, QtC.MouseButton.LeftButton, pos=pt + QPoint(2000, 0))
+app.processEvents()
+check(m5.multinow() == m5.datageom.lastend() and m5.multinow() > was and w.multiend == was,
+	"dragged past the last candle shown, the pane's now is that candle's end, past the others'")
 pt = m5.view.mapFromScene(QPointF(m5.datageom.cutx(), m5.datageom.T - 4))
 QTest.mouseDClick(vp, QtC.MouseButton.LeftButton, pos=pt)
 app.processEvents()
-check(w.multiend == e3, "a double click on it puts it back at the end of the day")
+check(m5.multinow() == was and m5.datageom.upto == was, "a double click on it puts it back at the now of the others")
+w.multistep(1)
+app.processEvents()
+check(all(p.multinow() == was + 300 for _, p in w.multiwins()), "Earlier and Later move them all together again")
+w.multistep(-1)
+app.processEvents()
 w.setmultitf(False)
 app.processEvents()
 check(not w.multion() and w.datageom is not None and w.view.isVisible(), "and back to one chart")
@@ -166,6 +186,12 @@ w.setdatatf(1)
 app.processEvents()
 check(w.panes[1].datashowntf == 1, "and back to m1")
 
+def tradeend(a, x):
+	"""where the view of a trade from a to x ends: a while after its exit, if there are candles"""
+	last = multitf.dayend(data, m15.dayof(a))
+	return min(last, x + 60 + multitf.after(a, x)) if last > x + 60 else x + 60
+check(multitf.after(0, 600) == 3600 and multitf.after(0, 3 * 3600) == 15 * 60 and 15 * 60 < multitf.after(0, 2.5 * 3600) < 3600,
+	"an hour shown after the exit of a short trade, less of a long one, a quarter of an hour at least")
 srv = link.serve(app, lambda r: mainwin.gotorequest(r, w))
 check(srv is not None, "DayJournal listens")
 at = end - 3 * 3600
@@ -173,8 +199,8 @@ dest = os.path.join(tempfile.mkdtemp(), "cap.png")
 base = {"instrument": "NASDAQ", "names": ["MNQ*"], "at": at, "exitat": at + 1800, "dir": 1, "trade": 4,
 	"out": 10, "price": 1000.0, "exitprice": 1010.0, "multitf": True}
 check(mainwin.gotorequest(link.parse(json.dumps(base)), w) and w.tradeshown is not None
-	and w.multiend == at + 1800 + 60 and all(p.tradeshown is w.tradeshown for p in w.panes.values()),
-	"a trade sent for the multi-TF view: every pane up to its exit, with it")
+	and w.multiend == tradeend(at, at + 1800) > at + 1800 + 60 and all(p.tradeshown is w.tradeshown for p in w.panes.values()),
+	"a trade sent for the multi-TF view: every pane up to a while after its exit, with it")
 m1 = w.panes[1]
 z = m1.datazooms[(*m1.datakey, 1)]
 m1.setdataview((z[0], z[1], z[2] + 0.1, z[3] + 0.1))	# the m1 pane moved a bit, by hand
@@ -286,7 +312,7 @@ check(ow.rb == RBDIR and [ow.setupbox.itemText(i) for i in range(ow.setupbox.cou
 ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(w.multion() and w.tradeshown is not None and w.tradeshown["sl"] == p3 + 20 and w.tradeshown["tp"] == p3 - 30
-	and w.multiend == t4 + 60, "going to one shows it in the multi-TF view, with its stop and target")
+	and w.multiend == tradeend(t3, t4), "going to one shows it in the multi-TF view, with its stop and target")
 check(all(p.tradeshown is w.tradeshown for _, p in w.multiwins() if p is not w.panes[1]) and w.selected is w.panes[1],
 	"drawn in every pane, the lowest time frame selected, though dropped on another")
 # its position, on the m1 pane: its stop and target moved there are the trade's
@@ -310,6 +336,23 @@ app.processEvents()
 sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
 check(abs(m1.datageom.price(sh.mapToScene(sh.pts[0]).y()) - p3) < 0.5 and abs(w.tradeshown["price"] - p3) < 1e-6,
 	"its entry stays where it was")
+# a drag near the line of its stop moves the stop, not the position, though it isn't selected
+m1.view.scene().clearSelection()
+sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
+e0, s0, pos0 = sh.mapToScene(sh.pts[0]), sh.mapToScene(sh.pts[1]), QPointF(sh.pos())
+x = (e0.x() + sh.mapToScene(QPointF(sh.right(), 0)).x()) / 2
+vp1 = m1.view.viewport()
+a = m1.view.mapFromScene(QPointF(x, s0.y())) + QPoint(0, 4)	# a few pixels off the line
+QTest.mousePress(vp1, QtC.MouseButton.LeftButton, pos=a)
+QTest.mouseMove(vp1, a + QPoint(30, 25))
+QTest.mouseRelease(vp1, QtC.MouseButton.LeftButton, pos=a + QPoint(30, 25))
+app.processEvents()
+sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
+e1, s1 = sh.mapToScene(sh.pts[0]), sh.mapToScene(sh.pts[1])
+check(abs(e1.y() - e0.y()) < 0.5 and abs(e1.x() - e0.x()) < 0.5 and s1.y() > s0.y() + 15 and abs(s1.x() - s0.x()) < 0.5
+	and sh.pos() == pos0, "a drag by the line of its stop moves only the stop, up or down")
+newsl = w.tradeshown["sl"]
+check(abs(m1.datageom.price(s1.y()) - newsl) < 0.5 and abs(ow.ops[1].stop - newsl) < 0.01, "and it is the trade's stop")
 # a list of trades has no stops: a small one, a little past the worst price before its exit
 lst = tvops.Op(9, "CME_MINI:MNQZ2026", 1, datetime.fromtimestamp(t1), p1, 1, datetime.fromtimestamp(t2), p2)
 lowd = w.getlow()

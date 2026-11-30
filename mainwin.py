@@ -2222,8 +2222,9 @@ class MainWindow(QMainWindow):
 		if not self.multion():
 			return
 		w = getattr(self, "selected", self)
-		at = (datetime.fromtimestamp(self.multiend, ZoneInfo("America/New_York")).strftime(" up to %a %d %b %H:%M New York")
-			if self.multiend else "")
+		now = w.multinow() if isValid(w) else self.multiend	# the selected pane's, each has its own
+		at = (datetime.fromtimestamp(now, ZoneInfo("America/New_York")).strftime(" up to %a %d %b %H:%M New York")
+			if now else "")
 		h = getattr(self, "crossat", None)
 		cur = ""
 		if h is not None:
@@ -2235,16 +2236,21 @@ class MainWindow(QMainWindow):
 			self.tagslabel.setText(w.tagslabel.text())
 
 	def multinow(self):
-		"""the UTC time (s) of the now of the multi-TF view this window is
-		in, after which no candles are drawn; None out of it"""
+		"""the UTC time (s) of the now of this pane of the multi-TF view,
+		after which no candles are drawn: the one of all of them (see
+		alignpanes), or the one set with the grip at its top; None out of it"""
 		host = self.host or self
-		return host.multiend if host.multion() and host.multiend else None
+		if not (host.multion() and host.multiend):
+			return None
+		own = self.indcuts.get(self.datakey) if self.datakey is not None else None
+		return int(own) if own is not None else host.multiend
 
 	def multiendof(self, key):
 		"""the UTC time (s) the multi-TF view of data row key ends at: the cut
 		set for it (with the grip at the top of a chart, or Earlier and
-		Later), else the exit of the trade shown, if it is on that day,
-		else the end of the day's (or week's) last candle; None without data"""
+		Later), else a while after the exit of the trade shown, if it is on
+		that day (see multitf.after), else the end of the day's (or week's)
+		last candle; None without data"""
 		import multitf
 		kind, d = key
 		cut = self.indcuts.get(key)
@@ -2252,7 +2258,12 @@ class MainWindow(QMainWindow):
 			return int(cut)
 		tr = getattr(self, "tradeshown", None)
 		if tr is not None and kind == "d" and m15.dayof(tr["at"] / 1000) == d:
-			return int((tr.get("exitat") or tr["at"]) / 1000) + 60	# its minute included
+			at, ex = tr["at"] / 1000, (tr.get("exitat") or tr["at"]) / 1000
+			end = int(ex) + 60	# its minute included
+			last = multitf.dayend(self.data, d)
+			if last is not None and last > end:	# and the candles after it, as many as there are
+				end = min(last, end + multitf.after(at, ex))
+			return end
 		for k in (range(4, -1, -1) if kind == "w" else (0,)):
 			end = multitf.dayend(self.data, d + timedelta(days=k))
 			if end is not None:
@@ -2595,10 +2606,10 @@ class MainWindow(QMainWindow):
 		if t == QEvent.Type.MouseButtonDblClick and self.oncut(ev):
 			self.cutting = None
 			host = self.host or self
-			if host.multion():	# the now of every pane back at the end of the day
-				key = host.datakey
-				host.indcuts.pop(key, None)
-				host.alignpanes(key, host.multiendof(key))
+			if host.multion():	# this pane's now back at the one of all of them
+				self.indcuts[self.datakey] = host.multiend
+				self.showdata(self.datakey, force=True)
+				host.multititles()
 				return True
 			self.indcuts.pop(self.datakey, None)
 			self.showdata(self.datakey, force=True)
@@ -2613,6 +2624,8 @@ class MainWindow(QMainWindow):
 		if t == QEvent.Type.MouseMove:
 			g = c["g"]
 			cut = g.cutat(self.view.mapToScene(ev.position().toPoint()).x())
+			if cut is None and (self.host or self).multion() and g.lastend():	# a pane's now: up to its last candle
+				cut = int(g.lastend())
 			if cut is None:
 				self.indcuts.pop(c["key"], None)
 			else:
@@ -2624,10 +2637,12 @@ class MainWindow(QMainWindow):
 		if t == QEvent.Type.MouseButtonRelease:
 			self.cutting = None
 			host = self.host or self
-			if host.multion():	# the now of every pane
-				cut = self.indcuts.get(c["key"]) or c["g"].lastend()
-				if cut is not None:
-					host.alignpanes(host.datakey, int(cut))
+			if host.multion():	# this pane's own now: the others stay where they are
+				if self.indcuts.get(c["key"]) is None:
+					self.indcuts[c["key"]] = int(c["g"].lastend() or host.multiend)
+				if self.datakey == c["key"]:
+					self.showdata(self.datakey, force=True)
+				host.multititles()
 				return True
 			if self.datakey == c["key"]:
 				self.showdata(self.datakey, force=True)
