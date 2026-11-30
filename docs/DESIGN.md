@@ -31,7 +31,7 @@ pylg, and uses easyocr for the OCR.
 | `indicators.py` | the Pine scripts imported and found in other folders, which are on, their inputs, the background `Runner` and its cache of runs, `overlay` (what they draw on a chart), the settings dialog |
 | `indworker.py` | the processes the runs of the indicators are made in: `run` reads the journal's data once per process and runs a chart's scripts; no Qt |
 | `tvops.py` | the trades of TradingView's CSVs: `read` (a list of trades, or a history of orders, `fromorders`, with their stops and targets), `kind`, `guesszone`, `todict` and `fromdict`; the same file is in RoadBook, where `totrade` makes its trades |
-| `opswin.py` | `OpsWindow`, File ▸ Import Operations: the trades of a CSV, shown in the multi-TF view as they are gone to, and those checked sent to RoadBook with their captures (`link.torb`) |
+| `opswin.py` | `OpsWindow`, File ▸ Import Operations: the trades of a CSV, shown in the multi-TF view as they are gone to, with a form for setup (the roadbook's `setups.csv`) and notes; the one selected sent to RoadBook with its capture (`link.torb`), to the roadbook of the setting `roadbook` (`opswin.roadbook`) |
 | `pine/` | the Pine interpreter: `parse.py`, `compile.py` (to Python), `runtime.py` (series, built-ins, drawing objects), `feed.py` (bars of every time frame from the journal's data), `draw.py` (a run painted on a chart), `strategy.py` (the broker of strategies) |
 | `patterns.py` | when swings and retracements start (`byday`, `byweek`, `bymonth`), `PatternsWindow` (View ▸ Swing Times) and the macro times set in an indicator's source (`MacrosDialog`, `withmacros`) |
 | `query.py` | the language of View ▸ Queries: `Candles` (the data in a time frame, resampled from the lowest kept), `Model` (periods, their conditions from what price did in them (`findcond`, from the open, the high and the low in their order and the close, with the thresholds of `conditions.txt`; `zigzag` for the swings), macros (`MACROS`, the killzone :50–:10 ones of ICTlevels), `first`, where price goes past or touches a level, `reject`, where it comes to a level and bounces, `gap`, the RTHOG, NDOG and NWOG as ICTlevels finds them, and `fvglist`, the FVGs of a period in any time frame, with their volume imbalances), `Zone` (a range of prices: a gap, an FVG or a quarter of one), `Parser` (a recursive descent into tuples), `Run` (a query on each period counted) and `Result` (its table and chart); `expand` puts in the names of `definitions.txt` (`Journal.define` keeps them); `python3 query.py journal query` |
@@ -728,9 +728,10 @@ indicators waited for and saves `grid.grab()` there; the answer is `ok` or
 its header) in File ▸ Import Operations (`opswin.importoperations`).
 `OpsWindow` is a `Qt.Tool` child of the window, so it stays above it. Going
 to a row builds a request as RoadBook's (`request`: entry and exit, prices,
-stop and target, `multitf`) for `mainwin.gotorequest`; Send Checked asks it
-again with `capture` for each one (so `savemulti` saves the view), then
-`link.torb` sends `{"import": [tvops.todict + graph], "setup"}` on
+stop and target, `multitf`) for `mainwin.gotorequest`; Send to RoadBook asks it
+again with `capture` for the one selected (so `savemulti` saves the view
+as left), then `link.torb` sends `{"import": [tvops.todict + graph,
+setup, notes], "setup", "roadbook"}` on
 RoadBook's socket `RoadBook-ops` and reads its answer (`added`, `known`,
 `saved`), or, when it isn't running (`link.rbup`), starts RoadBook with
 `--roadbook dir --import file.json`, the roadbook picked in
@@ -740,8 +741,10 @@ ones it has (`{"known": [...]}`). With `position` in the request (Import
 Operations), `gototrade` gives a trade without stop or target
 `link.defaultstops`, selects the pane of the lowest time frame and
 `editposition` puts the trade there as a `TradeShape` of its pending
-drawing (`tradeedit` is that pane and the label; the pane doesn't paint
-`tradeshown`). `drawchanged` of that pane calls `positionmoved`, which
+drawing (`tradeedit` is that pane and the label, set before `alignpanes`
+so the other panes paint `tradeshown` as `link.markpainter` lines, not
+as a position; that pane doesn't paint it). A capture of the trade shown
+already leaves all of it as it is. `drawchanged` of that pane calls `positionmoved`, which
 reads the stop and target from the shape's points (a move under a pixel
 and a half keeps the price), keeps them in `tradeshown` for the other
 panes, puts the entry back if it was moved, and tells `OpsWindow.adjusted`,

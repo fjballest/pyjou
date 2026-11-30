@@ -1674,7 +1674,8 @@ class MainWindow(QMainWindow):
 		if tr is not None and tr["tf"] in (tf, None) and g.ok:	# a trade of the Strategy Tester, drawn as a position
 			import backtest
 			import link
-			ov, paint = self.dataoverlay, (link.markpainter(tr) if tr.get("mark") else backtest.tradepainter(tr))
+			lines = tr.get("mark") or getattr(self.host or self, "tradeedit", None)	# its position is in another pane
+			ov, paint = self.dataoverlay, (link.markpainter(tr) if lines else backtest.tradepainter(tr))
 			def both(p, geom, ov=ov, paint=paint):
 				if ov is not None:
 					ov(p, geom)
@@ -3565,14 +3566,17 @@ class MainWindow(QMainWindow):
 		if self.multion():
 			this = (key, r["at"], r.get("exitat"))
 			if not (r.get("capture") and getattr(self, "shownfor", None) == this and self.datakey == key):	# else shown already, as it was left
+				lowest = min(self.multiwins(), key=lambda x: x[1].datatf)[1]	# the trade is followed in the lowest time frame
+				self.dropposition()	# the one of the trade shown before goes
+				edit = r.get("position") and not info["mark"]
+				if edit:	# its position goes there: the others mark it with lines
+					self.tradeedit = (lowest, info.get("label") or "")
 				self.indcuts.pop(key, None)
 				self.alignpanes(key, self.multiendof(key))
+				self.selectpane(lowest)
+				if edit:
+					self.editposition(lowest, info)
 			self.shownfor = this
-			lowest = min(self.multiwins(), key=lambda x: x[1].datatf)[1]
-			self.selectpane(lowest)	# the trade is followed in the lowest time frame
-			self.dropposition()	# the one of the trade shown before goes
-			if r.get("position") and not info["mark"]:
-				self.editposition(lowest, info)
 		else:
 			self.showdata(key, force=True)
 		self.showNormal() if self.isMinimized() else None

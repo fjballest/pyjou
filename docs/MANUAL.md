@@ -507,10 +507,13 @@ tools: click at the entry, then at the stop, then at the target. While you
 place them the position follows the mouse, so you see how it will be; a
 right click (or Esc) drops it. A stop under the entry makes it a long, one
 above a short. It draws a green zone to the target and a red one to the
-stop, with their tags: on a data chart, their prices and points from the
-entry; elsewhere, the target's R. Like other drawings it can be selected,
-moved (its handles move the entry, the stop, the target and the end),
-hidden, deleted, copied and undone.
+stop, with their tags: on a data chart, only their points from the entry
+(and, by the label, those of the exit); elsewhere, the target's R. The tags
+go right of the zones, so the candles in them are seen; a double click on
+it asks for its label and for **Text**, right of it or in the middle of
+its zones. Like other drawings it can be selected, moved (its handles move
+the entry, the stop, the target and the end), hidden, deleted, copied and
+undone.
 
 A trade sent from RoadBook is drawn as one of these (see From RoadBook),
 with its exit as a dashed line, kept as a drawing of the day not yet saved:
@@ -1341,32 +1344,39 @@ limit (or take profit) placed while it is open are its stop and its target
 A window lists them, kept above DayJournal's (also when it is full
 screen): their day, direction, entry and exit times and prices, stop,
 target, points and result, and the trade of RoadBook each one is, when
-RoadBook is running and has it (those can't be checked). Going to one
-(clicking it, the arrows, **Previous** and **Next**) shows it in the
-multi-TF view up to its exit, drawn as its position with its stop and
-target in every pane, with the pane of the lowest time frame (m1)
-selected, wherever the CSV was dropped; you can draw on it there. In the
-m1 pane the position is the drawing's position object: drag its stop and
-its target to where they were, and those are the trade's (in the other
-panes, the list and what goes to RoadBook); its entry and exit stay at
-the trade's. A list of trades has no stops, so each one starts with a
-small one (a little past the worst price before its exit, or at its exit
-when it lost) and its target at its exit (twice the stop when it lost),
-for you to move. The position leaves the drawing when the window is
-closed, so there is nothing to save. **Times in** is the time zone of the
+RoadBook is running and has it. **Times in** is the time zone of the
 TradingView account (picked as the one where the prices of the file are in
-the candles), and **Setup** the setup the trades take in RoadBook.
+the candles), and **Roadbook** the roadbook the trades go to: RoadBook's
+last one (or `~/u/trade/rb`) until you pick another with **Change…**,
+which is kept for the next times.
 
-**Space** checks the one selected (**Check All**, **Check None**), and
-**Send Checked to RoadBook** makes a capture of the multi-TF view of each
-one checked (as it is then: the six panes as you left them, with what you
-drew on them, and the indicators run up to the exit) and sends them to
-RoadBook, which adds those it hasn't, each with its capture as its graph,
-and saves them (when it had nothing else unsaved). RoadBook doesn't come to
-the front. If it isn't running, DayJournal asks first: **Start
-RoadBook** starts it with its last roadbook (named in the question) to add
-them, and **Other Roadbook…** lets you pick the roadbook folder to add them
-to.
+The one selected (clicking it, the arrows, **Previous** and **Next**) is
+shown in the multi-TF view up to its exit, with the pane of the lowest
+time frame (m1) selected, wherever the CSV was dropped. There the trade is
+a position object of the drawing (see Trade positions): drag its stop and
+its target to where they were, and those are the trade's (in the list and
+in what goes to RoadBook); its entry and exit stay at the trade's. The
+other panes mark it with lines at its entry and exit, across and up and
+down, so their candles are seen. A list of trades has no stops, so each
+one starts with a small one (a little past the worst price before its
+exit, or at its exit when it lost) and its target at its exit (twice the
+stop when it lost), for you to move. Draw anything else you want on the
+panes too.
+
+Under the list, as in RoadBook's trade form, **Setup** (the setups of the
+roadbook, or a new one; the last one sent is offered for the next) and
+**Notes** are those of the trade selected, kept for each one as you go
+from one to another. **Send to RoadBook** makes a capture of the multi-TF
+view as it is then (the six panes as you left them, with what you drew on
+them, and the indicators run up to the exit) and sends that trade to
+RoadBook, with its setup and notes and the capture as its graph. RoadBook
+adds it (if it hasn't it already; then Send is off for it), and saves it
+when it had nothing else unsaved, without coming to the front; if RoadBook
+has another roadbook open it says so and adds nothing. If it isn't
+running, DayJournal asks first: **Start RoadBook** starts it with the
+roadbook named, and **Other Roadbook…** lets you pick another. The
+position leaves the drawing when you go to another trade or close the
+window, so there is nothing to save.
 
 ## Exporting
 
