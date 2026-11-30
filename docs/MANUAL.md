@@ -1414,6 +1414,24 @@ notes with the summary of the day. The search box works in the data view as
 well, finding days and weeks by their news and notes. Images with notes or drawings have a ✎ in the list, and
 their notes show in its tooltip.
 
+## Settings
+
+**DayJournal ▸ Settings…** (⌘,; File ▸ Settings… elsewhere) has the
+settings of every window and journal, each applied at once:
+
+- **Candle wicks**: the width of the wicks of the candles of the data
+  charts, 3 pixels by default (never wider than the body of a thin
+  candle).
+- **Toolbar**: icons and text, icons only or text only (as View ▸
+  Toolbar).
+- **Captures**: moving the files of the captures dropped to the Trash once
+  copied (as File ▸ Move Dropped Captures to Trash), and asking before
+  deleting one (as Edit ▸ Ask Before Deleting).
+- **Import Operations**: the roadbook the trades go to (as **Change…** in
+  that window).
+- **Indicators**: the folders the indicators are taken from (as
+  Indicators ▸ Indicator Folders…).
+
 ## Help
 
 **Help ▸ DayJournal User Guide** (⌘?, F1 elsewhere) opens this guide in a window

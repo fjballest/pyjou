@@ -24,6 +24,7 @@ EPOCH1 = date(1970, 1, 1).toordinal()
 KEYROLE = Qt.ItemDataRole.UserRole + 10	# ("w" or "d", date) of a row
 
 UP, DOWN = QColor("#089981"), QColor("#2a2e39")	# green up, black down, as the charts
+WICK = 3.0	# the width of the candles' wicks (pixels of the chart), DayJournal ▸ Settings
 PROFCOLOR = QColor("#26c6da")
 NEWSCOLOR = QColor("#ff9800")	# the lines of the news releases
 DAYLINE = QColor(41, 100, 249)	# the days' and the week's lines, as in the week captures
@@ -570,7 +571,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		if not xlo <= x <= xhi:
 			continue
 		col = UP if c >= o else DOWN
-		p.setPen(QPen(col, 1 if slot < 6 else 1.4))
+		p.setPen(QPen(col, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
 		p.drawLine(QPointF(x, Y(h)), QPointF(x, Y(l)))
 		y0, y1 = Y(max(o, c)), Y(min(o, c))
 		p.fillRect(QRectF(x - bw / 2, y0, bw, max(1.0, y1 - y0)), col)
