@@ -107,7 +107,8 @@ def gotorequest(r, first=None):
 	with the journal of its instrument, opening it in one if none has it"""
 	import link
 	from PySide6.QtWidgets import QApplication
-	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.isVisible()]
+	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.isVisible() and w.host is None]
+	first = first.host or first if first is not None else None	# a pane: the window it is in
 	if first is not None and first not in wins:
 		wins.insert(0, first)
 	active = QApplication.activeWindow()
@@ -1421,6 +1422,8 @@ class MainWindow(QMainWindow):
 	def importoperations(self, path=None):
 		"""File ▸ Import Operations… (path, a CSV dropped): the window to pick its trades for RoadBook"""
 		import opswin
+		if self.host is not None:	# dropped on a pane of the multi-TF view: the window it is in shows them
+			return self.host.importoperations(path)
 		if self.journal is None:
 			return None
 		return opswin.importoperations(self, path)
@@ -3558,6 +3561,7 @@ class MainWindow(QMainWindow):
 				self.indcuts.pop(key, None)
 				self.alignpanes(key, self.multiendof(key))
 			self.shownfor = this
+			self.selectpane(min(self.multiwins(), key=lambda x: x[1].datatf)[1])	# the trade is followed in the lowest time frame
 		else:
 			self.showdata(key, force=True)
 		self.showNormal() if self.isMinimized() else None

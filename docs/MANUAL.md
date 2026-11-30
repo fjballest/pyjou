@@ -1344,7 +1344,8 @@ target, points and result, and the trade of RoadBook each one is, when
 RoadBook is running and has it (those can't be checked). Going to one
 (clicking it, the arrows, **Previous** and **Next**) shows it in the
 multi-TF view up to its exit, drawn as its position with its stop and
-target; you can draw on it there. **Times in** is the time zone of the
+target in every pane, with the pane of the lowest time frame (m1)
+selected, wherever the CSV was dropped; you can draw on it there. **Times in** is the time zone of the
 TradingView account (picked as the one where the prices of the file are in
 the candles), and **Setup** the setup the trades take in RoadBook.
 
