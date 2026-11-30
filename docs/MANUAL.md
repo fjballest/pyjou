@@ -1345,7 +1345,15 @@ RoadBook is running and has it (those can't be checked). Going to one
 (clicking it, the arrows, **Previous** and **Next**) shows it in the
 multi-TF view up to its exit, drawn as its position with its stop and
 target in every pane, with the pane of the lowest time frame (m1)
-selected, wherever the CSV was dropped; you can draw on it there. **Times in** is the time zone of the
+selected, wherever the CSV was dropped; you can draw on it there. In the
+m1 pane the position is the drawing's position object: drag its stop and
+its target to where they were, and those are the trade's (in the other
+panes, the list and what goes to RoadBook); its entry and exit stay at
+the trade's. A list of trades has no stops, so each one starts with a
+small one (a little past the worst price before its exit, or at its exit
+when it lost) and its target at its exit (twice the stop when it lost),
+for you to move. The position leaves the drawing when the window is
+closed, so there is nothing to save. **Times in** is the time zone of the
 TradingView account (picked as the one where the prices of the file are in
 the candles), and **Setup** the setup the trades take in RoadBook.
 
@@ -1355,7 +1363,10 @@ one checked (as it is then: the six panes as you left them, with what you
 drew on them, and the indicators run up to the exit) and sends them to
 RoadBook, which adds those it hasn't, each with its capture as its graph,
 and saves them (when it had nothing else unsaved). RoadBook doesn't come to
-the front; if it isn't running, it is started to add them.
+the front. If it isn't running, DayJournal asks first: **Start
+RoadBook** starts it with its last roadbook (named in the question) to add
+them, and **Other Roadbook…** lets you pick the roadbook folder to add them
+to.
 
 ## Exporting
 

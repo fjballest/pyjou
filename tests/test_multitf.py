@@ -281,8 +281,53 @@ ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(w.multion() and w.tradeshown is not None and w.tradeshown["sl"] == p3 + 20 and w.tradeshown["tp"] == p3 - 30
 	and w.multiend == t4 + 60, "going to one shows it in the multi-TF view, with its stop and target")
-check(all(p.tradeshown is w.tradeshown for _, p in w.multiwins()) and w.selected is w.panes[1],
-	"in every pane, the lowest time frame selected, though dropped on another")
+check(all(p.tradeshown is w.tradeshown for _, p in w.multiwins() if p is not w.panes[1]) and w.selected is w.panes[1],
+	"drawn in every pane, the lowest time frame selected, though dropped on another")
+# its position, on the m1 pane: its stop and target moved there are the trade's
+from drawing import TradeShape
+m1 = w.panes[1]
+pos = [it for it in m1.view.shapes() if isinstance(it, TradeShape)]
+check(len(pos) == 1 and w.tradeedit[0] is m1 and m1.tradeshown is None, "the trade is a position of the m1 pane's drawing")
+g1 = m1.datageom
+sh = pos[0]
+check(abs(g1.price(sh.mapToScene(sh.pts[1]).y()) - (p3 + 20)) < 1, "at its stop")
+newsl = p3 + 8
+sh.setpoint(1, QPointF(sh.mapToScene(sh.pts[1]).x(), g1.Y(newsl)))
+m1.view.drawchanged.emit()
+app.processEvents()
+check(abs(w.tradeshown["sl"] - newsl) < 0.5 and abs(ow.ops[1].stop - newsl) < 0.5 and w.panes[240].tradeshown["sl"] == w.tradeshown["sl"]
+	and ow.table.item(1, 8).text() == f"{ow.ops[1].stop:g}", "its stop moved on the position is the trade's, in every pane and the list")
+e = sh.mapToScene(sh.pts[0])
+sh.setpoint(0, QPointF(e.x() + 40, g1.Y(p3 + 3)))
+m1.view.drawchanged.emit()
+app.processEvents()
+sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
+check(abs(m1.datageom.price(sh.mapToScene(sh.pts[0]).y()) - p3) < 0.5 and abs(w.tradeshown["price"] - p3) < 1e-6,
+	"its entry stays where it was")
+# a list of trades has no stops: a small one, a little past the worst price before its exit
+lst = tvops.Op(9, "CME_MINI:MNQZ2026", 1, datetime.fromtimestamp(t1), p1, 1, datetime.fromtimestamp(t2), p2)
+lowd = w.getlow()
+sl, tp = link.defaultstops(lowd, t1, t2, 1, p1, p2)
+k1, k2 = link.candleat(lowd, t1), link.candleat(lowd, t2)
+if p2 > p1:
+	check(sl < float(lowd.l[k1:k2 + 1].min()) and tp == p2, "a won one's default stop past its worst price, its target its exit")
+else:
+	check(sl == p1 - round(max(p1 - p2, 0.25) / 0.25) * 0.25 or sl <= p2, "a lost one's default stop at its exit")
+ow.ops.append(lst)
+ow.known.append(None)
+ow.fill()
+ow.table.setCurrentCell(2, 1)
+app.processEvents()
+check(ow.ops[2].stop is not None and ow.ops[2].target is not None and abs(w.tradeshown["sl"] - ow.ops[2].stop) < 0.01,
+	"shown, it gets that stop and target, to be moved")
+ow.ops.pop()
+ow.known.pop()
+ow.fill()
+ow.table.setCurrentCell(0, 1)
+ow.table.setCurrentCell(1, 1)
+app.processEvents()
+check(len([it for it in m1.view.shapes() if isinstance(it, TradeShape)]) == 1, "only the position of the trade shown")
+check(abs(w.tradeshown["sl"] - ow.ops[1].stop) < 0.01, "back on the other, as it was left")
 ow.togglecurrent()
 ow.setupbox.setEditText("ICT")
 ow.send()
@@ -290,12 +335,31 @@ app.processEvents()
 sent = [json.loads(l) for l in open(LOG) if '"import"' in l]
 check(len(sent) == 1 and len(sent[0]["import"]) == 1 and sent[0]["setup"] == "ICT", "Send Checked sends it to RoadBook")
 d = sent[0]["import"][0]
-check(d["number"] == 2 and d["stop"] == p3 + 20 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
+check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl) < 0.5 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
 	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0), "with its capture, stop and target, its times local")
 check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not (ow.table.item(1, 0).flags() & QtC.ItemFlag.ItemIsUserCheckable),
 	"and says RoadBook has it: " + ow.status.text())
 rb.kill()
 rb.wait()
+# RoadBook not running: started with the roadbook picked (its last one, or another)
+from PySide6.QtCore import QSettings
+check(not link.rbup(), "RoadBook is not running")
+rbd = tempfile.mkdtemp()
+QSettings("pylg", "RoadBook").setValue("recent", ["/no/such/rb", rbd])
+check(link.rbdefault() == rbd, "its last roadbook, from its settings")
+ARGV = os.path.join(tempfile.mkdtemp(), "argv.json")
+link.rbcommand = lambda: [sys.executable, "-c", f"import sys, json; json.dump(sys.argv[1:], open({ARGV!r}, 'w'))"]
+check(ow.pickroadbook.__doc__ and link.torb([d], "ICT", rbd) == {"started": True}, "started to add them")
+for _ in range(50):
+	if os.path.exists(ARGV) and os.path.getsize(ARGV):
+		break
+	time.sleep(0.1)
+argv = json.load(open(ARGV))
+check(argv[:2] == ["--roadbook", rbd] and argv[2] == "--import" and json.load(open(argv[3]))["setup"] == "ICT",
+	"with that roadbook and the trades: " + str(argv))
 ow.close()
+app.processEvents()
+check(not any(k.startswith(mainwin.DRAWPFX) for k in w.pending) and w.tradeedit is None
+	and not [it for it in m1.view.shapes() if isinstance(it, TradeShape)], "closed, the position leaves no drawing to save")
 w.close()
 print("ALL OK")
