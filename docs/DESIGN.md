@@ -25,7 +25,7 @@ pylg, and uses easyocr for the OCR.
 | `weekedit.py` | `ProfileEditor`: adjusting a week profile on its image, with event filters on the view |
 | `m15.py` | `Data`: the m15 candles of the journal, imported from CSV and kept in files of at most `MAXFILE` bytes named after their first day (`storeof`, `Data.write`), their trading days and weeks in New York time, profiles and sessions. No widgets |
 | `dataview.py` | `Geom` (where a chart puts times and prices), `render` (the chart of a day or week from the candles) and `DataPanel`, the list of the data view; `MainWindow.setdatamode` and `showdata` switch to it |
-| `multitf.py` | the multi-TF view: `LAYOUT` (the time frames by column, the hours each shows and the days loaded before), `cells`, `geom` (a continuous day chart of a time frame up to a UTC time, the candles after it clipped) and `render`, the six charts in one image; `MainWindow.showmulti`, `rendermulti` and `savemulti` show and save it |
+| `multitf.py` | the multi-TF view: `LAYOUT` (the time frames by column, the hours each shows and the days its continuous chart has each way), `view` (the data row and view of a time frame's pane up to a UTC time) and `dayend`; the panes are `MainWindow`s of their own, made and put in place by `MainWindow.mkpanes`, `showgrid` and `alignpanes` |
 | `drawbar.py` | `DrawBar`: the toolbar for an `ImageView` (the tools and detach, color, width, undo, redo, delete, copy and the eye of Hide as icons drawn by `glyph`, which also draws the magnifiers of the zoom and the gear), `applystyle` (View ▸ Toolbar), and `IndMenu`, the Ind menu of the data view |
 | `news.py` | `News`: the FOMC, CPI, PPI and NFP days, built in and fetched, and the holidays, reckoned from their rules and fetched |
 | `indicators.py` | the Pine scripts imported and found in other folders, which are on, their inputs, the background `Runner` and its cache of runs, `overlay` (what they draw on a chart), the settings dialog |
@@ -662,38 +662,48 @@ started and those going on are stopped; one second after the last move
 
 ## The multi-TF view
 
-`multitf.render(data, low, end, size, ...)` paints the charts of `LAYOUT`
-into one `QImage` of `SIZE`, each in its cell (`cells`) through a
-translated painter and `dataview.paintchart`. `geom` makes each chart a
-continuous day chart (`Geom(cont=True, contn=days)`: `contn` sets how
-many days are put each way instead of `CONTN`) on the trading day of
-`end`, with the view ending at the candle holding `end` (`vt1`) and
-`ROOM` of its times as margin, so `paintchart`'s clip to `vt1` hides the
-candles after it; `g.cut = end` runs the indicators up to it. Its own
-size is set on the `Geom` after it is made (`W`, `H`, `pw`, `ph`), so the
-cells need no scaling. Sessions are left out of h1 and h4, and the grips
-(`paintchart(grips=False)`). With `kind` "d" and days apart, the time axis
-shows their dates.
+The six panes are `MainWindow`s: the window with the list is the m15 one,
+and `mkpanes` makes the other five with `MainWindow(host=self)` (no journal
+opened, no OCR), embedded as widgets (`Qt.WindowType.Widget`) in
+`self.grid`, splitters in the columns of `multitf.LAYOUT`. A pane hides its
+menu bar, toolbars, status bar, list, notes and title, loses its shortcuts,
+and shares its host's `journal`, `data`, `lowdata` (`getlow`) and `pending`
+(so Save writes its drawings, kept under its own time frame by `drawkey`;
+its `updatetitle` is its host's). Its draw bar goes into the host's
+`drawstack`; `selectpane` (from `PaneFocus`, a press on a pane's view)
+shows the selected one's, gives it the Undo, Redo and Copy Image
+shortcuts, and sets the title and tags. `showgrid` puts the grid in the
+vertical splitter in place of the view, and the view into the m15 cell
+(the host's `datatf` is 15 meanwhile, `singletf` the one it had).
 
-`MainWindow.multitf` (setting `datamultitf`) makes `showdata` call
-`showmulti` instead of drawing one chart: `datageom` is then `None`, so
-the wheel, panning, the grips and the sharp `ChartItem` don't apply, and
-`drawchanged` keeps the drawing in `multidraw[(kind, d, end)]` instead of
-the chart's. `multiendof(key)` is the end: `indcuts[key]` (also moved by
-`multistep`), the exit of `tradeshown` plus a minute on its day, or the
-end of the day's last candle (`multitf.dayend`). `rendermulti` builds the
-overlay of each chart (`indicators.overlay` for its `Geom` and time frame,
-and `backtest.tradepainter` or `link.markpainter` for the trade) and sets
-`datapending`, so `indicatorsdone` draws it again through `redrawdata`.
+A pane's `contn` (the days each way of `LAYOUT`) makes its charts
+continuous (`continuous`, `Geom(contn=)`, `render(contn=)`); `reanchor` is
+off in the view, so a pane stays on its day. In the view the charts are
+drawn at the size of their pane (`dataheight`, `datasize`: `PANESCALE`
+pixels per pixel of it, with `Geom(height=)`, which lets them be narrower
+than `MINW`; `mapped` and `unzoomed` take the height into account), the time
+axis has fewer labels on a narrow chart, and the h1 and h4 panes leave out
+the sessions (`Geom.sessions`, `render(sessions=)`).
 
-A request of RoadBook with `multitf` turns it on in `gototrade`, which then
-keeps the trade in `tradeshown` instead of adding its position to the
-chart's drawings. One with `capture`, a path, is answered by `link.serve`
-only after `handle` returns: `gototrade` shows it (unless it is shown
-already, so what was drawn stays) and `savemulti` draws it again with the
-indicators waited for and saves `view.renderimage()` there; the answer
-is `ok` or `failed`. `tests/test_multitf.py` checks the layout, the ends
-and the capture through the socket.
+`alignpanes(key, end)` puts every pane at `multitf.view` of its time frame
+(in `datazooms`), its cut at `end` (`indcuts`, so the indicators run up to
+it), and the trade shown in `tradeshown`. `multiendof(key)` is the end:
+`indcuts[key]` (Earlier and Later, `multistep`), the exit of `tradeshown`
+plus a minute on its day, or the end of the day's last candle. `moved`
+aligns the panes when the host goes to another row (`alignedkey`), and
+doesn't move anything from a pane; `peers` adds the panes to the windows
+`sendcross` shows the crosshair in. `redrawall` draws the panes too;
+`loaddata` drops them (`droppanes`) and makes them again.
+
+A request of RoadBook with `multitf` turns the view on in `gototrade`,
+which keeps the trade in `tradeshown` instead of adding its position to
+the chart's drawings, and aligns the panes (unless it is a capture of the
+trade shown already, `shownfor`, so the panes stay as they were left). One
+with `capture`, a path, is answered by `link.serve` only after `handle`
+returns: `savemulti` draws each pane again at its size with the
+indicators waited for and saves `grid.grab()` there; the answer is `ok` or
+`failed`. `tests/test_multitf.py` checks the layout, the panes, the
+selection, the drawings, the crosshair and the capture through the socket.
 
 ## News and holidays
 

@@ -74,7 +74,7 @@ class Geom:
 	"""where the chart of day or week d in time frame tf puts times and
 	prices: the same size in every time frame (the lower ones are seen
 	zooming in, on the image or its time axis)"""
-	def __init__(self, data, kind, d, tf=15, low=None, view=None, margin=0, width=None, cont=False, contn=None):
+	def __init__(self, data, kind, d, tf=15, low=None, view=None, margin=0, width=None, cont=False, contn=None, height=None):
 		"""view, when given, is the (top, bottom, t0, t1) shown instead of
 		the whole day or week (see zoomed); margin, in t, is room right of
 		t1 for what indicators draw past the last candle: t1 moves right
@@ -84,7 +84,8 @@ class Geom:
 		the continuous view, adds the candles of the days or weeks around
 		it, CONTN each way, right before and after its own (see segs), so
 		the view can move on over them; contn, how many each way instead
-		of CONTN's"""
+		of CONTN's; height, in pixels, makes it that tall instead of its own
+		height (and lets it be narrower, for a pane of the multi-TF view)"""
 		self.kind, self.d, self.tf = kind, d, tf
 		self.contn = contn or CONTN[kind]
 		self.segs = []	# with cont: [(k, date, shift)], the k-th day or week from d, its candles' wall times moved by shift (s)
@@ -106,9 +107,11 @@ class Geom:
 		wall, o, h, l, c, zero = own
 		self.ok = len(wall) > 0
 		self.W, self.H = (2000, 1000) if self.periods else (1800, 1000) if kind == "d" else (2400, 1100)
-		self.W0 = self.W	# its own width
+		self.W0, self.H0 = self.W, self.H	# its own size
 		if width:
-			self.W = int(min(max(int(width), MINW), MAXW))
+			self.W = int(min(max(int(width), MINW if not height else 300), MAXW))
+		if height:
+			self.H = int(min(max(int(height), 300), 2000))
 		self.L, self.R, self.T, self.B = 16, 100, 44, 40
 		self.pw, self.ph = self.W - self.L - self.R, self.H - self.T - self.B
 		self.t0, self.t1 = (-0.5, len(wall) + 2.5) if self.periods else trange(kind)
@@ -180,7 +183,7 @@ class Geom:
 
 	def mapped(self):
 		"""whether its points aren't those of the whole day or week"""
-		return self.view() is not None or self.margin > 0 or self.W != self.W0
+		return self.view() is not None or self.margin > 0 or self.W != self.W0 or self.H != self.H0
 
 	def when(self, x, y):
 		"""the time (hours since day 1, New York clock) and price at point x, y"""
@@ -262,8 +265,8 @@ class Geom:
 		g = copy.copy(self)
 		g.top, g.bot, g.t0, g.t1 = self.whole
 		g.vt1, g.margin = g.t1, 0
-		g.W = g.W0
-		g.pw = g.W - g.L - g.R
+		g.W, g.H = g.W0, g.H0
+		g.pw, g.ph = g.W - g.L - g.R, g.H - g.T - g.B
 		return g
 
 	def zoomed(self, axis, at, factor):
@@ -389,18 +392,20 @@ def edgeview(data, kind, d, tf, low, tspan, pspan, end):
 	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
 	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
-def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False):
+def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
 	low, the data of a lower time frame, under m15) as a QImage, saved at
 	path when given; None without candles. view is the part shown (see
 	Geom), profile whether its profile is drawn, news a news.News whose
 	releases are marked, overlay a function painting more on it (painter,
 	geometry), margin room right of the last candle, width the image's
-	(see Geom)"""
-	g = Geom(data, kind, d, tf, low, view, margin, width, cont)
+	(see Geom), cont and contn the continuous view, height the image's,
+	sessions whether the session boxes are drawn (as SHOWSESSIONS says)"""
+	g = Geom(data, kind, d, tf, low, view, margin, width, cont, contn, height)
 	if not g.ok:
 		return None
 	g.cut = cut
+	g.sessions = sessions
 	img = QImage(g.W, g.H, QImage.Format.Format_RGB32)
 	img.fill(QColor("white"))
 	p = QPainter(img)
@@ -447,11 +452,10 @@ def periodaxis(p, g, grid, axis):
 	f.setBold(False)
 	p.setFont(f)
 
-def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, overlay=None, grips=True):
+def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, overlay=None):
 	"""paint the chart of geometry g with painter p, in its coordinates
 	(the image's pixels); clip, a QRectF, leaves out the candles off it;
-	overlay(p, g), when given, paints over the candles (the indicators);
-	grips, whether the grips of the margin and the indicators' cut are drawn"""
+	overlay(p, g), when given, paints over the candles (the indicators)"""
 	p.setRenderHint(QPainter.RenderHint.Antialiasing)
 	wall, bo, bh, bl, bc, zero = g.bars
 	W, H, L, R, T, B, pw, ph = g.W, g.H, g.L, g.R, g.T, g.B, g.pw, g.ph
@@ -481,7 +485,8 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.save()
 	p.setClipRect(QRectF(L, T, pw, ph + B))
 	hours = (t1 - t0) * (1 if kind == "d" else 24)	# hours shown
-	step = next((h for h in (0.25, 0.5, 1, 2, 3, 4, 6, 12) if hours / h <= 14), 24)
+	most = max(3, min(14, int(pw / 75)))	# labels on the time axis, fewer on a narrow chart
+	step = next((h for h in (0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48, 72) if hours / h <= most), 96)
 	if g.periods:
 		periodaxis(p, g, grid, axis)
 	elif kind == "d" or hours <= 60:
@@ -531,7 +536,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.save()
 	p.setClipRect(QRectF(L, T, min(pw, X(g.vt1) - L), ph))	# levels of the m15 data may be off a lower time frame's; none in the margin
 	# the sessions of a day, as boxes from their high to their low
-	if kind == "d" and SHOWSESSIONS and not g.periods:
+	if kind == "d" and SHOWSESSIONS and getattr(g, "sessions", True) and not g.periods:
 		for name, a, b, sh, sl, _, _, color in [(n, a + sk * 24, b + sk * 24, *rest)
 				for sk, sd, _ in (g.segs or [(0, d, 0)]) for n, a, b, *rest in data.sessions(sd)]:
 			c = QColor(color)
@@ -603,9 +608,8 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		hs = [(day, news.holiday(day)) for day in days if news.holiday(day)]
 		hol = "   · " + ", ".join(h if kind == "d" else f"{day:%a} {h}" for day, h in hs) if hs else ""
 	p.drawText(QRectF(L, 8, pw, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title(data, kind, d, tf) + "   (New York time)" + hol)
-	if grips:
-		paintgrip(p, g)
-		paintcut(p, g)
+	paintgrip(p, g)
+	paintcut(p, g)
 
 CUTCOLOR = QColor(255, 152, 0)	# the grip of the indicators' last candle
 
