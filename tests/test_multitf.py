@@ -120,6 +120,24 @@ e3 = multitf.dayend(data, m15.Data.daydate(days[-3]))
 check(w.multiend == e3 and all(p.datakey == ("d", m15.Data.daydate(days[-3])) for p in w.panes.values()), "another day: every pane goes to it")
 w.multistep(-1)
 check(w.multiend == e3 - 300 and all(p.indcuts.get(p.datakey) == e3 - 300 for p in w.panes.values()), "Earlier moves them all back five minutes")
+check(all(p.datageom.upto == w.multiend for _, p in w.multiwins()), "no candles drawn after the now")
+# the cut grip of a pane moves the now of all
+m5 = w.panes[5]
+g = m5.datageom
+vp = m5.view.viewport()
+pt = m5.view.mapFromScene(QPointF(g.cutx(), g.T - 4))
+QTest.mousePress(vp, QtC.MouseButton.LeftButton, pos=pt)
+QTest.mouseMove(vp, pt + QPoint(-60, 0))
+app.processEvents()
+QTest.mouseRelease(vp, QtC.MouseButton.LeftButton, pos=pt + QPoint(-60, 0))
+app.processEvents()
+now = w.multiend
+check(now < e3 - 300 and all(p.indcuts.get(p.datakey) == now and p.datageom.upto == now for _, p in w.multiwins()),
+	"the cut grip of a pane moves the now of every pane")
+pt = m5.view.mapFromScene(QPointF(m5.datageom.cutx(), m5.datageom.T - 4))
+QTest.mouseDClick(vp, QtC.MouseButton.LeftButton, pos=pt)
+app.processEvents()
+check(w.multiend == e3, "a double click on it puts it back at the end of the day")
 w.setmultitf(False)
 app.processEvents()
 check(not w.multion() and w.datageom is not None and w.view.isVisible(), "and back to one chart")

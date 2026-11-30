@@ -392,7 +392,7 @@ def edgeview(data, kind, d, tf, low, tspan, pspan, end):
 	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
 	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
-def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True):
+def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True, upto=None):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
 	low, the data of a lower time frame, under m15) as a QImage, saved at
 	path when given; None without candles. view is the part shown (see
@@ -400,12 +400,15 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	releases are marked, overlay a function painting more on it (painter,
 	geometry), margin room right of the last candle, width the image's
 	(see Geom), cont and contn the continuous view, height the image's,
-	sessions whether the session boxes are drawn (as SHOWSESSIONS says)"""
+	sessions whether the session boxes are drawn (as SHOWSESSIONS says),
+	upto a UTC time (s) the candles starting at or after it are left out at
+	(the "now" of the multi-TF view)"""
 	g = Geom(data, kind, d, tf, low, view, margin, width, cont, contn, height)
 	if not g.ok:
 		return None
 	g.cut = cut
 	g.sessions = sessions
+	g.upto = upto
 	img = QImage(g.W, g.H, QImage.Format.Format_RGB32)
 	img.fill(QColor("white"))
 	p = QPainter(img)
@@ -534,7 +537,10 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.restore()
 
 	p.save()
-	p.setClipRect(QRectF(L, T, min(pw, X(g.vt1) - L), ph))	# levels of the m15 data may be off a lower time frame's; none in the margin
+	right = X(g.vt1)
+	if getattr(g, "upto", None) is not None and g.utcs is not None:	# nothing after the now of the multi-TF view
+		right = min(right, X(g.tx(g.upto)))
+	p.setClipRect(QRectF(L, T, max(0.0, min(pw, right - L)), ph))	# levels of the m15 data may be off a lower time frame's; none in the margin
 	# the sessions of a day, as boxes from their high to their low
 	if kind == "d" and SHOWSESSIONS and getattr(g, "sessions", True) and not g.periods:
 		for name, a, b, sh, sl, _, _, color in [(n, a + sk * 24, b + sk * 24, *rest)
@@ -555,7 +561,11 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	# the candles
 	bw = max(1.0, slot * 0.7)
 	xlo, xhi = (clip.left() - slot, clip.right() + slot) if clip is not None else (-1e9, 1e9)
-	for x, o, h, l, c in zip(((wall - zero) / unit).tolist(), bo.tolist(), bh.tolist(), bl.tolist(), bc.tolist()):
+	upto = getattr(g, "upto", None)
+	n = len(wall)
+	if upto is not None and g.utcs is not None:	# none after the now of the multi-TF view
+		n = int(np.searchsorted(g.utcs, upto, "left"))
+	for x, o, h, l, c in zip(((wall[:n] - zero) / unit).tolist(), bo[:n].tolist(), bh[:n].tolist(), bl[:n].tolist(), bc[:n].tolist()):
 		x = X(x) + slot / 2
 		if not xlo <= x <= xhi:
 			continue

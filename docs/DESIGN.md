@@ -695,10 +695,17 @@ than `MINW`; `mapped` and `unzoomed` take the height into account), the time
 axis has fewer labels on a narrow chart, and the h1 and h4 panes leave out
 the sessions (`Geom.sessions`, `render(sessions=)`).
 
+`multinow` is the host's `multiend` while the view is on; `renderdata`
+passes it as `render(upto=)` (`Geom.upto`), and `paintchart` leaves out
+the candles starting at or after it and clips the sessions and the profile
+there.
+
 `alignpanes(key, end)` puts every pane at `multitf.view` of its time frame
 (in `datazooms`), its cut at `end` (`indcuts`, so the indicators run up to
 it), and the trade shown in `tradeshown`. `multiendof(key)` is the end:
-`indcuts[key]` (Earlier and Later, `multistep`), the exit of `tradeshown`
+`indcuts[key]` (Earlier and Later, `multistep`, or the cut grip of any
+pane: in the view `cutdrag` aligns every pane at the cut on release, and a
+double click aligns them at the end of the day), the exit of `tradeshown`
 plus a minute on its day, or the end of the day's last candle. `moved`
 aligns the panes when the host goes to another row (`alignedkey`), and
 doesn't move anything from a pane; `peers` adds the panes to the windows

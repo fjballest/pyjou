@@ -699,8 +699,12 @@ hours in m5 and three and a half in m3 and m1), with some room after it, and
 their indicators run up to it. The "now" is the time set with **View ▸
 Multi-TF Earlier** and **Later** (⌘⌥← and ⌘⌥→, five minutes each), else the
 exit of the trade RoadBook sent, on its day (drawn as its position in every
-pane), else the end of the day. Turn it off to go back to one chart, in the
-time frame it had.
+pane), else the end of the day. No candles are drawn after it, in any pane,
+so the view shows only what was known then. Dragging the orange grip at the
+top of any pane moves the "now" of all of them: to the left to go back, to
+the right (over the room after it) to go on, into the next day if you drag
+past the end of this one. A double click on the grip puts it back. Turn it
+off to go back to one chart, in the time frame it had.
 
 RoadBook's Import Operations makes its captures of this view, as it is
 shown then: the six panes, as you left them.

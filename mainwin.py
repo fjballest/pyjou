@@ -1683,9 +1683,11 @@ class MainWindow(QMainWindow):
 			g.cut = cut
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
-			sessions=not (self.host is not None and tf >= 60))	# too small to tell in the h1 and h4 panes
+			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
+			upto=self.multinow())
 		if self.host is not None and tf >= 60:
 			g.sessions = False
+		g.upto = self.multinow()
 		self.datageom = g if img is not None else None
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		return img
@@ -2156,6 +2158,12 @@ class MainWindow(QMainWindow):
 		if w is not self:
 			self.tagslabel.setText(w.tagslabel.text())
 
+	def multinow(self):
+		"""the UTC time (s) of the now of the multi-TF view this window is
+		in, after which no candles are drawn; None out of it"""
+		host = self.host or self
+		return host.multiend if host.multion() and host.multiend else None
+
 	def multiendof(self, key):
 		"""the UTC time (s) the multi-TF view of data row key ends at: the cut
 		set for it (with the grip at the top of a chart, or Earlier and
@@ -2504,6 +2512,12 @@ class MainWindow(QMainWindow):
 		c = getattr(self, "cutting", None)
 		if t == QEvent.Type.MouseButtonDblClick and self.oncut(ev):
 			self.cutting = None
+			host = self.host or self
+			if host.multion():	# the now of every pane back at the end of the day
+				key = host.datakey
+				host.indcuts.pop(key, None)
+				host.alignpanes(key, host.multiendof(key))
+				return True
 			self.indcuts.pop(self.datakey, None)
 			self.showdata(self.datakey, force=True)
 			return True
@@ -2527,6 +2541,12 @@ class MainWindow(QMainWindow):
 			return True
 		if t == QEvent.Type.MouseButtonRelease:
 			self.cutting = None
+			host = self.host or self
+			if host.multion():	# the now of every pane
+				cut = self.indcuts.get(c["key"]) or c["g"].lastend()
+				if cut is not None:
+					host.alignpanes(host.datakey, int(cut))
+				return True
 			if self.datakey == c["key"]:
 				self.showdata(self.datakey, force=True)
 			return True
