@@ -715,12 +715,13 @@ candles and an hour (m1, m3 and m5 an hour, m15 three, h1 about seven, h4 a
 day), less for a long trade so its entry stays in the pane; drawn as its
 position in every pane. Else the end of the day. No
 candles are drawn after it, so the view shows only what was known then.
-Each pane has its own orange grip at the top: dragging it moves that pane's
-"now" only, to the left to go back, to the right (over the room after it)
-to see more of it, while the others stay where they are; the title says
-the "now" of the pane selected. A double click on a grip puts that pane
-back at the "now" of the others, and Earlier, Later or another trade or day
-put them all together again. Turn it
+Each pane has its own orange grip at the top, for that pane only (the
+others stay where they are): dragged to the left it sets the last candle
+its indicators run on, and its candles stay as they were; dragged to the
+right, past its "now" (over the room after it), it shows more candles, up
+to there. The title says the "now" of the pane selected. A double click on
+a grip puts its indicators back at the pane's last candle, and Earlier,
+Later or another trade or day put all the panes together again. Turn it
 off to go back to one chart, in the time frame it had.
 
 **File ▸ Import Operations** makes the captures of the trades it sends to
