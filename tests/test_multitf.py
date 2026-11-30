@@ -385,6 +385,16 @@ shot = QImage(d["graph"]).convertToFormat(live.format())
 diff = sum(1 for y in range(0, live.height(), 3) for x in range(0, live.width(), 3) if live.pixel(x, y) != shot.pixel(x, y)) if shot.size() == live.size() else -1
 check(shot.size() == live.size() and diff < live.width() * live.height() / 9 * 0.005 and w.multiend == end0,
 	f"the capture is the view as seen, moved on and drawn on ({diff} pixels differ)")
+# RoadBook asking for its capture (its times to the minute) gets the same view, as left
+rq = ow.request(ow.ops[1], capture=os.path.join(tempfile.mkdtemp(), "rb.png"))
+for k in ("at", "exitat"):	# in the same minute as shown, other seconds
+	rq[k] += 30 if rq[k] % 60 < 30 else -30
+mainwin.gotorequest(rq, w)
+app.processEvents()
+shot = QImage(rq["capture"]).convertToFormat(live.format())
+diff = sum(1 for y in range(0, live.height(), 3) for x in range(0, live.width(), 3) if live.pixel(x, y) != shot.pixel(x, y)) if shot.size() == live.size() else -1
+check(shot.size() == live.size() and diff < live.width() * live.height() / 9 * 0.005 and w.multiend == end0,
+	f"a capture RoadBook asks for, to the minute, is the view as seen ({diff} pixels differ)")
 check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not ow.sendbtn.isEnabled(),
 	"and says RoadBook has it: " + ow.status.text())
 for it in [it for it in w.panes[240].view.shapes() if isinstance(it, TS)]:

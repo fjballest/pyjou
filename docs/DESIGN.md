@@ -736,7 +736,9 @@ painted: it only waits for, or redraws, a pane still loading, so a
 capture never brings back the overlay tags of a cleared position or
 re-aligns the panes (`positionmoved` keeps `tradeedit` when the position
 was deleted, and `gototrade` keeps `tradeshown` and the alignment for a
-capture of the trade shown). Then `link.torb` sends `{"import": [tvops.todict + graph,
+capture of the trade shown, which `shownfor` matches to the minute,
+as RoadBook sends its times: a capture RoadBook asks for itself gets the
+view as left too). Then `link.torb` sends `{"import": [tvops.todict + graph,
 setup, notes], "setup", "roadbook"}` on
 RoadBook's socket `RoadBook-ops` and reads its answer (`added`, `known`,
 `saved`), or, when it isn't running (`link.rbup`), starts RoadBook with

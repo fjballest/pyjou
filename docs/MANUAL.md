@@ -1376,7 +1376,8 @@ the captures of its day, as the camera of the toolbar does. **Send to RoadBook**
 view as it is then (the six panes as you left them, with what you drew on
 them, and the indicators run up to the exit, the same image you see,
 with nothing re-drawn or re-zoomed, even after clearing the position or
-moving with Later) and sends that trade to
+moving with Later; a capture RoadBook asks for, with Captures from
+DayJournal, of the trade shown is the same) and sends that trade to
 RoadBook, with its setup and notes and the capture as its graph. RoadBook
 adds it (if it hasn't it already; then Send is off for it), and saves it
 when it had nothing else unsaved, without coming to the front; if RoadBook
