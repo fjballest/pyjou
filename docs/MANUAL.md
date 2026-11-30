@@ -511,7 +511,9 @@ stop, with their tags: on a data chart, only their points from the entry
 (and, by the label, those of the exit); elsewhere, the target's R. The tags
 go right of the zones, so the candles in them are seen; a double click on
 it asks for its label and for **Text**, right of it or in the middle of
-its zones. Like other drawings it can be selected, moved (its handles move
+its zones. On a data chart it also tags the price axis and the time axis
+with its entry's price and time and its exit's (the exit's left out where
+it would be over the entry's). Like other drawings it can be selected, moved (its handles move
 the entry, the stop, the target and the end), hidden, deleted, copied and
 undone.
 
@@ -1355,9 +1357,11 @@ shown in the multi-TF view up to its exit, with the pane of the lowest
 time frame (m1) selected, wherever the CSV was dropped. There the trade is
 a position object of the drawing (see Trade positions): drag its stop and
 its target to where they were, and those are the trade's (in the list and
-in what goes to RoadBook); its entry and exit stay at the trade's. The
-other panes mark it with lines at its entry and exit, across and up and
-down, so their candles are seen. A list of trades has no stops, so each
+in what goes to RoadBook); its entry and exit stay at the trade's. Every
+pane has lines across at its entry and exit prices, labelled IN and OUT
+on the right, and the other panes lines up and down at its entry and exit
+times (in at the top, out at the bottom), so their candles are seen. They
+are drawings like any other: **Clear** takes them away with the position. A list of trades has no stops, so each
 one starts with a small one (a little past the worst price before its
 exit, or at its exit when it lost) and its target at its exit (twice the
 stop when it lost), for you to move. Draw anything else you want on the
@@ -1366,7 +1370,9 @@ panes too.
 Under the list, as in RoadBook's trade form, **Setup** (the setups of the
 roadbook, or a new one; the last one sent is offered for the next) and
 **Notes** are those of the trade selected, kept for each one as you go
-from one to another. **Send to RoadBook** makes a capture of the multi-TF
+from one to another; RoadBook ends them with the trade's number in the
+file, as in `(TV#44)`. **Take Capture** adds the multi-TF view as it is to
+the captures of its day, as the camera of the toolbar does. **Send to RoadBook** makes a capture of the multi-TF
 view as it is then (the six panes as you left them, with what you drew on
 them, and the indicators run up to the exit) and sends that trade to
 RoadBook, with its setup and notes and the capture as its graph. RoadBook
@@ -1377,6 +1383,13 @@ running, DayJournal asks first: **Start RoadBook** starts it with the
 roadbook named, and **Other Roadbook…** lets you pick another. The
 position leaves the drawing when you go to another trade or close the
 window, so there is nothing to save.
+
+## Taking captures
+
+In the data view, the camera of the toolbar (**Capture**, File ▸ Take
+Capture, ⌥⌘K) adds what is shown to the captures of its day: in the
+multi-TF view, the six panes as they are, with what is drawn on them and
+the indicators run; with one chart, that chart, as Add Chart as Capture.
 
 ## Exporting
 

@@ -337,7 +337,18 @@ check(abs(w.tradeshown["sl"] - ow.ops[1].stop) < 0.01, "back on the other, as it
 sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
 check(all(t[0][0] in "+-" or t[0].startswith("Short") for t in sh.tags()) and sh.textat == "right", "its tags tell only points, right of it: " + str(sh.tags()))
 others = w.panes[240]
-check(others.tradeshown is w.tradeshown and w.tradeedit, "the other panes mark it with lines")
+from drawing import LineShape
+def lines(p):
+	return sorted(it.label for it in p.view.shapes() if isinstance(it, LineShape) and it.label in mainwin.MainWindow.TRADELINES)
+check(lines(m1) == ["IN", "OUT"] and all(lines(p) == ["IN", "OUT", "in", "out"] for _, p in w.multiwins() if p is not m1),
+	"lines at its entry and exit, across in every pane, up and down where its position isn't: " + str(lines(others)))
+ax = sh.axistags()
+check(len(ax) >= 2 and any(t == f"{p3:.2f}" or abs(float(t) - p3) < 0.05 for _, t, _ in ax if ":" not in t)
+	and any(":" in t for _, t, _ in ax), "its entry's price and time on the axes: " + str([t for _, t, _ in ax]))
+ncap = len(w.journal.entries) if hasattr(w.journal, "entries") else None
+name = ow.takecapture()
+check(name and os.path.exists(os.path.join(w.journal.dir, name + ".png") if "." not in name else os.path.join(w.journal.dir, name)),
+	"Take Capture adds the view to the captures: " + str(name))
 ow.setupbox.setEditText("ICT")
 ow.notesbox.setPlainText("entered late")
 ow.table.setCurrentCell(0, 1)
@@ -355,6 +366,10 @@ d = sent[0]["import"][0]
 check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl) < 0.5 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
 	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0) and d["notes"] == "entered late" and d["setup"] == "ICT",
 	"with its capture, stop and target, setup and notes, its times local")
+g15 = w.datageom
+v15 = [it for it in w.view.shapes() if isinstance(it, LineShape) and it.label == "in"]
+check(v15 and abs(v15[0].mapToScene(v15[0].line().p1()).x() - g15.X(g15.tx(w.tradeshown["at"] / 1000))) < 2,
+	"the lines stay at the trade when a pane is drawn again at another size (m15 too)")
 check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not ow.sendbtn.isEnabled(),
 	"and says RoadBook has it: " + ow.status.text())
 rb.kill()

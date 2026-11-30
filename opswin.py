@@ -143,6 +143,9 @@ class OpsWindow(QDialog):
 		self.sendbtn.setToolTip("add the trade selected to RoadBook, with a capture of the multi-TF view as it is now")
 		self.sendbtn.clicked.connect(self.send)
 		self.sendbtn.setDefault(True)
+		capbtn = QPushButton("Take Capture")
+		capbtn.setToolTip("add the multi-TF view as it is now to the captures of its day (as the camera of the toolbar)")
+		capbtn.clicked.connect(self.takecapture)
 		close = QPushButton("Close")
 		close.clicked.connect(self.close)
 		for b in (prev, nxt):
@@ -150,6 +153,7 @@ class OpsWindow(QDialog):
 		btns.addStretch(1)
 		self.status = QLabel("")
 		btns.addWidget(self.status)
+		btns.addWidget(capbtn)
 		btns.addWidget(self.sendbtn)
 		btns.addWidget(close)
 		top.addLayout(btns)
@@ -288,6 +292,14 @@ class OpsWindow(QDialog):
 			self.showform(self.ops[row])
 			if not self.show1(self.ops[row]):
 				self.status.setText(f"No journal with data of {tvops.root(self.ops[row].symbol)}")
+
+	def takecapture(self):
+		"""the multi-TF view as it is, added to the captures (mainwin.takecapture)"""
+		name = self.win.takecapture()
+		self.raise_()
+		if name:
+			self.status.setText(f"Added {name} to the captures")
+		return name
 
 	def startroadbook(self):
 		"""RoadBook isn't running: the roadbook to start it with ("" for its

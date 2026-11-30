@@ -948,6 +948,12 @@ class MainWindow(QMainWindow):
 			"multi-TF view, and send those you pick to RoadBook, each with a capture of that view")
 		self.addchartact = self.mkaction("Add Chart as &Capture", self.addchart, None, "Ctrl+Shift+K",
 			"add the chart of the data view, in its time frame and with its drawings, to the captures of its day or week")
+		self.captureact = self.mkaction("Take Ca&pture", self.takecapture, None, "Ctrl+Alt+K",
+			"add what the data view shows to the captures of its day: the six panes of the multi-TF view as they are, "
+			"or the chart, as Add Chart as Capture")
+		self.captureact.setIcon(glyph("camera", self.palette().color(QPalette.ColorRole.ButtonText)))
+		self.captureact.setIconText("Capture")
+		self.captureact.setVisible(False)	# in the data view
 		self.dataact = self.mkaction("&Data View", lambda: self.setdatamode(not self.datamode), None,
 			"Ctrl+Shift+D", "switch between the captures and the weeks and days of the m15 data, "
 			"drawn from the candles with their profiles")
@@ -996,6 +1002,7 @@ class MainWindow(QMainWindow):
 		tb.addAction(self.contact)
 		self.contact.setVisible(False)	# in the data view
 		tb.addAction(self.multitfact)
+		tb.addAction(self.captureact)
 		tb.addSeparator()
 		for a in (self.fitact, self.realact, self.zoominact, self.zoomoutact):
 			tb.addAction(a)
@@ -1047,6 +1054,7 @@ class MainWindow(QMainWindow):
 		f.addAction(self.opsact)
 		f.addAction(self.newsact)
 		f.addAction(self.addchartact)
+		f.addAction(self.captureact)
 		f.addAction(self.reloadact)
 		f.addSeparator()
 		f.addAction(self.exportselact)
@@ -1411,6 +1419,40 @@ class MainWindow(QMainWindow):
 		self.startocr()
 		self.statusBar().showMessage(f"Added {name} to the captures", 5000)
 
+	def takecapture(self):
+		"""the camera: the multi-TF view as it is (its six panes, with what is
+		drawn on them and the indicators run) added to the captures of its
+		day, or, with one chart, that chart (addchart); the name, or None"""
+		host = self.host or self
+		if not host.multion():
+			return host.addchart()
+		k = host.datakey
+		if k is None or host.journal is None:
+			QMessageBox.information(host, "Take Capture", "Show a day of the data first.")
+			return None
+		path = os.path.join(tempfile.mkdtemp(prefix="dj-capture-"), "multitf.png")
+		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+		try:
+			ok = host.savemulti(path)
+		finally:
+			QApplication.restoreOverrideCursor()
+		kind, d = k
+		day = m15.dayof(host.multiend - 1) if host.multiend else d
+		host.journal.load()
+		name = host.journal.newname(day, False) if ok else None
+		if name is None:
+			QMessageBox.warning(host, "Take Capture", "Can't take it" if not ok else f"No names left for {day:%d %b %Y}")
+			return None
+		try:
+			savecapture(host.journal, path, name)
+		except OSError as x:
+			QMessageBox.warning(host, "Take Capture", f"Can't add it: {x}")
+			return None
+		host.applysearch()
+		host.startocr()
+		host.statusBar().showMessage(f"Added {name} to the captures", 5000)
+		return name
+
 	def choosedata(self):
 		if self.journal is None:
 			return
@@ -1502,6 +1544,7 @@ class MainWindow(QMainWindow):
 		self.tfcomboact.setVisible(on)
 		self.contact.setVisible(on)
 		self.multitfact.setVisible(on)
+		self.captureact.setVisible(on)
 		self.earlieract.setEnabled(on)
 		self.lateract.setEnabled(on)
 		if hasattr(self, "indbtnact"):
@@ -1671,11 +1714,12 @@ class MainWindow(QMainWindow):
 			if bad and not self.datapending:
 				self.statusBar().showMessage("; ".join(bad), 10000)
 		tr = getattr(self, "tradeshown", None)
+		if getattr(self.host or self, "tradeedit", None):	# its position and lines are drawings (marktrade)
+			tr = None
 		if tr is not None and tr["tf"] in (tf, None) and g.ok:	# a trade of the Strategy Tester, drawn as a position
 			import backtest
 			import link
-			lines = tr.get("mark") or getattr(self.host or self, "tradeedit", None)	# its position is in another pane
-			ov, paint = self.dataoverlay, (link.markpainter(tr) if lines else backtest.tradepainter(tr))
+			ov, paint = self.dataoverlay, (link.markpainter(tr) if tr.get("mark") else backtest.tradepainter(tr))
 			def both(p, geom, ov=ov, paint=paint):
 				if ov is not None:
 					ov(p, geom)
@@ -1701,7 +1745,22 @@ class MainWindow(QMainWindow):
 		g.upto = self.multinow()
 		self.datageom = g if img is not None else None
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
+		self.view.axesfn = self.chartaxes
 		return img
+
+	def chartaxes(self):
+		"""the price and time axes of the data chart shown, for the tags of
+		its positions on them: (x where the price axis starts, y where the
+		time axis starts, fn(x) the time there, as HH:MM), or None"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return None
+		def timeat(x):
+			if not g.L <= x <= g.L + g.pw:
+				return ""
+			m = int(round(g.when(x, g.T)[0] * 60)) % 1440
+			return f"{m // 60:02d}:{m % 60:02d}"
+		return g.L + g.pw, g.T + g.ph, timeat
 
 	def fillindicators(self):
 		"""the Indicators menu: the scripts imported, on or off, and how to import more"""
@@ -2752,7 +2811,7 @@ class MainWindow(QMainWindow):
 			if g is not None and g.mapped():	# kept as on the whole chart
 				data = mapdrawing(data, g, g.unzoomed())
 			saved = self.data.readdrawing(*k, tf)
-			if data and tf < 15 and g is not None:	# so it isn't taken for one of the wider charts of before
+			if data and g is not None and (tf < 15 or self.host is not None or self.multion()):	# so it isn't taken for one of the wider charts of before (a pane is never one)
 				data = {**data, "width": g.W0}
 				if saved and "width" not in saved:
 					saved = {**widened(saved, g.unzoomed(), tf), "width": g.W0}
@@ -3558,7 +3617,8 @@ class MainWindow(QMainWindow):
 				info2 = dict(info, exitat=info["at"] + 3600 * 1000)	# an hour after it, to zoom
 			else:
 				info2 = info
-			self.datazooms[("d", d, tf)] = backtest.tradeview(g, info2)
+			if not self.multion():	# the multi-TF view zooms its panes itself (alignpanes); a capture keeps them as left
+				self.datazooms[("d", d, tf)] = backtest.tradeview(g, info2)
 			if not info["mark"] and not self.multitf:	# a position drawn on the chart
 				self.addtradeshape(("d", d), tf, g, info)
 				self.tradeshown = None
@@ -3576,6 +3636,7 @@ class MainWindow(QMainWindow):
 				self.selectpane(lowest)
 				if edit:
 					self.editposition(lowest, info)
+					self.marktrade(info)
 			self.shownfor = this
 		else:
 			self.showdata(key, force=True)
@@ -3601,6 +3662,35 @@ class MainWindow(QMainWindow):
 		if ow is not None and info["sl"] is not None and info["tp"] is not None:
 			ow.adjusted(info["sl"], info["tp"])
 
+	TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines marktrade draws
+
+	def marktrade(self, info):
+		"""lines of the drawings of the panes of the multi-TF view at trade
+		info: across at its entry and exit prices, labelled IN and OUT on the
+		right, and, in the panes without its position, up and down at its
+		entry and exit times; drawings as any other (Clear takes them away,
+		as dropposition does)"""
+		from drawing import LineShape
+		ed = getattr(self, "tradeedit", None)
+		for _, w in self.multiwins():
+			g = w.datageom
+			if g is None or not g.ok or w.datakey is None or not w.view.hasimage():
+				continue
+			xs, ys = [], []
+			for at, price, label, col in ((info["at"], info["price"], "IN", "#2962ff"),
+					(info.get("exitat"), info.get("exitprice"), "OUT", "#ff6d00")):
+				if at is None:
+					continue
+				x = g.X(g.tx(at / 1000))
+				if price is not None:
+					y = g.Y(price)
+					w.view.additem(LineShape(QPointF(x, y), QPointF(x + 40, y), col, 1.0, False, "dash", label, None,
+						"above", "right", 12, True))
+				if ed is None or ed[0] is not w:
+					w.view.additem(LineShape(QPointF(x, g.T + 10), QPointF(x, g.T + 60), col, 1.0, False, "dot",
+						label.lower(), None, "center", "left" if label == "IN" else "right", 12, True))	# in at the top, out at the bottom
+			w.drawchanged()
+
 	def dropposition(self):
 		"""take the position of the trade shown (editposition) out of the
 		drawing it is in; its stop and target were kept by then"""
@@ -3611,7 +3701,8 @@ class MainWindow(QMainWindow):
 		w, label = ed
 		for name in [n for n in self.pending if n.startswith(DRAWPFX) and isinstance(self.pending[n], dict)]:
 			dr = self.pending[name]
-			shapes = [x for x in dr.get("shapes", []) if not (x.get("kind") == "trade" and (x.get("label") or "") == label)]
+			shapes = [x for x in dr.get("shapes", []) if not (x.get("kind") == "trade" and (x.get("label") or "") == label)
+				and not (x.get("kind") == "line" and x.get("label") in self.TRADELINES)]
 			if len(shapes) != len(dr.get("shapes", [])):
 				kind, d, tf = (name[len(DRAWPFX):].split(":") + ["15"])[:3]
 				saved = self.data.readdrawing(kind, date.fromisoformat(d), int(tf)) if self.data is not None else None
@@ -3677,7 +3768,7 @@ class MainWindow(QMainWindow):
 		shapes = [sh for sh in drawing.get("shapes", []) if not (sh.get("kind") == "trade" and sh.get("label") == label)]
 		shapes.append(TradeShape([QPointF(*q) for q in pts], label).todict())
 		drawing["shapes"] = shapes
-		if tf < 15:
+		if tf < 15 or self.host is not None or self.multion():
 			drawing["width"] = g.W0
 		self.pending[name] = drawing
 		self.updatetitle()

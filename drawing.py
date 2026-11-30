@@ -991,6 +991,7 @@ class TradeShape(QGraphicsItem):
 		self.width = width
 		self.step = None	# "stop" or "target" while it is being drawn
 		self.pricefn = None
+		self.axesfn = None	# on a data chart: () -> (x of the price axis, y of the time axis, the time at x as text)
 		self.textat = textat if textat in ("right", "middle") else "right"
 		self.edit = None
 		self.setFlags(FLAGS)
@@ -1062,7 +1063,50 @@ class TradeShape(QGraphicsItem):
 		ys = [p.y() for p in self.pts]
 		fm = QFontMetricsF(self.font())
 		w = max((fm.horizontalAdvance(t) for t, _, _ in self.tags()), default=0) + 20
-		return QRectF(QPointF(min(xs) - 8, min(ys) - fm.height() - 10), QPointF(max(xs) + w, max(ys) + fm.height() + 10))
+		r = QRectF(QPointF(min(xs) - 8, min(ys) - fm.height() - 10), QPointF(max(xs) + w, max(ys) + fm.height() + 10))
+		ax = self.axes()
+		if ax is not None:	# its tags on the axes too
+			sc = self.scene()
+			if sc is not None:
+				r = r.united(self.mapRectFromScene(sc.sceneRect()))
+		return r
+
+	def axes(self):
+		ax = self.axesfn() if self.axesfn is not None else None
+		return ax if ax is not None and self.pricefn is not None else None
+
+	def axistags(self):
+		"""[(rect, text, color)] in scene coordinates: the entry's and the
+		exit's prices on the price axis and times on the time axis, the
+		exit's left out where it would be over the entry's"""
+		ax = self.axes()
+		if ax is None:
+			return []
+		px, ty, timeat = ax
+		fm = QFontMetricsF(self.font())
+		h = fm.height() + 4
+		pts = [(self.pts[0], QColor(37, 125, 224))]
+		if len(self.pts) > 3:
+			won = (self.pts[0].y() - self.pts[3].y()) * self.dir() > 0
+			pts.append((self.pts[3], QColor(ZGREEN if won else ZRED)))
+		out, prices, times = [], [], []
+		for p, col in pts:
+			sp = self.mapToScene(p)
+			price = self.pricefn(p.y())
+			if price is not None:
+				text = f"{price:.2f}"
+				r = QRectF(px + 1, sp.y() - h / 2, fm.horizontalAdvance(text) + 10, h)
+				if not any(r.intersects(q) for q in prices):
+					prices.append(r)
+					out.append((r, text, col))
+			text = timeat(sp.x())
+			if text:
+				w = fm.horizontalAdvance(text) + 10
+				r = QRectF(sp.x() - w / 2, ty + 1, w, h)
+				if not any(r.intersects(q) for q in times):
+					times.append(r)
+					out.append((r, text, col))
+		return out
 
 	def shape(self):
 		e = self.pts[0]
@@ -1105,14 +1149,22 @@ class TradeShape(QGraphicsItem):
 		painter.setFont(f)
 		fm = QFontMetricsF(f)
 		mid = (e.x() + xr) / 2
+		axis = [self.mapRectFromScene(r) for r, _, _ in self.axistags()]
 		for text, y, col in self.tags():
 			w, h = fm.horizontalAdvance(text) + 10, fm.height() + 4
 			above = y < e.y() or (y == e.y() and self.dir() < 0)
 			if y == e.y() or self.textat == "right":	# right of the zones, the candles in them seen
 				r = QRectF(xr + 6, y - h / 2, w, h)
+				if any(r.intersects(q) for q in axis):	# under a tag of the axis: above or below its level
+					r.translate(0, -h / 2 - 3 if above or y == e.y() else h / 2 + 3)
 			else:
 				r = QRectF(mid - w / 2, (y - h - 3) if above else (y + 3), w, h)
 			painter.fillRect(r, QColor(col))
+			painter.setPen(QColor("white"))
+			painter.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
+		for r, text, col in self.axistags():	# its prices and times, on the axes
+			r = self.mapRectFromScene(r)
+			painter.fillRect(r, col)
 			painter.setPen(QColor("white"))
 			painter.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
 		if self.isSelected():
