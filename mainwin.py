@@ -2760,6 +2760,8 @@ class MainWindow(QMainWindow):
 			else:
 				self.pending[name] = data
 			self.updatetitle()
+			if getattr(self.host or self, "tradeedit", None):
+				self.positionmoved(self)
 			return
 		e = self.current
 		if self.view.loading or e is None or self.journal is None or not self.view.hasimage():
@@ -3536,6 +3538,11 @@ class MainWindow(QMainWindow):
 				break
 		if given:
 			info.update(given, mark=False, dir=1 if r.get("dir", 1) > 0 else -1, points=r.get("out"), profit=None)
+		if r.get("position") and self.multitf and not info["mark"] and (info["sl"] is None or info["tp"] is None):
+			sl, tp = link.defaultstops(self.getlow() or self.data, at, int(ex) if ex else None,
+				info["dir"], info["price"], info["exitprice"])	# a small one, to be moved on the position
+			info["sl"] = info["sl"] if info["sl"] is not None else sl
+			info["tp"] = info["tp"] if info["tp"] is not None else tp
 		self.tradeshown = info
 		d = m15.dayof(at)
 		tf = getattr(self, "datashowntf", self.datatf)
@@ -3561,7 +3568,11 @@ class MainWindow(QMainWindow):
 				self.indcuts.pop(key, None)
 				self.alignpanes(key, self.multiendof(key))
 			self.shownfor = this
-			self.selectpane(min(self.multiwins(), key=lambda x: x[1].datatf)[1])	# the trade is followed in the lowest time frame
+			lowest = min(self.multiwins(), key=lambda x: x[1].datatf)[1]
+			self.selectpane(lowest)	# the trade is followed in the lowest time frame
+			self.dropposition()	# the one of the trade shown before goes
+			if r.get("position") and not info["mark"]:
+				self.editposition(lowest, info)
 		else:
 			self.showdata(key, force=True)
 		self.showNormal() if self.isMinimized() else None
@@ -3570,6 +3581,77 @@ class MainWindow(QMainWindow):
 		if r.get("capture"):
 			return self.savemulti(r["capture"])
 		return True
+
+	def editposition(self, w, info):
+		"""draw trade info in pane w of the multi-TF view as a position of
+		its drawing, whose stop and target can be moved there (the
+		others draw it as it is); see positionmoved"""
+		g = w.datageom
+		if g is None or w.datakey is None or not g.ok:
+			return
+		w.tradeshown = None
+		w.addtradeshape(w.datakey, w.datashowntf, g.unzoomed(), info)
+		self.tradeedit = (w, info.get("label") or "")
+		w.showdata(w.datakey, force=True)
+		ow = getattr(self, "opswin", None)
+		if ow is not None and info["sl"] is not None and info["tp"] is not None:
+			ow.adjusted(info["sl"], info["tp"])
+
+	def dropposition(self):
+		"""take the position of the trade shown (editposition) out of the
+		drawing it is in; its stop and target were kept by then"""
+		ed = getattr(self, "tradeedit", None)
+		self.tradeedit = None
+		if not ed:
+			return
+		w, label = ed
+		for name in [n for n in self.pending if n.startswith(DRAWPFX) and isinstance(self.pending[n], dict)]:
+			dr = self.pending[name]
+			shapes = [x for x in dr.get("shapes", []) if not (x.get("kind") == "trade" and (x.get("label") or "") == label)]
+			if len(shapes) != len(dr.get("shapes", [])):
+				kind, d, tf = (name[len(DRAWPFX):].split(":") + ["15"])[:3]
+				saved = self.data.readdrawing(kind, date.fromisoformat(d), int(tf)) if self.data is not None else None
+				dr = dict(dr, shapes=shapes)
+				if not shapes and not saved:
+					self.pending.pop(name)
+				else:
+					self.pending[name] = dr
+		self.updatetitle()
+
+	def positionmoved(self, w):
+		"""the drawing of pane w changed: when it has the position of the
+		trade shown, its stop and target are the trade's (its entry and exit
+		stay where they are), drawn so in the other panes and told to the
+		window of Import Operations"""
+		host = w.host or w
+		ed = getattr(host, "tradeedit", None)
+		tr = getattr(host, "tradeshown", None)
+		if not ed or ed[0] is not w or tr is None or w.datageom is None:
+			return
+		data = w.view.drawingdata() or {}
+		sh = next((x for x in data.get("shapes", []) if x.get("kind") == "trade" and (x.get("label") or "") == ed[1]), None)
+		if sh is None:
+			host.tradeedit = None
+			return
+		g = w.datageom
+		pts = sh["points"]
+		px = 1.5 * (g.top - g.bot) / max(g.ph, 1)	# the prices of a pixel and a half: not moved
+		def at(y, was):
+			p = g.price(y)
+			return was if was is not None and abs(p - was) < px else round(p, 2)
+		sl, tp = at(pts[1][1], tr["sl"]), at(pts[2][1], tr["tp"])
+		moved = abs(g.price(pts[0][1]) - tr["price"]) >= px
+		if (sl, tp) != (tr["sl"], tr["tp"]):
+			tr["sl"], tr["tp"] = sl, tp
+			for _, x in host.multiwins():
+				if x is not w and x.datakey is not None:
+					x.showdata(x.datakey, force=True)
+		if moved:	# its entry is the trade's: back where it was, with the stop and target as set
+			w.addtradeshape(w.datakey, w.datashowntf, g.unzoomed(), tr)
+			w.showdata(w.datakey, force=True)
+		ow = getattr(host, "opswin", None)
+		if ow is not None:
+			ow.adjusted(sl, tp)
 
 	def addtradeshape(self, key, tf, g, info):
 		"""add trade info (see gototrade) to the drawing of chart key in tf,

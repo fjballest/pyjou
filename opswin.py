@@ -15,7 +15,7 @@ import tempfile
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-	QAbstractItemView, QApplication, QComboBox, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+	QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
 	QProgressDialog, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout
 )
 
@@ -195,8 +195,61 @@ class OpsWindow(QDialog):
 		name = tvops.root(o.symbol)
 		r = {"instrument": name, "names": [o.symbol.split(":")[-1]], "at": at, "exitat": ex, "dir": o.dir,
 			"trade": o.number, "out": o.points(), "price": o.price, "exitprice": o.exitprice,
-			"sl": o.stop, "tpprice": o.target, "multitf": True, **more}
+			"sl": o.stop, "tpprice": o.target, "multitf": True, "position": True, **more}
 		return link.parse(json.dumps(r))
+
+	def pickroadbook(self):
+		"""RoadBook isn't running: the roadbook to start it with, asked for
+		(its last one, "" to let it pick, or another chosen); None to cancel"""
+		if link.rbcommand() is None:
+			QMessageBox.warning(self, "Import Operations", "RoadBook is not running, and it is not installed where it can be started from here.")
+			return None
+		last = link.rbdefault()
+		mb = QMessageBox(self)
+		mb.setWindowTitle("Import Operations")
+		mb.setIcon(QMessageBox.Icon.Question)
+		mb.setText("RoadBook is not running. Start it to add the trades checked " +
+			(f"to {os.path.basename(last)}?" if last else "to its roadbook?"))
+		if last:
+			mb.setInformativeText(last)
+		start = mb.addButton("Start RoadBook", QMessageBox.ButtonRole.AcceptRole)
+		other = mb.addButton("Other Roadbook…", QMessageBox.ButtonRole.ActionRole)
+		mb.addButton(QMessageBox.StandardButton.Cancel)
+		mb.setDefaultButton(start)
+		mb.exec()
+		if mb.clickedButton() is start:
+			return last or ""
+		if mb.clickedButton() is other:
+			d = QFileDialog.getExistingDirectory(self, "Roadbook to add the trades to",
+				os.path.dirname(last) if last else os.path.expanduser("~"))
+			return d or None
+		return None
+
+	def hideEvent(self, e):
+		"""closed: the position of the trade shown leaves the chart's drawing
+		(it was only there to set its stop and target)"""
+		w = self.win
+		if getattr(w, "tradeedit", None):
+			w.dropposition()
+			w.tradeshown = None
+			for _, x in (w.multiwins() if w.multion() else []):
+				x.tradeshown = None
+				if x.datakey is not None:
+					x.showdata(x.datakey, force=True)
+		super().hideEvent(e)
+
+	def adjusted(self, stop, target):
+		"""the stop and target of the trade shown were set (or moved on its
+		position, in the multi-TF view): those of the operation selected"""
+		row = self.table.currentRow()
+		if not 0 <= row < len(self.ops):
+			return
+		o = self.ops[row]
+		o.stop, o.target = stop, target
+		for k, v in ((8, o.stop), (9, o.target)):
+			it = self.table.item(row, k)
+			if it is not None:
+				it.setText(f"{v:g}")
 
 	def show1(self, o, **more):
 		"""show operation o in the multi-TF view (more as for request): whether it was"""
@@ -218,6 +271,11 @@ class OpsWindow(QDialog):
 		if not rows:
 			QMessageBox.information(self, "Import Operations", "Check the trades to send first (Space checks the one selected).")
 			return
+		roadbook = None
+		if not link.rbup():
+			roadbook = self.pickroadbook()
+			if roadbook is None:
+				return
 		setup = self.setupbox.currentText().strip()
 		if setup:
 			last = [setup] + [self.setupbox.itemText(i) for i in range(1, self.setupbox.count()) if self.setupbox.itemText(i) != setup]
@@ -250,7 +308,7 @@ class OpsWindow(QDialog):
 			return
 		if not items:
 			return
-		res = link.torb(items, setup or None)
+		res = link.torb(items, setup or None, roadbook or None)
 		if res.get("error"):
 			QMessageBox.warning(self, "Import Operations", res["error"])
 			return

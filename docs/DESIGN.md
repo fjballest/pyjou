@@ -732,8 +732,21 @@ stop and target, `multitf`) for `mainwin.gotorequest`; Send Checked asks it
 again with `capture` for each one (so `savemulti` saves the view), then
 `link.torb` sends `{"import": [tvops.todict + graph], "setup"}` on
 RoadBook's socket `RoadBook-ops` and reads its answer (`added`, `known`,
-`saved`), or starts RoadBook with `--import file.json` when it isn't
-running; `link.rbknown` asks which ones it has (`{"known": [...]}`).
+`saved`), or, when it isn't running (`link.rbup`), starts RoadBook with
+`--roadbook dir --import file.json`, the roadbook picked in
+`pickroadbook` (RoadBook's last one, `link.rbdefault` from its settings
+`pylg/RoadBook` `recent`, or another folder); `link.rbknown` asks which
+ones it has (`{"known": [...]}`). With `position` in the request (Import
+Operations), `gototrade` gives a trade without stop or target
+`link.defaultstops`, selects the pane of the lowest time frame and
+`editposition` puts the trade there as a `TradeShape` of its pending
+drawing (`tradeedit` is that pane and the label; the pane doesn't paint
+`tradeshown`). `drawchanged` of that pane calls `positionmoved`, which
+reads the stop and target from the shape's points (a move under a pixel
+and a half keeps the price), keeps them in `tradeshown` for the other
+panes, puts the entry back if it was moved, and tells `OpsWindow.adjusted`,
+which keeps them in the operation. `dropposition` takes the shape out
+when another trade is shown and when the window is closed (`hideEvent`).
 `savemulti` first asks the runs of every pane at once and waits for them,
 so they are made in parallel.
 `tests/test_multitf.py` checks the layout, the panes, the

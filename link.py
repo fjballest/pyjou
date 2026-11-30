@@ -111,6 +111,7 @@ def serve(app, handle):
 RBSERVER = "RoadBook-ops"	# where RoadBook takes the trades picked here (opswin.py) to add
 RBAPP = "rb2"				# RoadBook's program, on macOS rb2.app
 RBIMPORT = "--import"	# RoadBook started to add the trades in a JSON file
+RBOPEN = "--roadbook"	# and with the roadbook to open, instead of its last one
 
 def rbcommand():
 	"""how to start RoadBook here: [program, args...], or None"""
@@ -148,12 +149,23 @@ def rbask(text, wait=30000):
 	s.abort()
 	return bytes(got).decode("utf-8", "replace").strip() if got else None
 
-def torb(items, setup=None):
+def rbdefault():
+	"""the roadbook RoadBook opens when started (the last one it used), or None"""
+	from PySide6.QtCore import QSettings
+	v = QSettings("pylg", "RoadBook").value("recent", [])
+	v = [v] if isinstance(v, str) else list(v or [])
+	return next((p for p in v if p and os.path.isdir(p)), None)
+
+def rbup():
+	"""whether RoadBook is running (and answers)"""
+	return rbask(json.dumps({"known": []}), 3000) is not None
+
+def torb(items, setup=None, roadbook=None):
 	"""send the trades of items (tvops.todict, times local, each with its
 	capture at "graph") to RoadBook, which adds those it hasn't: its answer
 	({"added", "known", "saved", "error"}, see opswin.importops there), or
 	{"started": True} when RoadBook wasn't running and was started to add
-	them, or {"error": why}"""
+	them (to roadbook, when given, else its last one), or {"error": why}"""
 	import subprocess
 	import tempfile
 	req = {"import": items, "setup": setup}
@@ -170,7 +182,7 @@ def torb(items, setup=None):
 	with os.fdopen(fd, "w", encoding="utf-8") as f:
 		json.dump(req, f)
 	try:
-		subprocess.Popen(cmd + [RBIMPORT, path], close_fds=True)
+		subprocess.Popen(cmd + ([RBOPEN, roadbook] if roadbook else []) + [RBIMPORT, path], close_fds=True)
 	except OSError as e:
 		return {"error": f"Can't start RoadBook: {e}"}
 	return {"started": True}
@@ -192,6 +204,31 @@ def candleat(data, s):
 	if k < 0 or s >= data.t[k] + data.tf * 60:
 		return None
 	return k
+
+def defaultstops(data, at, exitat, d, price, exitprice):
+	"""(stop, target) prices for a trade that has none, to be adjusted by
+	hand: a stop a little past the worst price before its exit (at
+	least two candles of data wide, as their mean range before the
+	entry), or at the exit when it lost; the target at the exit when it
+	won, else at twice the stop; (None, None) without its entry candle"""
+	k = candleat(data, at)
+	if k is None:
+		return None, None
+	j = candleat(data, exitat) if exitat else None
+	j = k if j is None or j < k else j
+	rng = data.h[max(0, k - 14):k + 1] - data.l[max(0, k - 14):k + 1]
+	atr = float(rng.mean()) if len(rng) else 0.0
+	worst = float(price - data.l[k:j + 1].min()) if d > 0 else float(data.h[k:j + 1].max() - price)
+	won = exitprice is not None and d * (exitprice - price) > 0
+	if exitprice is not None and not won:
+		risk = max(abs(exitprice - price), atr)
+	else:
+		risk = max(max(worst, 0.0) + atr / 2, 2 * atr) or 1.0
+	tick = 0.25
+	risk = round(risk / tick) * tick or tick
+	stop = price - d * risk
+	target = exitprice if won else price + d * 2 * risk
+	return stop, target
 
 def given(r):
 	"""the prices request r brings, as infer gives them, or None without
