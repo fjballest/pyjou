@@ -106,6 +106,66 @@ def serve(app, handle):
 	srv.newConnection.connect(accept)
 	return srv
 
+# ---------------------------------------------------------------- to RoadBook
+
+RBSERVER = "RoadBook-ops"	# where RoadBook takes lists of trades to import
+RBAPP = "rb2"				# RoadBook's program, on macOS rb2.app
+RBFLAG = "--operations"
+
+def ispositions(path):
+	"""whether the CSV at path is a list of trades of TradingView (List of
+	Trades ▸ Export: a row for the entry and one for the exit of each,
+	under its number), not candles"""
+	if not path.lower().endswith(".csv"):
+		return False
+	try:
+		with open(path, encoding="utf-8-sig", errors="replace") as f:
+			head = f.readline()
+	except OSError:
+		return False
+	tr = str.maketrans("áéíóúñ", "aeioun")
+	h = head.lower().translate(tr)
+	return (("numero de operacion" in h or "trade #" in h or "trade number" in h)
+		and ("tipo" in h or "type" in h) and ("precio" in h or "price" in h))
+
+def rbcommand():
+	"""how to start RoadBook here: [program, args...], or None"""
+	import shutil
+	import sys
+	if sys.platform == "darwin":
+		if any(os.path.isdir(os.path.expanduser(f"{d}/{RBAPP}.app")) for d in ("/Applications", "~/Applications")):
+			return ["open", "-a", RBAPP, "--args"]
+		return None
+	for name in (RBAPP, "rb"):
+		p = shutil.which(name)
+		if p:
+			return [p]
+	return None
+
+def toroadbook(path):
+	"""have RoadBook open the list of trades at path in File ▸ Import
+	Operations, starting it if it isn't running: None when done, or why not"""
+	import subprocess
+	from PySide6.QtNetwork import QLocalSocket
+	path = os.path.abspath(path)
+	s = QLocalSocket()
+	s.connectToServer(RBSERVER)
+	if s.waitForConnected(1000):
+		s.write((json.dumps({"operations": path}) + "\n").encode("utf-8"))
+		s.flush()
+		s.waitForBytesWritten(1000)
+		s.waitForReadyRead(2000)
+		s.disconnectFromServer()
+		return None
+	cmd = rbcommand()
+	if cmd is None:
+		return "RoadBook is not running, and it is not installed where it can be started from here."
+	try:
+		subprocess.Popen(cmd + [RBFLAG, path], close_fds=True)
+	except OSError as e:
+		return f"Can't start RoadBook: {e}"
+	return None
+
 def candleat(data, s):
 	"""the index of the candle of data that has UTC time s, or None"""
 	if data is None or not len(data.t):

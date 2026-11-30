@@ -11,7 +11,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -110,6 +111,8 @@ w.view.cross = QPointF(g.X(g.tx(e) - 0.5), g.Y((g.top + g.bot) / 2))
 w.sendcross()
 check(all(p.view.cross is not None for p in w.panes.values() if p.datageom.t0 <= p.datageom.tx(e - 1800) <= p.datageom.t1),
 	"the crosshair of one pane shows in the others, at the same time and price")
+ny = datetime.fromtimestamp(e - 1800, ZoneInfo("America/New_York"))
+check(f"cursor at {ny:%a %d %b} " in w.titlelabel.text(), "the title says the time at the cursor: " + w.titlelabel.text())
 # a day of the list moves them all
 w.showdata(("d", m15.Data.daydate(days[-3])))
 app.processEvents()
@@ -123,6 +126,27 @@ check(not w.multion() and w.datageom is not None and w.view.isVisible(), "and ba
 w.setmultitf(True)
 app.processEvents()
 check(w.multion() and len(w.panes) == 5, "and again")
+# the time frame of the pane selected
+m1 = w.panes[1]
+w.selectpane(m1)
+check(w.tfcombo.currentData() == 1 and [x.data() for x in w.tfmenu.actions() if x.isChecked()] == [1],
+	"the time frame menu says the selected pane's")
+w.setdatatf(2)
+app.processEvents()
+check(m1.datatf == 2 and m1.datashowntf == 2 and w.datatf == 15 and w.panes[3].datatf == 3,
+	"picking m2 there changes that pane only")
+check(m1.indcuts.get(m1.datakey) == w.multiend and m1.datageom.t0 < m1.datageom.tx(w.multiend - 1) < m1.datageom.vt1,
+	"still up to the same time")
+w.setmultitf(False)
+w.setmultitf(True)
+app.processEvents()
+check(w.panes[1].datatf == 2 and w.datatf == 15, "and kept")
+w.selectpane(w)
+check(w.tfcombo.currentData() == 15, "the middle one's is m15")
+w.selectpane(w.panes[1])
+w.setdatatf(1)
+app.processEvents()
+check(w.panes[1].datashowntf == 1, "and back to m1")
 
 srv = link.serve(app, lambda r: mainwin.gotorequest(r, w))
 check(srv is not None, "DayJournal listens")
@@ -158,5 +182,21 @@ QMessageBox.information = staticmethod(lambda *a, **k: None)
 check(not mainwin.gotorequest(link.parse(json.dumps({**base, "names": ["*dax*"], "instrument": "DAX", "capture": dest})), w),
 	"no capture of an instrument with no journal")
 
+# a list of trades of TradingView imported (or dropped) goes to RoadBook
+ops = os.path.join(tempfile.mkdtemp(), "ops.csv")
+with open(ops, "w", encoding="utf-8") as f:
+	f.write("\ufeffSímbolo,Número de operación,Tipo,Fecha y hora,Precio,Tamaño (cant.)\n"
+		'CME_MINI:MNQZ2026,1,Salida en largo,"27 nov 2026, 16:37",26516.5,2\n'
+		'CME_MINI:MNQZ2026,1,Entrada en largo,"27 nov 2026, 16:36",26512,2\n')
+en = os.path.join(os.path.dirname(ops), "en.csv")
+open(en, "w").write("Trade #,Type,Signal,Date/Time,Price USD,Contracts\n")
+candles = os.path.join(os.path.dirname(ops), "MNQ.m1.csv")
+open(candles, "w").write("time,open,high,low,close\n")
+check(link.ispositions(ops) and link.ispositions(en) and not link.ispositions(candles), "a list of trades told from candles")
+sent = []
+link.toroadbook = lambda p: sent.append(p)
+n0 = len(w.data)
+w.importdata([ops])
+check(sent == [ops] and len(w.data) == n0, "imported, it goes to RoadBook, not to the data")
 w.close()
 print("ALL OK")
