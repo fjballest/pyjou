@@ -663,24 +663,34 @@ can be shown without them.
 
 ### Multi-TF view
 
-**View ▸ Multi-TF View** (⇧⌘T, or the **Multi-TF** button on the toolbar of
-the data view) shows six charts of the same moment, as a layout of six
-panes in TradingView: m15 and m1 large in the middle, one over the other,
-h4 and h1 on the left and m5 and m3 on the right. Every chart ends at the
-same time, its "now", and shows before it as much as suits its time frame:
-ten days in h4, three in h1, thirty hours in m15, seven hours in m5 and
-three and a half in m3 and m1, with some room to the right. The low time
-frames need m1 data (see Lower time frames); without it their panes say so.
+**View ▸ Multi-TF View** (⌘⇧T, or the **Multi-TF** button on the toolbar of
+the data view) splits the chart into six panes of the same moment, as a
+layout of six panes in TradingView: m15 and m1 large in the middle, one over
+the other, h4 and h1 on the left and m5 and m3 on the right. The
+splitters between them can be dragged. Each pane is a data chart like the
+single one: the wheel zooms and scales its axes, dragging pans it, the
+orange grip sets where its indicators end, and you draw on it with the
+tools, its drawings kept with its own chart (the day in that time frame)
+and saved with **File ▸ Save**. The crosshair of one shows in the others at
+the same time and price. The low time frames need m1 data (see Lower time
+frames).
 
-The "now" is, in this order: the time set with the orange grip at the top
-of a chart (or with **View ▸ Multi-TF Earlier** and **Later**, ⌘⌥← and
-⌘⌥→, five minutes each); the exit of the trade RoadBook sent, on its day;
-or the end of the day (of the week's last day, on a week). The indicators
-on are drawn in each chart, run up to it, and a trade from RoadBook is
-drawn as its position in all of them. What you draw on it is kept while
-the window is open, and goes into the captures made of it (**Edit ▸ Add
-Chart as Capture**, or RoadBook's Import Operations) but is not saved with
-the charts. Turn it off to go back to one chart.
+There is one list and one notes panel: picking a day there puts all the
+panes on it. A click on a pane selects it (a blue frame): the draw bar,
+**Undo**, **Redo** and **Copy Image** act on it, and the title and the tags
+tell of it. The notes are those of the day, the same in every pane.
+
+The panes start at the same "now", each showing before it as much as suits
+its time frame (ten days in h4, three in h1, thirty hours in m15, seven
+hours in m5 and three and a half in m3 and m1), with some room after it, and
+their indicators run up to it. The "now" is the time set with **View ▸
+Multi-TF Earlier** and **Later** (⌘⌥← and ⌘⌥→, five minutes each), else the
+exit of the trade RoadBook sent, on its day (drawn as its position in every
+pane), else the end of the day. Turn it off to go back to one chart, in the
+time frame it had.
+
+RoadBook's Import Operations makes its captures of this view, as it is
+shown then: the six panes, as you left them.
 
 ![A trade sent from RoadBook in the multi-TF view](img/multitf.png)
 
@@ -1299,8 +1309,8 @@ File ▸ Open Journal.
 RoadBook's **Import Operations** steps through the trades of a CSV of
 TradingView's: each one picked there is shown here in the multi-TF view,
 up to its exit, and the trades imported take as their graph a capture of
-that view, as it is then (with what you drew on it, and the indicators
-run up to the exit). DayJournal must be running, with the journal of the
+that view, as it is then (the six panes as you left them, with what you
+drew on them, and the indicators run up to the exit). DayJournal must be running, with the journal of the
 instrument open or among the recent ones.
 
 ## Exporting
