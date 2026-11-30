@@ -46,7 +46,7 @@ check([round(x) for x in t["points"][0]] == [300, 400] and len(t["points"]) == 3
 check(isinstance(drawing.fromdict(t), drawing.TradeShape), "and read back")
 check(any("R 2.0" in x or "R 1.99" in x for x, _, _ in sh[0].tags()), "on a capture, the ratio of target to stop")
 v.pricefn = lambda y: 1000 - y / 10
-check(any(x.startswith("Target 970.0") and "(+10.0" in x for x, _, _ in sh[0].tags()), "with prices, its prices and points")
+check(any(x.startswith("+10.0") for x, _, _ in sh[0].tags()), "with prices, the points of its levels: " + str(sh[0].tags()))
 # the right button drops one being drawn
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(200, 200))
 QTest.mouseMove(vp, at(250, 260))

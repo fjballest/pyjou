@@ -99,14 +99,15 @@ check(z is not None, "zoomed on it")
 mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 5, "tp": 2})), w)
 sh = [s for s in x.view.shapes() if s.kind == "trade"]
 check(x.tradeshown is None and len(sh) == 1 and sh[0].label == "Long #7", "with its points, a trade position on the chart")
-tags = dict((t.split()[0], t) for t, _, _ in sh[0].tags())
-check("(+2.00)" in tags["Target"] and "(-5.00)" in tags["Stop"], "at its prices, its points from them")
+tags = [t for t, _, _ in sh[0].tags()]
+check("+2.00" in tags and "-5.00" in tags, "at its prices, telling its points from them: " + str(tags))
 check(x.drawkey(x.datakey, x.datashowntf) in x.pending, "kept as a drawing not saved yet")
 mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 5, "tp": 2})), w)
 check(len([s for s in x.view.shapes() if s.kind == "trade"]) == 1, "sent again, it replaces the one there")
 check(link.given({"price": 10}) == {"price": 10.0, "exitprice": None, "sl": None, "tp": None} and link.given({"tp": 3}) is None,
 	"the prices a request brings")
-p0 = float(tags["Entry"].split()[-1]) if "Entry" in tags else float(tags["Long"].split()[-1])
+sh0 = [s for s in x.view.shapes() if s.kind == "trade"][0]
+p0 = sh0.pricefn(sh0.pts[0].y())	# its entry
 calls = []
 realinfer = link.infer
 link.infer = lambda *a: calls.append(1) or realinfer(*a)
@@ -114,8 +115,8 @@ mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 
 	"price": p0 + 1, "sl": p0 - 4, "tpprice": p0 + 3, "exitprice": p0 + 3})), w)
 link.infer = realinfer
 sh = [s for s in x.view.shapes() if s.kind == "trade"]
-t2 = dict((t.split()[0], t) for t, _, _ in sh[0].tags()) if sh else {}
-check(not calls and len(sh) == 1 and ("(-5." in t2.get("Stop", "") or "(-4.9" in t2.get("Stop", "")),
+t2 = [t for t, _, _ in sh[0].tags()] if sh else []
+check(not calls and len(sh) == 1 and any(t.startswith("-5.") or t.startswith("-4.9") for t in t2),
 	"with the prices RoadBook has, those, not inferred: " + str(t2))
 x.pending.clear()
 x.grab().save(os.path.join(tempfile.gettempdir(), "link.png"))

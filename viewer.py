@@ -185,6 +185,7 @@ class ImageView(QGraphicsView):
 			it.edit = self.editfib
 		elif isinstance(it, TradeShape):
 			it.pricefn = lambda y, it=it: self.priceat(it, y)
+			it.edit = self.edittrade
 
 	def priceat(self, it, y):
 		"""the price at y of shape it, on a data chart, or None"""
@@ -258,6 +259,35 @@ class ImageView(QGraphicsView):
 			preset = {"color": it.color, "width": it.width, "dash": it.dash}
 			preset.update({k: v for k, v in after.items() if k != "size"})
 			self.shapesaved.emit(it.kind, saveas, preset)
+		self.drawchanged.emit()
+
+	def edittrade(self, it):
+		"""the label of position it and where its text goes, from a double click"""
+		before = allprops(it)
+		dlg = QDialog(self)
+		dlg.setWindowTitle("Position")
+		form = QFormLayout(dlg)
+		label = QLineEdit(it.label)
+		label.setPlaceholderText("Long #7")
+		form.addRow("Label:", label)
+		at = combo(TradeShape.TEXTATS, it.textat)
+		at.setToolTip("its tags right of it, so the candles in it are seen, or in the middle of its zones")
+		form.addRow("Text:", at)
+		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+		bb.accepted.connect(dlg.accept)
+		bb.rejected.connect(dlg.reject)
+		form.addRow(bb)
+		self.shapedlg = dlg	# for the tests
+		props = lambda: {"label": label.text().strip(), "textat": at.currentData()}
+		at.currentIndexChanged.connect(lambda *_: it.setprops(props()))
+		ok = dlg.exec() == QDialog.DialogCode.Accepted
+		dlg.deleteLater()
+		if not ok:
+			it.setprops(before)
+			return
+		after = dict(before, **props())
+		if after != before:
+			self.undo.push(PropsCmd(it, before, after))
 		self.drawchanged.emit()
 
 	def setselprops(self, d, text):

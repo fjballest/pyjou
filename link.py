@@ -168,7 +168,7 @@ def torb(items, setup=None, roadbook=None):
 	them (to roadbook, when given, else its last one), or {"error": why}"""
 	import subprocess
 	import tempfile
-	req = {"import": items, "setup": setup}
+	req = {"import": items, "setup": setup, "roadbook": roadbook}	# RoadBook says so when it has another open
 	got = rbask(json.dumps(req), 120000)
 	if got is not None:
 		try:
@@ -295,7 +295,9 @@ BLUE = QColor(37, 125, 224)
 
 def markpainter(info):
 	"""fn(painter, geom) drawing lines at the entry and the exit of a trade
-	of RoadBook, with a tag on each"""
+	of RoadBook, with a tag on each, and, with its prices, a line across at
+	each of them (as the other panes of the multi-TF view mark the trade
+	whose position is in its lowest time frame)"""
 	def fn(p, g):
 		p.save()
 		p.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -303,7 +305,7 @@ def markpainter(info):
 		f.setPixelSize(13)
 		p.setFont(f)
 		fm = QFontMetricsF(f)
-		for at, text in ((info["at"], info.get("label") or "in"), (info.get("exitat"), "out")):
+		for k, (at, text) in enumerate(((info["at"], info.get("label") or "in"), (info.get("exitat"), "out"))):
 			if at is None:
 				continue
 			x = g.X(g.tx(at / 1000))
@@ -313,9 +315,16 @@ def markpainter(info):
 			p.setPen(QPen(BLUE, 1.4, Qt.PenStyle.DashLine))
 			p.drawLine(QPointF(x, y0), QPointF(x, y1))
 			w, h = fm.horizontalAdvance(text) + 10, fm.height() + 4
-			r = QRectF(x - w / 2, y0 + 4, w, h)
+			r = QRectF(x - w / 2, y0 + 4 + k * (h + 3), w, h)	# the exit's under the entry's, both seen
 			p.fillRect(r, BLUE)
 			p.setPen(QColor("white"))
 			p.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
+		for price in (info.get("price"), info.get("exitprice")):
+			if price is None:
+				continue
+			y = g.Y(price)
+			if g.T - 1 <= y <= g.T + g.ph + 1:
+				p.setPen(QPen(BLUE, 1, Qt.PenStyle.DotLine))
+				p.drawLine(QPointF(g.L, y), QPointF(g.L + g.pw, y))
 		p.restore()
 	return fn

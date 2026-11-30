@@ -268,6 +268,10 @@ for _ in range(100):
 		break
 	time.sleep(0.1)
 n0 = len(w.data)
+RBDIR = tempfile.mkdtemp()	# the roadbook they go to, with its setups
+with open(os.path.join(RBDIR, "setups.csv"), "w", encoding="utf-8") as f:
+	f.write('SETUP;DESCR\n"Rebote";"rebote en zona"\n"ICT";"ICT 2022"\n')
+mainwin.settings().setValue(opswin.RBKEY, RBDIR)
 w.setmultitf(True)
 app.processEvents()
 w.panes[240].importdata([orders])	# dropped on the top-left pane
@@ -277,6 +281,8 @@ check(ow is not None and ow.isVisible() and ow.table.rowCount() == 2 and len(w.d
 	"imported (or dropped), it opens Import Operations, and adds no data")
 check(ow.windowFlags() & QtC.WindowType.Tool and ow.parent() is w, "a window kept above DayJournal's")
 check(ow.rbrunning and ow.table.item(0, opswin.RBCOL).text() == "", "RoadBook was asked which ones it has")
+check(ow.rb == RBDIR and [ow.setupbox.itemText(i) for i in range(ow.setupbox.count())] == ["", "ICT", "Rebote"],
+	"the roadbook of the settings, its setups offered")
 ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(w.multion() and w.tradeshown is not None and w.tradeshown["sl"] == p3 + 20 and w.tradeshown["tp"] == p3 - 30
@@ -296,7 +302,7 @@ sh.setpoint(1, QPointF(sh.mapToScene(sh.pts[1]).x(), g1.Y(newsl)))
 m1.view.drawchanged.emit()
 app.processEvents()
 check(abs(w.tradeshown["sl"] - newsl) < 0.5 and abs(ow.ops[1].stop - newsl) < 0.5 and w.panes[240].tradeshown["sl"] == w.tradeshown["sl"]
-	and ow.table.item(1, 8).text() == f"{ow.ops[1].stop:g}", "its stop moved on the position is the trade's, in every pane and the list")
+	and ow.table.item(1, opswin.STOPCOL).text() == f"{ow.ops[1].stop:g}", "its stop moved on the position is the trade's, in every pane and the list")
 e = sh.mapToScene(sh.pts[0])
 sh.setpoint(0, QPointF(e.x() + 40, g1.Y(p3 + 3)))
 m1.view.drawchanged.emit()
@@ -328,16 +334,28 @@ ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(len([it for it in m1.view.shapes() if isinstance(it, TradeShape)]) == 1, "only the position of the trade shown")
 check(abs(w.tradeshown["sl"] - ow.ops[1].stop) < 0.01, "back on the other, as it was left")
-ow.togglecurrent()
+sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
+check(all(t[0][0] in "+-" or t[0].startswith("Short") for t in sh.tags()) and sh.textat == "right", "its tags tell only points, right of it: " + str(sh.tags()))
+others = w.panes[240]
+check(others.tradeshown is w.tradeshown and w.tradeedit, "the other panes mark it with lines")
 ow.setupbox.setEditText("ICT")
+ow.notesbox.setPlainText("entered late")
+ow.table.setCurrentCell(0, 1)
+app.processEvents()
+check(ow.notesbox.toPlainText() == "", "each one has its own notes")
+ow.table.setCurrentCell(1, 1)
+app.processEvents()
+check(ow.notesbox.toPlainText() == "entered late" and ow.setupbox.currentText() == "ICT", "kept as written")
 ow.send()
 app.processEvents()
 sent = [json.loads(l) for l in open(LOG) if '"import"' in l]
-check(len(sent) == 1 and len(sent[0]["import"]) == 1 and sent[0]["setup"] == "ICT", "Send Checked sends it to RoadBook")
+check(len(sent) == 1 and len(sent[0]["import"]) == 1 and sent[0]["setup"] == "ICT" and sent[0]["roadbook"] == RBDIR,
+	"Send to RoadBook sends the one selected, to that roadbook")
 d = sent[0]["import"][0]
 check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl) < 0.5 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
-	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0), "with its capture, stop and target, its times local")
-check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not (ow.table.item(1, 0).flags() & QtC.ItemFlag.ItemIsUserCheckable),
+	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0) and d["notes"] == "entered late" and d["setup"] == "ICT",
+	"with its capture, stop and target, setup and notes, its times local")
+check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not ow.sendbtn.isEnabled(),
 	"and says RoadBook has it: " + ow.status.text())
 rb.kill()
 rb.wait()
@@ -349,7 +367,7 @@ QSettings("pylg", "RoadBook").setValue("recent", ["/no/such/rb", rbd])
 check(link.rbdefault() == rbd, "its last roadbook, from its settings")
 ARGV = os.path.join(tempfile.mkdtemp(), "argv.json")
 link.rbcommand = lambda: [sys.executable, "-c", f"import sys, json; json.dump(sys.argv[1:], open({ARGV!r}, 'w'))"]
-check(ow.pickroadbook.__doc__ and link.torb([d], "ICT", rbd) == {"started": True}, "started to add them")
+check(link.torb([d], "ICT", rbd) == {"started": True}, "started to add them")
 for _ in range(50):
 	if os.path.exists(ARGV) and os.path.getsize(ARGV):
 		break
