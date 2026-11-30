@@ -43,3 +43,8 @@ mainwin.QStandardPaths = Paths
 # test_indworker.py for the processes)
 import indicators
 indicators.PROCESSES = False
+
+# sockets of their own: a test never takes the ones of the DayJournal and
+# RoadBook running here, nor sends them anything
+link.SERVER = f"DayJournal-goto-test{os.getpid()}"
+link.RBSERVER = f"RoadBook-ops-test{os.getpid()}"

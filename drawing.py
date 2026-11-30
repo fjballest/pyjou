@@ -1037,7 +1037,7 @@ class TradeShape(QGraphicsItem):
 		is in; or None"""
 		p = self.mapFromScene(q)
 		e = self.pts[0]
-		if not e.x() - reach <= p.x() <= self.right() + reach:
+		if not e.x() - reach <= p.x() <= self.right() + reach * 8:	# (its tags, right of it)
 			return None
 		best = None
 		for i in (1, 2, 0):
