@@ -200,21 +200,98 @@ QMessageBox.information = staticmethod(lambda *a, **k: None)
 check(not mainwin.gotorequest(link.parse(json.dumps({**base, "names": ["*dax*"], "instrument": "DAX", "capture": dest})), w),
 	"no capture of an instrument with no journal")
 
-# a list of trades of TradingView imported (or dropped) goes to RoadBook
-ops = os.path.join(tempfile.mkdtemp(), "ops.csv")
-with open(ops, "w", encoding="utf-8") as f:
-	f.write("\ufeffSímbolo,Número de operación,Tipo,Fecha y hora,Precio,Tamaño (cant.)\n"
-		'CME_MINI:MNQZ2026,1,Salida en largo,"27 nov 2026, 16:37",26516.5,2\n'
-		'CME_MINI:MNQZ2026,1,Entrada en largo,"27 nov 2026, 16:36",26512,2\n')
-en = os.path.join(os.path.dirname(ops), "en.csv")
-open(en, "w").write("Trade #,Type,Signal,Date/Time,Price USD,Contracts\n")
-candles = os.path.join(os.path.dirname(ops), "MNQ.m1.csv")
-open(candles, "w").write("time,open,high,low,close\n")
-check(link.ispositions(ops) and link.ispositions(en) and not link.ispositions(candles), "a list of trades told from candles")
-sent = []
-link.toroadbook = lambda p: sent.append(p)
+# File ▸ Import Operations: a history of orders of TradingView, its trades
+# stepped through here and those checked sent to RoadBook (a fake one)
+import tvops
+import opswin
+from datetime import timedelta
+def local(t):
+	return datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S")
+def price(t):	# the close of the m1 candle at t
+	k = int(np.searchsorted(rows[:, 0], t, "right")) - 1
+	return float(rows[k][4])
+dn = days[-2]
+wall = dn * 86400 + 9 * 3600 + 40 * 60	# 09:40 New York
+t1 = wall - m15.nyoffset(wall + 5 * 3600)
+t2 = t1 + 25 * 60
+t3 = t2 + 30 * 60
+t4 = t3 + 10 * 60
+p1, p2, p3, p4 = price(t1), price(t2), price(t3), price(t4)
+orders = os.path.join(tempfile.mkdtemp(), "orders.csv")
+with open(orders, "w", encoding="utf-8") as f:
+	f.write("Símbolo,Lado,Tipo,Cantidad,Precio límite,Precio stop,Precio de ejecución,Estado,Comisión,Hora de emisión,Hora de cierre,ID de orden,Identificación de nivel,Apalancamiento,Margen\n")
+	f.write(f"CME_MINI:MNQZ2026,Vender,Take Profit,2,{p1 + 50},,,Canceladas,,{local(t1 + 5)},{local(t2)},3,,,\n")
+	f.write(f"CME_MINI:MNQZ2026,Vender,Stop Loss,2,,{p2},{p2},Ejecutadas,2,{local(t1 + 4)},{local(t2)},2,,,\n")
+	f.write(f"CME_MINI:MNQZ2026,Comprar,Mercado,2,,,{p1},Ejecutadas,2,{local(t1)},{local(t1)},1,,20x,\"4.938,12 EUR\"\n")
+	f.write(f"CME_MINI:MNQZ2026,Comprar,Take Profit,2,{p3 - 30},,{p4},Ejecutadas,2,{local(t3 + 3)},{local(t4)},6,,,\n")
+	f.write(f"CME_MINI:MNQZ2026,Comprar,Stop Loss,2,,{p3 + 20},,Canceladas,,{local(t3 + 2)},{local(t4)},5,,,\n")
+	f.write(f"CME_MINI:MNQZ2026,Vender,Mercado,2,,,{p3},Ejecutadas,2,{local(t3)},{local(t3)},4,,20x,\n")
+check(tvops.kind(orders) == "orders" and tvops.ispositions(orders) and not tvops.ispositions(J), "a history of orders told from candles")
+ops, bad = tvops.read(orders)
+check(len(ops) == 2 and not bad, "its trades: " + str(ops))
+a, b = ops
+check((a.dir, a.price, a.exitprice, a.stop, a.target, a.size, a.commission) == (1, p1, p2, p2, p1 + 50, 2, 4)
+	and (b.dir, b.price, b.exitprice, b.stop, b.target) == (-1, p3, p4, p3 + 20, p3 - 30), "with their stops and targets")
+# a fake RoadBook: it answers which ones it has, and adds those sent
+fake = r"""
+import json, sys
+from PySide6.QtCore import QCoreApplication, QTimer
+from PySide6.QtNetwork import QLocalServer
+app = QCoreApplication([])
+QLocalServer.removeServer("RoadBook-ops")
+srv = QLocalServer()
+assert srv.listen("RoadBook-ops")
+log = open(sys.argv[1], "a")
+def accept():
+	while srv.hasPendingConnections():
+		s = srv.nextPendingConnection()
+		buf = bytearray()
+		def read(s=s, buf=buf):
+			buf.extend(bytes(s.readAll()))
+			if b"\n" in buf:
+				r = json.loads(bytes(buf).split(b"\n")[0])
+				log.write(json.dumps(r) + "\n"); log.flush()
+				if "known" in r:
+					a = {"known": [None for _ in r["known"]]}
+				else:
+					a = {"added": [[d["number"], 100 + d["number"]] for d in r["import"]], "known": [], "saved": True}
+				s.write((json.dumps(a) + "\n").encode()); s.flush(); s.disconnectFromServer()
+		s.readyRead.connect(read)
+srv.newConnection.connect(accept)
+QTimer.singleShot(60000, app.quit)
+app.exec()
+"""
+LOG = os.path.join(tempfile.mkdtemp(), "rb.log")
+rb = subprocess.Popen([sys.executable, "-c", fake, LOG], env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+for _ in range(100):
+	if link.rbask('{"known": []}', 300) is not None:
+		break
+	time.sleep(0.1)
 n0 = len(w.data)
-w.importdata([ops])
-check(sent == [ops] and len(w.data) == n0, "imported, it goes to RoadBook, not to the data")
+w.importdata([orders])
+app.processEvents()
+ow = w.opswin
+check(ow is not None and ow.isVisible() and ow.table.rowCount() == 2 and len(w.data) == n0,
+	"imported (or dropped), it opens Import Operations, and adds no data")
+check(ow.windowFlags() & QtC.WindowType.Tool and ow.parent() is w, "a window kept above DayJournal's")
+check(ow.rbrunning and ow.table.item(0, opswin.RBCOL).text() == "", "RoadBook was asked which ones it has")
+ow.table.setCurrentCell(1, 1)
+app.processEvents()
+check(w.multion() and w.tradeshown is not None and w.tradeshown["sl"] == p3 + 20 and w.tradeshown["tp"] == p3 - 30
+	and w.multiend == t4 + 60, "going to one shows it in the multi-TF view, with its stop and target")
+ow.togglecurrent()
+ow.setupbox.setEditText("ICT")
+ow.send()
+app.processEvents()
+sent = [json.loads(l) for l in open(LOG) if '"import"' in l]
+check(len(sent) == 1 and len(sent[0]["import"]) == 1 and sent[0]["setup"] == "ICT", "Send Checked sends it to RoadBook")
+d = sent[0]["import"][0]
+check(d["number"] == 2 and d["stop"] == p3 + 20 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
+	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0), "with its capture, stop and target, its times local")
+check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not (ow.table.item(1, 0).flags() & QtC.ItemFlag.ItemIsUserCheckable),
+	"and says RoadBook has it: " + ow.status.text())
+rb.kill()
+rb.wait()
+ow.close()
 w.close()
 print("ALL OK")

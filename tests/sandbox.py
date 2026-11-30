@@ -35,3 +35,9 @@ class Paths:
 		return getattr(QStandardPaths, name)
 
 mainwin.QStandardPaths = Paths
+
+# the indicators run in a thread: their processes would start these
+# scripts again, which aren't under if __name__ == "__main__" (see
+# test_indworker.py for the processes)
+import indicators
+indicators.PROCESSES = False

@@ -108,25 +108,9 @@ def serve(app, handle):
 
 # ---------------------------------------------------------------- to RoadBook
 
-RBSERVER = "RoadBook-ops"	# where RoadBook takes lists of trades to import
+RBSERVER = "RoadBook-ops"	# where RoadBook takes the trades picked here (opswin.py) to add
 RBAPP = "rb2"				# RoadBook's program, on macOS rb2.app
-RBFLAG = "--operations"
-
-def ispositions(path):
-	"""whether the CSV at path is a list of trades of TradingView (List of
-	Trades ▸ Export: a row for the entry and one for the exit of each,
-	under its number), not candles"""
-	if not path.lower().endswith(".csv"):
-		return False
-	try:
-		with open(path, encoding="utf-8-sig", errors="replace") as f:
-			head = f.readline()
-	except OSError:
-		return False
-	tr = str.maketrans("áéíóúñ", "aeioun")
-	h = head.lower().translate(tr)
-	return (("numero de operacion" in h or "trade #" in h or "trade number" in h)
-		and ("tipo" in h or "type" in h) and ("precio" in h or "price" in h))
+RBIMPORT = "--import"	# RoadBook started to add the trades in a JSON file
 
 def rbcommand():
 	"""how to start RoadBook here: [program, args...], or None"""
@@ -142,29 +126,63 @@ def rbcommand():
 			return [p]
 	return None
 
-def toroadbook(path):
-	"""have RoadBook open the list of trades at path in File ▸ Import
-	Operations, starting it if it isn't running: None when done, or why not"""
-	import subprocess
+def rbask(text, wait=30000):
+	"""text to the RoadBook running, waiting wait ms for its answer (a line):
+	the answer, or None when none is running or it didn't answer"""
+	from PySide6.QtCore import QElapsedTimer
 	from PySide6.QtNetwork import QLocalSocket
-	path = os.path.abspath(path)
 	s = QLocalSocket()
 	s.connectToServer(RBSERVER)
-	if s.waitForConnected(1000):
-		s.write((json.dumps({"operations": path}) + "\n").encode("utf-8"))
-		s.flush()
-		s.waitForBytesWritten(1000)
-		s.waitForReadyRead(2000)
-		s.disconnectFromServer()
+	if not s.waitForConnected(1000):
 		return None
+	s.write((text + "\n").encode("utf-8"))
+	s.flush()
+	s.waitForBytesWritten(1000)
+	got = bytearray()
+	clock = QElapsedTimer()
+	clock.start()
+	while b"\n" not in got and clock.elapsed() < wait and s.state() == QLocalSocket.LocalSocketState.ConnectedState:
+		if s.waitForReadyRead(200):
+			got.extend(bytes(s.readAll()))
+	got.extend(bytes(s.readAll()))
+	s.abort()
+	return bytes(got).decode("utf-8", "replace").strip() if got else None
+
+def torb(items, setup=None):
+	"""send the trades of items (tvops.todict, times local, each with its
+	capture at "graph") to RoadBook, which adds those it hasn't: its answer
+	({"added", "known", "saved", "error"}, see opswin.importops there), or
+	{"started": True} when RoadBook wasn't running and was started to add
+	them, or {"error": why}"""
+	import subprocess
+	import tempfile
+	req = {"import": items, "setup": setup}
+	got = rbask(json.dumps(req), 120000)
+	if got is not None:
+		try:
+			return json.loads(got)
+		except ValueError:
+			return {"error": f"RoadBook answered {got!r}"}
 	cmd = rbcommand()
 	if cmd is None:
-		return "RoadBook is not running, and it is not installed where it can be started from here."
+		return {"error": "RoadBook is not running, and it is not installed where it can be started from here."}
+	fd, path = tempfile.mkstemp(prefix="dj-ops-", suffix=".json")
+	with os.fdopen(fd, "w", encoding="utf-8") as f:
+		json.dump(req, f)
 	try:
-		subprocess.Popen(cmd + [RBFLAG, path], close_fds=True)
+		subprocess.Popen(cmd + [RBIMPORT, path], close_fds=True)
 	except OSError as e:
-		return f"Can't start RoadBook: {e}"
-	return None
+		return {"error": f"Can't start RoadBook: {e}"}
+	return {"started": True}
+
+def rbknown(items):
+	"""the numbers of the trades of RoadBook that are those of items (see
+	torb), None for each it hasn't; None when RoadBook isn't running"""
+	got = rbask(json.dumps({"known": items}), 5000)
+	try:
+		return json.loads(got)["known"] if got else None
+	except (ValueError, KeyError, TypeError):
+		return None
 
 def candleat(data, s):
 	"""the index of the candle of data that has UTC time s, or None"""

@@ -29,6 +29,9 @@ pylg, and uses easyocr for the OCR.
 | `drawbar.py` | `DrawBar`: the toolbar for an `ImageView` (the tools and detach, color, width, undo, redo, delete, copy and the eye of Hide as icons drawn by `glyph`, which also draws the magnifiers of the zoom and the gear), `applystyle` (View ▸ Toolbar), and `IndMenu`, the Ind menu of the data view |
 | `news.py` | `News`: the FOMC, CPI, PPI and NFP days, built in and fetched, and the holidays, reckoned from their rules and fetched |
 | `indicators.py` | the Pine scripts imported and found in other folders, which are on, their inputs, the background `Runner` and its cache of runs, `overlay` (what they draw on a chart), the settings dialog |
+| `indworker.py` | the processes the runs of the indicators are made in: `run` reads the journal's data once per process and runs a chart's scripts; no Qt |
+| `tvops.py` | the trades of TradingView's CSVs: `read` (a list of trades, or a history of orders, `fromorders`, with their stops and targets), `kind`, `guesszone`, `todict` and `fromdict`; the same file is in RoadBook, where `totrade` makes its trades |
+| `opswin.py` | `OpsWindow`, File ▸ Import Operations: the trades of a CSV, shown in the multi-TF view as they are gone to, and those checked sent to RoadBook with their captures (`link.torb`) |
 | `pine/` | the Pine interpreter: `parse.py`, `compile.py` (to Python), `runtime.py` (series, built-ins, drawing objects), `feed.py` (bars of every time frame from the journal's data), `draw.py` (a run painted on a chart), `strategy.py` (the broker of strategies) |
 | `patterns.py` | when swings and retracements start (`byday`, `byweek`, `bymonth`), `PatternsWindow` (View ▸ Swing Times) and the macro times set in an indicator's source (`MacrosDialog`, `withmacros`) |
 | `query.py` | the language of View ▸ Queries: `Candles` (the data in a time frame, resampled from the lowest kept), `Model` (periods, their conditions from what price did in them (`findcond`, from the open, the high and the low in their order and the close, with the thresholds of `conditions.txt`; `zigzag` for the swings), macros (`MACROS`, the killzone :50–:10 ones of ICTlevels), `first`, where price goes past or touches a level, `reject`, where it comes to a level and bounces, `gap`, the RTHOG, NDOG and NWOG as ICTlevels finds them, and `fvglist`, the FVGs of a period in any time frame, with their volume imbalances), `Zone` (a range of prices: a gap, an FVG or a quarter of one), `Parser` (a recursive descent into tuples), `Run` (a query on each period counted) and `Result` (its table and chart); `expand` puts in the names of `definitions.txt` (`Journal.define` keeps them); `python3 query.py journal query` |
@@ -721,12 +724,22 @@ returns: `savemulti` draws each pane again at its size with the
 indicators waited for and saves `grid.grab()` there; the answer is `ok` or
 `failed`.
 
-`importdata` hands a list of trades of TradingView (`link.ispositions`, by
-its header) to RoadBook (`link.toroadbook`): `{"operations": path}` on its
-socket `RoadBook-ops`, or RoadBook started with `--operations path`.
+`importdata` opens a CSV of trades of TradingView (`tvops.ispositions`, by
+its header) in File ▸ Import Operations (`opswin.importoperations`).
+`OpsWindow` is a `Qt.Tool` child of the window, so it stays above it. Going
+to a row builds a request as RoadBook's (`request`: entry and exit, prices,
+stop and target, `multitf`) for `mainwin.gotorequest`; Send Checked asks it
+again with `capture` for each one (so `savemulti` saves the view), then
+`link.torb` sends `{"import": [tvops.todict + graph], "setup"}` on
+RoadBook's socket `RoadBook-ops` and reads its answer (`added`, `known`,
+`saved`), or starts RoadBook with `--import file.json` when it isn't
+running; `link.rbknown` asks which ones it has (`{"known": [...]}`).
+`savemulti` first asks the runs of every pane at once and waits for them,
+so they are made in parallel.
 `tests/test_multitf.py` checks the layout, the panes, the
 selection, the drawings, the crosshair, the time frame of a pane, the
-capture through the socket, and a list of trades sent to RoadBook.
+capture through the socket, and Import Operations with a history of
+orders and a fake RoadBook.
 
 ## News and holidays
 
@@ -759,9 +772,20 @@ View ▸ Indicators.
 `needed(data, low, g, tf, names)` says what a chart needs: a run key per
 script (its path and modification time, its inputs, the time frame and the
 last candle shown, `upto`). `results` returns the runs in the cache and
-hands the missing ones as a `Job` to the `Runner`, a thread that makes one
-job at a time, keeps only the newest job of each chart, and emits `done`
-when it has some; `cancel` stops them. `compute(job)` builds a
+hands the missing ones as a `Job` to the `Runner`, which emits `done` when
+it has some; `cancel` stops them. It makes each job in a process of a
+`ProcessPoolExecutor` (spawned, `indworker.workers()` of them): the job
+goes as the journal's folder, the lengths of its data, the time frame,
+`upto` and the scripts, and `indworker.run` reads the data there once
+(again when its length changes) and returns the `Result`s, which are
+pickled back; `cancel` changes a shared `epoch`, which stops the runs going
+on (`indworker.Stop`). A job of data that isn't on disk as it is in the
+program (`run` gives None), or any when the processes can't be started,
+is made in the `Runner`'s thread, one job at a time, the newest of each
+chart. `dj.py` calls `multiprocessing.freeze_support` for the app built,
+and the tests (scripts not under `if __name__ == "__main__"`, which spawn
+would run again) set `indicators.PROCESSES` off, but for
+`tests/test_indworker.py`. `compute(job)` builds a
 `pine.feed.Feed` (the bars of any time frame from `Data` and the lower
 data, cut at `upto`) and calls `pine.run` for each script.
 

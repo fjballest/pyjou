@@ -11,6 +11,8 @@ import sys
 OCRFLAG = "--ocr"
 
 def main():
+	import multiprocessing
+	multiprocessing.freeze_support()	# the indicators' processes (indworker.py), in the app built
 	if OCRFLAG in sys.argv:
 		# before importing Qt, so torch loads without PySide's import hook
 		import ocr

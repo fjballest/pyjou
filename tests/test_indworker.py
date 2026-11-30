@@ -1,0 +1,79 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_indworker.py
+# The indicators of the charts run in processes of their own (indworker.py),
+# several at once, as the six charts of the multi-TF view need them, with
+# the same results as in the program; a run is stopped by cancel.
+#
+import os
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+def main():
+	os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+	import numpy as np
+	from datetime import date
+	from PySide6.QtCore import QCoreApplication
+	app = QCoreApplication(sys.argv)
+	import m15
+	import query
+	import indicators
+	import indworker
+	days = [n for n in range(query.dayn(date(2026, 3, 2)), query.dayn(date(2026, 3, 9))) if (n + 3) % 7 < 5]
+	J = tempfile.mkdtemp()
+	rows = []
+	for k, n in enumerate(days):
+		for c in range(23 * 60):
+			wall = n * 86400 + (-6 * 3600) + c * 60
+			t = wall - m15.nyoffset(wall + 5 * 3600)
+			p = 1000 + 40 * np.sin((k * 1380 + c) / 300.0) + k
+			rows.append([t, p, p + 1, p - 1, p + 0.25])
+	rows = np.array(rows, dtype=float)
+	m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 1)), rows)
+	m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 15)), m15.resample(rows, 15))
+	data, low = m15.Data(J), m15.Data(J, 1)
+	src = tempfile.mkdtemp()
+	script = os.path.join(src, "Avg.txt")
+	with open(script, "w") as f:
+		f.write('indicator("Avg", overlay = true)\nplot(ta.sma(close, 20))\nif barstate.islast\n    label.new(bar_index, high, "last")\n')
+	upto = int(data.t[-1]) + 900
+	todo = [("Avg", script, ("k", tf), {}) for tf in (1,)]
+	out = indworker.run(J, len(data), 1, len(low), 1, upto, todo, 0)
+	r = out[("k", 1)]
+	check(r.error is None and r.labels and r.S.n > 100, "a run in the worker's own data")
+	check(indworker.run(J, len(data) + 1, 1, len(low), 1, upto, todo, 0) is None, "none when the data on disk isn't the one asked for")
+	indicators.KEEP = 100
+	jobs = []
+	for tf in (1, 3, 5, 15, 60, 240):
+		jobs.append(indicators.Job(("d", tf), data, low, tf, upto, [("Avg", script, ("run", tf), {})]))
+	run = indicators.runner()
+	check(run.pool is not None, "the runner has its processes: " + str(indworker.workers()))
+	got = []
+	run.done.connect(lambda: got.append(1))
+	t0 = time.time()
+	for j in jobs:
+		run.submit(j)
+	check(len(run.busy) == 6 and not run.jobs, "the six charts run in the processes, none in the thread")
+	while len(got) < 6 and time.time() - t0 < 60:
+		app.processEvents()
+		time.sleep(0.01)
+	check(all(("run", tf) in indicators._cache for tf in (1, 3, 5, 15, 60, 240)), f"all made, in {time.time() - t0:.1f}s")
+	same = indicators.Job(("d", 1), data, low, 1, upto, [("Avg", script, ("thread", 1), {})])
+	indicators.compute(same)
+	a, b = indicators._cache[("run", 1)], indicators._cache[("thread", 1)]
+	check(len(a.labels) == len(b.labels) and a.S.n == b.S.n and list(a.plots) == list(b.plots), "as they are made in the program")
+	procs = list(run.pool._processes.values())
+	indicators.shutdown()
+	time.sleep(0.5)
+	check(procs and all(not p.is_alive() for p in procs), "stopped on quitting")
+	print("ALL OK")
+
+if __name__ == "__main__":
+	main()
