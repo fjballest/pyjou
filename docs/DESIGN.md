@@ -360,7 +360,10 @@ and the file itself when nothing is drawn.
   their sides, `reshaped`; the shapes but pencil and text have `handles()`, in
   scene points, `geom()`/`setgeom()` and `movehandle(i, p, start)`; the view
   draws the handles of the items selected in `drawForeground`, in pixels,
-  `handleat` finds the one pressed, and `reshaping` holds it while dragged),
+  `handleat` finds the one pressed: on a press, also within `GRAB` pixels of
+  a point of any drawing, selected or not, or on the line of a level of a
+  position, `TradeShape.levelat`, whose point then keeps its x, `reshapex`;
+  `reshaping` holds it while dragged),
   `TextCmd`, `StyleCmd`, `LevelsCmd` (fib levels) and `PropsCmd` (a
   rectangle's fill, middle line and label and their colors, set in
   `RectDialog`, opened by a double click on it, or by a preset of
@@ -699,7 +702,8 @@ than `MINW`; `mapped` and `unzoomed` take the height into account), the time
 axis has fewer labels on a narrow chart, and the h1 and h4 panes leave out
 the sessions (`Geom.sessions`, `render(sessions=)`).
 
-`multinow` is the host's `multiend` while the view is on; `renderdata`
+`multinow` is the pane's own cut (`indcuts[datakey]`), else the host's
+`multiend`, while the view is on; `renderdata`
 passes it as `render(upto=)` (`Geom.upto`), and `paintchart` leaves out
 the candles starting at or after it and clips the sessions and the profile
 there.
@@ -707,10 +711,14 @@ there.
 `alignpanes(key, end)` puts every pane at `multitf.view` of its time frame
 (in `datazooms`), its cut at `end` (`indcuts`, so the indicators run up to
 it), and the trade shown in `tradeshown`. `multiendof(key)` is the end:
-`indcuts[key]` (Earlier and Later, `multistep`, or the cut grip of any
-pane: in the view `cutdrag` aligns every pane at the cut on release, and a
-double click aligns them at the end of the day), the exit of `tradeshown`
-plus a minute on its day, or the end of the day's last candle. `moved`
+`indcuts[key]` (Earlier and Later, `multistep`, or the host's own cut
+grip), a while after the exit of `tradeshown` on its day (its minute plus
+`multitf.after`: up to an hour, less for long trades so their entry stays
+in the m1 pane, at least a quarter of an hour, but no further than the
+day's last candle), or the end of the day's last candle. In the view the
+cut grip of a pane (`cutdrag`) sets only that pane's `indcuts`, past its
+last candle shown its end, and a double click sets it back to `multiend`;
+`alignpanes` sets them all again. `moved`
 aligns the panes when the host goes to another row (`alignedkey`), and
 doesn't move anything from a pane; `peers` adds the panes to the windows
 `sendcross` shows the crosshair in. `redrawall` draws the panes too;

@@ -44,6 +44,16 @@ def spec(tf):
 	h = h * tf / t
 	return h, max(1, math.ceil(h / 20))
 
+AFTER = (15 * 60, 60 * 60)	# the least and most time shown after the exit of a trade
+
+def after(at, ex):
+	"""the seconds shown after the exit (at UTC time ex) of a trade that
+	entered at at: up to an hour, so its entry is still in the panes of
+	the lowest time frames, and at least a quarter of an hour"""
+	hours = min(h for col in LAYOUT for _, h, _ in col)
+	room = hours * 3600 * 0.9 - (ex + 60 - at)
+	return int(min(max(room, AFTER[0]), AFTER[1]))
+
 def dayend(data, d):
 	"""the UTC time (s) where the last candle of trading day d ends, or None"""
 	g = Geom(data, "d", d, 15)
