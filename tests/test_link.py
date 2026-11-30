@@ -64,6 +64,7 @@ check(link.infer(c, {"at": 100, "dir": 1}) is None, "none without its candle")
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import mainwin
+import sandbox	# settings and sockets of its own
 mainwin.recentjournals = lambda: [es, nq]	# the tests' journals are in temporary folders, kept out of the recent ones
 w = mainwin.MainWindow(es)
 w.show()
@@ -77,10 +78,10 @@ wall = n * 86400 + 10 * 3600
 at = wall - m15.nyoffset(wall + 5 * 3600)
 req = json.dumps({"instrument": "NASDAQ", "names": ["*nasdaq*", "MNQ*", "NQ*"], "at": at, "exitat": at + 3600, "dir": 1, "trade": 7})
 client = ("import sys\nfrom PySide6.QtCore import QCoreApplication\nfrom PySide6.QtNetwork import QLocalSocket\n"
-	"a = QCoreApplication([])\ns = QLocalSocket()\ns.connectToServer('DayJournal-goto')\n"
+	"a = QCoreApplication([])\ns = QLocalSocket()\ns.connectToServer(sys.argv[2])\n"
 	"assert s.waitForConnected(3000)\ns.write((sys.argv[1] + '\\n').encode())\ns.flush()\ns.waitForBytesWritten(3000)\n"
 	"s.waitForReadyRead(3000)\nprint(bytes(s.readAll()).decode().strip())\n")
-p = subprocess.Popen([sys.executable, "-c", client, req], stdout=subprocess.PIPE, text=True)
+p = subprocess.Popen([sys.executable, "-c", client, req, link.SERVER], stdout=subprocess.PIPE, text=True)
 t0 = time.time()
 while p.poll() is None and time.time() - t0 < 20:
 	app.processEvents()

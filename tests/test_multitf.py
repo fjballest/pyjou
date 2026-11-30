@@ -206,10 +206,10 @@ z = m1.datazooms[(*m1.datakey, 1)]
 m1.setdataview((z[0], z[1], z[2] + 0.1, z[3] + 0.1))	# the m1 pane moved a bit, by hand
 moved = m1.datageom.t0
 client = ("import sys\nfrom PySide6.QtCore import QCoreApplication\nfrom PySide6.QtNetwork import QLocalSocket\n"
-	"a = QCoreApplication([])\ns = QLocalSocket()\ns.connectToServer('DayJournal-goto')\n"
+	"a = QCoreApplication([])\ns = QLocalSocket()\ns.connectToServer(sys.argv[2])\n"
 	"assert s.waitForConnected(3000)\ns.write((sys.argv[1] + '\\n').encode())\ns.flush()\ns.waitForBytesWritten(3000)\n"
 	"s.waitForReadyRead(30000)\nprint(bytes(s.readAll()).decode().strip())\n")
-p = subprocess.Popen([sys.executable, "-c", client, json.dumps({**base, "capture": dest})], stdout=subprocess.PIPE, text=True)
+p = subprocess.Popen([sys.executable, "-c", client, json.dumps({**base, "capture": dest}), link.SERVER], stdout=subprocess.PIPE, text=True)
 t0 = time.time()
 while p.poll() is None and time.time() - t0 < 40:
 	app.processEvents()
@@ -264,9 +264,9 @@ import json, sys
 from PySide6.QtCore import QCoreApplication, QTimer
 from PySide6.QtNetwork import QLocalServer
 app = QCoreApplication([])
-QLocalServer.removeServer("RoadBook-ops")
+QLocalServer.removeServer(sys.argv[3])
 srv = QLocalServer()
-assert srv.listen("RoadBook-ops")
+assert srv.listen(sys.argv[3])
 log = open(sys.argv[1], "a")
 def accept():
 	while srv.hasPendingConnections():
@@ -289,7 +289,7 @@ app.exec()
 """
 LOG = os.path.join(tempfile.mkdtemp(), "rb.log")
 RBDIR = tempfile.mkdtemp()	# the roadbook RoadBook has open, with its setups
-rb = subprocess.Popen([sys.executable, "-c", fake, LOG, RBDIR], env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+rb = subprocess.Popen([sys.executable, "-c", fake, LOG, RBDIR, link.RBSERVER], env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
 for _ in range(100):
 	if link.rbask('{"known": []}', 300) is not None:
 		break
@@ -461,9 +461,13 @@ rb.wait()
 # RoadBook not running: started with the roadbook picked (its last one, or another)
 from PySide6.QtCore import QSettings
 check(not link.rbup(), "RoadBook is not running")
-rbd = tempfile.mkdtemp()
-link.rbsettings().setValue("recent", ["/no/such/rb", rbd])
-check(link.rbdefault() == rbd, "its last roadbook, from its settings")
+rbd, scratch = tempfile.mkdtemp(), tempfile.mkdtemp()
+istemp = link.istemp
+check(istemp(scratch) and not istemp("/u/trade/rb"), "temporary folders told from others")
+link.istemp = lambda p: os.path.realpath(p) == os.path.realpath(scratch)	# (all of them are, here)
+link.rbsettings().setValue("recent", ["/no/such/rb", scratch, rbd])
+check(link.rbdefault() == rbd, "its last roadbook, from its settings (not a temporary folder)")
+link.istemp = istemp
 ARGV = os.path.join(tempfile.mkdtemp(), "argv.json")
 link.rbcommand = lambda: [sys.executable, "-c", f"import sys, json; json.dump(sys.argv[1:], open({ARGV!r}, 'w'))"]
 check(link.torb([d], "ICT", rbd) == {"started": True}, "started to add them")

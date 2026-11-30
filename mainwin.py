@@ -102,6 +102,22 @@ class SearchEdit(QLineEdit):
 
 windows = []	# the windows made with New Window, so they are kept
 
+def samedrawing(a, b, tol=0.5):
+	"""whether drawings a and b (see viewer.drawingdata) are the same, but for
+	the rounding of their points after being mapped to a zoomed chart and
+	back (a tenth of a pixel); nothing drawn is the same as no drawing"""
+	if not (a or {}).get("shapes") and not (b or {}).get("shapes"):
+		return True
+	def same(x, y):
+		if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
+			return abs(float(x) - float(y)) <= tol
+		if isinstance(x, dict) and isinstance(y, dict):
+			return x.keys() == y.keys() and all(same(x[k], y[k]) for k in x)
+		if isinstance(x, (list, tuple)) and isinstance(y, (list, tuple)):
+			return len(x) == len(y) and all(same(p, q) for p, q in zip(x, y))
+		return x == y
+	return same(a or {}, b or {})
+
 def gotorequest(r, first=None):
 	"""a request of another program to show a time (link.py): in the window
 	with the journal of its instrument, opening it in one if none has it"""
@@ -2881,7 +2897,7 @@ class MainWindow(QMainWindow):
 				data = {**data, "width": g.W0}
 				if saved and "width" not in saved:
 					saved = {**widened(saved, g.unzoomed(), tf), "width": g.W0}
-			if data == saved:
+			if samedrawing(data, saved):
 				self.pending.pop(name, None)
 			else:
 				self.pending[name] = data

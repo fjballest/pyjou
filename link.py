@@ -154,11 +154,18 @@ def rbsettings():
 	from PySide6.QtCore import QSettings
 	return QSettings("pylg", "RoadBook")
 
+def istemp(p):
+	"""whether folder p is a temporary one (a test's), not a roadbook to use"""
+	import tempfile
+	real = os.path.realpath(p)
+	tmps = {os.path.realpath(d) for d in (tempfile.gettempdir(), "/tmp", "/var/tmp", "/var/folders", "/private/var/folders")}
+	return any(real == t or real.startswith(t + os.sep) for t in tmps)
+
 def rbdefault():
 	"""the roadbook RoadBook opens when started (the last one it used), or None"""
 	v = rbsettings().value("recent", [])
 	v = [v] if isinstance(v, str) else list(v or [])
-	return next((p for p in v if p and os.path.isdir(p)), None)
+	return next((p for p in v if p and os.path.isdir(p) and not istemp(p)), None)
 
 def rbup():
 	"""whether RoadBook is running (and answers)"""
