@@ -121,7 +121,7 @@ check(w.multiend == e3 and all(p.datakey == ("d", m15.Data.daydate(days[-3])) fo
 w.multistep(-1)
 check(w.multiend == e3 - 300 and all(p.indcuts.get(p.datakey) == e3 - 300 for p in w.panes.values()), "Earlier moves them all back five minutes")
 check(all(p.datageom.upto == w.multiend for _, p in w.multiwins()), "no candles drawn after the now")
-# the cut grip of a pane moves its own now, the others stay
+# the cut grip of a pane: to the left it stops its indicators there, its candles stay; to the right it shows more
 m5 = w.panes[5]
 g = m5.datageom
 vp = m5.view.viewport()
@@ -132,14 +132,10 @@ QTest.mouseMove(vp, pt + QPoint(-60, 0))
 app.processEvents()
 QTest.mouseRelease(vp, QtC.MouseButton.LeftButton, pos=pt + QPoint(-60, 0))
 app.processEvents()
-now = m5.indcuts.get(m5.datakey)
-check(now < was and m5.datageom.upto == now and m5.multinow() == now and w.multiend == was
-	and all(p.datageom.upto == was for _, p in w.multiwins() if p is not m5),
-	"the cut grip of a pane moves its own now; the others stay at theirs")
-w.selectpane(m5)
-app.processEvents()
-ny = datetime.fromtimestamp(now, ZoneInfo("America/New_York"))
-check(f"up to {ny:%a %d %b %H:%M}" in w.titlelabel.text(), "the title says the now of the pane selected: " + w.titlelabel.text())
+cut = m5.indcuts.get(m5.datakey)
+check(cut < was and m5.datageom.cut == cut and m5.datageom.upto == was and m5.multinow() == was and w.multiend == was
+	and all(p.indcuts.get(p.datakey) == was for _, p in w.multiwins() if p is not m5),
+	"to the left, the cut grip of a pane stops its indicators there; its candles stay, and the other panes as they were")
 g = m5.datageom
 pt = m5.view.mapFromScene(QPointF(g.cutx(), g.T - 4))
 QTest.mousePress(vp, QtC.MouseButton.LeftButton, pos=pt)
@@ -147,12 +143,26 @@ QTest.mouseMove(vp, pt + QPoint(2000, 0))
 app.processEvents()
 QTest.mouseRelease(vp, QtC.MouseButton.LeftButton, pos=pt + QPoint(2000, 0))
 app.processEvents()
-check(m5.multinow() == m5.datageom.lastend() and m5.multinow() > was and w.multiend == was,
-	"dragged past the last candle shown, the pane's now is that candle's end, past the others'")
+now = m5.multinow()
+check(now == m5.datageom.lastend() and now > was and m5.indcuts.get(m5.datakey) == now and w.multiend == was
+	and all(p.multinow() == was for _, p in w.multiwins() if p is not m5),
+	"dragged past the last candle shown, the pane shows more candles, up to there, the others don't")
+w.selectpane(m5)
+app.processEvents()
+ny = datetime.fromtimestamp(now, ZoneInfo("America/New_York"))
+check(f"up to {ny:%a %d %b %H:%M}" in w.titlelabel.text(), "the title says the now of the pane selected: " + w.titlelabel.text())
+g = m5.datageom
+pt = m5.view.mapFromScene(QPointF(g.cutx(), g.T - 4))
+QTest.mousePress(vp, QtC.MouseButton.LeftButton, pos=pt)
+QTest.mouseMove(vp, pt + QPoint(-60, 0))
+app.processEvents()
+QTest.mouseRelease(vp, QtC.MouseButton.LeftButton, pos=pt + QPoint(-60, 0))
+app.processEvents()
+check(m5.indcuts.get(m5.datakey) < now and m5.multinow() == now, "back to the left, the candles shown stay")
 pt = m5.view.mapFromScene(QPointF(m5.datageom.cutx(), m5.datageom.T - 4))
 QTest.mouseDClick(vp, QtC.MouseButton.LeftButton, pos=pt)
 app.processEvents()
-check(m5.multinow() == was and m5.datageom.upto == was, "a double click on it puts it back at the now of the others")
+check(m5.indcuts.get(m5.datakey) == now and m5.multinow() == now, "a double click puts the indicators back at its last candle")
 w.multistep(1)
 app.processEvents()
 check(all(p.multinow() == was + 300 for _, p in w.multiwins()), "Earlier and Later move them all together again")

@@ -764,6 +764,7 @@ class MainWindow(QMainWindow):
 		self.datamode = False	# the data view is shown instead of the captures
 		self.datakey = None		# ("w" or "d", date) shown in the data view
 		self.indcuts = {}		# ("w" or "d", date) -> the UTC time its indicators run up to, set with the grip at the top
+		self.candleends = {}	# in the multi-TF view, the same -> the UTC time a pane's candles end (its now); the grip moves it only to the right
 		self.datatf = 15		# the time frame of its charts, minutes
 		self.lowdata = None		# the data of a time frame under m15, read when first needed
 		self.datapath = None	# the chart shown, and its time frame
@@ -2295,12 +2296,13 @@ class MainWindow(QMainWindow):
 
 	def multinow(self):
 		"""the UTC time (s) of the now of this pane of the multi-TF view,
-		after which no candles are drawn: the one of all of them (see
-		alignpanes), or the one set with the grip at its top; None out of it"""
+		after which no candles are drawn: the one alignpanes set for it,
+		or later when its grip was dragged past it (to the left the grip
+		only stops the indicators, candleends); None out of it"""
 		host = self.host or self
 		if not (host.multion() and host.multiend):
 			return None
-		own = self.indcuts.get(self.datakey) if self.datakey is not None else None
+		own = self.candleends.get(self.datakey) if self.datakey is not None else None
 		return int(own) if own is not None else host.multiend
 
 	def multiendof(self, key):
@@ -2366,6 +2368,7 @@ class MainWindow(QMainWindow):
 			k, zoom = v
 			w.datazooms[(*k, tf)] = zoom
 			w.indcuts[k] = e
+			w.candleends[k] = e
 			if w is self:
 				self.alignedkey = k
 			w.showdata(k, force=True)
@@ -2679,8 +2682,8 @@ class MainWindow(QMainWindow):
 		if t == QEvent.Type.MouseButtonDblClick and self.oncut(ev):
 			self.cutting = None
 			host = self.host or self
-			if host.multion():	# this pane's now back at the one of all of them
-				self.indcuts[self.datakey] = host.multiend
+			if host.multion():	# the indicators back at this pane's last candle
+				self.indcuts[self.datakey] = self.multinow()
 				self.showdata(self.datakey, force=True)
 				host.multititles()
 				return True
@@ -2703,6 +2706,8 @@ class MainWindow(QMainWindow):
 				self.indcuts.pop(c["key"], None)
 			else:
 				self.indcuts[c["key"]] = cut
+				if (self.host or self).multion() and cut > (self.candleends.get(c["key"]) or 0):	# past the now: more candles
+					self.candleends[c["key"]] = cut
 			if not c["timer"]:
 				c["timer"] = True
 				QTimer.singleShot(30, self.cutapply)
@@ -2710,7 +2715,7 @@ class MainWindow(QMainWindow):
 		if t == QEvent.Type.MouseButtonRelease:
 			self.cutting = None
 			host = self.host or self
-			if host.multion():	# this pane's own now: the others stay where they are
+			if host.multion():	# this pane's indicators (and its now, if dragged past it): the others stay where they are
 				if self.indcuts.get(c["key"]) is None:
 					self.indcuts[c["key"]] = int(c["g"].lastend() or host.multiend)
 				if self.datakey == c["key"]:

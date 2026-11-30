@@ -720,10 +720,12 @@ of the hours of tf, at least three of its candles and an hour, less for long
 trades so their entry stays in the pane, at least a quarter of an hour, but
 no further than the day's last candle), or the end of the day's last
 candle. `alignpanes(key, end, follow=True)`, with no cut set, ends each
-pane at its own `tradeend`, kept as its `indcuts` (its now, `multinow`). In the view the
-cut grip of a pane (`cutdrag`) sets only that pane's `indcuts`, past its
-last candle shown its end, and a double click sets it back to `multiend`;
-`alignpanes` sets them all again. `moved`
+pane at its own `tradeend`, kept as its `indcuts` and its `candleends`
+(its now, `multinow`, where its candles end). In the view the cut grip of a
+pane (`cutdrag`) sets only that pane's `indcuts` (where its indicators
+run up to), and its `candleends` too when dragged past them (more
+candles; to the left they stay); a double click sets `indcuts` back to
+`candleends`; `alignpanes` sets them all again. `moved`
 aligns the panes when the host goes to another row (`alignedkey`), and
 doesn't move anything from a pane; `peers` adds the panes to the windows
 `sendcross` shows the crosshair in. `redrawall` draws the panes too;
