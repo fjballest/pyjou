@@ -5,7 +5,8 @@
 import copy
 import html
 from types import SimpleNamespace
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 import json
 import os
 import sys
@@ -724,6 +725,9 @@ class MainWindow(QMainWindow):
 		self.datadir = tempfile.mkdtemp(prefix="dj-data-")	# where its charts are drawn
 		self.datageom = None	# the Geom of the chart shown
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
+		self.multitf = settings().value("datamultitf", False) in (True, "true", "1")	# the multi time frame view (multitf.py)
+		self.multidraw = {}		# (kind, date, end) -> what was drawn on its multi-TF image, kept while the window is open
+		self.multiend = None	# the UTC time the multi-TF image shown ends at
 		self.panning = None		# dragging a zoomed data chart: see datapan
 
 		self.pending = {}		# image name -> its drawing not saved yet (None: no drawings); NOTESPFX+name -> its notes
@@ -843,6 +847,17 @@ class MainWindow(QMainWindow):
 		self.contact.setCheckable(True)
 		self.contact.setChecked(self.continuous())
 		self.setconticon()
+		self.multitfact = self.mkaction("&Multi-TF View", lambda: self.setmultitf(self.multitfact.isChecked()), None, "Ctrl+Shift+T",
+			"show h4, h1, m15, m1, m5 and m3 at once, all up to the same time: the exit of a trade from RoadBook, "
+			"the cut set with the grip at the top of a chart, or the end of the day")
+		self.multitfact.setCheckable(True)
+		self.multitfact.setChecked(self.multitf)
+		self.multitfact.setIconText("Multi-TF")
+		self.multitfact.setVisible(False)	# in the data view
+		self.earlieract = self.mkaction("Multi-TF &Earlier", lambda: self.multistep(-1), None, "Ctrl+Alt+Left",
+			"move the end of the multi-TF view five minutes back")
+		self.lateract = self.mkaction("Multi-TF &Later", lambda: self.multistep(1), None, "Ctrl+Alt+Right",
+			"move the end of the multi-TF view five minutes on")
 		self.exportselact = self.mkaction("&Export Selected…", lambda: self.export(False), None, "Ctrl+E",
 			"save the capture selected, or those of the week, month or year selected, as PNGs with their drawings in a zip file")
 		self.exportallact = self.mkaction("Export &All…", lambda: self.export(True), None, "Ctrl+Shift+E",
@@ -954,6 +969,7 @@ class MainWindow(QMainWindow):
 		self.tfcomboact.setVisible(False)	# in the data view
 		tb.addAction(self.contact)
 		self.contact.setVisible(False)	# in the data view
+		tb.addAction(self.multitfact)
 		tb.addSeparator()
 		for a in (self.fitact, self.realact, self.zoominact, self.zoomoutact):
 			tb.addAction(a)
@@ -1041,6 +1057,9 @@ class MainWindow(QMainWindow):
 		v.addAction(self.dataact)
 		self.tfmenu = v.addMenu("&Time Frame")
 		self.tfmenu.setEnabled(False)	# in the data view
+		v.addAction(self.multitfact)
+		v.addAction(self.earlieract)
+		v.addAction(self.lateract)
 		self.indmenu = v.addMenu("&Indicators")
 		self.indmenu.aboutToShow.connect(self.fillindicators)
 		v.addAction(self.sessionsact)
@@ -1426,6 +1445,9 @@ class MainWindow(QMainWindow):
 		self.dataact.setText("&Capture View" if on else "&Data View")
 		self.tfcomboact.setVisible(on)
 		self.contact.setVisible(on)
+		self.multitfact.setVisible(on)
+		self.earlieract.setEnabled(on)
+		self.lateract.setEnabled(on)
 		if hasattr(self, "indbtnact"):
 			self.indbtnact.setVisible(on)
 		self.tfmenu.setEnabled(on)
@@ -1485,28 +1507,31 @@ class MainWindow(QMainWindow):
 			self.updateactions()
 			return
 		kind, d = key
-		tf = self.datatf
-		low = self.getlow() if tf < 15 else None
-		path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-{m15.tfname(tf)}.png")
-		if self.renderdata(kind, d, path, tf, low) is None and tf < 15:
-			self.statusBar().showMessage(f"No {m15.tfname(tf)} data for this {'day' if kind == 'd' else 'week'}: "
-				"drawn in m15", 5000)
-			tf = 15
-			path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-m15.png")
-			self.renderdata(kind, d, path, tf, None)
-		self.datapath = path
-		self.datashowntf = tf
-		name = self.drawkey(key, tf)
-		drawing = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
-		g = self.datageom
-		if g is not None:
-			drawing = widened(drawing, g.unzoomed(), tf)
-		self.view.setimage(path, mapdrawing(drawing, g.unzoomed(), g) if g is not None and g.mapped() else drawing)
-		self.sharpchart()
-		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week " + f"{d:%d %b} – {d + timedelta(days=4):%d %b %Y}") if kind == "w"
-			else f"Data {m15.tfname(tf)}: {d:%a %d %b %Y}")
-		self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
-			f"journal's {m15.DRAWDIR} folder")
+		if self.multitf:
+			self.showmulti(key)
+		else:
+			tf = self.datatf
+			low = self.getlow() if tf < 15 else None
+			path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-{m15.tfname(tf)}.png")
+			if self.renderdata(kind, d, path, tf, low) is None and tf < 15:
+				self.statusBar().showMessage(f"No {m15.tfname(tf)} data for this {'day' if kind == 'd' else 'week'}: "
+					"drawn in m15", 5000)
+				tf = 15
+				path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-m15.png")
+				self.renderdata(kind, d, path, tf, None)
+			self.datapath = path
+			self.datashowntf = tf
+			name = self.drawkey(key, tf)
+			drawing = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
+			g = self.datageom
+			if g is not None:
+				drawing = widened(drawing, g.unzoomed(), tf)
+			self.view.setimage(path, mapdrawing(drawing, g.unzoomed(), g) if g is not None and g.mapped() else drawing)
+			self.sharpchart()
+			self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week " + f"{d:%d %b} – {d + timedelta(days=4):%d %b %Y}") if kind == "w"
+				else f"Data {m15.tfname(tf)}: {d:%a %d %b %Y}")
+			self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
+				f"journal's {m15.DRAWDIR} folder")
 		news = self.journal.news if self.journal else None
 		lines = [f"{day:%a %d} {int(h):02d}:{int(h % 1 * 60):02d} {n}" for day, h, n in
 			([(d, h, n) for h, n in news.of(d)] if kind == "d" else news.inweek(d))] if news else []
@@ -1538,6 +1563,8 @@ class MainWindow(QMainWindow):
 	def viewresized(self):
 		"""the view changed size: the data chart is drawn again to fill it"""
 		if not self.datamode or self.datakey is None or not self.view.hasimage():
+			return
+		if self.multitf:	# always as big as its captures
 			return
 		g = self.datageom
 		kind, tf = self.datakey[0], getattr(self, "datashowntf", self.datatf)
@@ -1775,6 +1802,10 @@ class MainWindow(QMainWindow):
 
 	def redrawdata(self, wait=False):
 		"""draw the data chart shown again, where it is (the drawings stay)"""
+		if self.datamode and self.multitf and self.datakey is not None and self.datapath is not None:
+			if self.rendermulti(self.datakey, wait) is not None and self.view.pixitem is not None:
+				self.view.pixitem.setPixmap(QPixmap(self.datapath))
+			return
 		if not self.datamode or self.datakey is None or self.datageom is None or self.datapath is None:
 			return
 		kind, d = self.datakey
@@ -1869,6 +1900,129 @@ class MainWindow(QMainWindow):
 				w.contact.setChecked(on)
 				w.setconticon()
 		self.redrawall()
+
+	# ---- the multi time frame view (multitf.py) ----
+	def setmultitf(self, on, redraw=True):
+		"""show the data view as one chart (off) or as the six of multitf.LAYOUT (on)"""
+		on = bool(on)
+		self.multitfact.setChecked(on)
+		if on == self.multitf:
+			return
+		settings().setValue("datamultitf", on)
+		if self.adjuster is not None:
+			self.adjuster.finish(False)
+		self.view.commitedit()
+		self.multitf = on
+		self.datageom = None
+		if redraw and self.datamode and self.datakey is not None:
+			self.showdata(self.datakey, force=True)
+
+	def multiendof(self, key):
+		"""the UTC time (s) the multi-TF view of data row key ends at: the cut
+		set for it (with the grip at the top of a chart, or Earlier and
+		Later), else the exit of the trade shown, if it is on that day,
+		else the end of the day's (or week's) last candle; None without data"""
+		kind, d = key
+		cut = self.indcuts.get(key)
+		if cut is not None:
+			return int(cut)
+		tr = getattr(self, "tradeshown", None)
+		if tr is not None and kind == "d" and m15.dayof(tr["at"] / 1000) == d:
+			return int((tr.get("exitat") or tr["at"]) / 1000) + 60	# its minute included
+		import multitf
+		for k in (range(4, -1, -1) if kind == "w" else (0,)):
+			end = multitf.dayend(self.data, d + timedelta(days=k))
+			if end is not None:
+				return end
+		return None
+
+	def multistep(self, n):
+		"""move the end of the multi-TF view n steps of five minutes"""
+		if not (self.datamode and self.multitf and self.datakey is not None and self.multiend is not None):
+			return
+		self.view.commitedit()
+		self.indcuts[self.datakey] = self.multiend + n * 300
+		self.showdata(self.datakey, force=True)
+
+	def rendermulti(self, key, wait=False, path=None):
+		"""draw the multi-TF image of data row key at datapath (or path), with
+		the indicators on and the trade shown; the QImage, or None"""
+		import multitf
+		import backtest
+		import link
+		kind, d = key
+		end = self.multiendof(key)
+		if end is None:
+			return None
+		size = multitf.SIZE	# fixed, so what is drawn on it stays put in its captures
+		tr = getattr(self, "tradeshown", None)
+		names = self.windowind()
+		moving = getattr(self, "datamoving", False) and not wait
+		state = {"pending": False, "bad": []}
+
+		def overlay(g, tf):
+			paints = []
+			if names:
+				ov, pending, bad = indicators.overlay(self.data, self.getlow, g, tf, wait=wait, run=not moving, names=names)
+				state["pending"] |= bool(pending)
+				state["bad"] += bad
+				if ov is not None:
+					paints.append(ov)
+			if tr is not None:
+				if tr.get("mark") or tr.get("price") is None:
+					paints.append(link.markpainter(tr))
+				else:
+					if tr.get("points") is None and tr.get("exitprice") is not None:
+						tr["points"] = tr["dir"] * (tr["exitprice"] - tr["price"])
+					paints.append(backtest.tradepainter(tr))
+			if not paints:
+				return None
+			return lambda p, g: [f(p, g) for f in paints]
+
+		path = path or self.datapath
+		low = self.getlow()
+		news = self.journal.news if self.journal else None
+		img, _ = multitf.render(self.data, low, end, size, path, news, overlay, tr)
+		self.datapending = state["pending"]
+		if state["bad"] and not state["pending"]:
+			self.statusBar().showMessage("; ".join(state["bad"]), 10000)
+		self.multiend = end
+		return img
+
+	def showmulti(self, key):
+		"""show the multi-TF image of data row key (see showdata)"""
+		import multitf
+		kind, d = key
+		self.datageom = None
+		self.dataoverlay = None
+		self.view.pricefn = None
+		self.datapath = os.path.join(self.datadir, f"multi-{kind}{d:%Y%m%d}.png")
+		img = self.rendermulti(key)
+		if img is None:
+			self.view.setimage(None)
+			self.titlelabel.setText("No data for this day")
+			return
+		self.view.setimage(self.datapath, self.multidraw.get((*key, self.multiend)))
+		at = datetime.fromtimestamp(self.multiend, ZoneInfo("America/New_York"))
+		self.titlelabel.setText(f"Data multi-TF (" + ", ".join(m15.tfname(t) for t in multitf.tfs()) + f"): up to {at:%a %d %b %Y %H:%M} New York")
+		self.titlelabel.setToolTip("every chart up to the same time: the exit of a trade from RoadBook, the cut set with the grip "
+			"at the top of a chart (View ▸ Multi-TF Earlier and Later move it), or the end of the day; "
+			"what is drawn on it is kept while the window is open, and goes into the captures made of it")
+
+	def savemulti(self, path):
+		"""save the multi-TF image shown, with the indicators run for it and what is drawn on it, at path: whether it did"""
+		if not (self.datamode and self.multitf and self.datakey is not None):
+			return False
+		self.view.commitedit()
+		if self.rendermulti(self.datakey, True) is None:	# with the indicators run for it
+			return False
+		self.view.pixitem.setPixmap(QPixmap(self.datapath))
+		img = self.view.renderimage()
+		try:
+			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+		except OSError:
+			return False
+		return img is not None and img.save(path, "PNG")
 
 	def reanchor(self, v):
 		"""in the continuous view, view v of the chart shown with its middle
@@ -2303,6 +2457,9 @@ class MainWindow(QMainWindow):
 		if self.datamode:
 			k = self.datakey
 			if self.view.loading or k is None or self.data is None or not self.view.hasimage():
+				return
+			if self.multitf:	# kept only while the window is open, and in the captures made of it
+				self.multidraw[(*k, self.multiend)] = self.view.drawingdata()
 				return
 			tf = getattr(self, "datashowntf", self.datatf)
 			name = self.drawkey(k, tf)
@@ -3074,6 +3231,8 @@ class MainWindow(QMainWindow):
 		else lines at its entry and exit"""
 		if self.data is None or not len(self.data):
 			return False
+		if r.get("multitf") and not self.multitf:
+			self.setmultitf(True, redraw=False)
 		if not self.datamode:
 			self.setdatamode(True)
 		if not self.datamode:
@@ -3108,13 +3267,20 @@ class MainWindow(QMainWindow):
 			else:
 				info2 = info
 			self.datazooms[("d", d, tf)] = backtest.tradeview(g, info2)
-			if not info["mark"]:	# a position drawn on the chart
+			if not info["mark"] and not self.multitf:	# a position drawn on the chart
 				self.addtradeshape(("d", d), tf, g, info)
 				self.tradeshown = None
-		self.showdata(("d", d), force=True)
+		key = ("d", d)
+		if r.get("capture") and self.multitf and self.datakey == key and self.multiend == self.multiendof(key) \
+				and self.view.hasimage():
+			pass	# shown already: with what was drawn on it
+		else:
+			self.showdata(key, force=True)
 		self.showNormal() if self.isMinimized() else None
 		self.raise_()
 		self.activateWindow()
+		if r.get("capture"):
+			return self.savemulti(r["capture"])
 		return True
 
 	def addtradeshape(self, key, tf, g, info):

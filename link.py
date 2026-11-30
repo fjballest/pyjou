@@ -49,7 +49,9 @@ def journalfor(names, dirs):
 
 def parse(text):
 	"""the request in text: {instrument, names, at, exitat, dir, trade},
-	times in seconds since 1970; None if it is not one"""
+	times in seconds since 1970, and optionally multitf (show it in the
+	multi-TF view) and capture (save that view there, a PNG, and answer
+	when it is saved: "ok" or "failed"); None if it is not one"""
 	try:
 		r = json.loads(text)
 	except (TypeError, ValueError):
@@ -85,10 +87,19 @@ def serve(app, handle):
 				buf.extend(bytes(s.readAll()))
 				if b"\n" in buf:
 					line = bytes(buf).split(b"\n")[0].decode("utf-8", "replace")
+					r = parse(line)
+					if r is not None and r.get("capture"):	# answered when it is saved
+						ok = False
+						try:
+							ok = bool(handle(r))
+						finally:
+							s.write(b"ok\n" if ok else b"failed\n")
+							s.flush()
+							s.disconnectFromServer()
+						return
 					s.write(b"ok\n")
 					s.flush()
 					s.disconnectFromServer()
-					r = parse(line)
 					if r is not None:
 						handle(r)
 			s.readyRead.connect(read)
