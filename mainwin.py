@@ -3611,7 +3611,10 @@ class MainWindow(QMainWindow):
 			info["tp"] = info["tp"] if info["tp"] is not None else tp
 		d = m15.dayof(at)
 		shown = getattr(self, "tradeshown", None)
-		if not (r.get("capture") and self.multion() and shown is not None and getattr(self, "shownfor", None) == ((("d", d)), r["at"], r.get("exitat"))):
+		minute = lambda t: int(t) // 60 if t else None	# RoadBook sends its times to the minute
+		this = (("d", d), minute(r["at"]), minute(r.get("exitat")))
+		same = r.get("capture") and self.multion() and getattr(self, "shownfor", None) == this	# the trade shown, as left
+		if not (same and shown is not None):
 			self.tradeshown = info	# else the one shown, as moved on its position, stays
 		tf = getattr(self, "datashowntf", self.datatf)
 		if tf > 60:
@@ -3632,8 +3635,7 @@ class MainWindow(QMainWindow):
 				self.tradeshown = None
 		key = ("d", d)
 		if self.multion():
-			this = (key, r["at"], r.get("exitat"))
-			if not (r.get("capture") and getattr(self, "shownfor", None) == this):	# else shown already, as it was left
+			if not same:	# else shown already, as it was left
 				lowest = min(self.multiwins(), key=lambda x: x[1].datatf)[1]	# the trade is followed in the lowest time frame
 				self.dropposition()	# the one of the trade shown before goes
 				edit = r.get("position") and not info["mark"]
