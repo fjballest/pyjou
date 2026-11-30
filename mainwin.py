@@ -896,6 +896,11 @@ class MainWindow(QMainWindow):
 		self.adjustact = self.mkaction("Adjust P&rofile…", self.adjustprofile, None, "Ctrl+Shift+R",
 			"draw the profile of the week shown on its capture, or of the day or week of the data on its chart, "
 			"to move its points, add or remove some")
+		import settingswin
+		settingswin.apply()	# the candles' wicks as set
+		self.settingsact = self.mkaction("Se&ttings…", lambda: settingswin.show(self), None, QKeySequence.StandardKey.Preferences,
+			"the settings of DayJournal for every window: candle wicks, toolbar, captures, roadbook, indicator folders")
+		self.settingsact.setMenuRole(QAction.MenuRole.PreferencesRole)
 		self.quitact = self.mkaction("&Quit", QApplication.closeAllWindows, None, QKeySequence.StandardKey.Quit)
 		self.quitact.setMenuRole(QAction.MenuRole.QuitRole)
 		# cut, copy and paste captures in the list, between journals too
@@ -1060,6 +1065,7 @@ class MainWindow(QMainWindow):
 		f.addAction(self.exportselact)
 		f.addAction(self.exportallact)
 		f.addSeparator()
+		f.addAction(self.settingsact)
 		f.addAction(self.quitact)
 		e = mb.addMenu("&Edit")
 		e.addAction(self.undoact)
