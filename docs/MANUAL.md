@@ -530,11 +530,10 @@ so when the journal opens. A file imported later adds only
 the candles after the last one kept (and any before the first), so
 exports that overlap don't make duplicates.
 
-A CSV that is a list of trades instead (TradingView's List of Trades ▸
-Export, the one RoadBook imports) is told apart by its header. Imported or
-dropped here, it goes to RoadBook, which opens it in **File ▸ Import
-Operations** (and is started if it isn't running), and nothing is added to
-the data.
+A CSV of trades instead (TradingView's list of trades or history of
+orders) is told apart by its header: imported or dropped here, it opens in
+**File ▸ Import Operations** (see Importing operations), and nothing is
+added to the data.
 
 **View ▸ Data View** (⇧⌘D, **Data** in the toolbar, which says **Captures**
 while in the data view, to go back) shows, instead of the
@@ -706,8 +705,13 @@ the right (over the room after it) to go on, into the next day if you drag
 past the end of this one. A double click on the grip puts it back. Turn it
 off to go back to one chart, in the time frame it had.
 
-RoadBook's Import Operations makes its captures of this view, as it is
-shown then: the six panes, as you left them.
+**File ▸ Import Operations** makes the captures of the trades it sends to
+RoadBook of this view, as it is shown then: the six panes, as you left
+them.
+
+The indicators of the six panes run at the same time, each chart's in a
+process of its own (as many as the computer has cores, up to six), so
+moving the view doesn't wait for one chart after another.
 
 ![A trade sent from RoadBook in the multi-TF view](img/multitf.png)
 
@@ -1323,12 +1327,34 @@ running, RoadBook
 starts it. A journal not opened lately is not found: open it once with
 File ▸ Open Journal.
 
-RoadBook's **Import Operations** steps through the trades of a CSV of
-TradingView's: each one picked there is shown here in the multi-TF view,
-up to its exit, and the trades imported take as their graph a capture of
-that view, as it is then (the six panes as you left them, with what you
-drew on them, and the indicators run up to the exit). DayJournal must be running, with the journal of the
-instrument open or among the recent ones.
+### Importing operations
+
+**File ▸ Import Operations…** (or dropping the CSV on the window) reads the
+trades of a CSV exported from TradingView, in Spanish or English: the
+history of orders of paper trading (*Order History ▸ Export*), which also
+has the stop and the target of each trade, or a list of trades (the
+Strategy Tester's or paper trading's *List of Trades ▸ Export*). Of the
+orders, those filled open and close each position, and the stop and the
+limit (or take profit) placed while it is open are its stop and its target
+(as they were last, if they were moved).
+
+A window lists them, kept above DayJournal's (also when it is full
+screen): their day, direction, entry and exit times and prices, stop,
+target, points and result, and the trade of RoadBook each one is, when
+RoadBook is running and has it (those can't be checked). Going to one
+(clicking it, the arrows, **Previous** and **Next**) shows it in the
+multi-TF view up to its exit, drawn as its position with its stop and
+target; you can draw on it there. **Times in** is the time zone of the
+TradingView account (picked as the one where the prices of the file are in
+the candles), and **Setup** the setup the trades take in RoadBook.
+
+**Space** checks the one selected (**Check All**, **Check None**), and
+**Send Checked to RoadBook** makes a capture of the multi-TF view of each
+one checked (as it is then: the six panes as you left them, with what you
+drew on them, and the indicators run up to the exit) and sends them to
+RoadBook, which adds those it hasn't, each with its capture as its graph,
+and saves them (when it had nothing else unsaved). RoadBook doesn't come to
+the front; if it isn't running, it is started to add them.
 
 ## Exporting
 

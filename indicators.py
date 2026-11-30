@@ -20,6 +20,7 @@ import m15
 DIR = None	# set by the main window: …/DayJournal/indicators
 EXTS = (".txt", ".pine")
 KEEP = 40	# runs kept
+PROCESSES = True	# runs in processes of their own (indworker); the tests that aren't run as __main__ can't
 
 _settings = None
 _cache = {}		# {run key: pine.Result}
@@ -179,8 +180,20 @@ def compute(job):
 
 _runner = None
 
+def store(out):
+	"""runs made (see compute) kept, as the last of their charts too"""
+	with _lock:
+		for key, r in out.items():
+			while len(_cache) >= KEEP:
+				_cache.pop(next(iter(_cache)))
+			_cache[key] = r
+
 def runner():
-	"""the background runner: its done signal says some runs are done"""
+	"""the background runner: its done signal says some runs are done.
+	The runs of each chart are made in a process of their own (indworker),
+	as many at once as there are processes; when those can't be started,
+	or for data that isn't the journal's on disk, in a thread, one after
+	the other"""
 	global _runner
 	if _runner is None:
 		from PySide6.QtCore import QObject, Signal
@@ -190,18 +203,76 @@ def runner():
 
 			def __init__(self):
 				super().__init__()
-				self.jobs = {}	# {chart key: Job}, the last asked for each chart
-				self.current = None	# the Job being made
+				self.jobs = {}	# {chart key: Job}, the last asked for each chart, waiting
+				self.current = None	# the Job being made in the thread
 				self.quit = False	# set by shutdown
 				self.cond = threading.Condition()
+				self.pool, self.epoch, self.busy = None, None, {}	# busy: {chart key: Job} in the processes
+				try:
+					if not PROCESSES:
+						raise RuntimeError("no processes")
+					import multiprocessing
+					from concurrent.futures import ProcessPoolExecutor
+					import indworker
+					ctx = multiprocessing.get_context("spawn")
+					self.epoch = ctx.Value("i", 0)
+					self.pool = ProcessPoolExecutor(indworker.workers(), mp_context=ctx,
+						initializer=indworker.init, initargs=(self.epoch,))
+				except Exception:	# no processes: all in the thread
+					self.pool = None
 				self.thread = threading.Thread(target=self.loop, daemon=True, name="indicators")
 				self.thread.start()
 
 			def submit(self, job):
+				if self.pool is not None and self.toprocess(job):
+					return
 				with self.cond:
 					self.jobs.pop(job.chart, None)
 					self.jobs[job.chart] = job
 					self.cond.notify()
+
+			def toprocess(self, job):
+				"""make job in a process: whether it went there"""
+				d = getattr(job.data, "dir", None)
+				if not d or job.data.tf != 15 or (job.low is not None and not getattr(job.low, "dir", None)):
+					return False
+				old = self.busy.get(job.chart)
+				if old is not None and (old.upto, [t[2] for t in old.todo]) == (job.upto, [t[2] for t in job.todo]):
+					return True	# that one is being made already
+				import indworker
+				try:
+					f = self.pool.submit(indworker.run, d, len(job.data), job.low.tf if job.low is not None else None,
+						len(job.low) if job.low is not None else 0, job.tf, job.upto, job.todo, self.epoch.value)
+				except Exception:	# the pool is broken: the thread from now on
+					self.pool = None
+					return False
+				self.busy[job.chart] = job
+				f.add_done_callback(lambda f, job=job: self.processed(job, f))
+				return True
+
+			def processed(self, job, f):
+				"""a run of the processes is over (in one of the pool's threads)"""
+				if self.busy.get(job.chart) is job:
+					self.busy.pop(job.chart, None)
+				try:
+					out = f.result()
+				except Exception:	# a bug, or the pool broke: made in the thread
+					import traceback
+					traceback.print_exc()
+					out = None
+				if out is None:
+					if not job.stop.is_set() and not self.quit:
+						with self.cond:
+							self.jobs.setdefault(job.chart, job)
+							self.cond.notify()
+					return
+				store(out)
+				with _lock:
+					for name, path, key, values in job.todo:
+						if key in out:
+							_latest[(name, job.chart)] = out[key]
+				if not self.quit:
+					self.done.emit()
 
 			def loop(self):
 				while True:
@@ -232,6 +303,12 @@ def runner():
 					self.jobs.clear()
 					if self.current is not None:
 						self.current.stop.set()
+				for job in self.busy.values():
+					job.stop.set()
+				self.busy.clear()
+				if self.epoch is not None:
+					with self.epoch.get_lock():
+						self.epoch.value += 1
 
 		_runner = Runner()
 	return _runner
@@ -271,6 +348,14 @@ def shutdown(timeout=2):
 		r.quit = True
 		r.cond.notify_all()
 	r.thread.join(timeout)
+	if r.pool is not None:
+		try:
+			procs = list((r.pool._processes or {}).values())
+			r.pool.shutdown(wait=False, cancel_futures=True)
+			for p in procs:	# not left running after the program
+				p.terminate()
+		except Exception:
+			pass
 
 def cancel():
 	"""stop the runs in the background (the chart is being moved)"""

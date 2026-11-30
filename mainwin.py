@@ -942,6 +942,9 @@ class MainWindow(QMainWindow):
 		self.importdataact = self.mkaction("Import &Data…", self.choosedata, None, None,
 			"add the candles of a CSV exported from TradingView (or a zip with it), in m15 or a lower time frame "
 			"(m1 also makes m15), to the journal's data; only those after the last one kept or before the first are added")
+		self.opsact = self.mkaction("Import &Operations…", self.importoperations, None, None,
+			"step through the trades of a list of trades or a history of orders exported from TradingView, in the "
+			"multi-TF view, and send those you pick to RoadBook, each with a capture of that view")
 		self.addchartact = self.mkaction("Add Chart as &Capture", self.addchart, None, "Ctrl+Shift+K",
 			"add the chart of the data view, in its time frame and with its drawings, to the captures of its day or week")
 		self.dataact = self.mkaction("&Data View", lambda: self.setdatamode(not self.datamode), None,
@@ -1040,6 +1043,7 @@ class MainWindow(QMainWindow):
 		f.addAction(self.addact)
 		f.addAction(self.trashact)
 		f.addAction(self.importdataact)
+		f.addAction(self.opsact)
 		f.addAction(self.newsact)
 		f.addAction(self.addchartact)
 		f.addAction(self.reloadact)
@@ -1414,18 +1418,21 @@ class MainWindow(QMainWindow):
 		if path:
 			self.importdata([path])
 
+	def importoperations(self, path=None):
+		"""File ▸ Import Operations… (path, a CSV dropped): the window to pick its trades for RoadBook"""
+		import opswin
+		if self.journal is None:
+			return None
+		return opswin.importoperations(self, path)
+
 	def importdata(self, paths):
 		"""add the candles of the files at paths to the journal's data"""
 		if self.journal is None:
 			return
-		import link
-		trades = [p for p in paths if link.ispositions(p)]	# lists of trades go to RoadBook
+		import tvops
+		trades = [p for p in paths if tvops.ispositions(p)]	# lists of trades or orders: Import Operations
 		for p in trades:
-			why = link.toroadbook(p)
-			if why:
-				QMessageBox.warning(self, "Import Data", f"{os.path.basename(p)} is a list of trades, for RoadBook: {why}")
-			else:
-				self.statusBar().showMessage(f"{os.path.basename(p)} is a list of trades: RoadBook imports it", 8000)
+			self.importoperations(p)
 		paths = [p for p in paths if p not in trades]
 		if not paths:
 			return
@@ -2266,10 +2273,16 @@ class MainWindow(QMainWindow):
 		for _, w in self.multiwins():
 			w.view.commitedit()
 		QApplication.processEvents()
-		for _, w in self.multiwins():	# at the size of its pane now, as it is shown
-			if w.datakey is not None and w.view.hasimage():
-				w.viewresized()
-				w.redrawdata(wait=True)
+		wins = [w for _, w in self.multiwins() if w.datakey is not None and w.view.hasimage()]
+		for w in wins:	# at the size of its pane now, as it is shown, their runs made at once
+			w.viewresized()
+			w.redrawdata()
+		clock = time.time()
+		while any(getattr(w, "datapending", False) for w in wins) and time.time() - clock < 60:
+			QApplication.processEvents()
+			time.sleep(0.01)
+		for w in wins:	# with the runs made (those missing, made now)
+			w.redrawdata(wait=True)
 		QApplication.processEvents()
 		try:
 			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

@@ -1,0 +1,66 @@
+"""The processes the indicators run in (indicators.runner): each reads the
+journal's data itself, once, and runs the scripts of a chart up to its
+time, so the charts of the multi-TF view (and windows) run at the same
+time instead of one after the other. No Qt here: only m15 and pine."""
+
+import os
+
+_data = {}		# {(dir, tf): m15.Data}, read once in this process
+_epoch = None	# multiprocessing.Value: changed by indicators.cancel, so the runs going on stop
+
+def init(epoch):
+	global _epoch
+	_epoch = epoch
+
+class Stop:
+	"""set when the epoch is no longer the one the run started in"""
+	def __init__(self, at):
+		self.at = at
+
+	def is_set(self):
+		return _epoch is not None and _epoch.value != self.at
+
+def dataof(dir, tf, n):
+	"""the data of dir in tf, with n candles (read again when it has others), or None"""
+	import m15
+	d = _data.get((dir, tf))
+	if d is None or len(d) != n:
+		d = _data[(dir, tf)] = m15.Data(dir, tf)
+	return d if len(d) == n else None
+
+def run(dir, n, lowtf, nlow, tf, upto, todo, at):
+	"""the runs of todo [(name, path, run key, inputs)] on the chart of tf up
+	to upto, with the data of dir (n candles) and of its time frame lowtf
+	(nlow candles): {run key: pine.Result}, or None when the data on disk
+	isn't the one asked for (it is run in the program then)"""
+	import pine
+	from pine.feed import Feed
+	data = dataof(dir, 15, n)
+	low = dataof(dir, lowtf, nlow) if lowtf else None
+	if data is None or (lowtf and low is None):
+		return None
+	stop = Stop(at)
+	feed = Feed(data, low, upto)
+	chart = None
+	out = {}
+	for name, path, key, values in todo:
+		if stop.is_set():
+			break
+		if chart is None:
+			chart = feed.chart(tf, pine.NBARS)
+		try:
+			with open(path, encoding="utf-8", errors="replace") as f:
+				script = pine.Script(f.read(), name)
+		except OSError as x:
+			script = pine.Script("", name)
+			script.error = str(x)
+		r = pine.run(script, chart, feed, symbol=data.symbol or "NQ", inputs=values, stop=stop)
+		if r.cancelled:
+			break
+		r.name = name
+		out[key] = r
+	return out
+
+def workers():
+	"""how many processes: one per chart of the multi-TF view, as the computer has cores"""
+	return max(1, min(6, (os.cpu_count() or 2) - 1))
