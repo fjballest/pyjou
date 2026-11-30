@@ -268,7 +268,9 @@ for _ in range(100):
 		break
 	time.sleep(0.1)
 n0 = len(w.data)
-w.importdata([orders])
+w.setmultitf(True)
+app.processEvents()
+w.panes[240].importdata([orders])	# dropped on the top-left pane
 app.processEvents()
 ow = w.opswin
 check(ow is not None and ow.isVisible() and ow.table.rowCount() == 2 and len(w.data) == n0,
@@ -279,6 +281,8 @@ ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(w.multion() and w.tradeshown is not None and w.tradeshown["sl"] == p3 + 20 and w.tradeshown["tp"] == p3 - 30
 	and w.multiend == t4 + 60, "going to one shows it in the multi-TF view, with its stop and target")
+check(all(p.tradeshown is w.tradeshown for _, p in w.multiwins()) and w.selected is w.panes[1],
+	"in every pane, the lowest time frame selected, though dropped on another")
 ow.togglecurrent()
 ow.setupbox.setEditText("ICT")
 ow.send()
