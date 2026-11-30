@@ -1355,7 +1355,10 @@ class MainWindow(QMainWindow):
 			a.setChecked(a.data() == tf)
 
 	def setdatatf(self, tf):
-		"""draw the charts of the data view in time frame tf"""
+		"""draw the charts of the data view in time frame tf; in the
+		multi-TF view, the chart of the pane selected"""
+		if self.multion():
+			return self.setpanetf(getattr(self, "selected", self), tf)
 		if tf == self.datatf:
 			return
 		if self.adjuster is not None:
@@ -1414,6 +1417,17 @@ class MainWindow(QMainWindow):
 	def importdata(self, paths):
 		"""add the candles of the files at paths to the journal's data"""
 		if self.journal is None:
+			return
+		import link
+		trades = [p for p in paths if link.ispositions(p)]	# lists of trades go to RoadBook
+		for p in trades:
+			why = link.toroadbook(p)
+			if why:
+				QMessageBox.warning(self, "Import Data", f"{os.path.basename(p)} is a list of trades, for RoadBook: {why}")
+			else:
+				self.statusBar().showMessage(f"{os.path.basename(p)} is a list of trades: RoadBook imports it", 8000)
+		paths = [p for p in paths if p not in trades]
+		if not paths:
 			return
 		if self.data is None:
 			self.data = m15.Data(self.journal.dir)
@@ -1982,7 +1996,9 @@ class MainWindow(QMainWindow):
 
 	def mkpane(self, tf, days):
 		"""a pane of the multi-TF view: a window of its own, on this one's journal,
-		data and drawings not saved, showing tf; its draw bar goes in this one's"""
+		data and drawings not saved, for tf of the layout (showing the time
+		frame picked for it); its draw bar goes in this one's"""
+		import multitf
 		p = MainWindow(host=self)
 		p.setWindowFlags(Qt.WindowType.Widget)
 		p.menuBar().hide()
@@ -1997,7 +2013,9 @@ class MainWindow(QMainWindow):
 		self.drawstack.addWidget(p.drawbar)
 		p.drawstack.hide()
 		p.titlelabel.hide()	# its chart has its title
-		p.contn, p.datatf = days, tf
+		p.slot = tf
+		p.datatf = self.slottf(tf)
+		p.contn = multitf.spec(p.datatf)[1]
 		p.indon = list(self.indon)
 		p.journal, p.data, p.lowdata = self.journal, self.data, self.getlow()
 		p.pending = self.pending	# saved with this one's
@@ -2039,6 +2057,7 @@ class MainWindow(QMainWindow):
 	def showgrid(self, on):
 		"""put the panes of the multi-TF view in place of the chart (on), or
 		the chart back"""
+		import multitf
 		if on == getattr(self, "gridon", False) or self.host is not None:
 			return
 		if on:
@@ -2046,9 +2065,11 @@ class MainWindow(QMainWindow):
 				return
 			self.view.commitedit()
 			self.singletf = self.datatf
-			if self.datatf != 15:
-				self.datatf = 15
-				self.settfs(None, 15)
+			tf = self.slottf(15)
+			self.contn = multitf.spec(tf)[1]
+			if self.datatf != tf:
+				self.datatf = tf
+				self.settfs(None, tf)
 			if not self.panes:
 				self.mkpanes()
 			self.vsplit.replaceWidget(0, self.grid)
@@ -2064,6 +2085,7 @@ class MainWindow(QMainWindow):
 			for _, w in self.multiwins():
 				w.view.commitedit()
 			self.gridon = False
+			self.contn = None
 			self.selectpane(self)
 			self.vsplit.replaceWidget(0, self.view)
 			self.grid.hide()
@@ -2113,6 +2135,8 @@ class MainWindow(QMainWindow):
 			x.undoact.setShortcut(QKeySequence.StandardKey.Undo if on else QKeySequence())
 			x.redoact.setShortcut(QKeySequence.StandardKey.Redo if on else QKeySequence())
 			x.copyimgact.setShortcut(QKeySequence("Ctrl+Shift+C") if on else QKeySequence())
+		if self.multion():	# the time frame menu and box are the selected pane's
+			self.settfs(None, w.datatf)
 		self.multititles()
 
 	def multititles(self):
@@ -2122,7 +2146,13 @@ class MainWindow(QMainWindow):
 		w = getattr(self, "selected", self)
 		at = (datetime.fromtimestamp(self.multiend, ZoneInfo("America/New_York")).strftime(" up to %a %d %b %H:%M New York")
 			if self.multiend else "")
-		self.titlelabel.setText(f"Multi-TF{at} · {m15.tfname(w.datashowntf)} selected")
+		h = getattr(self, "crossat", None)
+		cur = ""
+		if h is not None:
+			d = date.fromordinal(int(h // 24))
+			m = int(round((h - d.toordinal() * 24) * 60))
+			cur = f" · cursor at {d:%a %d %b} {m // 60:02d}:{m % 60:02d}"
+		self.titlelabel.setText(f"Multi-TF{at}{cur} · {m15.tfname(w.datashowntf)} selected")
 		if w is not self:
 			self.tagslabel.setText(w.tagslabel.text())
 
@@ -2155,7 +2185,8 @@ class MainWindow(QMainWindow):
 		self.alignedkey = key
 		tr = getattr(self, "tradeshown", None)
 		low = self.getlow()
-		for tf, w in self.multiwins():
+		for _, w in self.multiwins():
+			tf = w.datatf
 			v = multitf.view(self.data, low, tf, end, tr)
 			if w is not self:
 				w.tradeshown = tr
@@ -2177,6 +2208,47 @@ class MainWindow(QMainWindow):
 		if not self.multion() or self.multiend is None or self.datakey is None:
 			return
 		self.alignpanes(self.datakey, self.multiend + n * 300)
+
+	def slottf(self, slot):
+		"""the time frame picked for the pane of slot, a time frame of
+		multitf.LAYOUT (View ▸ Time Frame with the pane selected), if
+		there is data of it"""
+		import multitf
+		got = str(settings().value("multitfs", "") or "")
+		try:
+			l = [int(x) for x in got.split(",")] if got else []
+		except ValueError:
+			l = []
+		base = multitf.tfs()
+		tf = l[base.index(slot)] if len(l) == len(base) else slot
+		if tf < 15 and (self.journal is None or not any(tf >= t and tf % t == 0 for t in m15.lowtfs(self.journal.dir))):
+			return slot
+		return tf if 0 < tf < m15.DAILY else slot
+
+	def setpanetf(self, w, tf):
+		"""show pane w (or this window, the middle one) of the multi-TF view
+		in time frame tf, kept for its place in the layout"""
+		import multitf
+		if tf >= m15.DAILY:
+			self.statusBar().showMessage("The multi-TF view shows time frames under a day", 5000)
+			self.settfs(None, w.datatf)
+			return
+		if tf == w.datatf:
+			return
+		slot = getattr(w, "slot", 15)
+		base = multitf.tfs()
+		l = [self.slottf(t) for t in base]
+		l[base.index(slot)] = tf
+		settings().setValue("multitfs", ",".join(str(x) for x in l))
+		if w.adjuster is not None:
+			w.adjuster.finish(False)
+		w.view.commitedit()
+		w.datatf = tf
+		w.contn = multitf.spec(tf)[1]
+		self.settfs(None, tf)
+		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
+		if key is not None:
+			self.alignpanes(key, self.multiend or self.multiendof(key))
 
 	def savemulti(self, path):
 		"""save the multi-TF view as it is, the indicators run for it, at
@@ -3657,11 +3729,15 @@ class MainWindow(QMainWindow):
 		"""the crosshair of this data chart on those of the synced windows,
 		at the same time and price"""
 		g = self.datageom
+		p = self.view.cross if self.datamode and g is not None else None
+		at = g.when(p.x(), p.y()) if p is not None else None
+		host = self.host or self
+		if host.multion():	# its time in the title
+			host.crossat = at[0] if at is not None else None
+			host.multititles()
 		group = [w for w in self.syncgroup() + self.peers() if w.datamode and w.datageom is not None and w.view.hasimage()]
 		if not group:
 			return
-		p = self.view.cross if self.datamode and g is not None else None
-		at = g.when(p.x(), p.y()) if p is not None else None
 		for w in group:
 			q = w.datageom.where(*at) if at is not None else None
 			w.view.setcross(QPointF(*q) if q is not None else None)

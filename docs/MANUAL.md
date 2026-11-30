@@ -530,6 +530,12 @@ so when the journal opens. A file imported later adds only
 the candles after the last one kept (and any before the first), so
 exports that overlap don't make duplicates.
 
+A CSV that is a list of trades instead (TradingView's List of Trades ▸
+Export, the one RoadBook imports) is told apart by its header. Imported or
+dropped here, it goes to RoadBook, which opens it in **File ▸ Import
+Operations** (and is started if it isn't running), and nothing is added to
+the data.
+
 **View ▸ Data View** (⇧⌘D, **Data** in the toolbar, which says **Captures**
 while in the data view, to go back) shows, instead of the
 captures, the weeks with data by month, each with its days, and at the right of each
@@ -678,7 +684,14 @@ frames).
 There is one list and one notes panel: picking a day there puts all the
 panes on it. A click on a pane selects it (a blue frame): the draw bar,
 **Undo**, **Redo** and **Copy Image** act on it, and the title and the tags
-tell of it. The notes are those of the day, the same in every pane.
+tell of it. The notes are those of the day, the same in every pane. The
+title also says the day and time under the cursor, in any pane.
+
+**View ▸ Time Frame** (and the box on the toolbar) shows the time frame of
+the pane selected, and picking another one there changes that pane only:
+m2 in place of m1, say. The pane keeps it, also the next time the view is
+shown, with about as many candles as the nearest time frame of the layout
+shows. Time frames of a day or longer can't be picked there.
 
 The panes start at the same "now", each showing before it as much as suits
 its time frame (ten days in h4, three in h1, thirty hours in m15, seven

@@ -10,6 +10,8 @@
 # View shows it, and RoadBook asks for it to make the captures of the
 # trades it imports.
 #
+import math
+
 import numpy as np
 
 import m15
@@ -31,8 +33,16 @@ def tfs():
 	return [tf for col in LAYOUT for tf, _, _ in col]
 
 def spec(tf):
-	"""(hours, days) of tf in the layout"""
-	return next((h, n) for col in LAYOUT for t, h, n in col if t == tf)
+	"""(hours, days) of tf: those of LAYOUT, or, for a time frame picked
+	for a pane (View ▸ Time Frame), as many candles as the nearest one of
+	LAYOUT shows, and the days they take"""
+	for col in LAYOUT:
+		for t, h, n in col:
+			if t == tf:
+				return h, n
+	t, h, n = min((x for col in LAYOUT for x in col), key=lambda x: abs(math.log(x[0] / tf)))
+	h = h * tf / t
+	return h, max(1, math.ceil(h / 20))
 
 def dayend(data, d):
 	"""the UTC time (s) where the last candle of trading day d ends, or None"""

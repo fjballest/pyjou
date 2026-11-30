@@ -674,7 +674,17 @@ its `updatetitle` is its host's). Its draw bar goes into the host's
 shows the selected one's, gives it the Undo, Redo and Copy Image
 shortcuts, and sets the title and tags. `showgrid` puts the grid in the
 vertical splitter in place of the view, and the view into the m15 cell
-(the host's `datatf` is 15 meanwhile, `singletf` the one it had).
+(the host's `datatf` is that of its place meanwhile, `singletf` the one it
+had).
+
+A pane's `slot` is its time frame in `LAYOUT`; `slottf(slot)` is the one
+picked for it (setting `multitfs`, one per slot in `multitf.tfs()` order).
+With the view on, `setdatatf` calls `setpanetf` on the selected pane:
+it keeps the pick, sets the pane's `datatf` and `contn` (`multitf.spec`,
+which for a time frame not in `LAYOUT` scales the hours of the nearest one)
+and aligns the panes again; `selectpane` puts the selected pane's time frame
+in the menu and box (`settfs`). `sendcross` keeps the time under the cursor
+in the host's `crossat`, which `multititles` shows.
 
 A pane's `contn` (the days each way of `LAYOUT`) makes its charts
 continuous (`continuous`, `Geom(contn=)`, `render(contn=)`); `reanchor` is
@@ -702,8 +712,14 @@ trade shown already, `shownfor`, so the panes stay as they were left). One
 with `capture`, a path, is answered by `link.serve` only after `handle`
 returns: `savemulti` draws each pane again at its size with the
 indicators waited for and saves `grid.grab()` there; the answer is `ok` or
-`failed`. `tests/test_multitf.py` checks the layout, the panes, the
-selection, the drawings, the crosshair and the capture through the socket.
+`failed`.
+
+`importdata` hands a list of trades of TradingView (`link.ispositions`, by
+its header) to RoadBook (`link.toroadbook`): `{"operations": path}` on its
+socket `RoadBook-ops`, or RoadBook started with `--operations path`.
+`tests/test_multitf.py` checks the layout, the panes, the
+selection, the drawings, the crosshair, the time frame of a pane, the
+capture through the socket, and a list of trades sent to RoadBook.
 
 ## News and holidays
 
