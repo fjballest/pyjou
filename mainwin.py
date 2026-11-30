@@ -2343,15 +2343,15 @@ class MainWindow(QMainWindow):
 			w.view.commitedit()
 		QApplication.processEvents()
 		wins = [w for _, w in self.multiwins() if w.datakey is not None and w.view.hasimage()]
-		for w in wins:	# at the size of its pane now, as it is shown, their runs made at once
+		for w in wins:	# at the size of its pane now (drawn again only if it isn't)
 			w.viewresized()
-			w.redrawdata()
-		clock = time.time()
+		clock = time.time()	# the runs of the indicators still to come, made (each pane drawn again when they are)
 		while any(getattr(w, "datapending", False) for w in wins) and time.time() - clock < 60:
 			QApplication.processEvents()
 			time.sleep(0.01)
-		for w in wins:	# with the runs made (those missing, made now)
-			w.redrawdata(wait=True)
+		for w in wins:	# those missing, made now; the others stay as shown, zoom, drawings and all
+			if getattr(w, "datapending", False):
+				w.redrawdata(wait=True)
 		QApplication.processEvents()
 		try:
 			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -3609,8 +3609,10 @@ class MainWindow(QMainWindow):
 				info["dir"], info["price"], info["exitprice"])	# a small one, to be moved on the position
 			info["sl"] = info["sl"] if info["sl"] is not None else sl
 			info["tp"] = info["tp"] if info["tp"] is not None else tp
-		self.tradeshown = info
 		d = m15.dayof(at)
+		shown = getattr(self, "tradeshown", None)
+		if not (r.get("capture") and self.multion() and shown is not None and getattr(self, "shownfor", None) == ((("d", d)), r["at"], r.get("exitat"))):
+			self.tradeshown = info	# else the one shown, as moved on its position, stays
 		tf = getattr(self, "datashowntf", self.datatf)
 		if tf > 60:
 			self.setdatatf(15)
@@ -3631,7 +3633,7 @@ class MainWindow(QMainWindow):
 		key = ("d", d)
 		if self.multion():
 			this = (key, r["at"], r.get("exitat"))
-			if not (r.get("capture") and getattr(self, "shownfor", None) == this and self.datakey == key):	# else shown already, as it was left
+			if not (r.get("capture") and getattr(self, "shownfor", None) == this):	# else shown already, as it was left
 				lowest = min(self.multiwins(), key=lambda x: x[1].datatf)[1]	# the trade is followed in the lowest time frame
 				self.dropposition()	# the one of the trade shown before goes
 				edit = r.get("position") and not info["mark"]
@@ -3731,8 +3733,7 @@ class MainWindow(QMainWindow):
 			return
 		data = w.view.drawingdata() or {}
 		sh = next((x for x in data.get("shapes", []) if x.get("kind") == "trade" and (x.get("label") or "") == ed[1]), None)
-		if sh is None:
-			host.tradeedit = None
+		if sh is None:	# cleared: nothing else drawn for it (no marks of tradeshown), till another trade
 			return
 		g = w.datageom
 		pts = sh["points"]

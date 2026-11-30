@@ -357,6 +357,17 @@ check(ow.notesbox.toPlainText() == "", "each one has its own notes")
 ow.table.setCurrentCell(1, 1)
 app.processEvents()
 check(ow.notesbox.toPlainText() == "entered late" and ow.setupbox.currentText() == "ICT", "kept as written")
+# moved on (Later), drawn on and with what it shows changed, it is sent as it is seen
+w.multistep(3)
+app.processEvents()
+from drawing import TextShape as TS
+w.panes[240].view.additem(TS(QPointF(120, 120), "seen", "#e53935", 20))
+w.panes[240].drawchanged()
+lowest = min(w.multiwins(), key=lambda x: x[1].datatf)[1]
+lowest.view.clearall()		# the position and lines cleared there, as seen
+app.processEvents()
+end0 = w.multiend
+live = w.grid.grab().toImage()
 ow.send()
 app.processEvents()
 sent = [json.loads(l) for l in open(LOG) if '"import"' in l]
@@ -370,8 +381,15 @@ g15 = w.datageom
 v15 = [it for it in w.view.shapes() if isinstance(it, LineShape) and it.label == "in"]
 check(v15 and abs(v15[0].mapToScene(v15[0].line().p1()).x() - g15.X(g15.tx(w.tradeshown["at"] / 1000))) < 2,
 	"the lines stay at the trade when a pane is drawn again at another size (m15 too)")
+shot = QImage(d["graph"]).convertToFormat(live.format())
+diff = sum(1 for y in range(0, live.height(), 3) for x in range(0, live.width(), 3) if live.pixel(x, y) != shot.pixel(x, y)) if shot.size() == live.size() else -1
+check(shot.size() == live.size() and diff < live.width() * live.height() / 9 * 0.005 and w.multiend == end0,
+	f"the capture is the view as seen, moved on and drawn on ({diff} pixels differ)")
 check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not ow.sendbtn.isEnabled(),
 	"and says RoadBook has it: " + ow.status.text())
+for it in [it for it in w.panes[240].view.shapes() if isinstance(it, TS)]:
+	w.panes[240].view.scene().removeItem(it)
+w.panes[240].drawchanged()
 rb.kill()
 rb.wait()
 # RoadBook not running: started with the roadbook picked (its last one, or another)

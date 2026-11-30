@@ -729,9 +729,14 @@ indicators waited for and saves `grid.grab()` there; the answer is `ok` or
 its header) in File ▸ Import Operations (`opswin.importoperations`).
 `OpsWindow` is a `Qt.Tool` child of the window, so it stays above it. Going
 to a row builds a request as RoadBook's (`request`: entry and exit, prices,
-stop and target, `multitf`) for `mainwin.gotorequest`; Send to RoadBook asks it
-again with `capture` for the one selected (so `savemulti` saves the view
-as left), then `link.torb` sends `{"import": [tvops.todict + graph,
+stop and target, `multitf`) for `mainwin.gotorequest`; Send to RoadBook,
+for the trade shown, calls `savemulti` straight away (otherwise it asks
+for it again with `capture`). `savemulti` grabs the panes as they are
+painted: it only waits for, or redraws, a pane still loading, so a
+capture never brings back the overlay tags of a cleared position or
+re-aligns the panes (`positionmoved` keeps `tradeedit` when the position
+was deleted, and `gototrade` keeps `tradeshown` and the alignment for a
+capture of the trade shown). Then `link.torb` sends `{"import": [tvops.todict + graph,
 setup, notes], "setup", "roadbook"}` on
 RoadBook's socket `RoadBook-ops` and reads its answer (`added`, `known`,
 `saved`), or, when it isn't running (`link.rbup`), starts RoadBook with
