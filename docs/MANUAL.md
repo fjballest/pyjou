@@ -1343,7 +1343,9 @@ reach its stop or target; its middle, when that leaves a range. Without
 them, a dashed line marks its entry and one its exit. If DayJournal is not
 running, RoadBook
 starts it. A journal not opened lately is not found: open it once with
-File ▸ Open Journal.
+File ▸ Open Journal (DayJournal says so in a window it shows, without
+waiting on it). A trade with no instrument goes to the journal open, else
+the last one used.
 
 ### Importing operations
 

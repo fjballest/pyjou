@@ -129,15 +129,27 @@ def gotorequest(r, first=None):
 		wins.insert(0, first)
 	active = QApplication.activeWindow()
 	wins.sort(key=lambda w: w is not active)
-	for w in wins:
-		if w.journal is not None and link.matches(link.symbolof(w.journal.dir), r["names"]):
-			return w.gototrade(r)
-	d = link.journalfor(r["names"], recentjournals())
+	if not r.get("names"):	# no instrument said: the journal open (the window in front), else the last one used
+		for w in wins:
+			if w.journal is not None:
+				return w.gototrade(r)
+		d = next((j for j in recentjournals() if os.path.isdir(j)), None)
+	else:
+		for w in wins:
+			if w.journal is not None and link.matches(link.symbolof(w.journal.dir), r["names"]):
+				return w.gototrade(r)
+		d = link.journalfor(r["names"], recentjournals())
 	w = wins[0] if wins else None
 	if d is None:
-		if w is not None:
-			QMessageBox.information(w, "DayJournal", f"No journal of the recent ones has data of {r['names'][0] if r['names'] else 'that instrument'}: "
-				"open it once with File ▸ Open Journal.")
+		if w is None:	# said in a window that is seen, never waited on (the request is answered)
+			w = MainWindow()
+			windows.append(w)
+		w.show()
+		w.raise_()
+		mb = QMessageBox(QMessageBox.Icon.Information, "DayJournal", f"No journal of the recent ones has data of "
+			f"{r['names'][0] if r.get('names') else 'that instrument'}: open it once with File ▸ Open Journal.", parent=w)
+		mb.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+		mb.open()
 		return False
 	if w is None or w.journal is not None:
 		if w is None:

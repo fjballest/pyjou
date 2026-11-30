@@ -128,5 +128,11 @@ wins2 = [x for x in QApplication.topLevelWidgets() if isinstance(x, mainwin.Main
 check(len(wins2) == len(wins), "a second one goes to the window that has the journal")
 r = link.parse(json.dumps({"instrument": "DAX", "names": ["*dax*"], "at": at}))
 from PySide6.QtWidgets import QMessageBox
-QMessageBox.information = staticmethod(lambda *a, **k: got.append("told"))
-check(mainwin.gotorequest(r, w) is False and got == ["told"], "an instrument with no journal says so")
+QMessageBox.open = lambda self: got.append("told")
+check(mainwin.gotorequest(r, w) is False and got == ["told"], "an instrument with no journal says so, without waiting on it")
+front = [x for x in app.topLevelWidgets() if isinstance(x, mainwin.MainWindow) and x.isVisible() and x.host is None and x.journal is not None][0]
+n0 = len([x for x in app.topLevelWidgets() if isinstance(x, mainwin.MainWindow)])
+r = link.parse(json.dumps({"instrument": "", "names": [], "at": at}))
+check(mainwin.gotorequest(r, front) is not None and got == ["told"]
+	and len([x for x in app.topLevelWidgets() if isinstance(x, mainwin.MainWindow)]) == n0,
+	"one with no instrument goes to the journal open, asking nothing")
