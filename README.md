@@ -17,8 +17,8 @@ DayJournal is a trading journal for two kinds of material:
   and their quadrants, FVGs with their volume imbalances, highs and lows
   taken, turtle soups, rejections and fills.
 
-See the [user manual](docs/MANUAL.md) and the [design notes](docs/DESIGN.md);
-there are PDFs of both in `docs`.
+See the [user manual](doc/MANUAL.md) and the [design notes](doc/DESIGN.md);
+there are PDFs of both in `doc`.
 
 What it does with the data:
 

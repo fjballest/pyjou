@@ -476,15 +476,20 @@ them in `~/.EasyOCR` and downloads them the first time.
 writes the tag it builds there. Fixes bump the third number (2.0.1), new
 features the second (2.1).
 
-`./RELEASE v2.7 notes.md` makes a release from master: it writes the
+`./releaseprj v2.7 notes.md` makes a release from master: it writes the
 version to `version.py` and pushes it, runs the workflow and waits for it,
 checks the three downloads and sets the release notes from `notes.md`,
-adding the paragraph on what each download holds. `-i` then installs it on
-macOS with `./MKIT`, and `-s v2.6.1` removes the downloads of the release
-it fixes. The script is the same in both repositories and uses only
-`gh api`.
+adding the paragraph on what each download holds. `-n` only checks that the
+release can be made, `-i` then installs it on macOS with `./mkprj`, and
+`-s v2.6.1` removes the downloads of the release it fixes. `./mkprj` builds
+the app and installs it in /Applications; `./syncprj` pulls and pushes, then
+installs (`-r v2.7 notes.md` also releases). The scripts are copies of the
+canonical ones in `~/bin` (see `~/bin/guide`), the same in both
+repositories; they find what to build and release on their own, and use
+only `gh api` for GitHub.
 
-The PDFs next to these documents are made with `docs/mkpdf.sh`.
+The PDFs next to these documents are made with `md2pdf` (the generic one in
+`~/bin`, see `~/bin/guide`), run in the top directory.
 
 ## Where to change things
 
@@ -528,7 +533,7 @@ the status bar. Esc or the right button cancel (`cancelscale`).
 
 ## The user guide
 
-`helpwin.py` (the same in RoadBook) shows `docs/MANUAL.md` (`guidepath`:
+`helpwin.py` (the same in RoadBook) shows `doc/MANUAL.md` (`guidepath`:
 next to the program, or in the bundle, where the spec's `datas` puts it) in
 `HelpWindow`, opened by Help ▸ User Guide (`showguide`, one window per
 application, not owned by the main window). `sections` splits the markdown
