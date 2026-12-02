@@ -18,7 +18,7 @@ def check(cond, what):
 	print("ok", what)
 
 app = QApplication.instance() or QApplication([])
-check(helpwin.guidepath() and helpwin.guidepath().endswith(os.path.join("docs", "MANUAL.md")), "the guide is found")
+check(helpwin.guidepath() and helpwin.guidepath().endswith(os.path.join("doc", "MANUAL.md")), "the guide is found")
 w = helpwin.showguide("Test")
 check(helpwin.showguide("Test") is w and w.isVisible(), "one window, shown")
 check(w.toc.topLevelItemCount() > 3, "its contents")

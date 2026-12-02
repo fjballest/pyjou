@@ -488,7 +488,8 @@ canonical ones in `~/bin` (see `~/bin/guide`), the same in both
 repositories; they find what to build and release on their own, and use
 only `gh api` for GitHub.
 
-The PDFs next to these documents are made with `docs/mkpdf.sh`.
+The PDFs next to these documents are made with `md2pdf` (the generic one in
+`~/bin`, see `~/bin/guide`), run in the top directory.
 
 ## Where to change things
 
@@ -532,7 +533,7 @@ the status bar. Esc or the right button cancel (`cancelscale`).
 
 ## The user guide
 
-`helpwin.py` (the same in RoadBook) shows `docs/MANUAL.md` (`guidepath`:
+`helpwin.py` (the same in RoadBook) shows `doc/MANUAL.md` (`guidepath`:
 next to the program, or in the bundle, where the spec's `datas` puts it) in
 `HelpWindow`, opened by Help ▸ User Guide (`showguide`, one window per
 application, not owned by the main window). `sections` splits the markdown
