@@ -292,6 +292,7 @@ class Data:
 	def load(self):
 		files = storeof(self.dir, self.tf)
 		self.files = [p for p, _ in files]
+		self.starts = [float(rs[0][0]) for _, rs in files]	# the first candle of each file
 		self.symbol = symbolin(os.path.basename(self.files[0])) if files else None
 		a = np.concatenate([rs for _, rs in files]) if files else np.zeros((0, 5))
 		a = a[np.unique(a[:, 0], return_index=True)[1]]
@@ -314,20 +315,31 @@ class Data:
 
 	def add(self, path, new=None, symbol=None):
 		"""add the candles of the file at path (or new) that are not here
-		yet (after the last one or before the first): (added, skipped)"""
+		yet: after the last one, before the first, or in a hole between
+		them (an import that started late, filled by a later one): (added, skipped)"""
 		if new is None:
 			new = readrows(path)
 		new = np.asarray(new, dtype=float).reshape(-1, 5)
 		if not len(new):
 			raise ValueError(f"no candles in {os.path.basename(path)}")
+		new = new[np.unique(new[:, 0], return_index=True)[1]]
 		if len(self):
 			first, last = self.t[0], self.t[-1]
 			after, before = new[new[:, 0] > last], new[new[:, 0] < first]
+			mid = new[(new[:, 0] > first) & (new[:, 0] < last)]
+			inside = mid[~np.isin(mid[:, 0], self.t)]	# in a hole
 		else:
-			after, before = new, new[:0]
-		added = len(after) + len(before)
+			after, before, inside = new, new[:0], new[:0]
+		added = len(after) + len(before) + len(inside)
 		if added:
 			sym = self.symbol or symbol or symbolof(path)
+			if len(inside):	# each into the file whose times it falls in
+				k = np.searchsorted(np.array(self.starts), inside[:, 0], "right") - 1
+				for i in np.unique(k):
+					f = self.files[int(i)]
+					rows = np.concatenate([readrows(f), inside[k == i]])
+					writerows(f, rows[np.argsort(rows[:, 0], kind="stable")])
+				self.load()
 			if len(before):	# files of their own, with the first one's candles (it may have the same name)
 				first = self.files[0]
 				kept = readrows(first)

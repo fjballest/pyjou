@@ -3,6 +3,7 @@
 # m15 data imported from CSV files that overlap, its days, weeks, profiles
 # and sessions, and the chart drawn from it.
 #
+import numpy as np
 import os
 import sys
 import tempfile
@@ -110,6 +111,25 @@ w5 = m1d.bars("d", date(2026, 11, 16), 5)
 check(len(w5[0]) == 24 * 12 and (w5[0][1] - w5[0][0]) == 300, "a day in m5 from m1")
 check(len(m15d.bars("d", date(2026, 11, 16), 60)[0]) == 24, "and in h1 from m15")
 check(m15.importfile(low, m1) == [(1, 0, 1800), (15, 0, 120)], "nothing twice")
+
+# an import that starts late leaves a hole; a later one reaching back fills it
+hole = tempfile.mkdtemp()
+def m1part(name, a, b):
+	p = os.path.join(src, name)
+	with open(p, "w") as f:
+		f.write("time,open,high,low,close\n")
+		for k in range(a, b):
+			t = start + 60 * k
+			f.write(f"{t},{100 + k / 60},{101 + k / 60},{99 + k / 60},{100.5 + k / 60}\n")
+	return p
+m15.importfile(hole, m1part("a.m1.csv", 0, 600))
+m15.importfile(hole, m1part("b.m1.csv", 900, 1800))	# 5 hours missing
+check(len(m15.Data(hole, 1)) == 1500, "a late import leaves a hole")
+done = m15.importfile(hole, m1part("c.m1.csv", 300, 1800))
+lo1, m15h = m15.Data(hole, 1), m15.Data(hole)
+check(done[0] == (1, 300, 1200) and len(lo1) == 1800 and np.all(np.diff(lo1.t) == 60),
+	"a later one reaching back fills it: " + str(done))
+check(len(m15h) == 120 and np.all(np.diff(m15h.t) == 900), "in m15 too")
 
 # an m1 dump of another feed, whose prices differ from the stored m15 by an
 # offset that changes when the contract rolls (here, on Wednesday 18 Nov)
