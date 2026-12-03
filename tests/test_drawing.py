@@ -356,7 +356,20 @@ w.step(-1)
 check(os.path.exists(p), "leaving the image doesn't save")
 # quitting asks
 asked = []
-mainwin.QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or answers.pop(0))
+from PySide6.QtCore import QTimer as _QT
+from PySide6.QtWidgets import QApplication as _QA
+seen = []
+def look():
+	box = _QA.activeModalWidget()
+	if box is not None:
+		seen.extend(b.text() for b in box.buttons())
+		box.button(mainwin.QMessageBox.StandardButton.Cancel).click()
+_QT.singleShot(300, look)
+r = mainwin.asksave(w, "Unsaved", "x", mainwin.verbof("quitting"))
+check(r == mainwin.QMessageBox.StandardButton.Cancel and "Save && Quit" in seen and "Quit Without Saving" in seen,
+	"asking before quitting offers Save & Quit: " + str(seen))
+realask = mainwin.asksave
+mainwin.asksave = lambda *a, **k: asked.append(a[2]) or answers.pop(0)
 answers = [mainwin.QMessageBox.StandardButton.Cancel]
 w.close()
 check(w.isVisible() and asked and "not saved" in asked[0], "quitting with unsaved drawings asks, cancel stays")

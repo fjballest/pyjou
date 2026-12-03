@@ -721,6 +721,25 @@ class IndMenu(QMenu):
 			return	# its settings, on the release (contextMenuEvent)
 		super().mousePressEvent(ev)
 
+
+def asksave(parent, title, text, verb):
+	"""ask whether to save before verb (Quit, Open, ...): Save (save, then
+	verb), Discard (verb without saving) or Cancel, as QMessageBox buttons"""
+	qm = QMessageBox
+	box = qm(qm.Icon.Question, title, text, qm.StandardButton.Save | qm.StandardButton.Discard | qm.StandardButton.Cancel, parent)
+	box.setDefaultButton(qm.StandardButton.Save)
+	box.button(qm.StandardButton.Save).setText(f"Save && {verb}")
+	box.button(qm.StandardButton.Discard).setText(f"{verb} Without Saving")
+	box.exec()
+	r = box.standardButton(box.clickedButton()) if box.clickedButton() is not None else qm.StandardButton.Cancel
+	return r if r in (qm.StandardButton.Save, qm.StandardButton.Discard) else qm.StandardButton.Cancel
+
+def verbof(why):
+	"""the button word for asking before why: Quit for "quitting"..."""
+	w = why.split()[0] if why else ""
+	return {"quitting": "Quit", "opening": "Open", "closing": "Close", "copying": "Copy", "creating": "Create",
+		"backing": "Back Up"}.get(w, "Continue")
+
 class MainWindow(QMainWindow):
 	def __init__(self, path=None, host=None):
 		"""a window on journal path (the last one used without it); with
@@ -3043,9 +3062,8 @@ class MainWindow(QMainWindow):
 		if all(k.startswith(NOTESPFX) for k in self.pending):
 			what = "notes"
 		qm = QMessageBox
-		r = qm.question(self, f"Unsaved {what}",
-			f"The {what} of {n} image{'s' if n > 1 else ''} are not saved. Save them before {why}?",
-			qm.StandardButton.Save | qm.StandardButton.Discard | qm.StandardButton.Cancel, qm.StandardButton.Save)
+		r = asksave(self, f"Unsaved {what}",
+			f"The {what} of {n} image{'s' if n > 1 else ''} are not saved. Save them before {why}?", verbof(why))
 		if r == qm.StandardButton.Cancel:
 			return False
 		if r == qm.StandardButton.Save:

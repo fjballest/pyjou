@@ -1442,7 +1442,8 @@ are hidden ones. A capture with nothing drawn goes as it is.
 
 Write under the image. Notes are kept as you type them, also when you go
 to other images, and File ▸ Save writes them (the title says unsaved
-until then; quitting asks), in a file with the
+until then; quitting asks: **Save & Quit**, **Quit Without Saving** or
+**Cancel**, the same for unsaved drawings), in a file with the
 image's name and a `.txt` extension (`day261014.txt`). Emptying the notes
 removes the file. The days and weeks of the data view have notes too, kept
 in the journal's `m15draw` folder (`d261117.txt`, `w261116.txt`), marked ¶
