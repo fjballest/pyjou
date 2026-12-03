@@ -977,6 +977,9 @@ class MainWindow(QMainWindow):
 		self.importdataact = self.mkaction("Import &Data…", self.choosedata, None, None,
 			"add the candles of a CSV exported from TradingView (or a zip with it), in m15 or a lower time frame "
 			"(m1 also makes m15), to the journal's data; only those after the last one kept or before the first are added")
+		self.tvdataact = self.mkaction("Download m&1 from TradingView…", self.downloaddata, None, None,
+			"get the last m1 candles of the journal's market from TradingView (about three or four trading days) "
+			"and add those missing to the data, as Import Data does: run it every day or two to keep the data complete")
 		self.opsact = self.mkaction("Import &Operations…", self.importoperations, None, None,
 			"step through the trades of a list of trades or a history of orders exported from TradingView, in the "
 			"multi-TF view, and send those you pick to RoadBook, each with a capture of that view")
@@ -1044,8 +1047,10 @@ class MainWindow(QMainWindow):
 		self.toolsmenu = QMenu("Tools", self)	# the gear: the tools on the data and the profiles
 		for a in (self.swingact, self.testeract, self.queryact, self.matchdayact, self.matchact):
 			self.toolsmenu.addAction(a)
+		self.toolsmenu.addSeparator()
+		self.toolsmenu.addAction(self.tvdataact)
 		self.toolsact = QAction(glyph("gear", self.palette().color(QPalette.ColorRole.ButtonText)), "Tools", self)
-		self.toolsact.setToolTip("Swing Times, Strategy Tester, Queries, Match Day and Match Week")
+		self.toolsact.setToolTip("Swing Times, Strategy Tester, Queries, Match Day, Match Week and Download m1 from TradingView")
 		self.toolsact.setMenu(self.toolsmenu)
 		tb.addAction(self.toolsact)
 		w = tb.widgetForAction(self.toolsact)
@@ -1085,6 +1090,7 @@ class MainWindow(QMainWindow):
 		f.addAction(self.addact)
 		f.addAction(self.trashact)
 		f.addAction(self.importdataact)
+		f.addAction(self.tvdataact)
 		f.addAction(self.opsact)
 		f.addAction(self.newsact)
 		f.addAction(self.addchartact)
@@ -1525,6 +1531,49 @@ class MainWindow(QMainWindow):
 			"CSV or zip (*.csv *.zip);;All files (*)")
 		if path:
 			self.importdata([path])
+
+	def downloaddata(self):
+		"""Tools ▸ Download m1 from TradingView…: the last m1 candles of the
+		journal's market added to its data where missing"""
+		if self.journal is None:
+			return
+		import tvfeed
+		from PySide6.QtWidgets import QInputDialog
+		if self.data is None:
+			self.data = m15.Data(self.journal.dir)
+		key = "tvsymbol/" + (self.data.symbol or os.path.basename(self.journal.dir))
+		sym, ok = QInputDialog.getText(self, "Download m1 from TradingView",
+			"TradingView symbol (EXCHANGE:SYMBOL, 1! the continuous future):", QLineEdit.EchoMode.Normal,
+			settings().value(key, "") or tvfeed.guess(self.data.symbol))
+		sym = sym.strip().upper()
+		if not ok or not sym:
+			return
+		self.statusBar().showMessage(f"Downloading m1 of {sym} from TradingView…")
+		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+		QApplication.processEvents()
+		try:
+			rows = tvfeed.bars(sym, 1)
+		except (OSError, ValueError) as x:
+			QApplication.restoreOverrideCursor()
+			self.statusBar().clearMessage()
+			QMessageBox.warning(self, "Download m1 from TradingView", f"Can't download {sym}: {x}")
+			return
+		QApplication.restoreOverrideCursor()
+		if not rows:
+			QMessageBox.warning(self, "Download m1 from TradingView", f"TradingView sent no candles of {sym}.")
+			return
+		settings().setValue(key, sym)
+		tmp = tempfile.mkdtemp(prefix="djtv")
+		path = os.path.join(tmp, f"{self.data.symbol or sym.split(':')[-1].rstrip('!1')}.m1.csv")
+		tvfeed.writecsv(path, rows)
+		try:
+			self.importdata([path])
+		finally:
+			try:
+				os.remove(path)
+				os.rmdir(tmp)
+			except OSError:
+				pass
 
 	def importoperations(self, path=None):
 		"""File ▸ Import Operations… (path, a CSV dropped): the window to pick its trades for RoadBook"""

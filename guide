@@ -1,0 +1,81 @@
+Scripts in ~/bin
+================
+
+Project scripts: build, install, release and sync an app kept in git and on
+GitHub. They work for any PyInstaller project; today, RoadBook (rb,
+~/u/trade/pylg, fjballest/rb) and DayJournal (dj, ~/u/trade/pyjou,
+fjballest/pyjou). The copies here are the canonical ones; each project keeps
+a copy of its own at its top (cp ~/bin/*prj .), so it works by itself.
+
+Each acts on the project given as dir, else the git repo holding the script
+(when it is a project's copy), else the git repo of the current directory.
+What to build and release comes from the project: its one *.spec (the program
+name is the spec's, dj.spec: dj; the app is its BUNDLE name), the workflow in
+.github/workflows run by hand (workflow_dispatch, input "version"), and the
+default branch. A file .prj at the top of a project may set, in sh, any of:
+	spec=x.spec app=X.app build='cmd leaving dist/X.app' prog= workflow=
+	branch= assets=N (downloads in a release, 3) versionfile= (version.py, "-" none)
+
+mkprj [-b] [dir]
+	build the app and install it in /Applications in place of the old one
+	(quitting it if running), and make its Dock icons open that one.
+	-b only builds it (in dist/).
+
+releaseprj [-n] [-i] [-s vOLD] vX.Y[.Z] notes.md [dir]
+	make a GitHub release from the default branch, clean and up to date:
+	write the version to version.py, commit and push it, run the release
+	workflow, wait for it, check its downloads, and set the release notes
+	from notes.md (adding a paragraph on what each download holds).
+	-n dry run: only check, and say what it would do
+	-i then install it here with mkprj
+	-s vOLD the release fixes vOLD, which loses its downloads
+	Fixes bump the third number, new features the second.
+
+syncprj [-I] [-r vX.Y[.Z] notes.md [-s vOLD] [-n]] [dir]
+	pull (rebasing local commits on top, keeping uncommitted changes),
+	push what GitHub does not have, then build and install with mkprj.
+	-I do not build and install
+	-r make that release with releaseprj and install it (no second build);
+	   -s and -n go to releaseprj (with -n the sync is still done)
+
+Examples
+	cd ~/u/trade/pyjou; syncprj		# up to date with GitHub, installed
+	releaseprj -n v3.36 notes.md ~/u/trade/pylg	# can rb be released?
+	syncprj -r v3.36 notes.md		# sync, release, install the release
+
+Market data
+===========
+
+tvbars [-i min] [-n bars] [-d dir] [-x] EXCHANGE:SYMBOL...
+	download the latest bars (1 minute unless -i) of each symbol from
+	TradingView and merge them into dir/SYMBOL-Nm.csv (time in UTC,
+	open, high, low, close, volume), keeping the bars already there:
+	run it every day or two to build a long history. Continuous futures
+	are e.g. EUREX:FDAX1! CME_MINI:NQ1!. Log in with TV_USER and TV_PASS
+	in ~/.tvbars. It keeps tvdatafeed in ~/.cache/tvbars.
+
+Documents
+=========
+
+A project keeps its documents, in Markdown with the PDF of each next to it,
+in doc/ (always "doc", not "docs").
+
+md2pdf [file.md | dir]...	or	md2pdf file.md file.pdf
+	make PDFs from Markdown: file.md gives file.pdf next to it, a dir a PDF
+	for each *.md in it; no arguments, the .md files of ./doc (else of
+	the current directory). Each PDF has a table of contents after the
+	title (## and ###, with page numbers), page numbers at the foot, and
+	the headings as its outline (bookmarks). Links to x.md go to x.pdf.
+	A file md2pdf.css next to the .md files is added to its style.
+	It keeps markdown-it-py and WeasyPrint in ~/.cache/md2pdf and uses
+	MacPorts' pango. It used to be /u/rcbin/md2pdf.
+
+Other tools
+===========
+
+weasyprint
+	HTML to PDF, for other uses (md2pdf has its own). MacPorts has no port
+	of it: it is installed with "uv tool install weasyprint" and this
+	wrapper makes it use MacPorts' pango and gobject (/opt/local/lib).
+	~/.local/bin/weasyprint links here. After "uv tool upgrade
+	weasyprint", link it again: ln -sf ~/bin/weasyprint ~/.local/bin/

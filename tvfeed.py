@@ -1,0 +1,225 @@
+#
+# The latest candles of a symbol from TradingView's chart feed, as its web
+# charts get them (the protocol tvdatafeed uses), with no more than the
+# standard library: a small websocket client over ssl. TradingView sends
+# at most about 5000 candles at once; so m1 reaches back three or four
+# trading days. Without an account some symbols may be refused or late;
+# with one, TV_USER=name and TV_PASS=password in ~/.tvbars (the file the
+# tvbars script reads; accounts with 2FA or asked for a captcha can't log
+# in so). For personal use; mind TradingView's terms. No widgets, so it
+# runs on its own too:
+#
+#	python3 tvfeed.py CME_MINI:MNQ1! [minutes [candles]]
+#
+# prints the candles as CSV (time in seconds since 1970 UTC).
+#
+import base64
+import json
+import os
+import random
+import re
+import socket
+import ssl
+import string
+import struct
+import sys
+import urllib.parse
+import urllib.request
+
+HOST = "data.tradingview.com"
+MAXBARS = 5000
+
+def credentials():
+	"""(user, password) from the environment or ~/.tvbars, else (None, None)"""
+	user, pw = os.environ.get("TV_USER"), os.environ.get("TV_PASS")
+	try:
+		with open(os.path.expanduser("~/.tvbars"), encoding="utf-8") as f:
+			for line in f:
+				m = re.match(r"\s*(?:export\s+)?(TV_USER|TV_PASS)=(.*)", line)
+				if m:
+					v = m.group(2).strip().strip("'\"")
+					if m.group(1) == "TV_USER":
+						user = user or v
+					else:
+						pw = pw or v
+	except OSError:
+		pass
+	return user, pw
+
+def token():
+	user, pw = credentials()
+	if not user or not pw:
+		return "unauthorized_user_token"
+	req = urllib.request.Request("https://www.tradingview.com/accounts/signin/",
+		data=urllib.parse.urlencode({"username": user, "password": pw, "remember": "on"}).encode(),
+		headers={"Referer": "https://www.tradingview.com", "User-Agent": "Mozilla/5.0"})
+	with urllib.request.urlopen(req, timeout=20) as r:
+		d = json.load(r)
+	t = (d.get("user") or {}).get("auth_token")
+	if not t:
+		raise OSError(f"TradingView login failed: {d.get('error') or d.get('code') or 'no token'}")
+	return t
+
+class WS:
+	"""a websocket client, text frames only"""
+	def __init__(self, host, path):
+		proxy = os.environ.get("https_proxy") or os.environ.get("HTTPS_PROXY")
+		if proxy and not urllib.request.proxy_bypass(host):	# through it, with CONNECT
+			u = urllib.parse.urlsplit(proxy if "//" in proxy else "http://" + proxy)
+			raw = socket.create_connection((u.hostname, u.port or 8080), timeout=30)
+			auth = ""
+			if u.username:
+				cred = base64.b64encode(f"{urllib.parse.unquote(u.username)}:{urllib.parse.unquote(u.password or '')}".encode()).decode()
+				auth = f"Proxy-Authorization: Basic {cred}\r\n"
+			raw.sendall(f"CONNECT {host}:443 HTTP/1.1\r\nHost: {host}:443\r\n{auth}\r\n".encode())
+			resp = b""
+			while b"\r\n\r\n" not in resp:
+				c = raw.recv(4096)
+				if not c:
+					raise OSError("the proxy closed the connection")
+				resp += c
+			if b" 200" not in resp.split(b"\r\n")[0]:
+				raise OSError("the proxy refused: " + resp.split(b"\r\n")[0].decode(errors="replace"))
+		else:
+			raw = socket.create_connection((host, 443), timeout=30)
+		self.s = ssl.create_default_context().wrap_socket(raw, server_hostname=host)
+		key = base64.b64encode(os.urandom(16)).decode()
+		self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+			f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\nOrigin: https://www.tradingview.com\r\n"
+			"User-Agent: Mozilla/5.0\r\n\r\n").encode())
+		head = b""
+		while b"\r\n\r\n" not in head:
+			c = self.s.recv(4096)
+			if not c:
+				raise OSError("TradingView closed the connection")
+			head += c
+		head, self.buf = head.split(b"\r\n\r\n", 1)
+		if b" 101 " not in head.split(b"\r\n")[0]:
+			raise OSError("TradingView refused the connection: " + head.split(b"\r\n")[0].decode(errors="replace"))
+
+	def read(self, n):
+		while len(self.buf) < n:
+			c = self.s.recv(65536)
+			if not c:
+				raise OSError("TradingView closed the connection")
+			self.buf += c
+		b, self.buf = self.buf[:n], self.buf[n:]
+		return b
+
+	def send(self, text, op=1):
+		data = text.encode() if isinstance(text, str) else text
+		n = len(data)
+		head = bytes([0x80 | op])
+		if n < 126:
+			head += bytes([0x80 | n])
+		elif n < 65536:
+			head += bytes([0x80 | 126]) + struct.pack(">H", n)
+		else:
+			head += bytes([0x80 | 127]) + struct.pack(">Q", n)
+		mask = os.urandom(4)
+		self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+	def recv(self):
+		"""the next text message (pings answered on the way)"""
+		msg = b""
+		while True:
+			b0, b1 = self.read(2)
+			n = b1 & 0x7f
+			if n == 126:
+				n = struct.unpack(">H", self.read(2))[0]
+			elif n == 127:
+				n = struct.unpack(">Q", self.read(8))[0]
+			mask = self.read(4) if b1 & 0x80 else None
+			data = self.read(n)
+			if mask:
+				data = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+			op = b0 & 0x0f
+			if op == 9:
+				self.send(data, 10)
+				continue
+			if op == 8:
+				raise OSError("TradingView closed the connection")
+			msg += data
+			if b0 & 0x80 and op in (0, 1, 2):
+				return msg.decode(errors="replace")
+
+	def close(self):
+		try:
+			self.s.close()
+		except OSError:
+			pass
+
+def frame(func, params):
+	m = json.dumps({"m": func, "p": params}, separators=(",", ":"))
+	return f"~m~{len(m)}~m~{m}"
+
+def bars(symbol, minutes=1, n=MAXBARS, extended=False):
+	"""the last n candles of symbol (EXCHANGE:SYMBOL, e.g. CME_MINI:MNQ1!)
+	of so many minutes: [(t, open, high, low, close, volume)], t the start
+	of the candle in seconds since 1970 (UTC), oldest first"""
+	ws = WS(HOST, "/socket.io/websocket")
+	try:
+		cs = "cs_" + "".join(random.choices(string.ascii_lowercase, k=12))
+		sess = "extended" if extended else "regular"
+		for f, p in (("set_auth_token", [token()]),
+				("chart_create_session", [cs, ""]),
+				("resolve_symbol", [cs, "symbol_1", "=" + json.dumps({"symbol": symbol, "adjustment": "splits", "session": sess})]),
+				("create_series", [cs, "s1", "s1", "symbol_1", str(minutes), min(int(n), MAXBARS)])):
+			ws.send(frame(f, p))
+		out = {}
+		while True:
+			text = ws.recv()
+			for part in re.split(r"~m~\d+~m~", text):
+				if not part:
+					continue
+				if part.startswith("~h~"):	# heartbeat: echo it
+					ws.send(f"~m~{len(part)}~m~{part}")
+					continue
+				try:
+					d = json.loads(part)
+				except ValueError:
+					continue
+				m, p = d.get("m"), d.get("p") or []
+				if m in ("symbol_error", "series_error", "critical_error", "protocol_error"):
+					raise OSError(f"TradingView: {symbol}: {m} {p[2:] if len(p) > 2 else ''}".strip())
+				if m in ("timescale_update", "du") and len(p) > 1 and isinstance(p[1], dict):
+					for row in (p[1].get("s1") or {}).get("s", []):
+						v = row.get("v") or []
+						if len(v) >= 5:
+							out[int(v[0])] = (int(v[0]), *map(float, v[1:5]), float(v[5]) if len(v) > 5 else 0.0)
+				if m == "series_completed":
+					return [out[t] for t in sorted(out)]
+	finally:
+		ws.close()
+
+def writecsv(path, rows):
+	"""rows as a CSV TradingView would export: time,open,high,low,close,Volume"""
+	with open(path, "w", encoding="utf-8") as f:
+		f.write("time,open,high,low,close,Volume\n")
+		for r in rows:
+			f.write(f"{r[0]},{r[1]:g},{r[2]:g},{r[3]:g},{r[4]:g},{r[5]:g}\n")
+
+GUESSES = {	# the continuous future on TradingView of a symbol of the journal
+	"NQ": "CME_MINI:NQ1!", "MNQ": "CME_MINI:MNQ1!", "ES": "CME_MINI:ES1!", "MES": "CME_MINI:MES1!",
+	"YM": "CBOT_MINI:YM1!", "MYM": "CBOT_MINI:MYM1!", "RTY": "CME_MINI:RTY1!", "M2K": "CME_MINI:M2K1!",
+	"GC": "COMEX:GC1!", "MGC": "COMEX:MGC1!", "CL": "NYMEX:CL1!", "MCL": "NYMEX:MCL1!",
+	"FDAX": "EUREX:FDAX1!", "FDXM": "EUREX:FDXM1!", "FDXS": "EUREX:FDXS1!", "DAX": "EUREX:FDAX1!",
+	"NQ100": "CME_MINI:NQ1!", "US100": "CME_MINI:NQ1!", "GER40": "EUREX:FDAX1!", "DE40": "EUREX:FDAX1!",
+}
+
+def guess(symbol):
+	"""TradingView's symbol for the journal's symbol (MNQ: CME_MINI:MNQ1!)"""
+	s = (symbol or "").upper()
+	if ":" in s:
+		return s
+	s = re.sub(r"(1!|[FGHJKMNQUVXZ]\d{1,4})$", "", s)
+	return GUESSES.get(s, f"CME_MINI:{s}1!" if s else "")
+
+if __name__ == "__main__":
+	if len(sys.argv) < 2:
+		print("usage: tvfeed.py EXCHANGE:SYMBOL [minutes [candles]]", file=sys.stderr)
+		sys.exit(2)
+	rows = bars(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1, int(sys.argv[3]) if len(sys.argv) > 3 else MAXBARS)
+	print("time,open,high,low,close,Volume")
+	for r in rows:
+		print(f"{r[0]},{r[1]:g},{r[2]:g},{r[3]:g},{r[4]:g},{r[5]:g}")

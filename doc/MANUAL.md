@@ -337,7 +337,7 @@ arrow pointer for **Select**, a pencil, a line, an arrow, a circle, a
 rectangle, a T and the Fibonacci levels). A button without an icon keeps
 its text. The gear at the end of
 the toolbar is a menu with **Swing Times**, **Strategy Tester**, **Queries**, **Match
-Day** and **Match Week**. In the drawing tools, **Copy** (two sheets) copies
+Day**, **Match Week** and **Download m1 from TradingView**. In the drawing tools, **Copy** (two sheets) copies
 the image with its drawings, and the eye hides the drawings; it is struck
 out while they are hidden, and a click shows them again.
 
@@ -607,6 +607,17 @@ as a number or a UTC date, and as the candle's close when the column says
 so). They are kept in files of their own (`MNQ-220103.m1.csv.gz`, at most
 about 2 MB each), and made into m15 candles that the m15 data takes as any
 other import: only those after its last candle or before its first.
+
+**Download m1 from TradingView…**, in the gear's menu and in File, gets the
+last m1 candles of the journal's market straight from TradingView's chart
+feed and adds those missing, as Import Data would (holes are filled too).
+It asks for TradingView's symbol, guessed from the journal's (MNQ is
+`CME_MINI:MNQ1!`, FDAX `EUREX:FDAX1!`) and remembered. TradingView sends
+at most about 5000 candles at once, three or four trading days of m1, so
+run it every day or two. Without an account some symbols may be refused;
+with one, put `TV_USER=name` and `TV_PASS=password` in `~/.tvbars` (the
+file the `tvbars` script in ~/bin reads; accounts with two-factor login
+can't log in so).
 
 Another feed may quote another contract, so its prices can differ from
 those already there by a few points, and by a different amount after each
