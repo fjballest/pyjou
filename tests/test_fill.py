@@ -176,6 +176,13 @@ tags = v.crosstags(pt)
 texts = [t for _, t in tags]
 check(len(tags) == 2 and texts[0] == f"{g2.price(pt.y()):.2f}" and ":" in texts[1] and tags[0][0].left() > g2.L + g2.pw
 	and tags[1][0].top() > g2.T + g2.ph, "the crosshair's price and time on the axes: " + str(texts))
+v.setcross(pt)
+r0 = v.mapFromScene(tags[0][0]).boundingRect()
+got = []
+vp.update = lambda *a: got.append(a[0] if a else None)
+v.setcross(QPointF(pt.x() + g2.pw * 0.2, pt.y() + g2.ph * 0.3))
+del vp.update
+check(any(r is not None and r.contains(r0) for r in got), "the crosshair's old tags are erased as it moves")
 QTest.mouseDClick(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, at(g2.cutx(), g2.T - 6))
 settle(w)
 check(("d", d) not in w.indcuts and w.datageom.cut is None, "a double click: the last candle again")

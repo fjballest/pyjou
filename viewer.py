@@ -1017,6 +1017,8 @@ class ImageView(QGraphicsView):
 				w = self.viewport().rect()
 				self.viewport().update(QRect(w.left(), v.y() - 2, w.width(), 5))
 				self.viewport().update(QRect(v.x() - 2, w.top(), 5, w.height()))
+				for r, _ in self.crosstags(q):	# and its tags on the axes
+					self.viewport().update(self.mapFromScene(r).boundingRect().adjusted(-3, -3, 3, 3))
 
 	def drawForeground(self, painter, rect):
 		super().drawForeground(painter, rect)
