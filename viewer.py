@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 from PySide6.QtCore import QEvent, QMimeData, QPointF, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QCursor, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QUndoStack
+from PySide6.QtGui import QColor, QCursor, QFont, QFontMetricsF, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap, QUndoStack
 from PySide6.QtWidgets import (
 	QApplication, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGraphicsItem, QGraphicsPixmapItem,
 	QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QSlider
@@ -1038,6 +1038,44 @@ class ImageView(QGraphicsView):
 		painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 		painter.drawLine(QPointF(r.left(), p.y()), QPointF(r.right(), p.y()))
 		painter.drawLine(QPointF(p.x(), r.top()), QPointF(p.x(), r.bottom()))
+		painter.restore()
+		self.drawcrosstags(painter, p)
+
+	def crosstags(self, p):
+		"""[(rect, text)] in scene coordinates: on a data chart, the price and
+		the time at the crosshair p, on its price and time axes"""
+		fn = getattr(self, "axesfn", None)
+		ax = fn() if fn is not None else None
+		if ax is None or getattr(self, "pricefn", None) is None:
+			return []
+		px, ty, timeat = ax
+		f = QFont()
+		f.setPixelSize(13)
+		fm = QFontMetricsF(f)
+		h = fm.height() + 4
+		out = []
+		price = self.pricefn(p.y()) if p.y() < ty else None
+		if price is not None:
+			text = f"{price:.2f}"
+			out.append((QRectF(px + 1, p.y() - h / 2, fm.horizontalAdvance(text) + 10, h), text))
+		text = timeat(p.x()) if p.x() < px else ""
+		if text:
+			w = fm.horizontalAdvance(text) + 10
+			out.append((QRectF(p.x() - w / 2, ty + 1, w, h), text))
+		return out
+
+	def drawcrosstags(self, painter, p):
+		tags = self.crosstags(p)
+		if not tags:
+			return
+		painter.save()
+		f = QFont()
+		f.setPixelSize(13)
+		painter.setFont(f)
+		for r, text in tags:
+			painter.fillRect(r, QColor(50, 54, 62))
+			painter.setPen(QColor("white"))
+			painter.drawText(r, Qt.AlignmentFlag.AlignCenter, text)
 		painter.restore()
 
 	def scrollContentsBy(self, dx, dy):

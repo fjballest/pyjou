@@ -25,8 +25,19 @@ class Mapper:
 		self.unit = g.unit
 		self.half = g.cw / 2
 		self.tfms = tf * 60000
+		self.shift = 0	# moves what is drawn past the last bar to past the last candle shown
+		if getattr(g, "cut", None) is not None and S is not None and S.n:
+			end = g.lastend() if hasattr(g, "lastend") else None
+			if end is not None:	# the run stops at the cut: its future goes to the margin, as without it
+				self.shift = max(0, int(end) * 1000 - self.tfms - int(S.t[-1]))
 
 	def ms(self, x, xloc):
+		t = self.at(x, xloc)
+		if t is not None and self.shift and t > self.S.t[-1]:
+			t += self.shift
+		return t
+
+	def at(self, x, xloc):
 		if x is None or R.isna(x):
 			return None
 		if xloc == "bt":
@@ -410,7 +421,7 @@ def reach(res, tf):
 	if res is None or res.S is None or not res.S.n:
 		return None
 	m = Mapper.__new__(Mapper)
-	m.S, m.tfms = res.S, tf * 60000
+	m.S, m.tfms, m.shift = res.S, tf * 60000, 0
 	last = res.S.t[-1]
 	xs = []
 	for ln in res.lines:

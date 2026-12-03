@@ -290,7 +290,8 @@ when nothing is drawn).
 The cursor is a crosshair: a dashed horizontal and vertical line through
 the mouse, across the whole image, so you can see the same level or time at
 other places of the chart. It hides while you draw, drag the image or write
-a text, and comes back when you move the mouse again. It is always on.
+a text, and comes back when you move the mouse again. It is always on. On
+the data charts its price and time are shown on the price and time axes.
 
 **Hide** on the drawing bar (or H with the image focused) hides all the
 drawings, to see the image as it is; the button then says **Show**, and
@@ -828,8 +829,9 @@ The small orange triangle at the top of the chart marks the last candle
 the indicators are given, at first the last one shown. Drag it left to
 run them only up to the candle under it, to see what they drew then: the
 candles after it are still shown, with a dashed orange line where they
-start, and what the indicators draw past their last candle goes in the
-room right of the chart as usual. Each day and week of a window keeps its
+start, and what the indicators draw past their last candle (bar_index + n,
+or a time to come) goes in the room right of the candles shown, as usual,
+not over the candles after the triangle. Each day and week of a window keeps its
 own; a double click on it puts it back at the last candle.
 
 **Indicators ▸ Settings** shows the inputs of an indicator as TradingView

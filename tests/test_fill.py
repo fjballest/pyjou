@@ -156,6 +156,26 @@ check(c is not None and g2.cut == c and abs(g2.cutx() - (g2.L + g2.pw * 0.5)) < 
 	"dragged to the middle: the end of the candle there")
 import indicators
 check(indicators.needed(data, None, g2, 15, names=[])[1] == c, "the indicators run up to it")
+# what the indicators draw past their last bar goes past the last candle shown, as without the cut
+from pine.draw import Mapper
+class S:
+	pass
+s = S()
+s.t = data.t[(data.t * 1000 < c * 1000) & (data.t >= data.t[0])][-5:] * 1000
+s.n = len(s.t)
+m = Mapper(g2, s, 15)
+end = g2.lastend()
+check(m.ms(s.n - 1, "bi") == s.t[-1] and m.ms(s.n + 2, "bi") == (end - 900 + 3 * 900) * 1000,
+	"past the indicators' last bar, at the margin")
+check(Mapper(g, s, 15).ms(s.n + 2, "bi") == s.t[-1] + 3 * 900000, "without the cut, right after their last bar")
+# the crosshair shows its price and time on the axes
+v = w.view
+v.setcrosshair(True)
+pt = QPointF(g2.L + g2.pw * 0.3, g2.T + g2.ph * 0.4)
+tags = v.crosstags(pt)
+texts = [t for _, t in tags]
+check(len(tags) == 2 and texts[0] == f"{g2.price(pt.y()):.2f}" and ":" in texts[1] and tags[0][0].left() > g2.L + g2.pw
+	and tags[1][0].top() > g2.T + g2.ph, "the crosshair's price and time on the axes: " + str(texts))
 QTest.mouseDClick(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, at(g2.cutx(), g2.T - 6))
 settle(w)
 check(("d", d) not in w.indcuts and w.datageom.cut is None, "a double click: the last candle again")

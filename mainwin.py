@@ -1790,9 +1790,13 @@ class MainWindow(QMainWindow):
 					ov(p, geom)
 				paint(p, geom)
 			both.reach = getattr(ov, "reach", None)
+			both.last = getattr(ov, "last", None)
 			self.dataoverlay = both
 		margin = 0
 		far = getattr(self.dataoverlay, "reach", None)
+		last = getattr(self.dataoverlay, "last", None)
+		if far is not None and cut is not None and last is not None and g.ok and g.lastend() is not None:
+			far += max(0, (g.lastend() - tf * 60) * 1000 - last)	# drawn past the last candle shown (see pine.draw.Mapper)
 		share = self.marginshare()
 		if share is not None and g.ok:	# the room right of the last candle set by hand
 			margin = dataview.marginof(share, g.t0, g.vt1)

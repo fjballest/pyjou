@@ -864,7 +864,9 @@ The interpreter (`pine/`):
   (`setbar` sets `open`, `close`, `time`… first), stopping when `stop` is
   set. A run holds `LOCK`, since the runtime is one.
 - `draw.py` paints a `Result` on a `Geom` (`Mapper` puts bar indexes and
-  times on the chart).
+  times on the chart; with the indicators' cut set, `Mapper.shift` moves
+  what is past the run's last bar to past the last candle shown, and
+  `MainWindow.dataimage` grows the margin for it the same way).
 
 ## Strategies
 
