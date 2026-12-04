@@ -4,7 +4,7 @@
 # standard library: a small websocket client over ssl. TradingView sends
 # at most about 5000 candles at once; so m1 reaches back three or four
 # trading days. Without an account some symbols may be refused or late;
-# with one, TV_USER=name and TV_PASS=password in ~/.tvbars (the file the
+# with one, TV_USER=name and TV_PASS=password in ~/lib/tvbars (the file the
 # tvbars script reads; accounts with 2FA or asked for a captcha can't log
 # in so). For personal use; mind TradingView's terms. No widgets, so it
 # runs on its own too:
@@ -30,10 +30,10 @@ HOST = "data.tradingview.com"
 MAXBARS = 5000
 
 def credentials():
-	"""(user, password) from the environment or ~/.tvbars, else (None, None)"""
+	"""(user, password) from the environment or ~/lib/tvbars, else (None, None)"""
 	user, pw = os.environ.get("TV_USER"), os.environ.get("TV_PASS")
 	try:
-		with open(os.path.expanduser("~/.tvbars"), encoding="utf-8") as f:
+		with open(os.path.expanduser(os.path.join("~", "lib", "tvbars")), encoding="utf-8") as f:
 			for line in f:
 				m = re.match(r"\s*(?:export\s+)?(TV_USER|TV_PASS)=(.*)", line)
 				if m:

@@ -633,7 +633,7 @@ Journal; on by default), it is downloaded in the background when the
 journal is opened and every hour while it is open, and the windows on it
 read the data again when candles were added (the status bar says how
 many, or why it failed). Without an account some symbols may be refused;
-with one, put `TV_USER=name` and `TV_PASS=password` in `~/.tvbars` (the
+with one, put `TV_USER=name` and `TV_PASS=password` in `~/lib/tvbars` (the
 file the `tvbars` script in ~/bin reads; accounts with two-factor login
 can't log in so).
 

@@ -99,11 +99,14 @@ then its high, by weekday, found on m5 candles:
 ## Running
 
 It needs Python 3.12 or later (the releases are built with 3.14) and
-macOS 14 or later on a Mac. A virtual environment keeps its packages apart:
+macOS 14 or later on a Mac. Install its packages for your python3 and run it:
 
-    python3.14 -m venv ~/u/trade/.venv
-    ~/u/trade/.venv/bin/pip install -r requirements.txt
-    ~/u/trade/.venv/bin/python dj.py [journaldir]
+    python3 -m pip install --user -r requirements.txt
+    python3 dj.py [journaldir]
+
+(On the author's Mac python3 is MacPorts' and the packages go in
+~/lib/python, with `PYTHONUSERBASE=~/lib/python`; a virtual environment
+works as well.)
 
 Without a directory it opens the journal used last, or the first
 `DayJournal*` directory found in `/u/trade` or `~/u/trade`, or, when there is

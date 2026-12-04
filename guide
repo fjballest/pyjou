@@ -52,7 +52,8 @@ tvbars [-i min] [-n bars] [-d dir] [-x] EXCHANGE:SYMBOL...
 	open, high, low, close, volume), keeping the bars already there:
 	run it every day or two to build a long history. Continuous futures
 	are e.g. EUREX:FDAX1! CME_MINI:NQ1!. Log in with TV_USER and TV_PASS
-	in ~/.tvbars. It keeps tvdatafeed in ~/.cache/tvbars.
+	in ~/lib/tvbars. It installs tvdatafeed and pandas once, with
+	pip install --user (in ~/lib/python).
 
 Documents
 =========
@@ -67,15 +68,14 @@ md2pdf [file.md | dir]...	or	md2pdf file.md file.pdf
 	title (## and ###, with page numbers), page numbers at the foot, and
 	the headings as its outline (bookmarks). Links to x.md go to x.pdf.
 	A file md2pdf.css next to the .md files is added to its style.
-	It keeps markdown-it-py and WeasyPrint in ~/.cache/md2pdf and uses
-	MacPorts' pango. It used to be /u/rcbin/md2pdf.
+	It installs markdown-it-py and WeasyPrint once, with pip install
+	--user (in ~/lib/python), and uses MacPorts' pango. It used to be /u/rcbin/md2pdf.
 
 Other tools
 ===========
 
 weasyprint
-	HTML to PDF, for other uses (md2pdf has its own). MacPorts has no port
-	of it: it is installed with "uv tool install weasyprint" and this
-	wrapper makes it use MacPorts' pango and gobject (/opt/local/lib).
-	~/.local/bin/weasyprint links here. After "uv tool upgrade
-	weasyprint", link it again: ln -sf ~/bin/weasyprint ~/.local/bin/
+	HTML to PDF, for other uses: python3 -m weasyprint, using MacPorts'
+	pango and gobject (/opt/local/lib). MacPorts has no port of it: it is
+	installed with python3 -m pip install --user weasyprint (in
+	~/lib/python).
