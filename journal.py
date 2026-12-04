@@ -120,6 +120,7 @@ class Journal:
 			entries.append(e)
 		entries.sort(key=Entry.sortkey)
 		self.entries = entries
+		self.weekmonths = weekmonths(entries)
 
 	def newname(self, d, week=False, keep=None):
 		"""the name for one more capture of day d (or the week profile dated d):
@@ -433,15 +434,33 @@ def weekstart(d):
 	"""the Monday that starts the week of d"""
 	return d - timedelta(days=d.weekday())
 
-def groupkeys(e):
+def weekmonth(days):
+	"""the (year, month) a week with these days goes in: a week that
+	spans two months is listed in one only, the one with more of its
+	days. On a tie it stays in the month of its first day, so a week
+	doesn't move as its days are added until a day makes the other
+	month win. None when there are no days."""
+	count = {}
+	for d in sorted(set(days)):
+		count[(d.year, d.month)] = count.get((d.year, d.month), 0) + 1
+	return max(count, key=count.get) if count else None	# the first one on a tie
+
+def weekmonths(entries):
+	"""the month each week with days in entries goes in, as {monday: (year, month)}"""
+	days = {}
+	for e in entries:
+		if not e.week:
+			days.setdefault(weekstart(e.day), []).append(e.day)
+	return {monday: weekmonth(ds) for monday, ds in days.items()}
+
+def groupkeys(e, months=None):
 	"""the year, month and week groups of entry e, as [(key, label)...].
-	A week profile goes in the week it is for, in the month of its Monday,
-	and a week that spans two months is shown in both, with the days of each."""
-	d = e.groupday()
-	y, mo = d.year, d.month
-	w = weekstart(d)
+	A week profile goes in the week it is for. A week goes in the month
+	months gives for it (see weekmonths), or in the month of its Monday."""
+	w = weekstart(e.groupday())
+	y, mo = (months or {}).get(w, (w.year, w.month))
 	return [(("y", y), str(y)),
-		(("m", y, mo), d.strftime("%B")),
+		(("m", y, mo), date(y, mo, 1).strftime("%B")),
 		(("w", y, mo, w), f"Week {w.strftime('%d %b')}")]
 
 def documents():

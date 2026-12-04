@@ -4700,7 +4700,7 @@ class MainWindow(QMainWindow):
 		if self.search.expr is not None:
 			# show what was found
 			for e in self.shown:
-				self.expanded.update(k for k, _ in groupkeys(e))
+				self.expanded.update(k for k, _ in self.groupkeys(e))
 		self.fillist()
 		search = self.search
 		self.datapanel.match = (lambda kind, d: search.match(self.dataentry(kind, d))) if search.expr is not None else None
@@ -4718,6 +4718,10 @@ class MainWindow(QMainWindow):
 			self.show_(None)
 		self.markcalendar()
 
+	def groupkeys(self, e):
+		"""the year, month and week groups of entry e in the list"""
+		return groupkeys(e, getattr(self.journal, "weekmonths", None))
+
 	def fillist(self):
 		"""the entries shown, in year, month and week groups"""
 		self.list.blockSignals(True)
@@ -4730,7 +4734,7 @@ class MainWindow(QMainWindow):
 		rows = {}
 		for e in self.shown:
 			parent = None
-			for key, label in groupkeys(e):
+			for key, label in self.groupkeys(e):
 				g = self.groups.get(key)
 				if g is None:
 					if key[0] == "w":	# numbered: 5. Week 26 Oct
@@ -4837,20 +4841,20 @@ class MainWindow(QMainWindow):
 			return
 		weeks = []
 		for e in reversed(days):
-			k = groupkeys(e)[-1][0]
+			k = self.groupkeys(e)[-1][0]
 			if k not in weeks:
 				weeks.append(k)
-		last = [e for e in days if groupkeys(e)[-1][0] == weeks[0]]
+		last = [e for e in days if self.groupkeys(e)[-1][0] == weeks[0]]
 		open = [last[-1]]
 		if len(last) < 2 and len(weeks) > 1:
-			open.append([e for e in days if groupkeys(e)[-1][0] == weeks[1]][-1])
+			open.append([e for e in days if self.groupkeys(e)[-1][0] == weeks[1]][-1])
 		for e in open:
-			for k, _ in groupkeys(e):
+			for k, _ in self.groupkeys(e):
 				self.expanded.add(k)
 			if self.journal:
 				w = self.journal.weekof(e)
 				if w is not None:
-					self.expanded.update(k for k, _ in groupkeys(w))
+					self.expanded.update(k for k, _ in self.groupkeys(w))
 
 	def allcollapsed(self):
 		return not any(g.isExpanded() for g in self.groups.values())
@@ -4876,7 +4880,7 @@ class MainWindow(QMainWindow):
 		stays open with its last week, or the last week stays open"""
 		keep = {k for k in self.groups if k[0] == "y" or (level == "w" and k[0] == "m")}
 		if self.shown:
-			keep.update(k for k, _ in groupkeys(self.shown[-1]))
+			keep.update(k for k, _ in self.groupkeys(self.shown[-1]))
 		self.list.blockSignals(True)
 		for k, g in self.groups.items():
 			g.setExpanded(k in keep)

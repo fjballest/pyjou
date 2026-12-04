@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 import numpy as np
 
 import m15
+from journal import weekmonth
 from rail import withrail
 
 EPOCH1 = date(1970, 1, 1).toordinal()
@@ -910,11 +911,11 @@ class DataPanel(QWidget):
 			allweeks = data.weeks()
 			self.info.setText(f"<b>{data.symbol}</b> m15, {data.first():%d %b %Y} – {data.last():%d %b %Y}, "
 				f"{len(allweeks)} weeks, {len(data.days())} days")
-			def month(d):
-				mk = ("m", d.year, d.month)
+			def month(ym):
+				mk = ("m", *ym)
 				m = self.groups.get(mk)
 				if m is None:
-					m = QTreeWidgetItem([f"{d:%B %Y}"])
+					m = QTreeWidgetItem([f"{date(*ym, 1):%B %Y}"])
 					m.setFont(0, bold)
 					m.setData(0, GROUPROLE, mk)
 					m.setFlags(m.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -925,16 +926,17 @@ class DataPanel(QWidget):
 			found = set()	# the groups with something found, opened
 			for w in allweeks:
 				parent = None
+				ym = weekmonth(data.daysof(w)) or (w.year, w.month)	# one month for a week across two
 				wdays = [d for d in data.daysof(w) if ok("d", d)] if days else []
 				if self.match is not None:
 					if not (weeks and ok("w", w)) and not wdays:
 						continue
-					found.update({("m", w.year, w.month), ("w", w)} | {("m", d.year, d.month) for d in wdays})
-				if weeks:	# a week goes in the month of its Monday
+					found.update({("m", *ym), ("w", w)})
+				if weeks:
 					wi = QTreeWidgetItem([""])
 					wi.setFont(0, bold)
 					wi.setData(0, KEYROLE, ("w", w))
-					month(w).addChild(wi)
+					month(ym).addChild(wi)
 					self.rows[("w", w)] = wi
 					if days:
 						wi.setData(0, GROUPROLE, ("w", w))
@@ -944,7 +946,7 @@ class DataPanel(QWidget):
 					for d in wdays:
 						di = QTreeWidgetItem([""])
 						di.setData(0, KEYROLE, ("d", d))
-						(parent or month(d)).addChild(di)
+						(parent or month(ym)).addChild(di)
 						self.rows[("d", d)] = di
 			if self.expanded is None:	# the last month and its last week open
 				self.expanded = set()
@@ -961,9 +963,7 @@ class DataPanel(QWidget):
 		if not self.data or not len(self.data):
 			return
 		w = self.data.weeks()[-1]
-		last = self.data.days()[-1]
-		self.expanded.add(("m", w.year, w.month))
-		self.expanded.add(("m", last.year, last.month))
+		self.expanded.add(("m", *(weekmonth(self.data.daysof(w)) or (w.year, w.month))))
 		self.expanded.add(("w", w))
 
 	def setopen(self, keys):

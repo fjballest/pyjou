@@ -50,6 +50,18 @@ check(e and e.day == date(2026, 10, 14) and not e.week, "day name")
 e = journal.parsename("day261011weekprof.png")
 check(e and e.week and e.day == date(2026, 10, 11) and e.weekmonday() == date(2026, 10, 12), "a Sunday week profile is for the next week")
 check(journal.parsename("day261014weekprof.png").weekmonday() == date(2026, 10, 12), "other week profiles are for their own week")
+
+# a week across two months goes in one: the one with more days, the first on a tie
+def wm(*ds):
+	es = [journal.parsename(f"day{d:%y%m%d}.png") for d in ds]
+	return journal.weekmonths(es)[date(2026, 11, 30)]
+mon, tue, wed, thu = date(2026, 11, 30), date(2026, 12, 1), date(2026, 12, 2), date(2026, 12, 3)
+check(wm(mon) == (2026, 11) and wm(mon, tue) == (2026, 11) and wm(mon, tue, wed) == (2026, 12), "a split week goes in the month with more of its days")
+check(wm(mon, tue) == (2026, 11) and wm(tue, wed) == (2026, 12), "a tie stays in the month of its first day")
+check(wm(mon, mon, tue) == (2026, 11), "a day counts once")
+wp = journal.parsename("day261129weekprof.png")
+check(journal.groupkeys(wp, {mon: (2026, 12)})[-1][0] == ("w", 2026, 12, mon) and
+	journal.groupkeys(wp)[1][0] == ("m", 2026, 11), "the week profile goes with its week, or its Monday's month")
 e = journal.parsename("day260916b.png")
 check(e and e.extra == "b", "second snapshot name")
 check(journal.parsename("day261399.png") is None and journal.parsename("x.png") is None, "not journal names")

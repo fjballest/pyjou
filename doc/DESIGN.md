@@ -102,6 +102,9 @@ dated a Sunday is for the week starting the next day; any other one is for
 the week of its date (`Entry.weekmonday`). `Entry.groupday` is the date an
 entry is placed at: its own date for a day, the Monday of its week for a
 profile. `sortkey`, `groupkeys` (year, month and week groups of the list),
+`weekmonth` (the one month a week across two goes in: the one with more
+of its days, the first on a tie; `Journal.weekmonths` has it for each
+week, made at `load`, and the data list uses it too),
 `Journal.weekof` and `Journal.daysof` all build on these. `Journal.weeks`
 are the Mondays of the weeks with images, and `weekno(monday, first)`
 numbers a week in calendar weeks from the first one (1); `fillist` uses

@@ -176,7 +176,10 @@ group, or use ←/→ on it, to open or close it. The small triangle above the l
 all when some are open. At start only the last year, month and week are
 open, and the week before too when the last one has a single day. Moving to
 an image opens its groups, and a search opens the groups of what it finds.
-A week that spans two months shows up in both, with the days of each.
+A week that spans two months is listed in one of them only, the one with
+more of its days, so its days stay together (the data list does the same).
+On a tie it stays where it was, so a week doesn't move as its days come
+in until a day makes the other month win.
 
 The thin line on the left of the list (and of the data list) has a circle
 by each row that opens or closes. Scrolling on it zooms the list there:
