@@ -20,7 +20,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
 	QAbstractItemView, QApplication, QCalendarWidget, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
 	QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QPlainTextEdit,
-	QFrame, QProgressBar, QSizePolicy, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableView, QToolTip, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem,
+	QFrame, QInputDialog, QProgressBar, QSizePolicy, QSplitter, QStackedWidget, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableView, QToolTip, QToolBar, QToolButton, QTreeWidget, QTreeWidgetItem,
 	QVBoxLayout, QWidget, QDialogButtonBox
 )
 
@@ -684,13 +684,83 @@ class PaneFocus(QObject):
 					self.host.panemenu(w, ev.globalPos())
 					return True
 			return False
-		if ev.type() == QEvent.Type.MouseButtonPress and isValid(self.host):
+		t = ev.type()
+		if t in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop) and isValid(self.host):
+			if not ev.mimeData().hasFormat(PANEMIME):
+				return False
+			for w, f in getattr(self.host, "frames", {}).items():
+				if not isValid(w) or not isValid(f):
+					continue
+				if obj is f or (isValid(w.view) and obj is w.view.viewport()):
+					if t == QEvent.Type.Drop:
+						slot = int(bytes(ev.mimeData().data(PANEMIME)).decode() or 0)
+						pos = obj.mapTo(f, ev.position().toPoint()) if obj is not f else ev.position().toPoint()
+						ev.acceptProposedAction()
+						QTimer.singleShot(0, lambda s=slot, w=w, p=pos: self.host.panedrop(s, w, p))
+					else:
+						ev.acceptProposedAction()
+					return True
+			return False
+		if t == QEvent.Type.MouseButtonPress and isValid(self.host):
 			for _, w in self.host.multiwins():
 				if isValid(w) and isValid(w.view) and obj is w.view.viewport():
+					sel = getattr(self.host, "joinsel", [])
+					if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+						# shift-click: add to (or take out of) the charts to join
+						if not sel and getattr(self.host, "selected", None) is not None:
+							sel = [self.host.selected]
+						sel = [x for x in sel if x is not w] if w in sel and len(sel) > 1 else sel + ([w] if w not in sel else [])
+						self.host.joinsel = sel
+						self.host.selectpane(w)
+						return True
+					self.host.joinsel = [w]
 					if w is not getattr(self.host, "selected", None):
 						self.host.selectpane(w)
+					else:
+						self.host.selectpane(w)	# the join marks gone
 					break
 		return False
+
+PANEMIME = "application/x-dj-pane"
+
+class PaneHandle(QWidget):
+	"""the little box at the top left of a pane of the multi-TF view:
+	dragging it moves the pane, dropped on another pane (see panedrop)"""
+	def __init__(self, frame, host, slot):
+		super().__init__(frame)
+		self.host, self.slot = host, slot
+		self.setFixedSize(12, 12)
+		self.setCursor(Qt.CursorShape.OpenHandCursor)
+		self.setToolTip("Drag to move this chart onto another one: by its top or bottom half (left or right) to go before or after it, by its edge to make a new column (row) beside it")
+		self.press = None
+		self.move(4, 4)
+
+	def paintEvent(self, ev):
+		p = QPainter(self)
+		p.setPen(QPen(QColor(120, 120, 120), 1))
+		p.setBrush(QColor(200, 200, 200, 200))
+		p.drawRect(0, 0, self.width() - 1, self.height() - 1)
+		p.end()
+
+	def mousePressEvent(self, ev):
+		if ev.button() == Qt.MouseButton.LeftButton:
+			self.press = ev.position().toPoint()
+		ev.accept()
+
+	def mouseMoveEvent(self, ev):
+		if self.press is None or (ev.position().toPoint() - self.press).manhattanLength() < QApplication.startDragDistance():
+			return
+		self.press = None
+		md = QMimeData()
+		md.setData(PANEMIME, str(self.slot).encode())
+		d = QDrag(self)
+		d.setMimeData(md)
+		pm = self.parentWidget().grab().scaledToWidth(160, Qt.TransformationMode.SmoothTransformation)
+		d.setPixmap(pm)
+		d.exec(Qt.DropAction.MoveAction)
+
+	def mouseReleaseEvent(self, ev):
+		self.press = None
 
 class IndMenu(QMenu):
 	"""the Ind menu of the drawing bar: the indicators, checked when shown in
@@ -1425,7 +1495,7 @@ class MainWindow(QMainWindow):
 		self.lowdata = None
 		low = m15.lowtfs(self.journal.dir) if self.journal else []
 		tfs = [t for t in m15.TFS if t >= 15 or (low and t >= low[0] and t % low[0] == 0)]
-		if self.datatf not in tfs:
+		if self.datatf not in tfs and not self.hasdatatf(self.datatf):
 			self.datatf = 15
 		self.settfs(tfs, self.datatf)
 		self.datapanel.fill(self.data)
@@ -1455,17 +1525,24 @@ class MainWindow(QMainWindow):
 	def settfs(self, tfs, tf):
 		"""the time frames to pick (None keeps them), and tf picked, on the
 		toolbar and in View ▸ Time Frame"""
+		if tfs is not None:
+			self.tftfs = list(tfs)
+		tfs = list(getattr(self, "tftfs", None) or [])
+		if tf and tf not in tfs:	# one typed (Other…), shown in its place
+			tfs = sorted(tfs + [tf])
 		self.datapanel.settfs(tfs, tf)
 		self.tfcombo.blockSignals(True)
-		if tfs is not None:
-			self.tfcombo.clear()
-			self.tfmenu.clear()
-			for t in tfs:
-				self.tfcombo.addItem(m15.tfname(t), t)
-				a = self.tfmenu.addAction(m15.tfname(t))
-				a.setCheckable(True)
-				a.setData(t)
-				a.triggered.connect(lambda _=False, t=t: self.setdatatf(t))
+		self.tfcombo.clear()
+		self.tfmenu.clear()
+		for t in tfs:
+			self.tfcombo.addItem(m15.tfname(t), t)
+			a = self.tfmenu.addAction(m15.tfname(t))
+			a.setCheckable(True)
+			a.setData(t)
+			a.triggered.connect(lambda _=False, t=t: self.setdatatf(t))
+		self.tfcombo.addItem("Other…", 0)
+		self.tfmenu.addSeparator()
+		self.tfmenu.addAction("Other…").triggered.connect(lambda: self.setdatatf(0))
 		i = self.tfcombo.findData(tf)
 		if i >= 0:
 			self.tfcombo.setCurrentIndex(i)
@@ -1476,6 +1553,11 @@ class MainWindow(QMainWindow):
 	def setdatatf(self, tf):
 		"""draw the charts of the data view in time frame tf; in the
 		multi-TF view, the chart of the pane selected"""
+		if not tf:	# Other…: typed as TradingView writes them
+			tf = self.asktf()
+			if tf is None:
+				self.settfs(None, (getattr(self, "selected", self) if self.multion() else self).datatf)
+				return
 		if self.multion():
 			return self.setpanetf(getattr(self, "selected", self), tf)
 		if tf == self.datatf:
@@ -1486,6 +1568,21 @@ class MainWindow(QMainWindow):
 		self.settfs(None, tf)
 		if self.datamode:
 			self.showdata(self.datakey, force=True)
+
+	def asktf(self, title="Time Frame"):
+		"""a time frame typed as TradingView writes them (5, 45, 2H, D), with
+		data to draw it: minutes, or None"""
+		while True:
+			text, ok = QInputDialog.getText(self, title,
+				"Time frame, as in TradingView (minutes: 2, 45, 90; hours: 2H; D, W, M):")
+			if not ok:
+				return None
+			tf = m15.parsetf(text)
+			if tf is not None and self.hasdatatf(tf):
+				return tf
+			QMessageBox.information(self, title, f"“{text}” is not a time frame there is data for: "
+				"a number of minutes, of hours (2H), or D, W, M. Under m15, or not a multiple of m15, "
+				"it takes the m1 (or lower time frame) data.")
 
 	def drawkey(self, k, tf=None):
 		"""the name of the drawing of data chart k in pending"""
@@ -1807,9 +1904,9 @@ class MainWindow(QMainWindow):
 			return
 		kind, d = key
 		tf = self.datatf
-		low = self.getlow() if tf < 15 else None
+		low = self.getlow() if m15.needslow(tf) else None
 		path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-{m15.tfname(tf)}.png")
-		if self.renderdata(kind, d, path, tf, low) is None and tf < 15:
+		if self.renderdata(kind, d, path, tf, low) is None and m15.needslow(tf):
 			self.statusBar().showMessage(f"No {m15.tfname(tf)} data for this {'day' if kind == 'd' else 'week'}: "
 				"drawn in m15", 5000)
 			tf = 15
@@ -2149,7 +2246,7 @@ class MainWindow(QMainWindow):
 		kind, d = self.datakey
 		tf = self.datashowntf
 		was = self.datageom.margin
-		if self.renderdata(kind, d, self.datapath, tf, self.getlow() if tf < 15 else None, wait) is not None and self.view.pixitem is not None:
+		if self.renderdata(kind, d, self.datapath, tf, self.getlow() if m15.needslow(tf) else None, wait) is not None and self.view.pixitem is not None:
 			if self.datageom.margin != was:	# the drawings are put where they go now
 				self.showdata(self.datakey, force=True)
 				return
@@ -2310,11 +2407,13 @@ class MainWindow(QMainWindow):
 		self.panes = {}
 		if getattr(self, "focusfilter", None) is None:
 			self.focusfilter = PaneFocus(self)
-		for group in lay["groups"]:
-			vs = QSplitter(Qt.Orientation.Vertical if cols else Qt.Orientation.Horizontal)
+		self.handles = {}
+		for gi, group in enumerate(lay["groups"]):
+			vs = QSplitter(Qt.Orientation.Vertical if multitf.stacks(lay, gi) else Qt.Orientation.Horizontal)
 			for slot, tf in group:
 				f = QFrame()
 				f.setObjectName("pane")
+				f.setAcceptDrops(True)	# a pane dragged by its handle (PaneHandle)
 				fl = QVBoxLayout(f)
 				fl.setContentsMargins(2, 2, 2, 2)
 				fl.setSpacing(0)
@@ -2328,6 +2427,7 @@ class MainWindow(QMainWindow):
 				w.view.viewport().installEventFilter(self.focusfilter)
 				f.installEventFilter(self.focusfilter)	# the menu of the layout, on the right button
 				self.frames[w] = f
+				self.handles[w] = PaneHandle(f, self, slot)
 				vs.addWidget(f)
 			for j in range(vs.count()):
 				vs.setStretchFactor(j, 1)
@@ -2337,7 +2437,46 @@ class MainWindow(QMainWindow):
 			self.grid.setStretchFactor(k, max(1, int(c)))
 		W = max(self.width() if cols else self.height(), 1000)
 		self.grid.setSizes([int(W * c / sum(lay["sizes"])) for c in lay["sizes"]])
+		self.raisehandles()
 		return keep
+
+	def raisehandles(self):
+		"""the panes' handles over their charts"""
+		for h in getattr(self, "handles", {}).values():
+			if isValid(h):
+				h.move(4, 4)
+				h.raise_()
+				h.show()
+
+	def panedrop(self, slot, w, pos):
+		"""the pane of slot dropped on pane w at pos (in w's frame): put
+		before or after it in its group (by the half it is dropped on, along
+		the group), or in a new group beside w's when dropped by its edges
+		across"""
+		import multitf
+		lay = self.multilayout()
+		target = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+		f = self.frames.get(w)
+		if f is None or slot == target or multitf.where(lay, slot) is None:
+			return
+		fx, fy = pos.x() / max(1, f.width()), pos.y() / max(1, f.height())
+		along, across = (fy, fx) if multitf.stacks(lay, multitf.where(lay, target)[0]) else (fx, fy)
+		if across < 0.2 or across > 0.8:
+			side = "groupbefore" if across < 0.2 else "groupafter"
+		else:
+			side = "before" if along < 0.5 else "after"
+		self.relayout(multitf.moveto(lay, slot, target, side))
+
+	def joinpanes(self):
+		"""the charts selected (click one, shift-click others) joined into the first one"""
+		import multitf
+		sel = [w for w in getattr(self, "joinsel", []) if w in dict((x, 1) for _, x in self.multiwins())]
+		slots = [getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST for w in sel]
+		why = multitf.canjoin(self.multilayout(), slots)
+		if why:
+			QMessageBox.information(self, "Join Charts", why)
+			return
+		self.relayout(multitf.join(self.multilayout(), slots))
 
 	def multilayout(self):
 		"""the layout of the multi-TF view (multitf.py), as kept"""
@@ -2397,6 +2536,7 @@ class MainWindow(QMainWindow):
 				w.datatf = self.slottf(slot)
 				w.contn = multitf.spec(w.datatf)[1]
 		self.selectpane(sel if sel in [x for _, x in self.multiwins()] else self)
+		self.raisehandles()
 		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
 		if key is not None:
 			self.alignpanes(key, self.multiend or self.multiendof(key))
@@ -2415,24 +2555,34 @@ class MainWindow(QMainWindow):
 		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
 		cols = lay["orient"] == "cols"
 		group, other = ("Column", "Row") if cols else ("Row", "Column")
-		before, after = ("Above", "Below") if cols else ("Left", "Right")
+		g = multitf.where(lay, slot)[0]
+		stk = multitf.stacks(lay, g)	# this group's charts one over the other
+		before, after = ("Above", "Below") if stk else ("Left", "Right")
 		gbefore, gafter = ("Left", "Right") if cols else ("Above", "Below")
 		tfs = [t for t in m15.TFS if t < m15.DAILY and self.hasdatatf(t)]
+		def othertf(fn):
+			t = self.asktf()
+			if t is not None:
+				fn(t)
 		def tfsub(text, fn):
 			sub = m.addMenu(text)
 			for t in tfs:
 				sub.addAction(m15.tfname(t)).triggered.connect(lambda _=False, t=t: fn(t))
+			sub.addSeparator()
+			sub.addAction("Other…").triggered.connect(lambda _=False: othertf(fn))
 			return sub
 		cur = m.addMenu(f"Time Frame of This Chart ({m15.tfname(w.datatf)})")
-		for t in tfs:
+		for t in sorted(set(tfs) | {w.datatf}):
 			a = cur.addAction(m15.tfname(t))
 			a.setCheckable(True)
 			a.setChecked(t == w.datatf)
 			a.triggered.connect(lambda _=False, t=t: self.setpanetf(w, t))
+		cur.addSeparator()
+		cur.addAction("Other…").triggered.connect(lambda _=False: othertf(lambda t: self.setpanetf(w, t)))
 		m.addSeparator()
 		tfsub(f"Add Chart {before}", lambda t: self.relayout(multitf.add(self.multilayout(), slot, t, False)[0]))
 		tfsub(f"Add Chart {after}", lambda t: self.relayout(multitf.add(self.multilayout(), slot, t, True)[0]))
-		for text, step in ((f"Move {'Up' if cols else 'Left'}", -1), (f"Move {'Down' if cols else 'Right'}", 1)):
+		for text, step in ((f"Move {'Up' if stk else 'Left'}", -1), (f"Move {'Down' if stk else 'Right'}", 1)):
 			a = m.addAction(text)
 			a.setEnabled(multitf.canmove(lay, slot, step))
 			a.triggered.connect(lambda _=False, step=step: self.relayout(multitf.move(self.multilayout(), slot, step)))
@@ -2448,13 +2598,19 @@ class MainWindow(QMainWindow):
 		m.addSeparator()
 		tfsub(f"Add {group} {gbefore}", lambda t: self.relayout(multitf.addgroup(self.multilayout(), slot, t, False)[0]))
 		tfsub(f"Add {group} {gafter}", lambda t: self.relayout(multitf.addgroup(self.multilayout(), slot, t, True)[0]))
-		g = multitf.where(lay, slot)[0]
 		a = m.addAction(f"Remove This {group}")
 		a.setEnabled(len(lay["groups"]) > 1 and not any(x == multitf.HOST for x, _ in lay["groups"][g]))
 		a.triggered.connect(lambda: self.relayout(multitf.removegroup(self.multilayout(), slot)))
 		m.addSeparator()
-		a = m.addAction(f"Arrange in {other}s")
-		a.triggered.connect(lambda: self.relayout(multitf.setorient(self.multilayout(), "rows" if cols else "cols")))
+		fl = multitf.flipped(lay, slot)
+		a = m.addAction(f"Arrange This {group} in a {group}" if fl else f"Arrange This {group} in a {other}")
+		a.setToolTip("its charts one over the other" if not stk else "its charts side by side")
+		a.triggered.connect(lambda: self.relayout(multitf.setflip(self.multilayout(), slot, not fl)))
+		sel = [x for x in getattr(self, "joinsel", []) if x in dict((y, 1) for _, y in self.multiwins())]
+		a = m.addAction(f"Join Selected Charts ({len(sel)})" if len(sel) > 1 else "Join Selected Charts")
+		a.setToolTip("keeps the first chart selected, in the room of all of them (shift-click charts to select them)")
+		a.setEnabled(len(sel) > 1)
+		a.triggered.connect(self.joinpanes)
 		a = m.addAction("Reset Layout")
 		a.triggered.connect(lambda: self.relayout(multitf.default()))
 		return m
@@ -2470,7 +2626,7 @@ class MainWindow(QMainWindow):
 
 	def hasdatatf(self, tf):
 		"""whether there is data to draw charts of tf"""
-		return tf >= 15 or (self.journal is not None and any(tf >= t and tf % t == 0 for t in m15.lowtfs(self.journal.dir)))
+		return (tf > 0 and not m15.needslow(tf)) or (self.journal is not None and any(tf >= t and tf % t == 0 for t in m15.lowtfs(self.journal.dir)))
 
 	def showgrid(self, on):
 		"""put the panes of the multi-TF view in place of the chart (on), or
@@ -2546,8 +2702,10 @@ class MainWindow(QMainWindow):
 			w = self
 		self.selected = w
 		self.drawstack.setCurrentWidget(w.drawbar)
+		join = [x for x in getattr(self, "joinsel", []) if x is not w] if len(getattr(self, "joinsel", [])) > 1 else []
 		for x, f in getattr(self, "frames", {}).items():
 			f.setStyleSheet("QFrame#pane { border: 2px solid #2962ff; }" if x is w and self.multion()
+				else "QFrame#pane { border: 2px dashed #ff9800; }" if x in join and self.multion()
 				else "QFrame#pane { border: 2px solid transparent; }")
 		for _, x in self.multiwins():
 			on = x is w
@@ -2779,7 +2937,7 @@ class MainWindow(QMainWindow):
 		if not 0 <= i < len(keys):
 			return False
 		to, tf = keys[i], self.datashowntf
-		low = self.getlow() if tf < 15 else None
+		low = self.getlow() if m15.needslow(tf) else None
 		v = dataview.edgeview(self.data, to[0], to[1], tf, low, cur.vt1 - cur.t0, cur.top - cur.bot, step < 0)
 		key = (*to, tf)
 		if v is None:
@@ -3999,7 +4157,7 @@ class MainWindow(QMainWindow):
 			tf = 15
 		from dataview import Geom
 		import backtest
-		g = Geom(self.data, "d", d, tf, self.getlow() if tf < 15 else None)
+		g = Geom(self.data, "d", d, tf, self.getlow() if m15.needslow(tf) else None)
 		if g.ok:
 			if info["exitat"] is None:
 				info2 = dict(info, exitat=info["at"] + 3600 * 1000)	# an hour after it, to zoom

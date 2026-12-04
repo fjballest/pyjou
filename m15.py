@@ -39,6 +39,34 @@ DAILY, WEEKLY, MONTHLY = 1440, 10080, 43200	# the time frames of days, weeks and
 TFS = [1, 2, 3, 5, 15, 30, 60, 240, DAILY, WEEKLY, MONTHLY]	# the time frames charts are drawn in, minutes
 PERIODS = {DAILY: 130, WEEKLY: 104, MONTHLY: 120}	# the candles a chart of days, weeks or months shows
 
+def needslow(tf):
+	"""whether candles of tf minutes are made from a lower time frame than
+	m15: those under it, and those it does not divide (m20, m50)"""
+	return tf < DAILY and tf % 15 != 0
+
+def parsetf(text):
+	"""the time frame in minutes written as TradingView does (5, 45, 2H, 4h,
+	D, 1W, M), or as its name here (m5, h4), or None"""
+	t = (text or "").strip().replace(" ", "")
+	if not t:
+		return None
+	m = re.fullmatch(r"([mh])(\d+)", t.lower()) if t[0] in "mhH" and len(t) > 1 and t[1:].isdigit() else None
+	if m:
+		n = int(m.group(2))
+		return (n if m.group(1) == "m" else n * 60) or None
+	m = re.fullmatch(r"(\d*)([mhHDWM]?)", t)
+	if not m or (not m.group(1) and not m.group(2)):
+		return None
+	n = int(m.group(1)) if m.group(1) else 1
+	u = m.group(2)
+	if n <= 0:
+		return None
+	if u in ("D", "W", "M"):
+		return {"D": DAILY, "W": WEEKLY, "M": MONTHLY}[u] if n == 1 else None
+	if u in ("h", "H"):
+		n *= 60
+	return n if n < DAILY else None
+
 def tfname(tf):
 	"""m1, m15, h1, h4, D, W, M"""
 	if tf in PERIODS:

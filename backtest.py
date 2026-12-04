@@ -1015,7 +1015,7 @@ class TesterWindow(QDialog):
 		w.setdatatf(tf)
 		d = m15.Data.daydate(int(m15.daynos(np.array([info["at"] // 1000]))[0]))
 		from dataview import Geom
-		g = Geom(w.data, "d", d, tf, w.getlow() if tf < 15 else None)
+		g = Geom(w.data, "d", d, tf, w.getlow() if m15.needslow(tf) else None)
 		if g.ok:
 			w.datazooms[("d", d, tf)] = tradeview(g, info)
 		w.showdata(("d", d), force=True)

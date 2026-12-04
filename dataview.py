@@ -69,7 +69,7 @@ def title(data, kind, d, tf=15):
 
 def source(data, low, tf):
 	"""the data a chart in tf is made from: the lower time frame low when tf is under m15"""
-	return low if tf < 15 and low is not None and tf % low.tf == 0 else data
+	return low if m15.needslow(tf) and low is not None and tf % low.tf == 0 else data
 
 class Geom:
 	"""where the chart of day or week d in time frame tf puts times and

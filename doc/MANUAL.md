@@ -660,6 +660,13 @@ so there are no gaps for weekends, and scrolling on the time axis shows ten
 of them at least. They have no profile, sessions or news lines; the
 indicators, the crosshair of synced windows and drawing work there as in
 the others.
+**Other…**, at the end of the time frame menu and box (and of those of the
+multi-TF layout), asks for any other time frame, written as TradingView
+writes it: `5` or `45` (minutes), `2H` or `4h` (hours), `D`, `W` or `M`
+(also `1D`, `1W`; `m15` and `h4` work too). Time frames that are made of
+m15 candles (m45, h2, h3) come from the m15 data; the others (m7, m10, m20)
+need m1 data (or that of a time frame they are made of). The one typed is
+added to the menu while the window is open.
 **File ▸ New Window** in the data view opens another window on the same day
 or week, to look at it in another time frame (from the multi-TF view, a
 single chart, in the time frame of the pane last selected there). Those
@@ -744,9 +751,23 @@ Above** and **Below**, in the time frame picked, **Move Up** and **Down**
 in its column, **Move to the Column Left** and **Right** (out of the first
 or last column, to a new one), **Remove This Chart**, **Add Column Left**
 and **Right** (with one chart, in the time frame picked) and **Remove This
-Column**. **Arrange in Rows** turns the columns into rows (the charts of
-each side by side, and the words of the menu with them), and **Arrange in
-Columns** back; **Reset Layout** goes back to the six panes. The chart of
+Column**. **Arrange This Column in a Row** puts the charts of that column
+side by side (only that column; the words of the menu go with it), and
+**Arrange This Column in a Column** puts them back one over the other.
+**Reset Layout** goes back to the six panes.
+
+Each chart has a little square box at its top left: drag it and drop it on
+another chart to move the chart there. Dropped on the top or bottom half of
+a chart (left or right, in a column arranged in a row), it goes above or
+below it; dropped by its left or right edge (top or bottom, in a row), it
+goes to a new column of its own, beside that chart's column.
+
+Click a chart and shift-click others (shift-click again takes one out) to
+select charts to join, marked with a dashed orange border; **Join Selected
+Charts** keeps the first one selected and gives it the room of all of them.
+Charts are joined when they are in one column (or a column arranged in a
+row), or each alone in columns side by side. The chart of the window can
+only be the one kept. The chart of
 the window itself (the middle m15 one at first) can be moved, not removed.
 The layout, the time frames of its charts and the widths of its columns
 are kept.

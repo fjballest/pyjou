@@ -175,3 +175,10 @@ old = {"shapes": [{"kind": "line", "p1": [g.L + (dataview.oldwidth("d", 1) - g.L
 new = dataview.widened(old, g, 1)
 check(abs(new["shapes"][0]["p1"][0] - (g.L + g.pw / 2)) < 0.5 and new["shapes"][0]["p1"][1] == 300, "drawings of the wider charts of before moved to it")
 check(dataview.widened({**new, "width": 1800}, g, 1)["shapes"] == [{**s} for s in new["shapes"]], "and not those that say their width")
+
+# other time frames typed as TradingView writes them
+for text, tf in (("5", 5), ("45", 45), ("2H", 120), ("4h", 240), ("D", m15.DAILY), ("1W", m15.WEEKLY), ("M", m15.MONTHLY),
+		("m15", 15), ("h4", 240), ("3m", 3), ("", None), ("2D", None), ("x", None), ("0", None)):
+	check(m15.parsetf(text) == tf, f"time frame {text!r} is {tf}")
+check(m15.needslow(5) and m15.needslow(45 + 5) and not m15.needslow(45) and not m15.needslow(120) and not m15.needslow(15),
+	"m1 data for time frames under m15 or not made of m15 candles")

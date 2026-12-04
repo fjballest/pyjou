@@ -39,8 +39,9 @@ def tfs():
 
 # The layout of the panes as it is changed: {"orient": "cols" or "rows",
 # "groups": [[[slot, tf], ...], ...], "sizes": [part of the whole of
-# each group]}: the groups are the columns (or rows) and in each the panes,
-# top to bottom (or left to right). The slot names the pane: the time
+# each group], "flip": [whether each group is arranged the other way]}: the
+# groups are the columns (or rows) and in each the panes, top to bottom (or
+# left to right; a column flipped has them side by side, in a row). The slot names the pane: the time
 # frame of LAYOUT it has there by default, or NEW and up for those added;
 # the pane of HOST is the window of the view itself (it can be moved, not
 # removed). tf is the time frame it shows.
@@ -50,7 +51,8 @@ NEW = 1000
 def default(picked=None):
 	"""the layout of LAYOUT and COLS; picked, the time frames of its panes in
 	the order of tfs(), when they were changed (as kept before 3.39)"""
-	l = {"orient": "cols", "groups": [[[tf, tf] for tf, _, _ in col] for col in LAYOUT], "sizes": list(COLS)}
+	l = {"orient": "cols", "groups": [[[tf, tf] for tf, _, _ in col] for col in LAYOUT], "sizes": list(COLS),
+		"flip": [False] * len(LAYOUT)}
 	if picked and len(picked) == len(tfs()):
 		for cell, tf in zip([c for g in l["groups"] for c in g], picked):
 			cell[1] = tf
@@ -62,15 +64,22 @@ def valid(l):
 		groups = [[[int(s), int(t)] for s, t in g] for g in l["groups"]]
 		orient = l.get("orient", "cols")
 		sizes = [float(x) for x in l.get("sizes", [])]
+		flip = [bool(x) for x in l.get("flip", [])]
 	except (TypeError, ValueError, KeyError, AttributeError):
 		return None
-	groups = [g for g in groups if g]
+	if len(flip) != len(groups):
+		flip = [False] * len(groups)
+	keep = [k for k, g in enumerate(groups) if g]
+	if len(sizes) == len(groups):
+		sizes = [sizes[k] for k in keep]
+	flip = [flip[k] for k in keep]
+	groups = [groups[k] for k in keep]
 	slots = [s for g in groups for s, _ in g]
 	if orient not in ("cols", "rows") or HOST not in slots or len(set(slots)) != len(slots) or any(t <= 0 for g in groups for _, t in g):
 		return None
 	if len(sizes) != len(groups) or any(x <= 0 for x in sizes):
 		sizes = [1.0] * len(groups)
-	return {"orient": orient, "groups": groups, "sizes": sizes}
+	return {"orient": orient, "groups": groups, "sizes": sizes, "flip": flip}
 
 def loads(text, picked=None):
 	"""the layout kept as text (JSON), or the default one"""
@@ -98,6 +107,93 @@ def tfof(l, slot):
 def newslot(l):
 	return max([NEW - 1] + [s for g in l["groups"] for s, _ in g]) + 1
 
+def _insgroup(l, k, cells, size=None, flip=False):
+	"""(in place) a group of cells at index k"""
+	l.setdefault("flip", [False] * len(l["groups"]))
+	l["groups"].insert(k, cells)
+	l["sizes"].insert(k, size if size is not None else (sum(l["sizes"]) / len(l["sizes"]) if l["sizes"] else 1.0))
+	l["flip"].insert(k, flip)
+
+def _delgroup(l, g):
+	"""(in place) group g gone, with its size and arrangement"""
+	l.setdefault("flip", [False] * len(l["groups"]))
+	del l["groups"][g], l["sizes"][g], l["flip"][g]
+
+def flipped(l, slot):
+	"""whether the group of slot is arranged the other way (a column in a row)"""
+	g = where(l, slot)[0]
+	return bool(l.get("flip", [False] * len(l["groups"]))[g])
+
+def stacks(l, g):
+	"""whether the panes of group g go top to bottom (else side by side)"""
+	f = bool(l.get("flip", [False] * len(l["groups"]))[g])
+	return (l["orient"] == "cols") != f
+
+def setflip(l, slot, on):
+	"""the group of slot arranged the other way (on: a column's panes in a row) or back"""
+	l = copy.deepcopy(l)
+	l.setdefault("flip", [False] * len(l["groups"]))
+	l["flip"][where(l, slot)[0]] = bool(on)
+	return l
+
+def moveto(l, slot, target, side):
+	"""the pane of slot moved next to that of target: side "before" or
+	"after" it in its group, or "groupbefore", "groupafter" for a new group
+	with it alone before or after target's"""
+	if slot == target or where(l, slot) is None or where(l, target) is None:
+		return l
+	l = copy.deepcopy(l)
+	l.setdefault("flip", [False] * len(l["groups"]))
+	g, i = where(l, slot)
+	cell = l["groups"][g].pop(i)
+	if not l["groups"][g]:
+		_delgroup(l, g)
+	tg, ti = where(l, target)
+	if side in ("groupbefore", "groupafter"):
+		_insgroup(l, tg + (side == "groupafter"), [cell])
+	else:
+		l["groups"][tg].insert(ti + (side == "after"), cell)
+	return l
+
+def canjoin(l, slots):
+	"""why the panes of slots (the first one kept) can't be joined, or None:
+	they must be in one group, or each alone in groups side by side; the
+	window's own pane (HOST) can only be the one kept"""
+	if len(slots) < 2:
+		return "Select two charts or more: click one, then shift-click the others."
+	if HOST in slots[1:]:
+		return "The window's own chart can't be joined into another: select it first."
+	ws = [where(l, s) for s in slots]
+	if any(w is None for w in ws):
+		return "A chart selected is not in the layout."
+	gs = {g for g, _ in ws}
+	if len(gs) == 1:
+		return None
+	if all(len(l["groups"][g]) == 1 for g in gs) and max(gs) - min(gs) == len(gs) - 1:
+		return None
+	return ("Charts are joined when they are in one column (or a column arranged in a row), "
+		"or each alone in columns side by side.")
+
+def join(l, slots):
+	"""the panes of slots joined into the first one: the others gone, their
+	room its (see canjoin)"""
+	if canjoin(l, slots) is not None:
+		return l
+	l = copy.deepcopy(l)
+	l.setdefault("flip", [False] * len(l["groups"]))
+	ws = [where(l, s) for s in slots]
+	gs = sorted({g for g, _ in ws})
+	if len(gs) == 1:
+		g = gs[0]
+		l["groups"][g] = [c for c in l["groups"][g] if c[0] == slots[0] or c[0] not in slots]
+		return l
+	keep = ws[0][0]
+	l["sizes"][keep] = sum(l["sizes"][g] for g in gs)
+	for g in reversed(gs):
+		if g != keep:
+			_delgroup(l, g)
+	return l
+
 def settf(l, slot, tf):
 	l = copy.deepcopy(l)
 	g, i = where(l, slot)
@@ -117,9 +213,7 @@ def addgroup(l, slot, tf, after=True):
 	l = copy.deepcopy(l)
 	g, _ = where(l, slot)
 	n = newslot(l)
-	k = g + 1 if after else g
-	l["groups"].insert(k, [[n, tf]])
-	l["sizes"].insert(k, sum(l["sizes"]) / len(l["sizes"]))
+	_insgroup(l, g + 1 if after else g, [[n, tf]])
 	return l, n
 
 def remove(l, slot):
@@ -130,7 +224,7 @@ def remove(l, slot):
 	g, i = where(l, slot)
 	del l["groups"][g][i]
 	if not l["groups"][g]:
-		del l["groups"][g], l["sizes"][g]
+		_delgroup(l, g)
 	return l
 
 def removegroup(l, slot):
@@ -139,7 +233,7 @@ def removegroup(l, slot):
 	if any(s == HOST for s, _ in l["groups"][g]):
 		return l
 	l = copy.deepcopy(l)
-	del l["groups"][g], l["sizes"][g]
+	_delgroup(l, g)
 	return l
 
 def canmove(l, slot, step):
@@ -174,11 +268,10 @@ def movegroup(l, slot, step):
 		l["groups"][k].insert(min(i, len(l["groups"][k])), cell)
 	else:
 		k = 0 if k < 0 else len(l["groups"])
-		l["groups"].insert(k, [cell])
-		l["sizes"].insert(k, sum(l["sizes"]) / len(l["sizes"]))
+		_insgroup(l, k, [cell])
 		g += k == 0
 	if not l["groups"][g]:
-		del l["groups"][g], l["sizes"][g]
+		_delgroup(l, g)
 	return l
 
 def setorient(l, orient):
@@ -222,11 +315,11 @@ def view(data, low, tf, end, trade=None):
 	of tf in LAYOUT before it and ROOM after, and the prices of the candles
 	in it (and of trade, a trade shown ({at, exitat, price, exitprice, sl,
 	tp}), when it is in view); None without candles"""
-	if tf < 15 and (low is None or tf % low.tf):
+	if m15.needslow(tf) and (low is None or tf % low.tf):
 		return None
 	hours, days = spec(tf)
 	d = m15.dayof(end - 1)
-	g = Geom(data, "d", d, tf, low if tf < 15 else None, cont=True, contn=days)
+	g = Geom(data, "d", d, tf, low if m15.needslow(tf) else None, cont=True, contn=days)
 	if not g.ok or g.utcs is None:
 		return None
 	tt = (g.bars[0] - g.bars[5]) / g.unit

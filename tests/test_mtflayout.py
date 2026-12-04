@@ -35,7 +35,7 @@ import mainwin
 import multitf
 import query
 from dataview import Geom
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from shiboken6 import isValid
 
 # a journal of 15 trading days of m1 candles (m15 made from them)
@@ -122,11 +122,14 @@ app.processEvents()
 app.processEvents()
 check(1000 not in w.panes and w.multilayout()["groups"][0] == [[240, 240], [60, 60]], "a chart removed")
 m = w.layoutmenu(QMenu(w), w.panes[3])
-act(m, "Arrange in Rows").trigger()
+act(m, "Arrange This Column in a Row").trigger()
 app.processEvents()
-check(w.multilayout()["orient"] == "rows" and w.grid.orientation() == Qt.Orientation.Vertical, "in rows")
+g3 = multitf.where(w.multilayout(), 3)[0]
+check(w.multilayout()["flip"][g3] and not any(w.multilayout()["flip"][:g3] + w.multilayout()["flip"][g3 + 1:])
+	and w.grid.widget(g3).orientation() == Qt.Orientation.Horizontal
+	and w.grid.orientation() == Qt.Orientation.Horizontal, "a column in a row, only that one")
 m = w.layoutmenu(QMenu(w), w.panes[3])
-check(act(m, "Move Left").isEnabled() and act(m, "Add Row Below") is not None, "with the words of rows")
+check(act(m, "Add Chart Right") is not None and act(m, "Arrange This Column in a Column") is not None, "with the words of a row")
 w.selectpane(w.panes[5])
 w.setdatatf(2)
 app.processEvents()
@@ -135,7 +138,7 @@ check(multitf.loads(mainwin.settings().value("multilayout")) == w.multilayout(),
 w.setmultitf(False)
 w.setmultitf(True)
 app.processEvents()
-check(w.grid.orientation() == Qt.Orientation.Vertical and w.panes[5].datatf == 2, "and shown again so")
+check(w.grid.widget(g3).orientation() == Qt.Orientation.Horizontal and w.panes[5].datatf == 2, "and shown again so")
 
 # New Window from it: one chart, in the time frame of the pane selected
 w.selectpane(w.panes[5])
@@ -144,6 +147,37 @@ app.processEvents()
 check(not nw.multion() and nw.datamode and nw.datatf == 2 and mainwin.settings().value("datamultitf") in (True, "true"),
 	"New Window: a chart of its own in m2, the pane's; the view stays for this one")
 nw.close()
+
+
+# a chart dragged by its handle onto another (panedrop), and charts joined
+lay = w.multilayout()
+check(set(w.handles) == set(x for _, x in w.multiwins()) and all(h.isVisible() for h in w.handles.values()), "each chart has its handle")
+f = w.frames[w]
+w.panedrop(5, w, QPoint(f.width() // 2, 2 if multitf.stacks(lay, multitf.where(lay, multitf.HOST)[0]) else f.height() // 2))
+app.processEvents()
+lay = w.multilayout()
+gh, ih = multitf.where(lay, multitf.HOST)
+check(multitf.where(lay, 5) == (gh, ih - 1), "dropped on the first half of a chart: before it")
+w.panedrop(5, w, QPoint(f.width() - 2, f.height() // 2))
+app.processEvents()
+lay = w.multilayout()
+check(multitf.where(lay, 5) == (multitf.where(lay, multitf.HOST)[0] + 1, 0), "by its right edge: a column of its own after it")
+said = []
+mainwin.QMessageBox.information = lambda *a: said.append(a[2])
+w.joinsel = [w, w.panes[5]]
+w.joinpanes()
+check(said and 5 in w.panes, "not joined when the window's chart is not alone in its column")
+w.panedrop(5, w, QPoint(f.width() // 2, f.height() - 2) if multitf.stacks(lay, multitf.where(lay, multitf.HOST)[0]) else QPoint(f.width() - 2, f.height() // 2))
+app.processEvents()
+lay = w.multilayout()
+check(multitf.where(lay, 5)[0] == multitf.where(lay, multitf.HOST)[0], "dropped back in its column")
+w.joinsel = [w, w.panes[5]]
+w.selectpane(w)
+check("dashed" in w.frames[w.panes[5]].styleSheet(), "the charts to join shown")
+m = w.layoutmenu(QMenu(w), w)
+act(m, "Join Selected Charts (2)").trigger()
+app.processEvents()
+check(5 not in w.panes and multitf.where(w.multilayout(), 5) is None, "joined: the first one kept")
 
 m = w.layoutmenu(QMenu(w), w)
 act(m, "Reset Layout").trigger()

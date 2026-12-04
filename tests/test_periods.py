@@ -82,7 +82,7 @@ w.show()
 app.processEvents()
 w.setdatamode(True)
 names = [w.tfcombo.itemText(i) for i in range(w.tfcombo.count())]
-check(names[-3:] == ["D", "W", "M"], "picked on the toolbar: " + str(names))
+check(names[-4:] == ["D", "W", "M", "Other…"], "picked on the toolbar: " + str(names))
 w.setdatatf(m15.DAILY)
 w.showdata(("d", d), force=True)
 check(w.datageom.periods and w.datashowntf == m15.DAILY and "Data D" in w.titlelabel.text(), "the data view draws days")

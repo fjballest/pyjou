@@ -700,6 +700,21 @@ and aligns the panes again; `selectpane` puts the selected pane's time frame
 in the menu and box (`settfs`). `sendcross` keeps the time under the cursor
 in the host's `crossat`, which `multititles` shows.
 
+The layout (`multitf.py`) has `orient`, `groups`, `sizes` and `flip` (a
+group arranged the other way: `stacks(l, g)` tells whether its panes go top
+to bottom, and `mkpanes` gives each group's splitter that orientation;
+`setflip`). `moveto(l, slot, target, side)` moves a pane before or after
+another or to a new group beside it; `PaneHandle` (a box at the top left of
+each frame, `self.handles`, raised by `raisehandles`) drags the slot as
+`application/x-dj-pane`, and `PaneFocus` takes the drop on the frames and
+viewports and calls `panedrop`, which picks the side from where it fell
+(the outer fifth across the group makes a new group). Shift-click on a
+viewport keeps `joinsel` (the first one is kept); `canjoin` and `join` join
+panes of one group, or panes alone in adjacent groups (the sizes add up).
+`m15.parsetf` reads time frames written as TradingView does, and
+`m15.needslow(tf)` says whether one needs the low (m1) data: under m15 or
+not a multiple of it; `asktf` asks for one (the **Other…** items).
+
 A pane's `contn` (the days each way of `LAYOUT`) makes its charts
 continuous (`continuous`, `Geom(contn=)`, `render(contn=)`); `reanchor` is
 off in the view, so a pane stays on its day. In the view the charts are
