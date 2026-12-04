@@ -678,6 +678,12 @@ class PaneFocus(QObject):
 		self.host = host
 
 	def eventFilter(self, obj, ev):
+		if ev.type() == QEvent.Type.ContextMenu and isValid(self.host):
+			for w, f in getattr(self.host, "frames", {}).items():
+				if obj is f and isValid(w):
+					self.host.panemenu(w, ev.globalPos())
+					return True
+			return False
 		if ev.type() == QEvent.Type.MouseButtonPress and isValid(self.host):
 			for _, w in self.host.multiwins():
 				if isValid(w) and isValid(w.view) and obj is w.view.viewport():
@@ -1190,6 +1196,9 @@ class MainWindow(QMainWindow):
 		self.tfmenu = v.addMenu("&Time Frame")
 		self.tfmenu.setEnabled(False)	# in the data view
 		v.addAction(self.multitfact)
+		self.layoutmenu_ = v.addMenu("Multi-TF &Layout")
+		self.layoutmenu_.setToolTip("the charts of the multi-TF view: add, remove and move them, and their columns or rows")
+		self.layoutmenu_.aboutToShow.connect(lambda: self.layoutmenu(self.layoutmenu_))
 		v.addAction(self.earlieract)
 		v.addAction(self.lateract)
 		self.indmenu = v.addMenu("&Indicators")
@@ -1635,7 +1644,7 @@ class MainWindow(QMainWindow):
 		if err:
 			self.statusBar().showMessage(f"Can't download m1 from TradingView: {err}", 8000)
 			return
-		self.dataarrived(done, sym, [self])
+		self.dataarrived(done, journalconf(dir)["tvsymbol"], [self])
 
 	def dataarrived(self, done, sym, wins):
 		"""candles of TradingView's sym added to the data ([(tf, added,
@@ -2248,7 +2257,7 @@ class MainWindow(QMainWindow):
 		return list(self.panes.values()) if self.multion() else []
 
 	def setmultitf(self, on):
-		"""show the data view as one chart (off) or as the six panes of multitf.LAYOUT (on)"""
+		"""show the data view as one chart (off) or as the panes of the multi-TF layout (on)"""
 		on = bool(on)
 		self.multitfact.setChecked(on)
 		self.multitf = on
@@ -2258,10 +2267,10 @@ class MainWindow(QMainWindow):
 		elif not on:
 			self.showgrid(False)
 
-	def mkpane(self, tf, days):
+	def mkpane(self, slot):
 		"""a pane of the multi-TF view: a window of its own, on this one's journal,
-		data and drawings not saved, for tf of the layout (showing the time
-		frame picked for it); its draw bar goes in this one's"""
+		data and drawings not saved, for slot of the layout (multitf.Layout),
+		showing the time frame it has there; its draw bar goes in this one's"""
 		import multitf
 		p = MainWindow(host=self)
 		p.setWindowFlags(Qt.WindowType.Widget)
@@ -2277,8 +2286,8 @@ class MainWindow(QMainWindow):
 		self.drawstack.addWidget(p.drawbar)
 		p.drawstack.hide()
 		p.titlelabel.hide()	# its chart has its title
-		p.slot = tf
-		p.datatf = self.slottf(tf)
+		p.slot = slot
+		p.datatf = self.slottf(slot)
 		p.contn = multitf.spec(p.datatf)[1]
 		p.indon = list(self.indon)
 		p.journal, p.data, p.lowdata = self.journal, self.data, self.getlow()
@@ -2287,36 +2296,181 @@ class MainWindow(QMainWindow):
 		p.setdatamode(True)
 		return p
 
-	def mkpanes(self):
-		"""the panes of the multi-TF view, in its layout, in self.grid"""
+	def mkpanes(self, keep=None):
+		"""the panes of the multi-TF view, in its layout (multilayout), in
+		self.grid; the panes of keep ({slot: pane}) are used again where
+		their slots still are, and those left are given back"""
 		import multitf
-		self.grid = QSplitter(Qt.Orientation.Horizontal)
+		keep = dict(keep or {})
+		lay = self.multilayout()
+		cols = lay["orient"] == "cols"
+		self.grid = QSplitter(Qt.Orientation.Horizontal if cols else Qt.Orientation.Vertical)
+		self.grid.splitterMoved.connect(lambda *_: self.keepsizes())
 		self.frames = {}
-		self.focusfilter = PaneFocus(self)
-		for k, col in enumerate(multitf.LAYOUT):
-			vs = QSplitter(Qt.Orientation.Vertical)
-			for tf, hours, days in col:
+		self.panes = {}
+		if getattr(self, "focusfilter", None) is None:
+			self.focusfilter = PaneFocus(self)
+		for group in lay["groups"]:
+			vs = QSplitter(Qt.Orientation.Vertical if cols else Qt.Orientation.Horizontal)
+			for slot, tf in group:
 				f = QFrame()
 				f.setObjectName("pane")
 				fl = QVBoxLayout(f)
 				fl.setContentsMargins(2, 2, 2, 2)
 				fl.setSpacing(0)
-				if tf == 15:
+				if slot == multitf.HOST:
 					self.m15cell = fl
 					w = self
 				else:
-					w = self.panes[tf] = self.mkpane(tf, days)
+					w = keep.pop(slot, None) or self.mkpane(slot)
+					self.panes[slot] = w
 					fl.addWidget(w)
 				w.view.viewport().installEventFilter(self.focusfilter)
+				f.installEventFilter(self.focusfilter)	# the menu of the layout, on the right button
 				self.frames[w] = f
 				vs.addWidget(f)
 			for j in range(vs.count()):
 				vs.setStretchFactor(j, 1)
 			vs.setSizes([500] * vs.count())
 			self.grid.addWidget(vs)
-			self.grid.setStretchFactor(k, multitf.COLS[k])
-		W = max(self.width(), 1000)
-		self.grid.setSizes([W * c // sum(multitf.COLS) for c in multitf.COLS])
+		for k, c in enumerate(lay["sizes"]):
+			self.grid.setStretchFactor(k, max(1, int(c)))
+		W = max(self.width() if cols else self.height(), 1000)
+		self.grid.setSizes([int(W * c / sum(lay["sizes"])) for c in lay["sizes"]])
+		return keep
+
+	def multilayout(self):
+		"""the layout of the multi-TF view (multitf.py), as kept"""
+		import multitf
+		lay = getattr(self, "layout_", None)
+		if lay is None:
+			got = str(settings().value("multitfs", "") or "")	# the time frames of the panes before 3.39
+			try:
+				picked = [int(x) for x in got.split(",")] if got else None
+			except ValueError:
+				picked = None
+			lay = self.layout_ = multitf.loads(str(settings().value("multilayout", "") or ""), picked)
+		return lay
+
+	def keepsizes(self):
+		"""the widths of the columns (or heights of the rows), as dragged, kept"""
+		g = getattr(self, "grid", None)
+		lay = self.multilayout()
+		if g is None or g.count() != len(lay["groups"]):
+			return
+		sz = g.sizes()
+		if sum(sz) > 0:
+			lay["sizes"] = [max(1.0, round(100.0 * x / sum(sz), 1)) for x in sz]
+			self.savelayout(lay)
+
+	def savelayout(self, lay):
+		import multitf
+		self.layout_ = lay
+		settings().setValue("multilayout", multitf.dumps(lay))
+
+	def relayout(self, lay):
+		"""the multi-TF view in layout lay, kept: the panes that stay are
+		kept as they are, those gone go, the new ones are made"""
+		import multitf
+		self.savelayout(lay)
+		if not self.multion() or getattr(self, "grid", None) is None:
+			return
+		for _, w in self.multiwins():
+			w.view.commitedit()
+		sel = getattr(self, "selected", self)
+		old = self.grid
+		left = self.mkpanes(self.panes)
+		for p in left.values():	# removed
+			self.drawstack.removeWidget(p.drawbar)
+			p.drawbar.setParent(p)
+			p.setParent(None)
+			p.deleteLater()
+		self.vsplit.replaceWidget(0, self.grid)
+		self.m15cell.addWidget(self.view, 1)
+		self.grid.show()
+		old.hide()
+		old.setParent(None)
+		old.deleteLater()
+		for slot, w in self.panes.items():	# a time frame changed
+			tf = multitf.tfof(lay, slot)
+			if tf and w.datatf != tf:
+				w.datatf = self.slottf(slot)
+				w.contn = multitf.spec(w.datatf)[1]
+		self.selectpane(sel if sel in [x for _, x in self.multiwins()] else self)
+		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
+		if key is not None:
+			self.alignpanes(key, self.multiend or self.multiendof(key))
+
+	def layoutmenu(self, m, w=None):
+		"""fill menu m with the changes of the layout of the multi-TF view
+		around pane w (the one selected by default)"""
+		import multitf
+		m.clear()
+		if not self.multion():
+			a = m.addAction("The layout is the multi-TF view's (View ▸ Multi-TF View)")
+			a.setEnabled(False)
+			return m
+		w = w if w is not None else getattr(self, "selected", self)
+		lay = self.multilayout()
+		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+		cols = lay["orient"] == "cols"
+		group, other = ("Column", "Row") if cols else ("Row", "Column")
+		before, after = ("Above", "Below") if cols else ("Left", "Right")
+		gbefore, gafter = ("Left", "Right") if cols else ("Above", "Below")
+		tfs = [t for t in m15.TFS if t < m15.DAILY and self.hasdatatf(t)]
+		def tfsub(text, fn):
+			sub = m.addMenu(text)
+			for t in tfs:
+				sub.addAction(m15.tfname(t)).triggered.connect(lambda _=False, t=t: fn(t))
+			return sub
+		cur = m.addMenu(f"Time Frame of This Chart ({m15.tfname(w.datatf)})")
+		for t in tfs:
+			a = cur.addAction(m15.tfname(t))
+			a.setCheckable(True)
+			a.setChecked(t == w.datatf)
+			a.triggered.connect(lambda _=False, t=t: self.setpanetf(w, t))
+		m.addSeparator()
+		tfsub(f"Add Chart {before}", lambda t: self.relayout(multitf.add(self.multilayout(), slot, t, False)[0]))
+		tfsub(f"Add Chart {after}", lambda t: self.relayout(multitf.add(self.multilayout(), slot, t, True)[0]))
+		for text, step in ((f"Move {'Up' if cols else 'Left'}", -1), (f"Move {'Down' if cols else 'Right'}", 1)):
+			a = m.addAction(text)
+			a.setEnabled(multitf.canmove(lay, slot, step))
+			a.triggered.connect(lambda _=False, step=step: self.relayout(multitf.move(self.multilayout(), slot, step)))
+		for text, step in ((f"Move to the {group} {gbefore}", -1), (f"Move to the {group} {gafter}", 1)):
+			a = m.addAction(text)
+			a.setEnabled(multitf.canmovegroup(lay, slot, step))
+			a.triggered.connect(lambda _=False, step=step: self.relayout(multitf.movegroup(self.multilayout(), slot, step)))
+		a = m.addAction("Remove This Chart")
+		a.setEnabled(slot != multitf.HOST)
+		if slot == multitf.HOST:
+			a.setToolTip("the chart of the window itself can be moved, not removed")
+		a.triggered.connect(lambda: self.relayout(multitf.remove(self.multilayout(), slot)))
+		m.addSeparator()
+		tfsub(f"Add {group} {gbefore}", lambda t: self.relayout(multitf.addgroup(self.multilayout(), slot, t, False)[0]))
+		tfsub(f"Add {group} {gafter}", lambda t: self.relayout(multitf.addgroup(self.multilayout(), slot, t, True)[0]))
+		g = multitf.where(lay, slot)[0]
+		a = m.addAction(f"Remove This {group}")
+		a.setEnabled(len(lay["groups"]) > 1 and not any(x == multitf.HOST for x, _ in lay["groups"][g]))
+		a.triggered.connect(lambda: self.relayout(multitf.removegroup(self.multilayout(), slot)))
+		m.addSeparator()
+		a = m.addAction(f"Arrange in {other}s")
+		a.triggered.connect(lambda: self.relayout(multitf.setorient(self.multilayout(), "rows" if cols else "cols")))
+		a = m.addAction("Reset Layout")
+		a.triggered.connect(lambda: self.relayout(multitf.default()))
+		return m
+
+	def panemenu(self, w, pos):
+		"""the right button on pane w of the multi-TF view, off its drawings"""
+		self.selectpane(w)
+		m = self.layoutmenu(QMenu(self), w)
+		self.panectx = m	# for the tests
+		m.exec(pos)
+		self.panectx = None
+		m.deleteLater()
+
+	def hasdatatf(self, tf):
+		"""whether there is data to draw charts of tf"""
+		return tf >= 15 or (self.journal is not None and any(tf >= t and tf % t == 0 for t in m15.lowtfs(self.journal.dir)))
 
 	def showgrid(self, on):
 		"""put the panes of the multi-TF view in place of the chart (on), or
@@ -2334,7 +2488,7 @@ class MainWindow(QMainWindow):
 			if self.datatf != tf:
 				self.datatf = tf
 				self.settfs(None, tf)
-			if not self.panes:
+			if getattr(self, "grid", None) is None:
 				self.mkpanes()
 			self.vsplit.replaceWidget(0, self.grid)
 			self.m15cell.addWidget(self.view, 1)
@@ -2364,7 +2518,7 @@ class MainWindow(QMainWindow):
 
 	def droppanes(self):
 		"""the multi-TF view gone, its panes too (another journal, new data)"""
-		if not self.panes:
+		if getattr(self, "grid", None) is None:
 			return
 		self.showgrid(False)
 		for p in self.panes.values():
@@ -2372,6 +2526,7 @@ class MainWindow(QMainWindow):
 			p.drawbar.setParent(p)
 			p.deleteLater()
 		self.grid.deleteLater()
+		self.grid = None
 		self.panes, self.frames = {}, {}
 
 	def dayrow(self):
@@ -2508,20 +2663,13 @@ class MainWindow(QMainWindow):
 		self.alignpanes(self.datakey, self.multiend + n * 300)
 
 	def slottf(self, slot):
-		"""the time frame picked for the pane of slot, a time frame of
-		multitf.LAYOUT (View ▸ Time Frame with the pane selected), if
-		there is data of it"""
+		"""the time frame of the pane of slot in the layout (View ▸ Time
+		Frame with the pane selected), if there is data of it"""
 		import multitf
-		got = str(settings().value("multitfs", "") or "")
-		try:
-			l = [int(x) for x in got.split(",")] if got else []
-		except ValueError:
-			l = []
-		base = multitf.tfs()
-		tf = l[base.index(slot)] if len(l) == len(base) else slot
-		if tf < 15 and (self.journal is None or not any(tf >= t and tf % t == 0 for t in m15.lowtfs(self.journal.dir))):
-			return slot
-		return tf if 0 < tf < m15.DAILY else slot
+		tf = multitf.tfof(self.multilayout(), slot) or slot
+		if not self.hasdatatf(tf):
+			return slot if slot < multitf.NEW and self.hasdatatf(slot) else 15
+		return tf if 0 < tf < m15.DAILY else 15
 
 	def setpanetf(self, w, tf):
 		"""show pane w (or this window, the middle one) of the multi-TF view
@@ -2533,11 +2681,8 @@ class MainWindow(QMainWindow):
 			return
 		if tf == w.datatf:
 			return
-		slot = getattr(w, "slot", 15)
-		base = multitf.tfs()
-		l = [self.slottf(t) for t in base]
-		l[base.index(slot)] = tf
-		settings().setValue("multitfs", ",".join(str(x) for x in l))
+		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+		self.savelayout(multitf.settf(self.multilayout(), slot, tf))
 		if w.adjuster is not None:
 			w.adjuster.finish(False)
 		w.view.commitedit()

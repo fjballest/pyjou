@@ -16,6 +16,19 @@ picks another directory, and its drop down lists the recent journals and
 the ones found there. Journals in temporary directories (`/tmp`, or
 `/var/folders` on macOS) are not kept as recent ones.
 
+**File ▸ New Journal…** makes a journal: pick its instrument from the list
+(the micro continuous futures of the US indices and commodities, NQ as
+`MNQ`/`CME_MINI:MNQ1!`, ES, YM, RTY, CL, GC and SI; and CFDs of the European
+indices, DAX as `PEPPERSTONE:GER40`, Euro Stoxx 50, FTSE, CAC, IBEX, AEX
+and MIB) or **Other…** to say your own. A journal has a name (NQ), the
+symbol its data files are named after (MNQ) and the TradingView symbol its
+m1 candles come from (`CME_MINI:MNQ1!`), and whether those are downloaded
+by themselves (on by default; see Lower time frames). Its folder is
+`DayJournal` and its name where the journals are (`DayJournalES`), or
+another one picked. These settings are kept in the journal, in
+`journal.json`, and can be changed in Settings; a journal without them gets
+them from its folder's name and its data.
+
 **File ▸ New Window** (⌥⌘N) opens another window on the same journal and
 image. Use it to look at two images at once, or open another journal in it.
 Each window has its own search, list and drawings; notes and drawings saved
@@ -611,10 +624,15 @@ other import: only those after its last candle or before its first.
 **Download m1 from TradingView…**, in the gear's menu and in File, gets the
 last m1 candles of the journal's market straight from TradingView's chart
 feed and adds those missing, as Import Data would (holes are filled too).
-It asks for TradingView's symbol, guessed from the journal's (MNQ is
-`CME_MINI:MNQ1!`, FDAX `EUREX:FDAX1!`) and remembered. TradingView sends
+It asks for TradingView's symbol, the journal's (MNQ is `CME_MINI:MNQ1!`,
+DAX `PEPPERSTONE:GER40`), and keeps the one given in the journal. TradingView sends
 at most about 5000 candles at once, three or four trading days of m1, so
-run it every day or two. Without an account some symbols may be refused;
+run it every day or two, or let it run by itself: with **Download its m1
+from TradingView by itself** set for the journal (Settings, or New
+Journal; on by default), it is downloaded in the background when the
+journal is opened and every hour while it is open, and the windows on it
+read the data again when candles were added (the status bar says how
+many, or why it failed). Without an account some symbols may be refused;
 with one, put `TV_USER=name` and `TV_PASS=password` in `~/.tvbars` (the
 file the `tvbars` script in ~/bin reads; accounts with two-factor login
 can't log in so).
@@ -643,7 +661,11 @@ of them at least. They have no profile, sessions or news lines; the
 indicators, the crosshair of synced windows and drawing work there as in
 the others.
 **File ▸ New Window** in the data view opens another window on the same day
-or week, to look at it in another time frame. What is drawn on a chart is
+or week, to look at it in another time frame (from the multi-TF view, a
+single chart, in the time frame of the pane last selected there). Those
+made with the time frames of its button's menu (**New Window in h1**…) are
+tiled with the data windows of the journal already shown: each goes to the
+tile nearest to where it was, and the new one to the last. What is drawn on a chart is
 kept for its time frame (`d261117-m5.drw`).
 
 **File ▸ Add Chart as Capture** (⇧⌘K, **Capture** over the list) adds the
@@ -716,6 +738,19 @@ m2 in place of m1, say. The pane keeps it, also the next time the view is
 shown, with about as many candles as the nearest time frame of the layout
 shows. Time frames of a day or longer can't be picked there.
 
+The layout can be changed: the right button on a pane (off its drawings),
+or **View ▸ Multi-TF Layout** for the pane selected, has **Add Chart
+Above** and **Below**, in the time frame picked, **Move Up** and **Down**
+in its column, **Move to the Column Left** and **Right** (out of the first
+or last column, to a new one), **Remove This Chart**, **Add Column Left**
+and **Right** (with one chart, in the time frame picked) and **Remove This
+Column**. **Arrange in Rows** turns the columns into rows (the charts of
+each side by side, and the words of the menu with them), and **Arrange in
+Columns** back; **Reset Layout** goes back to the six panes. The chart of
+the window itself (the middle m15 one at first) can be moved, not removed.
+The layout, the time frames of its charts and the widths of its columns
+are kept.
+
 The panes start at the same "now", each showing before it as much as suits
 its time frame (ten days in h4, three in h1, thirty hours in m15, seven
 hours in m5 and three and a half in m3 and m1), with some room after it, and
@@ -737,8 +772,7 @@ Later or another trade or day put all the panes together again. Turn it
 off to go back to one chart, in the time frame it had.
 
 **File ▸ Import Operations** makes the captures of the trades it sends to
-RoadBook of this view, as it is shown then: the six panes, as you left
-them.
+RoadBook of this view, as it is shown then: its panes, as you left them.
 
 The indicators of the six panes run at the same time, each chart's in a
 process of its own (as many as the computer has cores, up to six), so
@@ -1469,6 +1503,10 @@ settings of every window and journal, each applied at once:
   that window).
 - **Indicators**: the folders the indicators are taken from (as
   Indicators ▸ Indicator Folders…).
+- **Journal**: those of the journal of the window, kept in it: its name,
+  its data symbol (when it has no data yet), its TradingView symbol, and
+  whether its m1 is downloaded from TradingView by itself, at the start
+  and every hour.
 
 ## Help
 
