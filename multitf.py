@@ -1,8 +1,11 @@
 #
-# The multi time frame view of the data: six charts of the same moment, as
-# a TradingView layout of six panes. m15 and m1 take the middle, large,
-# one over the other; h4 and h1 are stacked on the left and m5 and m3 on
-# the right. Each pane is a data chart of its own (a MainWindow embedded in
+# The multi time frame view of the data: charts of the same moment, as a
+# TradingView layout of panes. By default six: m15 and m1 take the middle,
+# large, one over the other; h4 and h1 are stacked on the left and m5 and
+# m3 on the right. The layout can be changed (its panes' menu, or View ▸
+# Multi-TF Layout): columns (or rows) of charts added and removed, charts
+# added to them in other time frames, removed or moved; it is kept as
+# Layout says. Each pane is a data chart of its own (a MainWindow embedded in
 # the one with the list, see MainWindow.mkpanes), put to end at the same
 # time (the "now" of the view: the exit of a trade shown, the cut of the
 # indicators, or the last candle of the day) and to show as much before it
@@ -10,6 +13,8 @@
 # View shows it, and RoadBook asks for it to make the captures of the
 # trades it imports.
 #
+import copy
+import json
 import math
 
 import numpy as np
@@ -31,6 +36,155 @@ ROOM = 0.12			# of the times shown, the room right of the last candle
 def tfs():
 	"""the time frames of the layout, in its order"""
 	return [tf for col in LAYOUT for tf, _, _ in col]
+
+# The layout of the panes as it is changed: {"orient": "cols" or "rows",
+# "groups": [[[slot, tf], ...], ...], "sizes": [part of the whole of
+# each group]}: the groups are the columns (or rows) and in each the panes,
+# top to bottom (or left to right). The slot names the pane: the time
+# frame of LAYOUT it has there by default, or NEW and up for those added;
+# the pane of HOST is the window of the view itself (it can be moved, not
+# removed). tf is the time frame it shows.
+HOST = 15
+NEW = 1000
+
+def default(picked=None):
+	"""the layout of LAYOUT and COLS; picked, the time frames of its panes in
+	the order of tfs(), when they were changed (as kept before 3.39)"""
+	l = {"orient": "cols", "groups": [[[tf, tf] for tf, _, _ in col] for col in LAYOUT], "sizes": list(COLS)}
+	if picked and len(picked) == len(tfs()):
+		for cell, tf in zip([c for g in l["groups"] for c in g], picked):
+			cell[1] = tf
+	return l
+
+def valid(l):
+	"""layout l if it is one (from the settings), with sizes for its groups; else None"""
+	try:
+		groups = [[[int(s), int(t)] for s, t in g] for g in l["groups"]]
+		orient = l.get("orient", "cols")
+		sizes = [float(x) for x in l.get("sizes", [])]
+	except (TypeError, ValueError, KeyError, AttributeError):
+		return None
+	groups = [g for g in groups if g]
+	slots = [s for g in groups for s, _ in g]
+	if orient not in ("cols", "rows") or HOST not in slots or len(set(slots)) != len(slots) or any(t <= 0 for g in groups for _, t in g):
+		return None
+	if len(sizes) != len(groups) or any(x <= 0 for x in sizes):
+		sizes = [1.0] * len(groups)
+	return {"orient": orient, "groups": groups, "sizes": sizes}
+
+def loads(text, picked=None):
+	"""the layout kept as text (JSON), or the default one"""
+	try:
+		l = valid(json.loads(text)) if text else None
+	except ValueError:
+		l = None
+	return l or default(picked)
+
+def dumps(l):
+	return json.dumps(l, separators=(",", ":"))
+
+def where(l, slot):
+	"""(group, index) of the pane of slot in layout l, or None"""
+	for g, group in enumerate(l["groups"]):
+		for i, (s, _) in enumerate(group):
+			if s == slot:
+				return g, i
+	return None
+
+def tfof(l, slot):
+	w = where(l, slot)
+	return l["groups"][w[0]][w[1]][1] if w else None
+
+def newslot(l):
+	return max([NEW - 1] + [s for g in l["groups"] for s, _ in g]) + 1
+
+def settf(l, slot, tf):
+	l = copy.deepcopy(l)
+	g, i = where(l, slot)
+	l["groups"][g][i][1] = tf
+	return l
+
+def add(l, slot, tf, after=True):
+	"""(layout, new slot): a pane of tf added in the group of slot, after it (or before)"""
+	l = copy.deepcopy(l)
+	g, i = where(l, slot)
+	n = newslot(l)
+	l["groups"][g].insert(i + 1 if after else i, [n, tf])
+	return l, n
+
+def addgroup(l, slot, tf, after=True):
+	"""(layout, new slot): a group with a pane of tf added after the group of slot (or before)"""
+	l = copy.deepcopy(l)
+	g, _ = where(l, slot)
+	n = newslot(l)
+	k = g + 1 if after else g
+	l["groups"].insert(k, [[n, tf]])
+	l["sizes"].insert(k, sum(l["sizes"]) / len(l["sizes"]))
+	return l, n
+
+def remove(l, slot):
+	"""the pane of slot gone (not HOST's), and its group if it was alone"""
+	if slot == HOST:
+		return l
+	l = copy.deepcopy(l)
+	g, i = where(l, slot)
+	del l["groups"][g][i]
+	if not l["groups"][g]:
+		del l["groups"][g], l["sizes"][g]
+	return l
+
+def removegroup(l, slot):
+	"""the group of slot gone, with its panes, unless HOST is in it"""
+	g, _ = where(l, slot)
+	if any(s == HOST for s, _ in l["groups"][g]):
+		return l
+	l = copy.deepcopy(l)
+	del l["groups"][g], l["sizes"][g]
+	return l
+
+def canmove(l, slot, step):
+	g, i = where(l, slot)
+	return 0 <= i + step < len(l["groups"][g])
+
+def move(l, slot, step):
+	"""the pane of slot one place up (step -1) or down (1) in its group"""
+	if not canmove(l, slot, step):
+		return l
+	l = copy.deepcopy(l)
+	g, i = where(l, slot)
+	grp = l["groups"][g]
+	grp[i], grp[i + step] = grp[i + step], grp[i]
+	return l
+
+def canmovegroup(l, slot, step):
+	g, _ = where(l, slot)
+	return 0 <= g + step < len(l["groups"]) or len(l["groups"][g]) > 1
+
+def movegroup(l, slot, step):
+	"""the pane of slot to the group before (step -1) or after (1), at the
+	same height as far as it goes; out of the first or last group, to a new
+	one there"""
+	if not canmovegroup(l, slot, step):
+		return l
+	l = copy.deepcopy(l)
+	g, i = where(l, slot)
+	cell = l["groups"][g].pop(i)
+	k = g + step
+	if 0 <= k < len(l["groups"]):
+		l["groups"][k].insert(min(i, len(l["groups"][k])), cell)
+	else:
+		k = 0 if k < 0 else len(l["groups"])
+		l["groups"].insert(k, [cell])
+		l["sizes"].insert(k, sum(l["sizes"]) / len(l["sizes"]))
+		g += k == 0
+	if not l["groups"][g]:
+		del l["groups"][g], l["sizes"][g]
+	return l
+
+def setorient(l, orient):
+	l = copy.deepcopy(l)
+	l["orient"] = orient
+	return l
 
 def spec(tf):
 	"""(hours, days) of tf: those of LAYOUT, or, for a time frame picked

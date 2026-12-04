@@ -2,13 +2,15 @@
 # DayJournal ▸ Settings… (File ▸ Settings… out of macOS): the settings that
 # apply to every window and journal, in one place: how the candles are
 # drawn, the toolbar, the captures, the roadbook of Import Operations and
-# the folders of the indicators. Each change applies at once.
+# the folders of the indicators; and those of the journal of the window,
+# kept in it (jconf.py): its name, symbols and whether its m1 candles are
+# downloaded from TradingView by themselves. Each change applies at once.
 #
 import os
 
 from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-	QPushButton, QSpinBox, QVBoxLayout, QWidget
+	QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget
 )
 
 WICKKEY = "wickwidth"
@@ -93,9 +95,63 @@ class SettingsDialog(QDialog):
 		f.addWidget(folders)
 		top.addWidget(ind)
 
+		self.jgroup = QGroupBox("Journal")
+		f = QFormLayout(self.jgroup)
+		self.jname, self.jsymbol, self.jtv = QLineEdit(), QLineEdit(), QLineEdit()
+		self.jname.setToolTip("the name of the journal, as NQ for the Micro E-mini Nasdaq 100")
+		self.jsymbol.setToolTip("the symbol its data files are named after (MNQ), when it has none yet")
+		self.jtv.setToolTip("where its m1 candles come from on TradingView: EXCHANGE:SYMBOL, 1! for the continuous future")
+		f.addRow("Name:", self.jname)
+		f.addRow("Data symbol:", self.jsymbol)
+		f.addRow("TradingView symbol:", self.jtv)
+		self.jauto = QCheckBox("Download its m1 from TradingView by itself, at the start and every hour")
+		f.addRow(self.jauto)
+		for w, k in ((self.jname, "name"), (self.jsymbol, "symbol"), (self.jtv, "tvsymbol")):
+			w.editingFinished.connect(lambda w=w, k=k: self.setjournal(k, w.text().strip() if k == "name" else w.text().strip().upper()))
+		self.jauto.toggled.connect(lambda on: self.setjournal("auto", on))
+		top.addWidget(self.jgroup)
+		self.showjournal()
+
 		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
 		bb.rejected.connect(self.close)
 		top.addWidget(bb)
+
+	def showjournal(self):
+		"""the settings of the window's journal"""
+		from mainwin import journalconf
+		j = self.win.journal
+		self.jgroup.setEnabled(j is not None)
+		if j is None:
+			self.jgroup.setTitle("Journal (none open)")
+			return
+		import os
+		self.jgroup.setTitle(f"Journal {os.path.basename(j.dir)}")
+		c = journalconf(j.dir)
+		for w, v in ((self.jname, c["name"]), (self.jsymbol, c["symbol"]), (self.jtv, c["tvsymbol"])):
+			w.setText(v or "")
+		self.jsymbol.setReadOnly(self.win.data is not None and bool(self.win.data.symbol))	# named after its files
+		self.jauto.blockSignals(True)
+		self.jauto.setChecked(bool(c["auto"]))
+		self.jauto.blockSignals(False)
+
+	def setjournal(self, key, value):
+		import autofeed
+		import jconf
+		from mainwin import journalconf
+		j = self.win.journal
+		if j is None or (key != "auto" and not value):
+			return self.showjournal()
+		c = journalconf(j.dir)
+		if c.get(key) == value and jconf.read(j.dir):
+			return
+		c[key] = value
+		try:
+			jconf.save(j.dir, c)
+		except OSError as x:
+			self.win.statusBar().showMessage(f"Can't keep the settings of the journal: {x}", 5000)
+			return
+		if c["auto"] and key in ("auto", "tvsymbol"):
+			autofeed.feed().watch(j.dir, force=True)
 
 	def setwick(self, v):
 		settings().setValue(WICKKEY, int(v))
@@ -131,6 +187,8 @@ def show(win):
 	dlg = getattr(win, "settingsdlg", None)
 	if dlg is None:
 		dlg = win.settingsdlg = SettingsDialog(win)
+	else:
+		dlg.showjournal()	# another may be open now
 	dlg.show()
 	dlg.raise_()
 	dlg.activateWindow()

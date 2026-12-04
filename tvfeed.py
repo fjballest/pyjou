@@ -202,9 +202,14 @@ def writecsv(path, rows):
 GUESSES = {	# the continuous future on TradingView of a symbol of the journal
 	"NQ": "CME_MINI:NQ1!", "MNQ": "CME_MINI:MNQ1!", "ES": "CME_MINI:ES1!", "MES": "CME_MINI:MES1!",
 	"YM": "CBOT_MINI:YM1!", "MYM": "CBOT_MINI:MYM1!", "RTY": "CME_MINI:RTY1!", "M2K": "CME_MINI:M2K1!",
-	"GC": "COMEX:GC1!", "MGC": "COMEX:MGC1!", "CL": "NYMEX:CL1!", "MCL": "NYMEX:MCL1!",
-	"FDAX": "EUREX:FDAX1!", "FDXM": "EUREX:FDXM1!", "FDXS": "EUREX:FDXS1!", "DAX": "EUREX:FDAX1!",
-	"NQ100": "CME_MINI:NQ1!", "US100": "CME_MINI:NQ1!", "GER40": "EUREX:FDAX1!", "DE40": "EUREX:FDAX1!",
+	"GC": "COMEX:GC1!", "MGC": "COMEX_MINI:MGC1!", "SIL": "COMEX_MINI:SIL1!", "CL": "NYMEX:CL1!", "MCL": "NYMEX:MCL1!",
+	"FDAX": "EUREX:FDAX1!", "FDXM": "EUREX:FDXM1!", "FDXS": "EUREX:FDXS1!",
+	"NQ100": "CME_MINI:NQ1!", "US100": "CME_MINI:NQ1!",
+	# the European indices as CFDs: TradingView sends their futures only to accounts that pay for them
+	"DAX": "PEPPERSTONE:GER40", "GER40": "PEPPERSTONE:GER40", "DE40": "PEPPERSTONE:GER40",
+	"ESTX50": "PEPPERSTONE:EUSTX50", "FTSE": "PEPPERSTONE:UK100", "UK100": "PEPPERSTONE:UK100",
+	"CAC": "PEPPERSTONE:FRA40", "FRA40": "PEPPERSTONE:FRA40", "IBEX": "PEPPERSTONE:SPA35",
+	"AEX": "PEPPERSTONE:NETH25", "MIB": "CAPITALCOM:IT40",
 }
 
 def guess(symbol):
@@ -212,6 +217,8 @@ def guess(symbol):
 	s = (symbol or "").upper()
 	if ":" in s:
 		return s
+	if s in GUESSES:
+		return GUESSES[s]
 	s = re.sub(r"(1!|[FGHJKMNQUVXZ]\d{1,4})$", "", s)
 	return GUESSES.get(s, f"CME_MINI:{s}1!" if s else "")
 

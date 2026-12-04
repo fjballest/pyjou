@@ -22,10 +22,14 @@ import m15
 SERVER = "DayJournal-goto"
 GOTOFLAG = "--goto"
 
-def symbolof(dir):
-	"""the symbol of the data in journal dir (MNQ), or None"""
+def symbolof(dir, conf=True):
+	"""the symbol of the data in journal dir (MNQ), or, with conf and no
+	data yet, the one set for it (File ▸ New Journal…); else None"""
 	for p in sorted(glob.glob(os.path.join(glob.escape(dir), "*.m*.csv*"))):
 		return m15.symbolin(os.path.basename(p))
+	if conf:
+		import jconf
+		return jconf.read(dir).get("symbol")
 	return None
 
 def matches(sym, names):

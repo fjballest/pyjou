@@ -48,3 +48,5 @@ indicators.PROCESSES = False
 # RoadBook running here, nor sends them anything
 link.SERVER = f"DayJournal-goto-test{os.getpid()}"
 link.RBSERVER = f"RoadBook-ops-test{os.getpid()}"
+import autofeed
+autofeed.ENABLED = False	# no downloads from TradingView by themselves

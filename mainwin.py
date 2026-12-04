@@ -40,6 +40,8 @@ from version import VERSION
 from helpwin import addtopics, showguide
 import m15
 import news
+import autofeed
+import jconf
 import indicators
 import dataview
 from dataview import ChartItem, DataPanel, Geom, drawpts, mapdrawing, render, widened
@@ -69,6 +71,34 @@ def trashdropped():
 
 # where temporary directories are made: /tmp, and /var/folders on macOS
 TEMPDIRS = ("/tmp", "/var/tmp", "/var/folders")
+
+def journalconf(dir):
+	"""the settings of journal dir (jconf.py): its name, data and TradingView
+	symbols and auto-download; the TradingView symbol used before they were
+	kept in the journal comes from the program's settings"""
+	return jconf.load(dir, lambda sym: str(settings().value("tvsymbol/" + sym, "") or ""))
+
+autofeed.CONF = journalconf
+
+def tileorder(at, cells):
+	"""cells put in the order of the points at (the centers of the windows
+	to tile), so that each window goes to a cell near where it is: the
+	order with the least sum of squared distances (tried them all for up
+	to seven windows, else one by one, nearest first)"""
+	import itertools
+	def d2(p, c):
+		q = c.center()
+		return (p.x() - q.x()) ** 2 + (p.y() - q.y()) ** 2
+	n = len(at)
+	if n <= 7:
+		best = min(itertools.permutations(range(n)), key=lambda o: sum(d2(at[i], cells[o[i]]) for i in range(n)))
+		return [cells[k] for k in best]
+	free, out = list(range(n)), []
+	for p in at:
+		k = min(free, key=lambda k: d2(p, cells[k]))
+		free.remove(k)
+		out.append(cells[k])
+	return out
 
 def istemp(path):
 	"""whether path is in a temporary directory, as the tests make"""
@@ -816,6 +846,9 @@ class MainWindow(QMainWindow):
 
 		if host is not None:
 			return
+		feed = autofeed.feed()
+		feed.started.connect(self.feedstarted)
+		feed.done.connect(self.feeddone)
 		if path is None:
 			path = self.startjournal()
 		if path:
@@ -853,6 +886,9 @@ class MainWindow(QMainWindow):
 
 	def mkactions(self):
 		S = QStyle.StandardPixmap
+		self.newjournalact = self.mkaction("New &Journal…", self.newjournal, None, None,
+			"make a journal in a folder, for an instrument of the list or another, with the TradingView symbol "
+			"its m1 candles are downloaded from")
 		self.openact = self.mkaction("&Open Journal…", self.choosejournal, S.SP_DirOpenIcon,
 			QKeySequence.StandardKey.Open, "open a journal directory")
 		self.saveact = self.mkaction("&Save", self.savedrawings, S.SP_DialogSaveButton,
@@ -1103,6 +1139,7 @@ class MainWindow(QMainWindow):
 		f.aboutToShow.connect(lambda: self.trashact.setChecked(trashdropped()))
 		f.addAction(self.newwinact)
 		f.addAction(self.syncact)
+		f.addAction(self.newjournalact)
 		f.addAction(self.openact)
 		f.addMenu(self.recentmenu)
 		f.addAction(self.saveact)
@@ -1552,18 +1589,17 @@ class MainWindow(QMainWindow):
 			self.importdata([path])
 
 	def downloaddata(self):
-		"""Tools ▸ Download m1 from TradingView…: the last m1 candles of the
-		journal's market added to its data where missing"""
+		"""File ▸ Download m1 from TradingView…: the last m1 candles of the
+		journal's market added to its data where missing; the symbol asked
+		for is kept in the journal (jconf.py) for the next time and for the
+		downloads made by themselves (autofeed.py)"""
 		if self.journal is None:
 			return
-		import tvfeed
 		from PySide6.QtWidgets import QInputDialog
-		if self.data is None:
-			self.data = m15.Data(self.journal.dir)
-		key = "tvsymbol/" + (self.data.symbol or os.path.basename(self.journal.dir))
+		conf = journalconf(self.journal.dir)
 		sym, ok = QInputDialog.getText(self, "Download m1 from TradingView",
 			"TradingView symbol (EXCHANGE:SYMBOL, 1! the continuous future):", QLineEdit.EchoMode.Normal,
-			settings().value(key, "") or tvfeed.guess(self.data.symbol))
+			conf["tvsymbol"])
 		sym = sym.strip().upper()
 		if not ok or not sym:
 			return
@@ -1571,28 +1607,47 @@ class MainWindow(QMainWindow):
 		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		QApplication.processEvents()
 		try:
-			rows = tvfeed.bars(sym, 1)
+			done = autofeed.fetch(self.journal.dir, sym, conf["symbol"], wait=False)
 		except (OSError, ValueError) as x:
 			QApplication.restoreOverrideCursor()
 			self.statusBar().clearMessage()
 			QMessageBox.warning(self, "Download m1 from TradingView", f"Can't download {sym}: {x}")
 			return
 		QApplication.restoreOverrideCursor()
-		if not rows:
-			QMessageBox.warning(self, "Download m1 from TradingView", f"TradingView sent no candles of {sym}.")
-			return
-		settings().setValue(key, sym)
-		tmp = tempfile.mkdtemp(prefix="djtv")
-		path = os.path.join(tmp, f"{self.data.symbol or sym.split(':')[-1].rstrip('!1')}.m1.csv")
-		tvfeed.writecsv(path, rows)
-		try:
-			self.importdata([path])
-		finally:
+		if sym != conf["tvsymbol"] or not os.path.exists(os.path.join(self.journal.dir, jconf.FILE)):
 			try:
-				os.remove(path)
-				os.rmdir(tmp)
+				jconf.update(self.journal.dir, tvsymbol=sym)
 			except OSError:
 				pass
+		self.dataarrived(done, sym, [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow)
+			and w.host is None and w.journal is not None and w.journal.dir == self.journal.dir])
+		if self.data is not None and len(self.data) and not self.datamode:
+			self.setdatamode(True)
+
+	def feedstarted(self, dir, sym):
+		if self.journal is not None and self.journal.dir == dir:
+			self.statusBar().showMessage(f"Downloading m1 of {sym} from TradingView…", 5000)
+
+	def feeddone(self, dir, done, err):
+		"""the m1 of journal dir downloaded by itself (autofeed.py)"""
+		if self.journal is None or self.journal.dir != dir or not isValid(self):
+			return
+		if err:
+			self.statusBar().showMessage(f"Can't download m1 from TradingView: {err}", 8000)
+			return
+		self.dataarrived(done, sym, [self])
+
+	def dataarrived(self, done, sym, wins):
+		"""candles of TradingView's sym added to the data ([(tf, added,
+		skipped)]): read again in windows wins, on its journal"""
+		added = sum(a for _, a, _ in done)
+		msg = f"m1 of {sym} from TradingView: " + (", ".join(f"{a} {m15.tfname(tf)} candles added" for tf, a, _ in done)
+			if added else "the data is up to date")
+		for w in wins:
+			if added:
+				w.view.commitedit()
+				w.loaddata()
+			w.statusBar().showMessage(msg, 8000)
 
 	def importoperations(self, path=None):
 		"""File ▸ Import Operations… (path, a CSV dropped): the window to pick its trades for RoadBook"""
@@ -3637,6 +3692,13 @@ class MainWindow(QMainWindow):
 				return p
 		return None
 
+	def newjournal(self):
+		"""File ▸ New Journal…: make one, and open it in this window"""
+		import newjournal
+		d = newjournal.ask(self)
+		if d:
+			self.openjournal(d)
+
 	def choosejournal(self):
 		start = self.journal.dir if self.journal else (defaultjournals() or [None])[0]
 		d = QFileDialog.getExistingDirectory(self, "Open Journal", os.path.dirname(start) if start else tradedir())
@@ -3686,6 +3748,8 @@ class MainWindow(QMainWindow):
 		self.jump(True)
 		self.updatetitle()
 		self.startocr()
+		if self.host is None:
+			autofeed.feed().watch(j.dir)
 
 	def reload(self):
 		if self.journal is None:
@@ -3726,16 +3790,20 @@ class MainWindow(QMainWindow):
 			a.triggered.connect(lambda _=False, t=t: self.tfwindow(t))
 
 	def tfwindow(self, tf):
-		"""a new window on this chart in time frame tf, and this window and
-		those made so laid out together, when the screen has room"""
+		"""a new window on this chart in time frame tf, and the windows of
+		the data of this journal tiled, each in the cell nearest to where
+		it was (the new one last), when the screen has room"""
 		w = self.newwindow(tf)
 		self.tfkids = [k for k in getattr(self, "tfkids", []) if isValid(k) and k.isVisible()] + [w]
 		scr = winlayout.screenof(self)
-		group = [self] + self.tfkids
 		if scr.width() < 1200 or scr.height() < 700:
 			return w	# no room: they stay one over the other
-		rects = winlayout.mainleft(scr, len(group)) if len(group) <= 4 else winlayout.grid(scr, len(group))
-		for x, r in zip(group, rects):
+		group = [self] + [x for x in QApplication.topLevelWidgets() if isinstance(x, MainWindow) and x not in (self, w)
+			and x.host is None and x.isVisible() and not x.isMinimized() and x.datamode
+			and x.journal is not None and self.journal is not None and x.journal.dir == self.journal.dir] + [w]
+		at = [x.frameGeometry().center() for x in group[:-1]] + [scr.bottomRight() + QPoint(1, 1)]
+		cells = winlayout.grid(scr, len(group))
+		for x, r in zip(group, tileorder(at, cells)):
 			winlayout.place(x, r, scr)
 		w.raise_()
 		return w
@@ -3949,10 +4017,19 @@ class MainWindow(QMainWindow):
 	def newwindow(self, tf=None):
 		"""another window, on the same journal and image, a bit lower and to
 		the right; it can browse it or open another journal. In the data
-		view, on the same chart, in time frame tf (or this one's)"""
+		view, on the same chart, in time frame tf (or this one's); from the
+		multi-TF view, a chart of its own, in the time frame of the pane
+		last used there (the one selected)"""
 		self.savenotes()
 		self.view.commitedit()
+		multi = self.multion()
+		if multi and tf is None:
+			sel = getattr(self, "selected", self)
+			tf = (sel if isValid(sel) else self).datatf
 		w = MainWindow(self.journal.dir if self.journal else None)
+		if multi:	# not the multi-TF view again: one chart (the setting stays for this window)
+			w.multitf = False
+			w.multitfact.setChecked(False)
 		w.indon = list(self.indon)	# the indicators of this window
 		w.child = True
 		w.syncact.setVisible(True)
