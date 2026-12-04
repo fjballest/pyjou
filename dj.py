@@ -3,7 +3,8 @@
 #
 #	python3 dj.py [journaldir] [--goto '{"instrument": "NASDAQ", "names": ["NQ*"], "at": 1764340200}']
 #
-# With --ocr it is the OCR process the window starts (see ocrworker.py).
+# With --ocr it is the OCR process the window starts (see ocrworker.py);
+# with --feed, a download from TradingView (autofeed.py).
 #
 import os
 import sys
@@ -13,6 +14,10 @@ OCRFLAG = "--ocr"
 def main():
 	import multiprocessing
 	multiprocessing.freeze_support()	# the indicators' processes (indworker.py), in the app built
+	if "--feed" in sys.argv:	# a download from TradingView (autofeed.py), with no window
+		import autofeed
+		autofeed.serve(sys.argv)
+		return
 	if OCRFLAG in sys.argv:
 		# before importing Qt, so torch loads without PySide's import hook
 		import ocr

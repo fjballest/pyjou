@@ -685,22 +685,6 @@ class PaneFocus(QObject):
 					return True
 			return False
 		t = ev.type()
-		if t in (QEvent.Type.DragEnter, QEvent.Type.DragMove, QEvent.Type.Drop) and isValid(self.host):
-			if not ev.mimeData().hasFormat(PANEMIME):
-				return False
-			for w, f in getattr(self.host, "frames", {}).items():
-				if not isValid(w) or not isValid(f):
-					continue
-				if obj is f or (isValid(w.view) and obj is w.view.viewport()):
-					if t == QEvent.Type.Drop:
-						slot = int(bytes(ev.mimeData().data(PANEMIME)).decode() or 0)
-						pos = obj.mapTo(f, ev.position().toPoint()) if obj is not f else ev.position().toPoint()
-						ev.acceptProposedAction()
-						QTimer.singleShot(0, lambda s=slot, w=w, p=pos: self.host.panedrop(s, w, p))
-					else:
-						ev.acceptProposedAction()
-					return True
-			return False
 		if t == QEvent.Type.MouseButtonPress and isValid(self.host):
 			for _, w in self.host.multiwins():
 				if isValid(w) and isValid(w.view) and obj is w.view.viewport():
@@ -725,13 +709,14 @@ PANEMIME = "application/x-dj-pane"
 
 class PaneHandle(QWidget):
 	"""the little box at the top left of a pane of the multi-TF view:
-	dragging it moves the pane, dropped on another pane (see panedrop)"""
+	dragging it moves the pane, where a rectangle shows it would go
+	(DropOverlay, MainWindow.droptarget)"""
 	def __init__(self, frame, host, slot):
 		super().__init__(frame)
 		self.host, self.slot = host, slot
 		self.setFixedSize(12, 12)
 		self.setCursor(Qt.CursorShape.OpenHandCursor)
-		self.setToolTip("Drag to move this chart onto another one: by its top or bottom half (left or right) to go before or after it, by its edge to make a new column (row) beside it")
+		self.setToolTip("Drag to move this chart: a rectangle shows where it goes (beside a chart, between charts or columns, or by the edges of the view)")
 		self.press = None
 		self.move(4, 4)
 
@@ -757,10 +742,66 @@ class PaneHandle(QWidget):
 		d.setMimeData(md)
 		pm = self.parentWidget().grab().scaledToWidth(160, Qt.TransformationMode.SmoothTransformation)
 		d.setPixmap(pm)
-		d.exec(Qt.DropAction.MoveAction)
+		ov = DropOverlay(self.host, self.slot)
+		try:
+			d.exec(Qt.DropAction.MoveAction)
+		finally:
+			target = ov.target if ov.dropped else None
+			ov.hide()
+			ov.deleteLater()
+		if target is not None:
+			QTimer.singleShot(0, lambda: self.host.panedrop(self.slot, target))
 
 	def mouseReleaseEvent(self, ev):
 		self.press = None
+
+class DropOverlay(QWidget):
+	"""over the multi-TF view while a pane is dragged by its handle: the
+	rectangle where it would go (MainWindow.droptarget) drawn as it moves"""
+	def __init__(self, host, slot):
+		super().__init__(host)
+		self.host, self.slot = host, slot
+		self.target, self.rect_, self.dropped = None, None, False
+		self.setAcceptDrops(True)
+		g = host.grid
+		self.setGeometry(QRect(host.mapFromGlobal(g.mapToGlobal(QPoint(0, 0))), g.size()))
+		self.raise_()
+		self.show()
+
+	def at(self, ev):
+		ok = ev.mimeData().hasFormat(PANEMIME)
+		got = self.host.droptarget(self.slot, self.mapToGlobal(ev.position().toPoint())) if ok else None
+		self.target, self.rect_ = got if got else (None, None)
+		self.update()
+		if ok:
+			ev.acceptProposedAction()
+		else:
+			ev.ignore()
+
+	def dragEnterEvent(self, ev):
+		self.at(ev)
+
+	def dragMoveEvent(self, ev):
+		self.at(ev)
+
+	def dragLeaveEvent(self, ev):
+		self.target, self.rect_ = None, None
+		self.update()
+
+	def dropEvent(self, ev):
+		self.at(ev)
+		self.dropped = self.target is not None
+		ev.acceptProposedAction()
+
+	def paintEvent(self, ev):
+		if self.rect_ is None:
+			return
+		r = QRect(self.mapFromGlobal(self.rect_.topLeft()), self.rect_.size())
+		p = QPainter(self)
+		p.setPen(QPen(QColor(41, 98, 255), 2))
+		p.setBrush(QColor(41, 98, 255, 60))
+		p.drawRect(r.adjusted(1, 1, -2, -2))
+		p.end()
 
 class IndMenu(QMenu):
 	"""the Ind menu of the drawing bar: the indicators, checked when shown in
@@ -2400,20 +2441,17 @@ class MainWindow(QMainWindow):
 		import multitf
 		keep = dict(keep or {})
 		lay = self.multilayout()
-		cols = lay["orient"] == "cols"
-		self.grid = QSplitter(Qt.Orientation.Horizontal if cols else Qt.Orientation.Vertical)
-		self.grid.splitterMoved.connect(lambda *_: self.keepsizes())
 		self.frames = {}
 		self.panes = {}
+		self.splitws = {}	# path of each split of the layout -> its QSplitter
 		if getattr(self, "focusfilter", None) is None:
 			self.focusfilter = PaneFocus(self)
 		self.handles = {}
-		for gi, group in enumerate(lay["groups"]):
-			vs = QSplitter(Qt.Orientation.Vertical if multitf.stacks(lay, gi) else Qt.Orientation.Horizontal)
-			for slot, tf in group:
+		def build(n, path):
+			if multitf.isleaf(n):
+				slot, tf = n
 				f = QFrame()
 				f.setObjectName("pane")
-				f.setAcceptDrops(True)	# a pane dragged by its handle (PaneHandle)
 				fl = QVBoxLayout(f)
 				fl.setContentsMargins(2, 2, 2, 2)
 				fl.setSpacing(0)
@@ -2428,15 +2466,20 @@ class MainWindow(QMainWindow):
 				f.installEventFilter(self.focusfilter)	# the menu of the layout, on the right button
 				self.frames[w] = f
 				self.handles[w] = PaneHandle(f, self, slot)
-				vs.addWidget(f)
-			for j in range(vs.count()):
-				vs.setStretchFactor(j, 1)
-			vs.setSizes([500] * vs.count())
-			self.grid.addWidget(vs)
-		for k, c in enumerate(lay["sizes"]):
-			self.grid.setStretchFactor(k, max(1, int(c)))
-		W = max(self.width() if cols else self.height(), 1000)
-		self.grid.setSizes([int(W * c / sum(lay["sizes"])) for c in lay["sizes"]])
+				return f
+			sp = QSplitter(Qt.Orientation.Horizontal if n["dir"] == "h" else Qt.Orientation.Vertical)
+			sp.setChildrenCollapsible(False)
+			self.splitws[path] = sp
+			for k, kid in enumerate(n["kids"]):
+				sp.addWidget(build(kid, path + (k,)))
+			for k, c in enumerate(n["sizes"]):
+				sp.setStretchFactor(k, max(1, int(round(c))))
+			W = max(self.width() if n["dir"] == "h" else self.height(), 1000)
+			tot = sum(n["sizes"]) or 1
+			sp.setSizes([max(1, int(W * c / tot)) for c in n["sizes"]])
+			sp.splitterMoved.connect(lambda *_: self.keepsizes())
+			return sp
+		self.grid = build(lay["tree"], ())
 		self.raisehandles()
 		return keep
 
@@ -2448,24 +2491,69 @@ class MainWindow(QMainWindow):
 				h.raise_()
 				h.show()
 
-	def panedrop(self, slot, w, pos):
-		"""the pane of slot dropped on pane w at pos (in w's frame): put
-		before or after it in its group (by the half it is dropped on, along
-		the group), or in a new group beside w's when dropped by its edges
-		across"""
+	def droptarget(self, slot, gpos):
+		"""where the pane of slot dragged to gpos (global) would go:
+		(target for multitf.moveto, the rectangle it would take, in global
+		coordinates), or None. By the edges of the whole view, a column or
+		row of its own there; on the line between two charts or columns, in
+		between; on a chart, at its side by the quarter of it (left, right)
+		or the half (top, bottom) it is on"""
 		import multitf
 		lay = self.multilayout()
-		target = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
-		f = self.frames.get(w)
-		if f is None or slot == target or multitf.where(lay, slot) is None:
-			return
-		fx, fy = pos.x() / max(1, f.width()), pos.y() / max(1, f.height())
-		along, across = (fy, fx) if multitf.stacks(lay, multitf.where(lay, target)[0]) else (fx, fy)
-		if across < 0.2 or across > 0.8:
-			side = "groupbefore" if across < 0.2 else "groupafter"
-		else:
-			side = "before" if along < 0.5 else "after"
-		self.relayout(multitf.moveto(lay, slot, target, side))
+		g = getattr(self, "grid", None)
+		if g is None or multitf.where(lay, slot) is None:
+			return None
+		def grect(wd):
+			return QRect(wd.mapToGlobal(QPoint(0, 0)), wd.size())
+		G = grect(g)
+		if not G.contains(gpos):
+			return None
+		E = 16
+		x, y = gpos.x(), gpos.y()
+		for side, near, r in (("left", x - G.left() < E, QRect(G.left(), G.top(), G.width() // 4, G.height())),
+				("right", G.right() - x < E, QRect(G.right() - G.width() // 4, G.top(), G.width() // 4, G.height())),
+				("above", y - G.top() < E, QRect(G.left(), G.top(), G.width(), G.height() // 4)),
+				("below", G.bottom() - y < E, QRect(G.left(), G.bottom() - G.height() // 4, G.width(), G.height() // 4))):
+			if near:
+				return ("edge", side), r
+		B = 10	# the lines between the kids of a split
+		for path, sp in sorted(self.splitws.items(), key=lambda kv: -len(kv[0])):
+			if not isValid(sp) or sp.count() < 2:
+				continue
+			S = grect(sp)
+			h = sp.orientation() == Qt.Orientation.Horizontal
+			if not S.contains(gpos):
+				continue
+			for k in range(1, sp.count()):
+				a, b = grect(sp.widget(k - 1)), grect(sp.widget(k))
+				at = (a.right() + b.left()) // 2 if h else (a.bottom() + b.top()) // 2
+				if abs((x if h else y) - at) <= B:
+					wd = (S.width() if h else S.height()) // (sp.count() + 1)
+					r = QRect(at - wd // 2, S.top(), wd, S.height()) if h else QRect(S.left(), at - wd // 2, S.width(), wd)
+					return ("gap", path, k), r
+		for w, f in self.frames.items():
+			if not isValid(f):
+				continue
+			F = grect(f)
+			if not F.contains(gpos):
+				continue
+			target = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+			if target == slot:
+				return None
+			fx, fy = (x - F.left()) / max(1, F.width()), (y - F.top()) / max(1, F.height())
+			if fx > 0.75:
+				return ("chart", target, "right"), QRect(F.left() + F.width() // 2, F.top(), F.width() - F.width() // 2, F.height())
+			if fx < 0.25:
+				return ("chart", target, "left"), QRect(F.left(), F.top(), F.width() // 2, F.height())
+			if fy < 0.5:
+				return ("chart", target, "above"), QRect(F.left(), F.top(), F.width(), F.height() // 2)
+			return ("chart", target, "below"), QRect(F.left(), F.top() + F.height() // 2, F.width(), F.height() - F.height() // 2)
+		return None
+
+	def panedrop(self, slot, target):
+		"""the pane of slot dropped at target (droptarget)"""
+		import multitf
+		self.relayout(multitf.moveto(self.multilayout(), slot, target))
 
 	def joinpanes(self):
 		"""the charts selected (click one, shift-click others) joined into the first one"""
@@ -2492,15 +2580,20 @@ class MainWindow(QMainWindow):
 		return lay
 
 	def keepsizes(self):
-		"""the widths of the columns (or heights of the rows), as dragged, kept"""
-		g = getattr(self, "grid", None)
+		"""the sizes of the columns, rows and charts, as dragged, kept"""
+		import multitf
 		lay = self.multilayout()
-		if g is None or g.count() != len(lay["groups"]):
-			return
-		sz = g.sizes()
-		if sum(sz) > 0:
-			lay["sizes"] = [max(1.0, round(100.0 * x / sum(sz), 1)) for x in sz]
-			self.savelayout(lay)
+		for path, sp in getattr(self, "splitws", {}).items():
+			try:
+				n = multitf.node(lay, path)
+			except (IndexError, KeyError, TypeError):
+				return
+			if not isValid(sp) or multitf.isleaf(n) or sp.count() != len(n["kids"]):
+				return
+			sz = sp.sizes()
+			if sum(sz) > 0:
+				n["sizes"] = [max(1.0, round(100.0 * v / sum(sz), 1)) for v in sz]
+		self.savelayout(lay)
 
 	def savelayout(self, lay):
 		import multitf
@@ -2553,11 +2646,8 @@ class MainWindow(QMainWindow):
 		w = w if w is not None else getattr(self, "selected", self)
 		lay = self.multilayout()
 		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
-		cols = lay["orient"] == "cols"
+		cols = lay["tree"]["dir"] == "h"	# the view in columns (else rows)
 		group, other = ("Column", "Row") if cols else ("Row", "Column")
-		g = multitf.where(lay, slot)[0]
-		stk = multitf.stacks(lay, g)	# this group's charts one over the other
-		before, after = ("Above", "Below") if stk else ("Left", "Right")
 		gbefore, gafter = ("Left", "Right") if cols else ("Above", "Below")
 		tfs = [t for t in m15.TFS if t < m15.DAILY and self.hasdatatf(t)]
 		def othertf(fn):
@@ -2580,31 +2670,23 @@ class MainWindow(QMainWindow):
 		cur.addSeparator()
 		cur.addAction("Other…").triggered.connect(lambda _=False: othertf(lambda t: self.setpanetf(w, t)))
 		m.addSeparator()
-		tfsub(f"Add Chart {before}", lambda t: self.relayout(multitf.add(self.multilayout(), slot, t, False)[0]))
-		tfsub(f"Add Chart {after}", lambda t: self.relayout(multitf.add(self.multilayout(), slot, t, True)[0]))
-		for text, step in ((f"Move {'Up' if stk else 'Left'}", -1), (f"Move {'Down' if stk else 'Right'}", 1)):
-			a = m.addAction(text)
-			a.setEnabled(multitf.canmove(lay, slot, step))
-			a.triggered.connect(lambda _=False, step=step: self.relayout(multitf.move(self.multilayout(), slot, step)))
-		for text, step in ((f"Move to the {group} {gbefore}", -1), (f"Move to the {group} {gafter}", 1)):
-			a = m.addAction(text)
-			a.setEnabled(multitf.canmovegroup(lay, slot, step))
-			a.triggered.connect(lambda _=False, step=step: self.relayout(multitf.movegroup(self.multilayout(), slot, step)))
+		for side in ("above", "below", "left", "right"):
+			tfsub(f"Add Chart {side.title()}", lambda t, side=side: self.relayout(multitf.add(self.multilayout(), slot, t, side)[0]))
 		a = m.addAction("Remove This Chart")
 		a.setEnabled(slot != multitf.HOST)
 		if slot == multitf.HOST:
 			a.setToolTip("the chart of the window itself can be moved, not removed")
 		a.triggered.connect(lambda: self.relayout(multitf.remove(self.multilayout(), slot)))
 		m.addSeparator()
-		tfsub(f"Add {group} {gbefore}", lambda t: self.relayout(multitf.addgroup(self.multilayout(), slot, t, False)[0]))
-		tfsub(f"Add {group} {gafter}", lambda t: self.relayout(multitf.addgroup(self.multilayout(), slot, t, True)[0]))
+		for text, side in ((gbefore, gbefore.lower()), (gafter, gafter.lower())):
+			tfsub(f"Add {group} {text}", lambda t, side=side: self.relayout(multitf.addgroup(self.multilayout(), slot, t, side)[0]))
 		a = m.addAction(f"Remove This {group}")
-		a.setEnabled(len(lay["groups"]) > 1 and not any(x == multitf.HOST for x, _ in lay["groups"][g]))
+		a.setEnabled(multitf.canremovegroup(lay, slot))
 		a.triggered.connect(lambda: self.relayout(multitf.removegroup(self.multilayout(), slot)))
 		m.addSeparator()
-		fl = multitf.flipped(lay, slot)
-		a = m.addAction(f"Arrange This {group} in a {group}" if fl else f"Arrange This {group} in a {other}")
-		a.setToolTip("its charts one over the other" if not stk else "its charts side by side")
+		fl = multitf.flipped(lay, slot)	# its charts side by side
+		a = m.addAction("Arrange These Charts in a Column" if fl else "Arrange These Charts in a Row")
+		a.setToolTip("the charts with this one, one over the other" if fl else "the charts with this one, side by side")
 		a.triggered.connect(lambda: self.relayout(multitf.setflip(self.multilayout(), slot, not fl)))
 		sel = [x for x in getattr(self, "joinsel", []) if x in dict((y, 1) for _, y in self.multiwins())]
 		a = m.addAction(f"Join Selected Charts ({len(sel)})" if len(sel) > 1 else "Join Selected Charts")
@@ -2650,6 +2732,7 @@ class MainWindow(QMainWindow):
 			self.m15cell.addWidget(self.view, 1)
 			self.grid.show()
 			self.gridon = True
+			self.raisehandles()	# the window's own over its chart, put in after it
 			self.selectpane(self)
 			self.alignedkey = None
 			key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()

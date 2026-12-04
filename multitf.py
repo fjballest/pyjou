@@ -37,49 +37,102 @@ def tfs():
 	"""the time frames of the layout, in its order"""
 	return [tf for col in LAYOUT for tf, _, _ in col]
 
-# The layout of the panes as it is changed: {"orient": "cols" or "rows",
-# "groups": [[[slot, tf], ...], ...], "sizes": [part of the whole of
-# each group], "flip": [whether each group is arranged the other way]}: the
-# groups are the columns (or rows) and in each the panes, top to bottom (or
-# left to right; a column flipped has them side by side, in a row). The slot names the pane: the time
-# frame of LAYOUT it has there by default, or NEW and up for those added;
-# the pane of HOST is the window of the view itself (it can be moved, not
-# removed). tf is the time frame it shows.
+# The layout of the panes as it is changed: {"tree": node}, a node being a
+# pane, [slot, tf], or a split, {"dir": "h" or "v", "kids": [nodes],
+# "sizes": [part of the whole of each]}: "h" puts its kids side by side,
+# left to right, "v" one over the other, top to bottom. The root is a split
+# (its kids the columns, or the rows); a column can hold charts and rows of
+# charts, and so on. The slot names the pane: the time frame of LAYOUT it
+# has there by default, or NEW and up for those added; the pane of HOST is
+# the window of the view itself (it can be moved, not removed). tf is the
+# time frame it shows. A place next to a node (see insert) is a side of it:
+# "left", "right", "above" or "below".
 HOST = 15
 NEW = 1000
+SIDES = {"left": ("h", False), "right": ("h", True), "above": ("v", False), "below": ("v", True)}
+
+def isleaf(n):
+	return isinstance(n, list)
 
 def default(picked=None):
 	"""the layout of LAYOUT and COLS; picked, the time frames of its panes in
 	the order of tfs(), when they were changed (as kept before 3.39)"""
-	l = {"orient": "cols", "groups": [[[tf, tf] for tf, _, _ in col] for col in LAYOUT], "sizes": list(COLS),
-		"flip": [False] * len(LAYOUT)}
+	kids = [{"dir": "v", "kids": [[tf, tf] for tf, _, _ in col], "sizes": [1.0] * len(col)} for col in LAYOUT]
+	l = {"tree": {"dir": "h", "kids": kids, "sizes": [float(c) for c in COLS]}}
 	if picked and len(picked) == len(tfs()):
-		for cell, tf in zip([c for g in l["groups"] for c in g], picked):
+		for cell, tf in zip(leaves(l), picked):
 			cell[1] = tf
 	return l
 
+def _node(n):
+	"""node n (from the settings) checked, or ValueError"""
+	if isinstance(n, (list, tuple)):
+		s, t = n
+		return [int(s), int(t)]
+	d = n["dir"]
+	if d not in ("h", "v"):
+		raise ValueError(d)
+	kids = [_node(k) for k in n["kids"]]
+	sizes = [float(x) for x in n.get("sizes", [])]
+	if len(sizes) != len(kids) or any(x <= 0 for x in sizes):
+		sizes = [1.0] * len(kids)
+	return {"dir": d, "kids": kids, "sizes": sizes}
+
 def valid(l):
-	"""layout l if it is one (from the settings), with sizes for its groups; else None"""
+	"""layout l if it is one (from the settings), else None; those kept as
+	groups (3.39, 3.40) made trees"""
 	try:
-		groups = [[[int(s), int(t)] for s, t in g] for g in l["groups"]]
-		orient = l.get("orient", "cols")
-		sizes = [float(x) for x in l.get("sizes", [])]
-		flip = [bool(x) for x in l.get("flip", [])]
+		if "tree" in l:
+			root = _node(l["tree"])
+		else:
+			orient = l.get("orient", "cols")
+			groups = [[[int(s), int(t)] for s, t in g] for g in l["groups"]]
+			flip = [bool(x) for x in l.get("flip", [])]
+			if len(flip) != len(groups):
+				flip = [False] * len(groups)
+			sizes = [float(x) for x in l.get("sizes", [])]
+			if len(sizes) != len(groups) or any(x <= 0 for x in sizes):
+				sizes = [1.0] * len(groups)
+			if orient not in ("cols", "rows"):
+				return None
+			kids = [{"dir": "v" if (orient == "cols") != f else "h", "kids": g, "sizes": [1.0] * len(g)}
+				for g, f in zip(groups, flip)]
+			root = {"dir": "h" if orient == "cols" else "v", "kids": kids, "sizes": sizes}
 	except (TypeError, ValueError, KeyError, AttributeError):
 		return None
-	if len(flip) != len(groups):
-		flip = [False] * len(groups)
-	keep = [k for k, g in enumerate(groups) if g]
-	if len(sizes) == len(groups):
-		sizes = [sizes[k] for k in keep]
-	flip = [flip[k] for k in keep]
-	groups = [groups[k] for k in keep]
-	slots = [s for g in groups for s, _ in g]
-	if orient not in ("cols", "rows") or HOST not in slots or len(set(slots)) != len(slots) or any(t <= 0 for g in groups for _, t in g):
+	if isleaf(root):
+		root = {"dir": "h", "kids": [root], "sizes": [1.0]}
+	l = {"tree": _tidy(root, True)}
+	slots = [s for s, _ in leaves(l)]
+	if HOST not in slots or len(set(slots)) != len(slots) or any(t <= 0 for _, t in leaves(l)):
 		return None
-	if len(sizes) != len(groups) or any(x <= 0 for x in sizes):
-		sizes = [1.0] * len(groups)
-	return {"orient": orient, "groups": groups, "sizes": sizes, "flip": flip}
+	return l
+
+def _tidy(n, root=False):
+	"""node n without the empty splits (and the None of panes taken out, their
+	room to a neighbour), and splits of one kid made that kid (but the root,
+	kept a split)"""
+	if n is None or isleaf(n):
+		return n
+	kids, sizes, lost = [], [], 0.0
+	for k, sz in zip(n["kids"], n["sizes"]):	# the room of a kid gone to the one before it (or after)
+		k = _tidy(k)
+		if k is None:
+			if sizes:
+				sizes[-1] += sz
+			else:
+				lost += sz
+		else:
+			kids.append(k)
+			sizes.append(sz + lost)
+			lost = 0.0
+	if not kids:
+		return {"dir": n["dir"], "kids": [], "sizes": []} if root else None
+	if len(kids) == 1 and not root:
+		return kids[0]
+	if len(kids) == 1 and not isleaf(kids[0]):
+		return kids[0]	# the root, its only split
+	return {"dir": n["dir"], "kids": kids, "sizes": sizes}
 
 def loads(text, picked=None):
 	"""the layout kept as text (JSON), or the default one"""
@@ -92,87 +145,195 @@ def loads(text, picked=None):
 def dumps(l):
 	return json.dumps(l, separators=(",", ":"))
 
+def leaves(l):
+	"""the panes ([slot, tf], the lists in l) in order"""
+	out = []
+	def walk(n):
+		if isleaf(n):
+			out.append(n)
+		elif n is not None:
+			for k in n["kids"]:
+				walk(k)
+	walk(l["tree"])
+	return out
+
+def splits(l):
+	"""[(path, split)] of every split of l, the root first"""
+	out = []
+	def walk(n, p):
+		if n is not None and not isleaf(n):
+			out.append((p, n))
+			for i, k in enumerate(n["kids"]):
+				walk(k, p + (i,))
+	walk(l["tree"], ())
+	return out
+
+def node(l, path):
+	n = l["tree"]
+	for i in path:
+		n = n["kids"][i]
+	return n
+
 def where(l, slot):
-	"""(group, index) of the pane of slot in layout l, or None"""
-	for g, group in enumerate(l["groups"]):
-		for i, (s, _) in enumerate(group):
-			if s == slot:
-				return g, i
-	return None
+	"""the path (indices from the root) of the pane of slot in layout l, or None"""
+	def walk(n, p):
+		if isleaf(n):
+			return p if n[0] == slot else None
+		if n is None:
+			return None
+		for i, k in enumerate(n["kids"]):
+			r = walk(k, p + (i,))
+			if r is not None:
+				return r
+		return None
+	return walk(l["tree"], ())
 
 def tfof(l, slot):
-	w = where(l, slot)
-	return l["groups"][w[0]][w[1]][1] if w else None
+	p = where(l, slot)
+	return node(l, p)[1] if p is not None else None
 
 def newslot(l):
-	return max([NEW - 1] + [s for g in l["groups"] for s, _ in g]) + 1
+	return max([NEW - 1] + [s for s, _ in leaves(l)]) + 1
 
-def _insgroup(l, k, cells, size=None, flip=False):
-	"""(in place) a group of cells at index k"""
-	l.setdefault("flip", [False] * len(l["groups"]))
-	l["groups"].insert(k, cells)
-	l["sizes"].insert(k, size if size is not None else (sum(l["sizes"]) / len(l["sizes"]) if l["sizes"] else 1.0))
-	l["flip"].insert(k, flip)
-
-def _delgroup(l, g):
-	"""(in place) group g gone, with its size and arrangement"""
-	l.setdefault("flip", [False] * len(l["groups"]))
-	del l["groups"][g], l["sizes"][g], l["flip"][g]
-
-def flipped(l, slot):
-	"""whether the group of slot is arranged the other way (a column in a row)"""
-	g = where(l, slot)[0]
-	return bool(l.get("flip", [False] * len(l["groups"]))[g])
-
-def stacks(l, g):
-	"""whether the panes of group g go top to bottom (else side by side)"""
-	f = bool(l.get("flip", [False] * len(l["groups"]))[g])
-	return (l["orient"] == "cols") != f
-
-def setflip(l, slot, on):
-	"""the group of slot arranged the other way (on: a column's panes in a row) or back"""
+def settf(l, slot, tf):
 	l = copy.deepcopy(l)
-	l.setdefault("flip", [False] * len(l["groups"]))
-	l["flip"][where(l, slot)[0]] = bool(on)
+	node(l, where(l, slot))[1] = tf
 	return l
 
-def moveto(l, slot, target, side):
-	"""the pane of slot moved next to that of target: side "before" or
-	"after" it in its group, or "groupbefore", "groupafter" for a new group
-	with it alone before or after target's"""
-	if slot == target or where(l, slot) is None or where(l, target) is None:
+def _insat(l, path, i, cell, size=None):
+	"""(in place) cell as kid i of the split at path"""
+	sp = node(l, path)
+	sp["kids"].insert(i, cell)
+	sp["sizes"].insert(i, size if size is not None else (sum(sp["sizes"]) / len(sp["sizes"]) if sp["sizes"] else 1.0))
+
+def _insert(l, path, side, cell):
+	"""(in place) cell next to the node at path, on side: in its split when it
+	goes that way (sharing the node's room), else the node and cell made a
+	split of their own in its place"""
+	d, after = SIDES[side]
+	if path and node(l, path[:-1])["dir"] == d:
+		sp, i = node(l, path[:-1]), path[-1]
+		half = sp["sizes"][i] / 2
+		sp["sizes"][i] = half
+		_insat(l, path[:-1], i + after, cell, half)
+		return
+	if not path and l["tree"]["dir"] == d:
+		_insat(l, (), len(l["tree"]["kids"]) if after else 0, cell)
+		return
+	old = node(l, path)
+	new = {"dir": d, "kids": [old, cell] if after else [cell, old], "sizes": [1.0, 1.0] if path else [3.0, 1.0] if after else [1.0, 3.0]}
+	if path:
+		node(l, path[:-1])["kids"][path[-1]] = new
+	else:
+		l["tree"] = new
+
+def _take(l, slot):
+	"""(in place) the pane of slot taken out, None left in its place (for
+	the paths to stay as they were until _tidy); the [slot, tf] taken"""
+	p = where(l, slot)
+	sp = node(l, p[:-1])
+	cell, sp["kids"][p[-1]] = sp["kids"][p[-1]], None
+	return cell
+
+def _done(l):
+	l["tree"] = _tidy(l["tree"], True)
+	return l
+
+def add(l, slot, tf, side="below"):
+	"""(layout, new slot): a pane of tf added next to slot's, on side"""
+	l = copy.deepcopy(l)
+	n = newslot(l)
+	_insert(l, where(l, slot), side, [n, tf])
+	return _done(l), n
+
+def group(l, slot, d):
+	"""the path of the column (d "h") or row ("v") of slot: the kid it is in of
+	the highest split that goes that way, or None"""
+	p = where(l, slot)
+	for k in range(len(p)):
+		if node(l, p[:k])["dir"] == d:
+			return p[:k + 1]
+	return None
+
+def addgroup(l, slot, tf, side="right"):
+	"""(layout, new slot): a column (side "left", "right") or row ("above",
+	"below") with a pane of tf added beside slot's"""
+	d, after = SIDES[side]
+	l = copy.deepcopy(l)
+	n = newslot(l)
+	g = group(l, slot, d)
+	if g is None:
+		_insert(l, (), side, [n, tf])
+	else:
+		_insat(l, g[:-1], g[-1] + after, [n, tf])
+	return _done(l), n
+
+def remove(l, slot):
+	"""the pane of slot gone (not HOST's)"""
+	if slot == HOST or where(l, slot) is None:
 		return l
 	l = copy.deepcopy(l)
-	l.setdefault("flip", [False] * len(l["groups"]))
-	g, i = where(l, slot)
-	cell = l["groups"][g].pop(i)
-	if not l["groups"][g]:
-		_delgroup(l, g)
-	tg, ti = where(l, target)
-	if side in ("groupbefore", "groupafter"):
-		_insgroup(l, tg + (side == "groupafter"), [cell])
-	else:
-		l["groups"][tg].insert(ti + (side == "after"), cell)
+	_take(l, slot)
+	return _done(l)
+
+def canremovegroup(l, slot):
+	g = group(l, slot, l["tree"]["dir"])
+	return g is not None and len(l["tree"]["kids"]) > 1 and where({"tree": node(l, g)}, HOST) is None
+
+def removegroup(l, slot):
+	"""the column (or row) of slot gone, with its panes, unless HOST is in it"""
+	if not canremovegroup(l, slot):
+		return l
+	l = copy.deepcopy(l)
+	g = group(l, slot, l["tree"]["dir"])
+	node(l, g[:-1])["kids"][g[-1]] = None
+	return _done(l)
+
+def flipped(l, slot):
+	"""whether the charts of slot's split go side by side ("h")"""
+	p = where(l, slot)
+	return node(l, p[:-1])["dir"] == "h"
+
+def setflip(l, slot, on):
+	"""the charts of the split of slot side by side (on) or one over the other"""
+	l = copy.deepcopy(l)
+	node(l, where(l, slot)[:-1])["dir"] = "h" if on else "v"
 	return l
+
+def moveto(l, slot, target):
+	"""the pane of slot moved to target: ("chart", slot2, side), next to
+	slot2's; ("gap", path, i), kid i of the split at path; or ("edge",
+	side), a column or row of its own at that side of the whole"""
+	if where(l, slot) is None:
+		return l
+	l = copy.deepcopy(l)
+	if target[0] == "chart":
+		if target[1] == slot or where(l, target[1]) is None:
+			return l
+		cell = _take(l, slot)
+		_insert(l, where(l, target[1]), target[2], cell)
+	elif target[0] == "gap":
+		cell = _take(l, slot)
+		_insat(l, tuple(target[1]), target[2], cell)
+	else:
+		cell = _take(l, slot)
+		_insert(l, (), target[1], cell)
+	return _done(l)
 
 def canjoin(l, slots):
 	"""why the panes of slots (the first one kept) can't be joined, or None:
-	they must be in one group, or each alone in groups side by side; the
-	window's own pane (HOST) can only be the one kept"""
+	they must be side by side in a row or one over the other in a column
+	(kids of one split); the window's own pane (HOST) can only be the one kept"""
 	if len(slots) < 2:
 		return "Select two charts or more: click one, then shift-click the others."
 	if HOST in slots[1:]:
 		return "The window's own chart can't be joined into another: select it first."
-	ws = [where(l, s) for s in slots]
-	if any(w is None for w in ws):
+	ps = [where(l, s) for s in slots]
+	if any(p is None for p in ps):
 		return "A chart selected is not in the layout."
-	gs = {g for g, _ in ws}
-	if len(gs) == 1:
+	if len({p[:-1] for p in ps}) == 1:
 		return None
-	if all(len(l["groups"][g]) == 1 for g in gs) and max(gs) - min(gs) == len(gs) - 1:
-		return None
-	return ("Charts are joined when they are in one column (or a column arranged in a row), "
-		"or each alone in columns side by side.")
+	return "Charts are joined when they are in one row or one column (side by side, or one over the other)."
 
 def join(l, slots):
 	"""the panes of slots joined into the first one: the others gone, their
@@ -180,104 +341,12 @@ def join(l, slots):
 	if canjoin(l, slots) is not None:
 		return l
 	l = copy.deepcopy(l)
-	l.setdefault("flip", [False] * len(l["groups"]))
-	ws = [where(l, s) for s in slots]
-	gs = sorted({g for g, _ in ws})
-	if len(gs) == 1:
-		g = gs[0]
-		l["groups"][g] = [c for c in l["groups"][g] if c[0] == slots[0] or c[0] not in slots]
-		return l
-	keep = ws[0][0]
-	l["sizes"][keep] = sum(l["sizes"][g] for g in gs)
-	for g in reversed(gs):
-		if g != keep:
-			_delgroup(l, g)
-	return l
-
-def settf(l, slot, tf):
-	l = copy.deepcopy(l)
-	g, i = where(l, slot)
-	l["groups"][g][i][1] = tf
-	return l
-
-def add(l, slot, tf, after=True):
-	"""(layout, new slot): a pane of tf added in the group of slot, after it (or before)"""
-	l = copy.deepcopy(l)
-	g, i = where(l, slot)
-	n = newslot(l)
-	l["groups"][g].insert(i + 1 if after else i, [n, tf])
-	return l, n
-
-def addgroup(l, slot, tf, after=True):
-	"""(layout, new slot): a group with a pane of tf added after the group of slot (or before)"""
-	l = copy.deepcopy(l)
-	g, _ = where(l, slot)
-	n = newslot(l)
-	_insgroup(l, g + 1 if after else g, [[n, tf]])
-	return l, n
-
-def remove(l, slot):
-	"""the pane of slot gone (not HOST's), and its group if it was alone"""
-	if slot == HOST:
-		return l
-	l = copy.deepcopy(l)
-	g, i = where(l, slot)
-	del l["groups"][g][i]
-	if not l["groups"][g]:
-		_delgroup(l, g)
-	return l
-
-def removegroup(l, slot):
-	"""the group of slot gone, with its panes, unless HOST is in it"""
-	g, _ = where(l, slot)
-	if any(s == HOST for s, _ in l["groups"][g]):
-		return l
-	l = copy.deepcopy(l)
-	_delgroup(l, g)
-	return l
-
-def canmove(l, slot, step):
-	g, i = where(l, slot)
-	return 0 <= i + step < len(l["groups"][g])
-
-def move(l, slot, step):
-	"""the pane of slot one place up (step -1) or down (1) in its group"""
-	if not canmove(l, slot, step):
-		return l
-	l = copy.deepcopy(l)
-	g, i = where(l, slot)
-	grp = l["groups"][g]
-	grp[i], grp[i + step] = grp[i + step], grp[i]
-	return l
-
-def canmovegroup(l, slot, step):
-	g, _ = where(l, slot)
-	return 0 <= g + step < len(l["groups"]) or len(l["groups"][g]) > 1
-
-def movegroup(l, slot, step):
-	"""the pane of slot to the group before (step -1) or after (1), at the
-	same height as far as it goes; out of the first or last group, to a new
-	one there"""
-	if not canmovegroup(l, slot, step):
-		return l
-	l = copy.deepcopy(l)
-	g, i = where(l, slot)
-	cell = l["groups"][g].pop(i)
-	k = g + step
-	if 0 <= k < len(l["groups"]):
-		l["groups"][k].insert(min(i, len(l["groups"][k])), cell)
-	else:
-		k = 0 if k < 0 else len(l["groups"])
-		_insgroup(l, k, [cell])
-		g += k == 0
-	if not l["groups"][g]:
-		_delgroup(l, g)
-	return l
-
-def setorient(l, orient):
-	l = copy.deepcopy(l)
-	l["orient"] = orient
-	return l
+	ps = [where(l, s) for s in slots]
+	sp = node(l, ps[0][:-1])
+	sp["sizes"][ps[0][-1]] = sum(sp["sizes"][p[-1]] for p in ps)
+	for p in ps[1:]:
+		sp["kids"][p[-1]] = None
+	return _done(l)
 
 def spec(tf):
 	"""(hours, days) of tf: those of LAYOUT, or, for a time frame picked

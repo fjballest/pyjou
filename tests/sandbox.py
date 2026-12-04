@@ -50,3 +50,4 @@ link.SERVER = f"DayJournal-goto-test{os.getpid()}"
 link.RBSERVER = f"RoadBook-ops-test{os.getpid()}"
 import autofeed
 autofeed.ENABLED = False	# no downloads from TradingView by themselves
+autofeed.APART = False	# and those of the tests (with tvfeed.bars made up) in their process

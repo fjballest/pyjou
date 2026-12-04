@@ -74,4 +74,13 @@ check(w.data is not None and len(w.data) == 8 and w.data.symbol == "MES" and m15
 	"at the start: its m1 downloaded, and m15 made of it, named after its symbol")
 autofeed.ENABLED = False
 w.close()
+
+# the downloads are made in a process of their own (dj.py --feed), which answers in JSON
+autofeed.command = lambda: [sys.executable, "-c", "import json, sys; print(json.dumps({'done': [[1, 3, 0]]} if sys.argv[2] == 'OK:X' else {'error': 'no such symbol'}))"]
+check(autofeed.apart(es, "OK:X", "") == [(1, 3, 0)], "a download in a process of its own: what it added")
+try:
+	autofeed.apart(es, "BAD:X", "")
+	check(False, "its error")
+except OSError as x:
+	check(str(x) == "no such symbol", "and its error")
 print("ALL OK")

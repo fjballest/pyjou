@@ -26,6 +26,7 @@ pylg, and uses easyocr for the OCR.
 | `m15.py` | `Data`: the m15 candles of the journal, imported from CSV and kept in files of at most `MAXFILE` bytes named after their first day (`storeof`, `Data.write`), their trading days and weeks in New York time, profiles and sessions. No widgets |
 | `dataview.py` | `Geom` (where a chart puts times and prices), `render` (the chart of a day or week from the candles) and `DataPanel`, the list of the data view; `MainWindow.setdatamode` and `showdata` switch to it |
 | `multitf.py` | the multi-TF view: `LAYOUT` (the time frames by column, the hours each shows and the days its continuous chart has each way), `view` (the data row and view of a time frame's pane up to a UTC time) and `dayend`; the panes are `MainWindow`s of their own, made and put in place by `MainWindow.mkpanes`, `showgrid` and `alignpanes` |
+| `autofeed.py` | the m1 of TradingView downloaded by itself (at the start and every hour): `Feed` runs `fetch` in a thread, which starts `dj.py --feed dir tvsymbol symbol` (`command`, `apart`; `serve` in that process answers a line of JSON) so the window's Python is not kept busy by the download and merge |
 | `drawbar.py` | `DrawBar`: the toolbar for an `ImageView` (the tools and detach, color, width, undo, redo, delete, copy and the eye of Hide as icons drawn by `glyph`, which also draws the magnifiers of the zoom and the gear), `applystyle` (View ▸ Toolbar), and `IndMenu`, the Ind menu of the data view |
 | `news.py` | `News`: the FOMC, CPI, PPI and NFP days, built in and fetched, and the holidays, reckoned from their rules and fetched |
 | `indicators.py` | the Pine scripts imported and found in other folders, which are on, their inputs, the background `Runner` and its cache of runs, `overlay` (what they draw on a chart), the settings dialog |
@@ -700,17 +701,24 @@ and aligns the panes again; `selectpane` puts the selected pane's time frame
 in the menu and box (`settfs`). `sendcross` keeps the time under the cursor
 in the host's `crossat`, which `multititles` shows.
 
-The layout (`multitf.py`) has `orient`, `groups`, `sizes` and `flip` (a
-group arranged the other way: `stacks(l, g)` tells whether its panes go top
-to bottom, and `mkpanes` gives each group's splitter that orientation;
-`setflip`). `moveto(l, slot, target, side)` moves a pane before or after
-another or to a new group beside it; `PaneHandle` (a box at the top left of
-each frame, `self.handles`, raised by `raisehandles`) drags the slot as
-`application/x-dj-pane`, and `PaneFocus` takes the drop on the frames and
-viewports and calls `panedrop`, which picks the side from where it fell
-(the outer fifth across the group makes a new group). Shift-click on a
+The layout (`multitf.py`) is a tree, `{"tree": node}`: a node is a pane
+`[slot, tf]` or a split `{"dir": "h"|"v", "kids", "sizes"}`; the root is a
+split (its kids the columns), and the layouts of 3.39 and 3.40 (groups,
+orient, flip) are read as trees by `valid`. `_insert` puts a pane beside a
+node (in its split when that goes the same way, else the two made a split
+of their own); `_take` leaves None in place so paths stay valid until
+`_tidy` drops it (its room to a neighbour) and makes splits of one kid
+that kid. `moveto(l, slot, target)` takes ("chart", slot, side), ("gap",
+path, i) or ("edge", side). `mkpanes` builds a QSplitter per split
+(`self.splitws`, path -> splitter; `keepsizes` saves all their sizes).
+`PaneHandle` (a box at the top left of each frame, `self.handles`, raised
+by `raisehandles`, also in `showgrid` after the window's own chart is put
+in) starts a QDrag; `DropOverlay`, over the grid while it lasts, asks
+`droptarget` (edges of the view, then the lines between the kids of
+splits, deepest first, then the quarter or half of a chart) and draws the
+rectangle; `panedrop` applies it. Shift-click on a
 viewport keeps `joinsel` (the first one is kept); `canjoin` and `join` join
-panes of one group, or panes alone in adjacent groups (the sizes add up).
+panes that are kids of one split (the sizes add up).
 `m15.parsetf` reads time frames written as TradingView does, and
 `m15.needslow(tf)` says whether one needs the low (m1) data: under m15 or
 not a multiple of it; `asktf` asks for one (the **Other…** items).

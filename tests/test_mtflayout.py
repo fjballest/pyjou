@@ -88,48 +88,55 @@ check(got == [w.panes[60]], "the right button on a chart: the menu of the layout
 w.panemenu = real
 
 from PySide6.QtWidgets import QMenu
+def col(k):
+	"""the panes of column k: [slot, tf] or splits (without their sizes), as in the layout"""
+	def bare(n):
+		return n if multitf.isleaf(n) else {"dir": n["dir"], "kids": [bare(x) for x in n["kids"]]}
+	n = w.multilayout()["tree"]["kids"][k]
+	return [n] if multitf.isleaf(n) else [bare(x) for x in n["kids"]]
+
 m = w.layoutmenu(QMenu(w), w.panes[1])
 act(act(m, "Add Chart Below"), "m30").trigger()
 app.processEvents()
-lay = w.multilayout()
-check(lay["groups"][1] == [[15, 15], [1, 1], [1000, 30]] and w.panes[1000].datatf == 30 and w.panes[1000].datageom is not None,
+check(col(1) == [[15, 15], [1, 1], [1000, 30]] and w.panes[1000].datatf == 30 and w.panes[1000].datageom is not None,
 	"a chart in m30 added below the m1 one")
 check(w.panes[240] is h4 and isValid(h4), "the others kept as they were")
 check(w.panes[1000].multinow() == w.multiend, "up to the same time")
 m = w.layoutmenu(QMenu(w), w.panes[1000])
-act(m, "Move Up").trigger()
+act(m, "Remove This Chart").trigger()
 app.processEvents()
-check(w.multilayout()["groups"][1] == [[15, 15], [1000, 30], [1, 1]], "moved up, over the m1 one")
+check(1000 not in w.panes and col(1) == [[15, 15], [1, 1]], "and removed")
+m = w.layoutmenu(QMenu(w), w.panes[60])
+act(act(m, "Add Chart Right"), "m30").trigger()
+app.processEvents()
+check(col(0) == [[240, 240], {"dir": "h", "kids": [[60, 60], [1000, 30]]}]
+	and isinstance(w.frames[w.panes[1000]].parentWidget(), mainwin.QSplitter)
+	and w.frames[w.panes[1000]].parentWidget().orientation() == Qt.Orientation.Horizontal,
+	"a chart added to the right of another in its column: side by side there")
 m = w.layoutmenu(QMenu(w), w.panes[1000])
-act(m, "Move to the Column Left").trigger()
+act(m, "Remove This Chart").trigger()
 app.processEvents()
-check(w.multilayout()["groups"][0] == [[240, 240], [1000, 30], [60, 60]], "to the column on the left, at its height")
+check(col(0) == [[240, 240], [60, 60]], "and gone, the column as it was")
 m = w.layoutmenu(QMenu(w), w.panes[5])
 act(act(m, "Add Column Right"), "h1").trigger()
 app.processEvents()
 lay = w.multilayout()
-check(len(lay["groups"]) == 4 and lay["groups"][3] == [[1001, 60]] and w.grid.count() == 4, "a column added on the right")
+check(len(lay["tree"]["kids"]) == 4 and col(3) == [[1000, 60]] and w.grid.count() == 4, "a column added on the right")
 m = w.layoutmenu(QMenu(w), w)
 check(not act(m, "Remove This Chart").isEnabled() and not act(m, "Remove This Column").isEnabled(), "the window's own chart stays")
-m = w.layoutmenu(QMenu(w), w.panes[1001])
+m = w.layoutmenu(QMenu(w), w.panes[1000])
 act(m, "Remove This Column").trigger()
 app.processEvents()
-check(len(w.multilayout()["groups"]) == 3 and 1001 not in w.panes, "and removed")
-gone = w.panes[1000]
-m = w.layoutmenu(QMenu(w), gone)
-act(m, "Remove This Chart").trigger()
-app.processEvents()
-app.processEvents()
-check(1000 not in w.panes and w.multilayout()["groups"][0] == [[240, 240], [60, 60]], "a chart removed")
+check(len(w.multilayout()["tree"]["kids"]) == 3 and 1000 not in w.panes, "and removed")
 m = w.layoutmenu(QMenu(w), w.panes[3])
-act(m, "Arrange This Column in a Row").trigger()
+act(m, "Arrange These Charts in a Row").trigger()
 app.processEvents()
 g3 = multitf.where(w.multilayout(), 3)[0]
-check(w.multilayout()["flip"][g3] and not any(w.multilayout()["flip"][:g3] + w.multilayout()["flip"][g3 + 1:])
+check([k.get("dir") for k in w.multilayout()["tree"]["kids"]] == ["v", "v", "h"]
 	and w.grid.widget(g3).orientation() == Qt.Orientation.Horizontal
 	and w.grid.orientation() == Qt.Orientation.Horizontal, "a column in a row, only that one")
 m = w.layoutmenu(QMenu(w), w.panes[3])
-check(act(m, "Add Chart Right") is not None and act(m, "Arrange This Column in a Column") is not None, "with the words of a row")
+check(act(m, "Arrange These Charts in a Column") is not None, "and the words to undo it")
 w.selectpane(w.panes[5])
 w.setdatatf(2)
 app.processEvents()
@@ -139,6 +146,9 @@ w.setmultitf(False)
 w.setmultitf(True)
 app.processEvents()
 check(w.grid.widget(g3).orientation() == Qt.Orientation.Horizontal and w.panes[5].datatf == 2, "and shown again so")
+m = w.layoutmenu(QMenu(w), w.panes[3])
+act(m, "Arrange These Charts in a Column").trigger()
+app.processEvents()
 
 # New Window from it: one chart, in the time frame of the pane selected
 w.selectpane(w.panes[5])
@@ -148,36 +158,56 @@ check(not nw.multion() and nw.datamode and nw.datatf == 2 and mainwin.settings()
 	"New Window: a chart of its own in m2, the pane's; the view stays for this one")
 nw.close()
 
-
-# a chart dragged by its handle onto another (panedrop), and charts joined
-lay = w.multilayout()
-check(set(w.handles) == set(x for _, x in w.multiwins()) and all(h.isVisible() for h in w.handles.values()), "each chart has its handle")
+# a chart dragged by its handle: where it would go (droptarget), shown by the overlay, and dropped
+check(set(w.handles) == set(x for _, x in w.multiwins()) and all(h.isVisible() for h in w.handles.values())
+	and all(h.geometry().topLeft() == QPoint(4, 4) for h in w.handles.values()), "each chart has its handle, the window's too")
+def gat(wd, fx, fy):
+	return wd.mapToGlobal(QPoint(int(wd.width() * fx), int(wd.height() * fy)))
 f = w.frames[w]
-w.panedrop(5, w, QPoint(f.width() // 2, 2 if multitf.stacks(lay, multitf.where(lay, multitf.HOST)[0]) else f.height() // 2))
+t, r = w.droptarget(5, gat(f, 0.5, 0.8))
+check(t == ("chart", multitf.HOST, "below") and r.height() < f.height() and r.bottom() >= gat(f, 0, 0.99).y(), "on a chart's bottom half: below it, its half shown")
+check(w.droptarget(5, gat(f, 0.5, 0.2))[0] == ("chart", multitf.HOST, "above"), "its top half: above it")
+check(w.droptarget(5, gat(f, 0.9, 0.5))[0] == ("chart", multitf.HOST, "right"), "its right quarter: right of it, in its column")
+check(w.droptarget(multitf.HOST, gat(f, 0.5, 0.5)) is None, "nothing on itself")
+check(w.droptarget(5, gat(w.grid, 0.5, 0.999))[0] == ("edge", "below"), "the bottom edge of the view: a row under the columns")
+c1, c2 = w.grid.widget(1), w.grid.widget(2)
+gap = QPoint((c1.mapToGlobal(QPoint(c1.width(), 0)).x() + c2.mapToGlobal(QPoint(0, 0)).x()) // 2, gat(c1, 0, 0.5).y())
+check(w.droptarget(240, gap)[0] == ("gap", (), 2), "between two columns: a column in between")
+ov = mainwin.DropOverlay(w, 5)
+check(ov.geometry().size() == w.grid.size() and ov.isVisible(), "the overlay covers the view while dragging")
+ov.rect_ = r
+img = ov.grab().toImage()
+pt = ov.mapFromGlobal(r.center())
+check(img.pixelColor(pt.x(), pt.y()).alpha() > 0, "and draws where the chart would go")
+ov.deleteLater()
+w.panedrop(5, ("chart", multitf.HOST, "right"))
+app.processEvents()
+check(col(1)[0] == {"dir": "h", "kids": [[15, 15], [5, 2]]}, "dropped to the right of a chart: beside it in its column")
+w.panedrop(240, ("gap", (), 1))
+app.processEvents()
+check(col(1) == [[240, 240]] and col(0) == [[60, 60]], "dropped between columns: a column of its own")
+w.panedrop(1, ("edge", "below"))
 app.processEvents()
 lay = w.multilayout()
-gh, ih = multitf.where(lay, multitf.HOST)
-check(multitf.where(lay, 5) == (gh, ih - 1), "dropped on the first half of a chart: before it")
-w.panedrop(5, w, QPoint(f.width() - 2, f.height() // 2))
-app.processEvents()
-lay = w.multilayout()
-check(multitf.where(lay, 5) == (multitf.where(lay, multitf.HOST)[0] + 1, 0), "by its right edge: a column of its own after it")
+check(lay["tree"]["dir"] == "v" and lay["tree"]["kids"][1] == [1, 1] and w.grid.orientation() == Qt.Orientation.Vertical,
+	"dropped by the bottom edge: a row under the columns")
+
 said = []
 mainwin.QMessageBox.information = lambda *a: said.append(a[2])
-w.joinsel = [w, w.panes[5]]
+w.joinsel = [w, w.panes[3]]
 w.joinpanes()
-check(said and 5 in w.panes, "not joined when the window's chart is not alone in its column")
-w.panedrop(5, w, QPoint(f.width() // 2, f.height() - 2) if multitf.stacks(lay, multitf.where(lay, multitf.HOST)[0]) else QPoint(f.width() - 2, f.height() // 2))
-app.processEvents()
-lay = w.multilayout()
-check(multitf.where(lay, 5)[0] == multitf.where(lay, multitf.HOST)[0], "dropped back in its column")
+check(said and 3 in w.panes, "not joined when not in one row or column")
 w.joinsel = [w, w.panes[5]]
 w.selectpane(w)
 check("dashed" in w.frames[w.panes[5]].styleSheet(), "the charts to join shown")
 m = w.layoutmenu(QMenu(w), w)
 act(m, "Join Selected Charts (2)").trigger()
 app.processEvents()
-check(5 not in w.panes and multitf.where(w.multilayout(), 5) is None, "joined: the first one kept")
+check(5 not in w.panes and multitf.where(w.multilayout(), 5) is None and multitf.isleaf(multitf.node(w.multilayout(), multitf.where(w.multilayout(), 15))),
+	"joined: the first one kept, in the room of both")
+old = {"orient": "cols", "groups": [[[240, 240]], [[15, 15], [1, 1]]], "sizes": [1, 2], "flip": [False, True]}
+check(multitf.valid(old) == {"tree": {"dir": "h", "kids": [[240, 240], {"dir": "h", "kids": [[15, 15], [1, 1]], "sizes": [1.0, 1.0]}], "sizes": [1.0, 2.0]}},
+	"layouts kept by 3.39 and 3.40 read as trees")
 
 m = w.layoutmenu(QMenu(w), w)
 act(m, "Reset Layout").trigger()

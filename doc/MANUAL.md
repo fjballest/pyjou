@@ -629,7 +629,8 @@ DAX `PEPPERSTONE:GER40`), and keeps the one given in the journal. TradingView se
 at most about 5000 candles at once, three or four trading days of m1, so
 run it every day or two, or let it run by itself: with **Download its m1
 from TradingView by itself** set for the journal (Settings, or New
-Journal; on by default), it is downloaded in the background when the
+Journal; on by default), it is downloaded in the background (in a process of its own, so the
+windows don't wait on it) when the
 journal is opened and every hour while it is open, and the windows on it
 read the data again when candles were added (the status bar says how
 many, or why it failed). Without an account some symbols may be refused;
@@ -747,30 +748,30 @@ shows. Time frames of a day or longer can't be picked there.
 
 The layout can be changed: the right button on a pane (off its drawings),
 or **View ▸ Multi-TF Layout** for the pane selected, has **Add Chart
-Above** and **Below**, in the time frame picked, **Move Up** and **Down**
-in its column, **Move to the Column Left** and **Right** (out of the first
-or last column, to a new one), **Remove This Chart**, **Add Column Left**
-and **Right** (with one chart, in the time frame picked) and **Remove This
-Column**. **Arrange This Column in a Row** puts the charts of that column
-side by side (only that column; the words of the menu go with it), and
-**Arrange This Column in a Column** puts them back one over the other.
-**Reset Layout** goes back to the six panes.
+Above**, **Below**, **Left** and **Right**, in the time frame picked (left
+or right of a chart in a column puts the two side by side there), **Remove
+This Chart**, **Add Column Left** and **Right** (with one chart, in the
+time frame picked) and **Remove This Column**. **Arrange These Charts in a
+Row** puts the charts of that column side by side (only those), and
+**Arrange These Charts in a Column** puts them back one over the other.
+**Reset Layout** goes back to the six panes. The chart of the window
+itself (the middle m15 one at first) can be moved, not removed.
 
-Each chart has a little square box at its top left: drag it and drop it on
-another chart to move the chart there. Dropped on the top or bottom half of
-a chart (left or right, in a column arranged in a row), it goes above or
-below it; dropped by its left or right edge (top or bottom, in a row), it
-goes to a new column of its own, beside that chart's column.
+Each chart has a little square box at its top left: drag it to move the
+chart, and a blue rectangle shows where it would go as you move it. On
+the top or bottom half of a chart it goes above or below it, in its
+column; on its left or right quarter, beside it, the two side by side in
+that column. On the line between two columns (or between two charts) it
+goes in between, a column of its own; by the edges of the view, a column
+at the far left or right, or a row under (or over) all the columns.
 
 Click a chart and shift-click others (shift-click again takes one out) to
 select charts to join, marked with a dashed orange border; **Join Selected
-Charts** keeps the first one selected and gives it the room of all of them.
-Charts are joined when they are in one column (or a column arranged in a
-row), or each alone in columns side by side. The chart of the window can
-only be the one kept. The chart of
-the window itself (the middle m15 one at first) can be moved, not removed.
-The layout, the time frames of its charts and the widths of its columns
-are kept.
+Charts** keeps the first one selected and gives it the room of all of
+them. Charts are joined when they are in one column, or side by side in
+one row. The chart of the window can only be the one kept.
+The layout, the time frames of its charts and the sizes of its columns
+and charts are kept.
 
 The panes start at the same "now", each showing before it as much as suits
 its time frame (ten days in h4, three in h1, thirty hours in m15, seven
