@@ -3311,6 +3311,8 @@ class MainWindow(QMainWindow):
 					if p.datakey is not None:
 						p.showdata(p.datakey, force=True)
 
+	SCROLLSLACK = 8	# pixels the image may scroll and still be taken as fitting the view
+
 	def datapan(self, ev):
 		"""dragging a data chart scaled on its axes moves it over its data,
 		in the directions the image itself can't be scrolled; True when taken"""
@@ -3344,12 +3346,21 @@ class MainWindow(QMainWindow):
 			if abs(d.x()) + abs(d.y()) < 4:
 				return False
 			p["on"] = True
+		inc = ev.position() - p.get("prev", p["at"])
+		p["prev"] = QPointF(ev.position())
 		g, s = p["g"], self.view.transform().m11() or 1
 		h, v = self.view.horizontalScrollBar(), self.view.verticalScrollBar()
-		dx = d.x() / s if h.maximum() == 0 else 0	# the image can't scroll that way: the data moves
-		dy = d.y() / s if v.maximum() == 0 else 0
+		def stuck(bar, step):
+			"""the image can't scroll that way (or only by a few pixels): the data moves"""
+			return (bar.maximum() - bar.minimum() <= self.SCROLLSLACK or (step > 0 and bar.value() <= bar.minimum())
+				or (step < 0 and bar.value() >= bar.maximum()))
+		acc = p.get("acc", QPointF(0, 0)) + QPointF(inc.x() if stuck(h, inc.x()) else 0, inc.y() if stuck(v, inc.y()) else 0)
+		p["acc"] = acc
+		dx, dy = acc.x() / s, acc.y() / s
 		if not dx and not dy:
 			return False
+		if (inc.x() and not stuck(h, inc.x())) or (inc.y() and not stuck(v, inc.y())):
+			return False	# the image scrolls first, as far as it goes
 		dt = -dx / g.pw * (g.t1 - g.t0)
 		dp = dy / g.ph * (g.top - g.bot)
 		w0, w1 = g.whole[2], g.whole[3]
@@ -3378,7 +3389,8 @@ class MainWindow(QMainWindow):
 		else:
 			self.datazooms[key] = v
 		if self.reanchor(v):	# on into the day or week around: the drag goes on from there
-			p.update(g=self.datageom, key=(*self.datakey, self.datashowntf), at=p.get("last", p["at"]), view=None)
+			p.update(g=self.datageom, key=(*self.datakey, self.datashowntf), at=p.get("last", p["at"]), view=None,
+				prev=p.get("last", p["at"]), acc=QPointF(0, 0))
 			return
 		self.showdata(self.datakey, force=True)
 

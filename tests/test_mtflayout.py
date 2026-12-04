@@ -68,6 +68,48 @@ lay = w.multilayout()
 check(lay == multitf.default() and sorted(w.panes) == [1, 3, 5, 60, 240], "the default layout")
 h4 = w.panes[240]
 
+# a chart scaled on its price axis, then dragged down to see what is above,
+# also when its image can scroll a few pixels (rounding on the Mac's screens)
+from PySide6.QtGui import QWheelEvent, QMouseEvent
+from PySide6.QtCore import QEvent, QPointF, QPoint as _QP
+p1 = w.panes[1]
+vp1 = p1.view.viewport()
+g1 = p1.datageom
+q1 = p1.view.mapFromScene(QPointF(g1.W - 10, g1.H / 2))
+for _ in range(5):
+	QApplication.sendEvent(vp1, QWheelEvent(QPointF(q1), QPointF(vp1.mapToGlobal(q1)), _QP(0, 0), _QP(0, 120), Qt.MouseButton.NoButton,
+		Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
+	app.processEvents()
+time.sleep(0.05)
+app.processEvents()
+key1 = (*p1.datakey, p1.datashowntf)
+check(p1.datazooms.get(key1) is not None, "m1 scaled on its price axis")
+def drag1():
+	g = p1.datageom
+	c = p1.view.mapFromScene(QPointF(g.W * 0.4, g.H * 0.5))
+	def mev(t, pos, b):
+		return QMouseEvent(t, QPointF(pos), QPointF(vp1.mapToGlobal(pos)), Qt.MouseButton.LeftButton, b, Qt.KeyboardModifier.NoModifier)
+	QApplication.sendEvent(vp1, mev(QEvent.Type.MouseButtonPress, c, Qt.MouseButton.LeftButton))
+	for k in range(1, 11):
+		QApplication.sendEvent(vp1, mev(QEvent.Type.MouseMove, c + _QP(0, 8 * k), Qt.MouseButton.LeftButton))
+		app.processEvents()
+		time.sleep(0.04)
+		app.processEvents()
+	QApplication.sendEvent(vp1, mev(QEvent.Type.MouseButtonRelease, c + _QP(0, 80), Qt.MouseButton.NoButton))
+	app.processEvents()
+z0 = p1.datazooms[key1]
+drag1()
+check(p1.datazooms[key1][0] > z0[0], "dragged down: the prices above shown")
+p1.view.setSceneRect(p1.view.sceneRect().adjusted(0, 0, 0, 4))
+app.processEvents()
+z0 = p1.datazooms[key1]
+drag1()
+check(p1.view.verticalScrollBar().maximum() > 0 and p1.datazooms[key1][0] > z0[0], "and so when its image scrolls a little")
+p1.datazooms.clear()
+p1.showdata(p1.datakey, force=True)
+w.alignpanes(w.datakey, w.multiend)
+app.processEvents()
+
 def act(m, text):
 	for a in m.actions():
 		if a.menu() is not None and a.menu().title() == text:
