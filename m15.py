@@ -333,6 +333,7 @@ class Data:
 		self.wall = self.t + nyoffsets(self.t) if len(self.t) else self.t	# New York's clock
 		# the trading day of each candle, in days since 1970
 		self.dayno = (self.wall - DAYSTART * 3600) // 86400
+		self._days = None	# days(), made once for these candles
 		self.profs = {}
 
 	def __len__(self):
@@ -418,14 +419,22 @@ class Data:
 
 	def days(self):
 		"""the trading days with candles, Monday to Friday"""
-		return [d for d in (self.daydate(int(n)) for n in np.unique(self.dayno)) if d.weekday() < 5]
+		if getattr(self, "_days", None) is None or self._days[0] is not self.dayno:
+			days = [d for d in (self.daydate(int(n)) for n in np.unique(self.dayno)) if d.weekday() < 5]
+			byweek = {}
+			for d in days:
+				byweek.setdefault(d - timedelta(days=d.weekday()), []).append(d)
+			self._days = (self.dayno, days, byweek)
+		return list(self._days[1])
 
 	def weeks(self):
 		"""the Mondays of the weeks with candles"""
-		return sorted({d - timedelta(days=d.weekday()) for d in self.days()})
+		self.days()
+		return sorted(self._days[2])
 
 	def daysof(self, monday):
-		return [d for d in self.days() if monday <= d < monday + timedelta(days=5)]
+		self.days()
+		return list(self._days[2].get(monday, []))
 
 	def span(self, kind, d):
 		"""the indexes [i, j) of the candles of day d ("d") or of the week of
@@ -584,8 +593,22 @@ class Data:
 			return None
 
 	def drawn(self, kind, d):
-		"""whether something is drawn on the chart of day or week d, in any time frame"""
-		return any(os.path.exists(self.drawpath(kind, d, tf)) for tf in TFS)
+		"""whether something is drawn on the chart of day or week d, in any
+		time frame (by a listing of DRAWDIR, read again when it changes)"""
+		dd = os.path.join(self.dir, DRAWDIR)
+		try:
+			st = os.stat(dd)
+			key = (st.st_mtime_ns, st.st_ino)
+		except OSError:
+			return False
+		got = getattr(self, "_drawn", None)
+		if got is None or got[0] != key:
+			try:
+				names = os.listdir(dd)
+			except OSError:
+				names = []
+			got = self._drawn = (key, {n.split("-")[0].removesuffix(".drw") for n in names if n.endswith(".drw")})
+		return f"{kind}{d:%y%m%d}" in got[1]
 
 	def savedrawing(self, kind, d, data, tf=15):
 		"""keep what is drawn on the chart of day or week d; nothing removes it"""
