@@ -577,7 +577,7 @@ class CaptureList(QTreeWidget):
 		e = self.win.owndrag(md)
 		it = self.itemAt(pos)
 		chips = self.chips(it)
-		name = None
+		name, rr = None, None
 		for n, r in chips:	# the chip under pos, or the nearest one
 			if name is None or abs(r.center().x() - pos.x()) < abs(rr.center().x() - pos.x()):
 				name, rr = n, r
@@ -3145,6 +3145,7 @@ class MainWindow(QMainWindow):
 				v = None
 		if v == g.view():
 			return True
+		key = (*self.datakey, self.datashowntf)
 		if v is None:
 			self.datazooms.pop(key, None)
 		else:

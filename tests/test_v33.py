@@ -59,7 +59,7 @@ data = m15.Data(j)
 d = date(2026, 11, 4)
 
 from PySide6.QtCore import QPoint, QPointF, Qt, QEvent
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QWheelEvent, QMouseEvent
 import dataview
 
 def settle():
@@ -140,6 +140,15 @@ w.dataaxis(wheel(g4.L + g4.pw * 0.15, g4.T + g4.ph * 0.15, 0, -60, True))
 settle()
 v5 = w.datazooms.get(key)
 check(v5[2] > v4[2] and abs((v5[3] - v5[2]) - (v4[3] - v4[2])) < 1e-6, "and sideways the times")
+g5 = w.datageom
+at = scene2view(g5.L + g5.pw + 30, g5.T + g5.ph / 2)
+dc = QMouseEvent(QEvent.Type.MouseButtonDblClick, at, QPointF(w.view.viewport().mapToGlobal(at.toPoint())),
+	Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+check(w.dataaxis(dc), "a double click on the price axis taken")
+settle()
+v5p = w.datazooms.get(key)
+check(v5p is not None and v5p[2:] == v5[2:] and v5p[:2] == tuple(g5.whole[:2]), "it shows all the prices, the times kept")
+v5 = v5p
 
 w.zoominact.trigger()
 settle()
