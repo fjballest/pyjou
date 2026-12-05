@@ -57,9 +57,9 @@ def backtest(script, data, low, tf, first=None, last=None, inputs=None, stop=Non
 	keeps the trades entered on those days (the strategy runs on all the
 	candles, to keep what it computes). A Report"""
 	import pine
-	from pine.feed import Feed
+	from pine import feed as pfeed
 	up = m15.daystart([data.dayn(last) + 1])[0] if last else int(max(data.t[-1], low.t[-1] if low is not None and len(low) else 0)) + 86400
-	feed = WholeFeed(data, low, up)
+	feed = pfeed.get(data, low, up, WholeFeed)	# shared by the runs of an optimization
 	since = None
 	if first:
 		since = int(m15.daystart([data.dayn(first)])[0])
@@ -85,7 +85,7 @@ from pine.feed import Feed as _Feed
 class WholeFeed(_Feed):
 	"""a Feed whose requested time frames have all the data, not the last
 	candles of them only"""
-	def __call__(self, key):
+	def _bars(self, key):
 		kind, n = key
 		if kind == "m":
 			return self.minutes(n)

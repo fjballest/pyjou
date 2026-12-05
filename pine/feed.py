@@ -2,6 +2,8 @@
 chart's, and those of the time frames it requests, all cut at the end of
 the last candle shown."""
 
+import threading
+
 import numpy as np
 
 import m15
@@ -20,11 +22,40 @@ def sesend(dayno):
 	wall = np.asarray(dayno, dtype=np.int64) * 86400 + m15.DAYEND * 3600
 	return wall - m15.nyoffsets(wall)
 
+KEEP = 8	# feeds kept by get
+_feeds = {}	# {(kind, id(data), len(data), id(low), len(low), upto): Feed}
+
+def get(data, low, upto, kind=None):
+	"""the Feed of data and low up to upto, shared: every indicator run on
+	the same candles (any chart of them, any script) gets the same one, so
+	the bars of each time frame are built once, not once per script.
+	kind is the class (Feed when None)"""
+	kind = kind or Feed
+	key = (kind, id(data), len(data), id(low), len(low) if low is not None else 0, int(upto))
+	f = _feeds.pop(key, None)
+	if f is None or f.data is not data or f.low is not low:
+		f = kind(data, low, upto)
+	_feeds[key] = f	# the latest last
+	while len(_feeds) > KEEP:
+		_feeds.pop(next(iter(_feeds)))
+	return f
+
 class Feed:
 	"""the bars of data (m15) and low (a lower time frame, or None) up to
-	time upto (seconds, the end of the last candle shown)"""
+	time upto (seconds, the end of the last candle shown). The bars built
+	are kept (see get): they are only read by the runs"""
 	def __init__(self, data, low, upto):
 		self.data, self.low, self.upto = data, low, int(upto)
+		self.built = {}	# {(what, tz): runtime.Series}
+		self.lock = threading.Lock()
+
+	def memo(self, what, make):
+		k = (what, R.RT.tz)	# Series hold the times of day in tz
+		with self.lock:
+			s = self.built.get(k)
+			if s is None:
+				s = self.built[k] = make()
+			return s
 
 	def rows(self, src, since=None):
 		j = int(np.searchsorted(src.t, self.upto, "left"))
@@ -55,6 +86,9 @@ class Feed:
 	def chart(self, tf, nbars):
 		"""the chart's bars: the last nbars candles of tf minutes (or of
 		days, weeks or months: m15.PERIODS)"""
+		return self.memo(("chart", tf, nbars), lambda: self._chart(tf, nbars))
+
+	def _chart(self, tf, nbars):
 		if tf in m15.PERIODS:
 			return self.periods({m15.DAILY: "D", m15.WEEKLY: "W", m15.MONTHLY: "M"}[tf], 1, nbars)
 		return self.minutes(tf, nbars)
@@ -100,6 +134,10 @@ class Feed:
 		return series(bt, o, h, l, c, tc, R.tfstring(kind, n))
 
 	def __call__(self, key):
+		"""the bars of time frame key (runtime.tfkind), for request.security"""
+		return self.memo(tuple(key), lambda: self._bars(key))
+
+	def _bars(self, key):
 		kind, n = key
 		if kind == "m":
 			return self.minutes(n, nbars=20000)

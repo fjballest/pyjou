@@ -204,6 +204,10 @@ S = feed.chart(15, 5000)
 check(S.t[-1] // 1000 + 900 == upto and S.tfp == "15", "the chart's bars end with the last one shown")
 days = feed(("D", 1))
 check(days.n == 4 and days.t[0] // 1000 == first, "days start at 18:00 New York")
+from pine import feed as pfeed
+shared = pfeed.get(data, m1, upto)
+check(pfeed.get(data, m1, upto) is shared and pfeed.get(data, m1, upto + 900) is not shared, "one feed for the runs on the same candles")
+check(shared(("D", 1)) is shared(("D", 1)) and shared.chart(15, 5000) is shared.chart(15, 5000), "the bars of a time frame built once, for all the scripts")
 src = '''
 indicator("T")
 [on, d0] = request.security(syminfo.tickerid, "D", [high, time], lookahead = barmerge.lookahead_on)

@@ -148,8 +148,8 @@ class Job:
 def compute(job):
 	"""make the runs of job (in any thread): {run key: Result}"""
 	import pine
-	from pine.feed import Feed
-	feed = Feed(job.data, job.low, job.upto)
+	from pine import feed as pfeed
+	feed = pfeed.get(job.data, job.low, job.upto)	# shared by the scripts and runs on these candles
 	chart = None
 	out = {}
 	for name, path, key, values in job.todo:

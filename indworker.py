@@ -1,5 +1,7 @@
 """The processes the indicators run in (indicators.runner): each reads the
-journal's data itself, once, and runs the scripts of a chart up to its
+journal's data itself, once (processes share no objects: the data read is
+kept here, and the bars built from it in pine.feed, for all the scripts
+and charts run in this process), and runs the scripts of a chart up to its
 time, so the charts of the multi-TF view (and windows) run at the same
 time instead of one after the other. No Qt here: only m15 and pine."""
 
@@ -34,13 +36,13 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at):
 	(nlow candles): {run key: pine.Result}, or None when the data on disk
 	isn't the one asked for (it is run in the program then)"""
 	import pine
-	from pine.feed import Feed
+	from pine import feed as pfeed
 	data = dataof(dir, 15, n)
 	low = dataof(dir, lowtf, nlow) if lowtf else None
 	if data is None or (lowtf and low is None):
 		return None
 	stop = Stop(at)
-	feed = Feed(data, low, upto)
+	feed = pfeed.get(data, low, upto)	# shared by the scripts and runs on these candles
 	chart = None
 	out = {}
 	for name, path, key, values in todo:
