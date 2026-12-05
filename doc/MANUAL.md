@@ -15,8 +15,9 @@ documents directory itself. **Open**
 picks another directory, and its drop down lists the recent journals and
 the ones found there. Journals in temporary directories (`/tmp`, or
 `/var/folders` on macOS) are not kept as recent ones. A journal reached
-through a symbolic link is listed once, and when it is both in
-`$HOME/u/...` and `/u/...` the `/u/...` path is the one shown. A journal
+through a symbolic link is listed once. Everywhere DayJournal shows a path
+(menus, tooltips, dialogs, settings), a place that is both `$HOME/u/...`
+and `/u/...` is shown as the shorter `/u/...`. A journal
 keeps only file names inside it, never full paths, so it still works when
 its directory is moved.
 

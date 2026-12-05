@@ -161,7 +161,8 @@ class SettingsDialog(QDialog):
 	def showroadbook(self):
 		import opswin
 		rb = opswin.roadbook()
-		self.rblabel.setText(rb or "RoadBook's own")
+		from upath import showpath
+		self.rblabel.setText(showpath(rb) if rb else "RoadBook's own")
 		self.rblabel.setToolTip("where the trades sent from Import Operations go")
 
 	def changeroadbook(self):

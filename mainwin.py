@@ -40,6 +40,7 @@ from version import VERSION
 from helpwin import addtopics, showguide
 import m15
 import news
+from upath import showpath, samepath, uniqpaths
 import autofeed
 import jconf
 import indicators
@@ -108,37 +109,6 @@ def istemp(path):
 		if p == t or p.startswith(t.rstrip(os.sep) + os.sep):
 			return True
 	return False
-
-def showpath(p):
-	"""p as shown and kept in the recent list: a full path, and /u/... rather
-	than $HOME/u/... when both are the same place (a symbolic link)"""
-	p = os.path.abspath(os.path.expanduser(p))
-	hu = os.path.join(os.path.expanduser("~"), "u")
-	if p == hu or p.startswith(hu + os.sep):
-		alt = "/u" + p[len(hu):]
-		try:
-			if os.path.samefile(alt, p):
-				return alt
-		except OSError:
-			pass
-	return p
-
-def samepath(a, b):
-	"""whether paths a and b are the same place, symbolic links resolved"""
-	return os.path.realpath(a) == os.path.realpath(b)
-
-def uniqpaths(paths):
-	"""paths as shown (showpath), without those that are the same place as
-	one before them (through symbolic links)"""
-	seen = set()
-	out = []
-	for p in paths:
-		p = showpath(p)
-		k = os.path.realpath(p)
-		if k not in seen:
-			seen.add(k)
-			out.append(p)
-	return out
 
 def recentjournals():
 	"""the journals used last, each once, leaving out those in temporary directories"""
@@ -4154,7 +4124,7 @@ class MainWindow(QMainWindow):
 		try:
 			j = Journal(showpath(path))
 		except OSError as e:
-			QMessageBox.warning(self, "Open Journal", f"Can't open {path}: {e}")
+			QMessageBox.warning(self, "Open Journal", f"Can't open {showpath(path)}: {e}")
 			return
 		if self.watcher.directories():
 			self.watcher.removePaths(self.watcher.directories())
@@ -5025,7 +4995,7 @@ class MainWindow(QMainWindow):
 		else:
 			self.view.setimage(self.journal.path(e), self.drawingof(e))
 			self.titlelabel.setText(e.label())
-			self.titlelabel.setToolTip(self.journal.path(e))
+			self.titlelabel.setToolTip(showpath(self.journal.path(e)))
 			self.showtags(e)
 			self.notes.setPlainText(self.pending.get(NOTESPFX + e.name, e.notes))
 			self.notes.setEnabled(True)

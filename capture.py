@@ -4,6 +4,7 @@
 # let the user confirm or change it, and copy it with the right name.
 #
 import os
+from upath import showpath
 import sys
 import re
 import shutil
@@ -212,7 +213,7 @@ class CaptureDialog(QDialog):
 		lay.addWidget(pv)
 		form = QFormLayout()
 		srcl = QLabel(os.path.basename(src))
-		srcl.setToolTip(src)
+		srcl.setToolTip(showpath(src))
 		form.addRow("Capture:", srcl)
 		self.cands = QComboBox()
 		self.cands.setToolTip("the dates found for this capture; pick one to use it")

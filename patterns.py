@@ -13,6 +13,7 @@
 #
 import numpy as np
 from datetime import date, timedelta
+from upath import showpath
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
@@ -670,7 +671,7 @@ class MacrosDialog(QDialog):
 			self.QMessageBox.information(self, "Macro Times", "Its macro times are those already.")
 			return False
 		text = "\n\n".join(f"− {a.strip()}\n+ {b.strip()}" for a, b in changes)
-		ok = self.QMessageBox.question(self, "Macro Times", f"Change {self.target.currentText()} ({path})?\n\n{text}\n\n"
+		ok = self.QMessageBox.question(self, "Macro Times", f"Change {self.target.currentText()} ({showpath(path)})?\n\n{text}\n\n"
 			"The old one is kept next to it, ending in .bak.")
 		if ok != self.QMessageBox.StandardButton.Yes:
 			return False

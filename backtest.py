@@ -9,6 +9,7 @@ shows the report."""
 
 import csv
 import os
+from upath import showpath
 import re
 import sys
 import threading
@@ -1029,7 +1030,7 @@ class TesterWindow(QDialog):
 			path, _ = QFileDialog.getSaveFileName(self, "Export Trades", f"{self.rep.title or 'trades'}.csv", "CSV (*.csv)")
 		if path:
 			self.rep.tocsv(path)
-			self.status.setText(self.status.text().split(" Exported")[0] + f" Exported to {path}.")
+			self.status.setText(self.status.text().split(" Exported")[0] + f" Exported to {showpath(path)}.")
 
 	def closeEvent(self, ev):
 		if self.stopper is not None:

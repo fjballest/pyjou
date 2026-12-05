@@ -58,6 +58,8 @@ directory (`UDIRS`), `trade` in the system's documents directory
 temporary directories (`istemp`, `TEMPDIRS`), and keep each place once
 (`uniqpaths`, symbolic links resolved with `realpath`), shown as `/u/...`
 instead of `$HOME/u/...` when both are the same directory (`showpath`).
+`upath.py` (the same file as RoadBook's) has these helpers; every path
+shown goes through `showpath`, and `Journal` keeps its directory that way.
 Journal directories are compared with `samepath`.
 
 | File | Written by | Contents |

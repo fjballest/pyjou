@@ -7,6 +7,7 @@
 # journals are, unless another one is picked.
 #
 import os
+from upath import showpath
 
 from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
@@ -22,7 +23,7 @@ class NewJournalDialog(QDialog):
 	def __init__(self, parent=None, base=None):
 		super().__init__(parent)
 		self.setWindowTitle("New Journal")
-		self.base = base or tradedir()
+		self.base = showpath(base or tradedir())
 		self.dirtouched = False
 		top = QVBoxLayout(self)
 		f = QFormLayout()
@@ -89,7 +90,7 @@ class NewJournalDialog(QDialog):
 	def choosedir(self):
 		d = QFileDialog.getExistingDirectory(self, "Folder of the New Journal", os.path.dirname(self.dir.text()) or self.base)
 		if d:
-			self.dir.setText(d)
+			self.dir.setText(showpath(d))
 			self.dirtouched = True
 
 	def conf(self):

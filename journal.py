@@ -9,6 +9,7 @@
 #
 import json
 import os
+from upath import showpath
 import re
 import shutil
 from dataclasses import dataclass, field
@@ -96,7 +97,7 @@ def capturename(d, week=False, letter=""):
 
 class Journal:
 	def __init__(self, dir):
-		self.dir = os.path.abspath(dir)
+		self.dir = showpath(dir)	# /u/... rather than $HOME/u/..., as shown
 		self.entries: list[Entry] = []
 		self.cache = {}		# name -> {"mtime", "raw": [[text, conf]...]}
 		self.load()
