@@ -14,7 +14,11 @@ is no `/u` or `~/u` directory, it looks in `trade` in your documents directory
 documents directory itself. **Open**
 picks another directory, and its drop down lists the recent journals and
 the ones found there. Journals in temporary directories (`/tmp`, or
-`/var/folders` on macOS) are not kept as recent ones.
+`/var/folders` on macOS) are not kept as recent ones. A journal reached
+through a symbolic link is listed once, and when it is both in
+`$HOME/u/...` and `/u/...` the `/u/...` path is the one shown. A journal
+keeps only file names inside it, never full paths, so it still works when
+its directory is moved.
 
 **File ▸ New Journal…** makes a journal: pick its instrument from the list
 (the micro continuous futures of the US indices and commodities, NQ as

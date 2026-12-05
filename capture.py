@@ -185,7 +185,7 @@ def totrash(path):
 
 def injournal(journal, src):
 	"""whether src is already one of the images of the journal"""
-	return (os.path.dirname(os.path.abspath(src)) == journal.dir and
+	return (os.path.realpath(os.path.dirname(os.path.abspath(src))) == os.path.realpath(journal.dir) and
 		parsename(os.path.basename(src)) is not None)
 
 class CaptureDialog(QDialog):

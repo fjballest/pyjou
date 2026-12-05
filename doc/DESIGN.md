@@ -55,7 +55,10 @@ directory (`UDIRS`), `trade` in the system's documents directory
 (`QStandardPaths`) and the documents directory itself. `tradedir()` is where
 **Open** starts when there is no journal yet. The recent journals
 (`recentjournals`, `addrecent` in `mainwin.py`) leave out the ones in
-temporary directories (`istemp`, `TEMPDIRS`).
+temporary directories (`istemp`, `TEMPDIRS`), and keep each place once
+(`uniqpaths`, symbolic links resolved with `realpath`), shown as `/u/...`
+instead of `$HOME/u/...` when both are the same directory (`showpath`).
+Journal directories are compared with `samepath`.
 
 | File | Written by | Contents |
 |------|-----------|----------|

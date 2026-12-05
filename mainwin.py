@@ -109,18 +109,48 @@ def istemp(path):
 			return True
 	return False
 
+def showpath(p):
+	"""p as shown and kept in the recent list: a full path, and /u/... rather
+	than $HOME/u/... when both are the same place (a symbolic link)"""
+	p = os.path.abspath(os.path.expanduser(p))
+	hu = os.path.join(os.path.expanduser("~"), "u")
+	if p == hu or p.startswith(hu + os.sep):
+		alt = "/u" + p[len(hu):]
+		try:
+			if os.path.samefile(alt, p):
+				return alt
+		except OSError:
+			pass
+	return p
+
+def samepath(a, b):
+	"""whether paths a and b are the same place, symbolic links resolved"""
+	return os.path.realpath(a) == os.path.realpath(b)
+
+def uniqpaths(paths):
+	"""paths as shown (showpath), without those that are the same place as
+	one before them (through symbolic links)"""
+	seen = set()
+	out = []
+	for p in paths:
+		p = showpath(p)
+		k = os.path.realpath(p)
+		if k not in seen:
+			seen.add(k)
+			out.append(p)
+	return out
+
 def recentjournals():
-	"""the journals used last, leaving out those in temporary directories"""
+	"""the journals used last, each once, leaving out those in temporary directories"""
 	v = settings().value("recent", [])
 	if isinstance(v, str):
 		v = [v]
-	return [p for p in (v or []) if p and not istemp(p)]
+	return uniqpaths(p for p in (v or []) if p and not istemp(p))
 
 def addrecent(path):
-	path = os.path.abspath(path)
 	if istemp(path):
 		return
-	l = [path] + [p for p in recentjournals() if p != path]
+	l = uniqpaths([path] + recentjournals())
 	settings().setValue("recent", l[:RECENTMAX])
 
 class SearchEdit(QLineEdit):
@@ -1767,12 +1797,12 @@ class MainWindow(QMainWindow):
 			except OSError:
 				pass
 		self.dataarrived(done, sym, [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow)
-			and w.host is None and w.journal is not None and w.journal.dir == self.journal.dir])
+			and w.host is None and w.journal is not None and samepath(w.journal.dir, self.journal.dir)])
 		if self.data is not None and len(self.data) and not self.datamode:
 			self.setdatamode(True)
 
 	def feedstarted(self, dir, sym):
-		if self.journal is not None and self.journal.dir == dir:
+		if self.journal is not None and samepath(self.journal.dir, dir):
 			self.statusBar().showMessage(f"Downloading m1 of {sym} from TradingView…", 5000)
 
 	def feeddone(self, dir, done, err):
@@ -3829,7 +3859,7 @@ class MainWindow(QMainWindow):
 	def markcut(self):
 		"""show the capture cut in gray until it is pasted"""
 		c = self.clipped()
-		cut = c["name"] if c and c.get("cut") and self.journal and c["dir"] == self.journal.dir else None
+		cut = c["name"] if c and c.get("cut") and self.journal and samepath(c["dir"], self.journal.dir) else None
 		self.cutname = cut
 		for name, it in self.items.items():
 			if len(it.data(0, NAMESROLE) or []) < 2:
@@ -4106,15 +4136,12 @@ class MainWindow(QMainWindow):
 	def fillrecent(self):
 		m = self.recentmenu
 		m.clear()
-		paths = recentjournals()
-		for p in defaultjournals():
-			if p not in paths:
-				paths.append(p)
+		paths = uniqpaths(recentjournals() + defaultjournals())
 		for p in paths:
 			a = m.addAction(f"{os.path.basename(p)}    {os.path.dirname(p)}")
 			a.setEnabled(os.path.isdir(p))
 			a.setCheckable(True)
-			a.setChecked(self.journal is not None and self.journal.dir == p)
+			a.setChecked(self.journal is not None and samepath(self.journal.dir, p))
 			a.triggered.connect(lambda _=False, p=p: self.openjournal(p))
 		if not paths:
 			m.addAction("No journals found").setEnabled(False)
@@ -4125,7 +4152,7 @@ class MainWindow(QMainWindow):
 			return
 		self.stopocr()
 		try:
-			j = Journal(path)
+			j = Journal(showpath(path))
 		except OSError as e:
 			QMessageBox.warning(self, "Open Journal", f"Can't open {path}: {e}")
 			return
@@ -4198,7 +4225,7 @@ class MainWindow(QMainWindow):
 			return w	# no room: they stay one over the other
 		group = [self] + [x for x in QApplication.topLevelWidgets() if isinstance(x, MainWindow) and x not in (self, w)
 			and x.host is None and x.isVisible() and not x.isMinimized() and x.datamode
-			and x.journal is not None and self.journal is not None and x.journal.dir == self.journal.dir] + [w]
+			and x.journal is not None and self.journal is not None and samepath(x.journal.dir, self.journal.dir)] + [w]
 		at = [x.frameGeometry().center() for x in group[:-1]] + [scr.bottomRight() + QPoint(1, 1)]
 		cells = winlayout.grid(scr, len(group))
 		for x, r in zip(group, tileorder(at, cells)):
@@ -4515,7 +4542,7 @@ class MainWindow(QMainWindow):
 		if not self.insync() or self.journal is None:
 			return []
 		return [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w is not self
-			and w.insync() and w.journal is not None and w.journal.dir == self.journal.dir]
+			and w.insync() and w.journal is not None and samepath(w.journal.dir, self.journal.dir)]
 
 	def syncchanged(self):
 		"""synced again: to the day or week of the main window"""
