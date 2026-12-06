@@ -16,13 +16,13 @@ from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-import drawbar
+from util import drawbar
 import journal
 import mainwin
-import viewer
-import ocrworker
+from util import viewer
+from util import ocrworker
 import sandbox
-from drawing import CircleShape, LineShape, PencilShape, TextShape
+from util.drawing import CircleShape, LineShape, PencilShape, TextShape
 
 def check(cond, what):
 	if not cond:
@@ -163,7 +163,7 @@ check(mark(), "drawings put the mark in the list")
 v.undo.undo()
 v.scene().clearSelection()
 # a rectangle: the middle of a side moves just that side; shift keeps a corner level or plumb
-from drawing import RectShape, LineShape, fromdict
+from util.drawing import RectShape, LineShape, fromdict
 from PySide6.QtCore import QRectF, QTimer
 box = RectShape(QRectF(300, 300, 200, 100), "#000000", 2)
 v.additem(box)

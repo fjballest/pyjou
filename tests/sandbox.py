@@ -10,11 +10,11 @@ import tempfile
 
 from PySide6.QtCore import QSettings, QStandardPaths
 
-import drawbar
+from util import drawbar
 import mainwin
 
 DIR = tempfile.mkdtemp()
-import appconf
+from util import appconf
 appconf.LIBDIR = DIR	# not the user's ~/lib
 
 def ini(name):

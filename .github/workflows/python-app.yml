@@ -56,7 +56,7 @@ jobs:
           elif [[ "$RUNNER_OS" == "Linux" ]]; then
             tar -C dist -czf dj-$VERSION-linux.tar.gz dj
           elif [[ "$RUNNER_OS" == "macOS" ]]; then
-            ditto -c -k --keepParent "dist/DayJournal.app" dj-$VERSION-macos.zip
+            ditto -c -k --keepParent "dist/dayjournal3.app" dj-$VERSION-macos.zip
           fi
           ls -l dj-$VERSION-*
         shell: bash

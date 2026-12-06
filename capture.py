@@ -4,7 +4,7 @@
 # let the user confirm or change it, and copy it with the right name.
 #
 import os
-from upath import showpath
+from util.upath import showpath
 import sys
 import re
 import shutil
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from journal import capturename, parsename
-from ocrworker import OCRWorker
+from util.ocrworker import OCRWorker
 
 IMAGEEXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff")
 MONTHS = {"ene": 1, "jan": 1, "feb": 2, "mar": 3, "abr": 4, "apr": 4, "may": 5, "jun": 6,

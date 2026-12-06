@@ -13,7 +13,7 @@
 #
 import numpy as np
 from datetime import date, timedelta
-from upath import showpath
+from util.upath import showpath
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen

@@ -26,21 +26,21 @@ from PySide6.QtWidgets import (
 
 from capture import IMAGEEXTS, CaptureDialog, injournal, isimage, safecopy, savecapture, totrash, weekname
 from journal import Journal, defaultjournals, setdrawing, groupkeys, tradedir, weekno
-from ocrworker import startocr
+from util.ocrworker import startocr
 from search import Search
-from drawbar import DrawBar, applystyle, glyph
-from viewer import ImageView, renderfile
+from util.drawbar import DrawBar, applystyle, glyph
+from util.viewer import ImageView, renderfile
 from weekprof import Profiles, dayprofile, matches, partial, similarity
 from weekedit import ProfileEditor
 from rail import withrail
-import winlayout
+from util import winlayout
 from shiboken6 import isValid
-from winlayout import windowmenu
+from util.winlayout import windowmenu
 from version import VERSION
-from helpwin import addtopics, showguide
+from util.helpwin import addtopics, showguide
 import m15
 import news
-from upath import showpath, samepath, uniqpaths
+from util.upath import showpath, samepath, uniqpaths
 import autofeed
 import jconf
 import indicators
@@ -64,14 +64,14 @@ ALIASHELP = ("One word per line, then : and the words it also finds, separated b
 	"Case and a final s don't matter. # starts a comment.")
 
 def settings():
-	import appconf
+	from util import appconf
 	return appconf.djsettings()	# ~/lib/dayjournal/settings
 
 def libdir():
 	"""the folder with the program's own data, for every journal (the news
 	dates fetched, the indicators imported): ~/lib/dayjournal, which takes
 	what was kept before in the system's data folder"""
-	import appconf
+	from util import appconf
 	old = os.path.join(QStandardPaths.writableLocation(
 		QStandardPaths.StandardLocation.GenericDataLocation), "DayJournal")
 	return appconf.datadir("dayjournal", old)
@@ -1690,8 +1690,8 @@ class MainWindow(QMainWindow):
 		"""the texts of the drawings of the multi-TF view (or of the chart):
 		text boxes, labels, and the names of fib sets (OTE), one per line,
 		for RoadBook's AutoFeatures"""
-		from drawing import FIBSETS
-		import drawbar
+		from util.drawing import FIBSETS
+		from util import drawbar
 		host = self.host or self
 		sets = {tuple(round(x, 4) for x in v): n for n, v in FIBSETS.items()}
 		try:
@@ -1832,7 +1832,7 @@ class MainWindow(QMainWindow):
 		"""add the candles of the files at paths to the journal's data"""
 		if self.journal is None:
 			return
-		import tvops
+		from util import tvops
 		trades = [p for p in paths if tvops.ispositions(p)]	# lists of trades or orders: Import Operations
 		for p in trades:
 			self.importoperations(p)
@@ -4467,7 +4467,7 @@ class MainWindow(QMainWindow):
 		right, and, in the panes without its position, up and down at its
 		entry and exit times; drawings as any other (Clear takes them away,
 		as dropposition does)"""
-		from drawing import LineShape
+		from util.drawing import LineShape
 		ed = getattr(self, "tradeedit", None)
 		for _, w in self.multiwins():
 			g = w.datageom
@@ -4548,7 +4548,7 @@ class MainWindow(QMainWindow):
 		"""add trade info (see gototrade) to the drawing of chart key in tf,
 		of geometry g (the whole chart), as a position, replacing one of
 		the same trade there; pending until saved"""
-		from drawing import TradeShape
+		from util.drawing import TradeShape
 		def at(ms, price):
 			return [round(g.X(g.tx(ms / 1000)), 1), round(g.Y(price), 1)]
 		xe = info["exitat"] or info["at"] + 3600 * 1000

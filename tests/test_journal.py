@@ -118,7 +118,7 @@ def calls():
 	return open(fakelog).read().split() if os.path.exists(fakelog) else []
 def savefake():
 	json.dump(fake, open(fakejson, "w"))
-import ocrworker
+from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, [fakeprog])
 
 savefake()

@@ -27,7 +27,7 @@ import m15
 import mainwin
 import sandbox
 import indicators
-import ocrworker
+from util import ocrworker
 from dataview import Geom
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
 

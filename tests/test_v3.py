@@ -24,7 +24,7 @@ app = QApplication.instance() or QApplication([])
 import mainwin
 import sandbox
 import m15
-import ocrworker
+from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
 
 j = tempfile.mkdtemp()
@@ -71,7 +71,7 @@ check(not w.datamode and w.current is not None, "back to the captures")
 
 # new windows in other time frames, laid out with this one (on a screen
 # with room for them: the offscreen one is small)
-import winlayout
+from util import winlayout
 from PySide6.QtCore import QRect
 winlayout.screenof = lambda w: QRect(0, 0, 2560, 1400)
 w.setdatamode(True)

@@ -42,7 +42,7 @@ import mainwin
 import sandbox
 import m15
 import dataview
-import ocrworker
+from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
 
 # a journal with a capture on a CPI day, and m15 data for that week

@@ -9,7 +9,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt, QEvent
 from PySide6.QtTest import QTest
 import tempfile
 app = QApplication([])
-import viewer
+from util import viewer
 
 def check(c, what):
 	if not c:

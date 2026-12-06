@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QApplication
 import capture
 import journal
 import mainwin
-import ocrworker
+from util import ocrworker
 import sandbox
 
 def check(cond, what):

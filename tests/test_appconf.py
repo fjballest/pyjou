@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QSettings
 
-import appconf
+from util import appconf
 import jconf
 import journal
 import weekprof

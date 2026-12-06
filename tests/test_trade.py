@@ -8,7 +8,7 @@ from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
 import tempfile
 app = QApplication([])
-import viewer, drawing
+from util import viewer, drawing
 
 def check(c, what):
 	if not c:

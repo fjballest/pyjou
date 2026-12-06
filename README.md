@@ -117,7 +117,7 @@ directory itself (`~/Documents/trade/DayJournalDAX`, for example).
 
     pyinstaller --noconfirm dj.spec
 
-makes `dist/DayJournal.app` on macOS. The GitHub workflow
+makes `dist/dayjournal3.app` on macOS. The GitHub workflow
 `.github/workflows/python-app.yml` builds it for Linux, Windows and macOS.
 
 ## The journal directory

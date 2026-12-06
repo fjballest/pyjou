@@ -15,7 +15,7 @@ from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 
 import mainwin
-import ocrworker
+from util import ocrworker
 import sandbox
 
 def check(cond, what):

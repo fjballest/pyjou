@@ -17,8 +17,8 @@ from PySide6.QtWidgets import QApplication, QFileDialog
 
 import mainwin
 import sandbox
-import ocrworker
-from drawing import RectShape
+from util import ocrworker
+from util.drawing import RectShape
 
 def check(cond, what):
 	if not cond:

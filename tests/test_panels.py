@@ -16,7 +16,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 import mainwin
-import ocrworker
+from util import ocrworker
 import sandbox
 
 def check(cond, what):

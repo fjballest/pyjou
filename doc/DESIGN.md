@@ -41,7 +41,7 @@ pylg, and uses easyocr for the OCR.
 | `querywin.py` | `QueryWindow` (View ▸ Queries and the gear): the query, the saved ones (`queries.txt`), the table and `Chart` (bars, or a grid of shares); a `QCompleter` offers the words of the language as they are typed |
 | `backtest.py` | `backtest` (a strategy run on the data), `Report` (its trades and figures) and `TesterWindow` (View ▸ Strategy Tester) |
 | `tests/` | headless tests; the OCR is faked |
-| `dj.spec` | pyinstaller spec: `DayJournal.app` on macOS |
+| `dj.spec` | pyinstaller spec: `dayjournal3.app` on macOS |
 
 `drawing.py`, `drawbar.py` and the drawing part of `viewer.py` are the same
 code used in pylg's graphics window; keep them in step when changing one.
@@ -486,7 +486,7 @@ it, to tune `tags.py`.
 
 ## Building
 
-`pyinstaller --noconfirm dj.spec` makes `dist/DayJournal.app` on macOS (and
+`pyinstaller --noconfirm dj.spec` makes `dist/dayjournal3.app` on macOS (and
 `dist/dj` elsewhere). The workflow in `.github/workflows` builds it on
 GitHub for the three systems. The OCR models are not bundled: easyocr keeps
 them in `~/.EasyOCR` and downloads them the first time.

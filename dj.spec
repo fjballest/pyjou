@@ -3,7 +3,7 @@ import os
 #
 #	pyinstaller --noconfirm dj.spec
 #
-# builds dist/DayJournal.app on macOS (and dist/dj elsewhere)
+# builds dist/dayjournal3.app on macOS (and dist/dj elsewhere)
 
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
@@ -58,7 +58,7 @@ exec(open(os.path.join(SPECPATH, 'version.py')).read(), VERSION)
 VERSION = VERSION['VERSION']
 app = BUNDLE(
     coll,
-    name='DayJournal.app',
+    name='dayjournal3.app',
     icon='icon.icns',
     bundle_identifier=None,
     version=VERSION,	# what Finder's Get Info shows

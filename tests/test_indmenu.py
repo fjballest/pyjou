@@ -28,7 +28,7 @@ import m15
 import mainwin
 import sandbox
 import indicators
-import ocrworker
+from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
 
 j, src = tempfile.mkdtemp(), tempfile.mkdtemp()

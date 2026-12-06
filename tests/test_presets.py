@@ -16,12 +16,12 @@ from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-import drawbar
-import drawing
+from util import drawbar
+from util import drawing
 import mainwin
-import ocrworker
+from util import ocrworker
 import sandbox
-from drawing import CircleShape, FibShape, LineShape, RectShape
+from util.drawing import CircleShape, FibShape, LineShape, RectShape
 
 def check(cond, what):
 	if not cond:
@@ -114,7 +114,7 @@ bar.mkfibmenu()
 bar.setfib("Mine")
 
 # a double click on a fib opens its levels, checked, and changes them
-from drawing import FibShape
+from util.drawing import FibShape
 from PySide6.QtCore import QPointF
 w.toolacts["select"].trigger()
 fib = FibShape(v.mapToScene(QPoint(300, 500)), v.mapToScene(QPoint(500, 700)), [0, 0.5, 1], "#000000", 2)
@@ -386,7 +386,7 @@ bar.remakemenu("rect")
 bar.setshape("rect", "Plain")
 bar.setfib("OTE")
 # From 2: the fib lines start at the second point
-from drawing import fromdict
+from util.drawing import fromdict
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QContextMenuEvent
 w.toolacts["select"].trigger()

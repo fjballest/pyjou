@@ -215,7 +215,7 @@ app = QApplication.instance() or QApplication([])
 import mainwin
 import sandbox
 import indicators
-import ocrworker
+from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
 with open(os.path.join(src, "Cross.txt"), "w") as f:
 	f.write(cross)

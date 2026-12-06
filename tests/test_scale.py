@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 import mainwin
 import sandbox
-import ocrworker
+from util import ocrworker
 
 def check(cond, what):
 	if not cond:
@@ -76,7 +76,7 @@ def finish(x, y):
 		QTest.qWait(20)
 		if v.scaler is None:
 			break
-from drawing import LineShape, TextShape
+from util.drawing import LineShape, TextShape
 v.additem(LineShape(QPointF(250, 100), QPointF(350, 100), "#ff0000", 2))	# on the right chart's level
 v.additem(LineShape(QPointF(50, 100), QPointF(150, 100), "#00ff00", 2))	# on the left chart
 v.additem(TextShape(QPointF(260, 185), "time", "#000000", 12))	# below the line

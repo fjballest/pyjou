@@ -1,8 +1,8 @@
 #
 # Other programs ask DayJournal to show a time: RoadBook's DayJournal button
 # sends a trade (its instrument, the names it goes by, its entry and exit
-# times) to the local socket DayJournal listens on, or starts DayJournal
-# with --goto and the same text when it is not running. DayJournal finds the
+# times) in a goto request to the local socket DayJournal listens on
+# (util/applink.py), starting DayJournal first when it is not running. DayJournal finds the
 # journal with data of that instrument and shows the day, zoomed on the
 # trade, with lines at its entry and exit.
 #
@@ -18,9 +18,9 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtNetwork import QLocalServer
 
 import m15
+from util import applink
 
-SERVER = "DayJournal-goto"
-GOTOFLAG = "--goto"
+SERVER = applink.DJ	# the local socket DayJournal listens on
 
 def symbolof(dir, conf=True):
 	"""the symbol of the data in journal dir (MNQ), or, with conf and no
@@ -69,93 +69,37 @@ def parse(text):
 	return r
 
 def serve(app, handle):
-	"""listen for requests, calling handle(request) for each one; the
-	server, or None if another DayJournal is listening"""
-	from PySide6.QtNetwork import QLocalSocket
-	probe = QLocalSocket()
-	probe.connectToServer(SERVER)
-	if probe.waitForConnected(200):
-		probe.abort()
-		return None	# another one answers
-	QLocalServer.removeServer(SERVER)	# one left by a DayJournal that crashed
-	srv = QLocalServer(app)
-	if not srv.listen(SERVER):
-		return None
+	"""listen for goto requests (see util/applink.py), calling handle(request)
+	for each one: with capture, answered when it is saved ("ok" or
+	"failed"), else at once; the server, or None if another DayJournal is
+	listening"""
+	from PySide6.QtCore import QTimer
 
-	def accept():
-		while srv.hasPendingConnections():
-			s = srv.nextPendingConnection()
-			buf = bytearray()
-
-			def read(s=s, buf=buf):
-				buf.extend(bytes(s.readAll()))
-				if b"\n" in buf:
-					line = bytes(buf).split(b"\n")[0].decode("utf-8", "replace")
-					r = parse(line)
-					if r is not None and r.get("capture"):	# answered when it is saved
-						ok = False
-						try:
-							ok = bool(handle(r))
-						finally:
-							s.write(b"ok\n" if ok else b"failed\n")
-							s.flush()
-							s.disconnectFromServer()
-						return
-					s.write(b"ok\n")
-					s.flush()
-					s.disconnectFromServer()
-					if r is not None:
-						handle(r)
-			s.readyRead.connect(read)
-	srv.newConnection.connect(accept)
-	return srv
+	def answer(verb, args):
+		if verb != "goto":
+			return "failed"
+		r = parse(json.dumps(args))
+		if r is None:
+			return "failed"
+		if r.get("capture"):
+			return "ok" if handle(r) else "failed"
+		QTimer.singleShot(0, lambda: handle(r))
+		return "ok"
+	return applink.serve(SERVER, app, answer)
 
 # ---------------------------------------------------------------- to RoadBook
 
-RBSERVER = "RoadBook-ops"	# where RoadBook takes the trades picked here (opswin.py) to add
-RBAPP = "rb2"				# RoadBook's program, on macOS rb2.app
-RBIMPORT = "--import"	# RoadBook started to add the trades in a JSON file
-RBOPEN = "--roadbook"	# and with the roadbook to open, instead of its last one
+RBSERVER = applink.RB	# where RoadBook takes the trades picked here (opswin.py) to add
+RBAPP = applink.RB		# RoadBook's program, on macOS rb3.app
 
-def rbcommand():
-	"""how to start RoadBook here: [program, args...], or None"""
-	import shutil
-	import sys
-	if sys.platform == "darwin":
-		if any(os.path.isdir(os.path.expanduser(f"{d}/{RBAPP}.app")) for d in ("/Applications", "~/Applications")):
-			return ["open", "-a", RBAPP, "--args"]
-		return None
-	for name in (RBAPP, "rb"):
-		p = shutil.which(name)
-		if p:
-			return [p]
-	return None
-
-def rbask(text, wait=30000):
-	"""text to the RoadBook running, waiting wait ms for its answer (a line):
-	the answer, or None when none is running or it didn't answer"""
-	from PySide6.QtCore import QElapsedTimer
-	from PySide6.QtNetwork import QLocalSocket
-	s = QLocalSocket()
-	s.connectToServer(RBSERVER)
-	if not s.waitForConnected(1000):
-		return None
-	s.write((text + "\n").encode("utf-8"))
-	s.flush()
-	s.waitForBytesWritten(1000)
-	got = bytearray()
-	clock = QElapsedTimer()
-	clock.start()
-	while b"\n" not in got and clock.elapsed() < wait and s.state() == QLocalSocket.LocalSocketState.ConnectedState:
-		if s.waitForReadyRead(200):
-			got.extend(bytes(s.readAll()))
-	got.extend(bytes(s.readAll()))
-	s.abort()
-	return bytes(got).decode("utf-8", "replace").strip() if got else None
+def rbask(verb, args=None, wait=30000):
+	"""a request to the RoadBook running: its answer, or None when none is
+	running or it didn't answer"""
+	return applink.ask(RBSERVER, verb, args, wait)
 
 def rbsettings():
 	"""RoadBook's settings (the tests use their own)"""
-	import appconf
+	from util import appconf
 	return appconf.rbsettings()
 
 def istemp(p):
@@ -173,47 +117,44 @@ def rbdefault():
 
 def rbup():
 	"""whether RoadBook is running (and answers)"""
-	return rbask(json.dumps({"known": []}), 3000) is not None
+	return applink.up(RBSERVER)
+
+def rbcommand():
+	"""how to start RoadBook here (the tests start a fake one)"""
+	return applink.command(RBAPP)
 
 def torb(items, setup=None, roadbook=None):
 	"""send the trades of items (tvops.todict, times local, each with its
 	capture at "graph") to RoadBook, which adds those it hasn't: its answer
 	({"added", "known", "saved", "error"}, see opswin.importops there), or
-	{"started": True} when RoadBook wasn't running and was started to add
-	them (to roadbook, when given, else its last one), or {"error": why}"""
-	import subprocess
-	import tempfile
-	req = {"import": items, "setup": setup, "roadbook": roadbook}	# RoadBook says so when it has another open
-	got = rbask(json.dumps(req), 120000)
-	if got is not None:
-		try:
-			return json.loads(got)
-		except ValueError:
-			return {"error": f"RoadBook answered {got!r}"}
-	cmd = rbcommand()
-	if cmd is None:
-		return {"error": "RoadBook is not running, and it is not installed where it can be started from here."}
-	fd, path = tempfile.mkstemp(prefix="dj-ops-", suffix=".json")
-	with os.fdopen(fd, "w", encoding="utf-8") as f:
-		json.dump(req, f)
-	try:
-		subprocess.Popen(cmd + ([RBOPEN, roadbook] if roadbook else []) + [RBIMPORT, path], close_fds=True)
-	except OSError as e:
-		return {"error": f"Can't start RoadBook: {e}"}
-	return {"started": True}
+	{"error": why}. A RoadBook not running is started first, with roadbook
+	open when given (else its last one)"""
+	args = {"items": items, "setup": setup, "roadbook": roadbook}	# RoadBook says so when it has another open
+	if not rbup():
+		cmd = rbcommand()
+		if cmd is None:
+			return {"error": "RoadBook is not running, and it is not installed where it can be started from here."}
+		if not applink.start(RBSERVER, cmd):
+			return {"error": "RoadBook did not start."}
+		if roadbook:
+			got = rbask("open", {"roadbook": roadbook}, 30000)
+			if isinstance(got, dict) and got.get("error"):
+				return got
+	got = rbask("import", args, 120000)
+	if got is None:
+		return {"error": "RoadBook did not answer."}
+	return got if isinstance(got, dict) else {"error": f"RoadBook answered {got!r}"}
 
 def rbknown(items, open_=None):
 	"""the numbers of the trades of RoadBook that are those of items (see
 	torb), None for each it hasn't; None when RoadBook isn't running. The
 	roadbook it has open goes in open_ (a list), when given"""
-	got = rbask(json.dumps({"known": items}), 5000)
-	try:
-		got = json.loads(got) if got else None
-		if got is not None and open_ is not None and got.get("roadbook"):
-			open_.append(got["roadbook"])
-		return got["known"] if got else None
-	except (ValueError, KeyError, TypeError, AttributeError):
+	got = rbask("known", {"items": items}, 5000)
+	if not isinstance(got, dict) or not isinstance(got.get("known"), list):
 		return None
+	if open_ is not None and got.get("roadbook"):
+		open_.append(got["roadbook"])
+	return got["known"]
 
 def candleat(data, s):
 	"""the index of the candle of data that has UTC time s, or None"""

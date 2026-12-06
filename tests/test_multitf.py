@@ -101,7 +101,7 @@ app.processEvents()
 check(w.selected is h4 and w.drawstack.currentWidget() is h4.drawbar, "a click selects a pane: the draw bar is its")
 check(not h4.undoact.shortcut().isEmpty() and w.undoact.shortcut().isEmpty(), "and Undo goes to it")
 check("h4 selected" in w.titlelabel.text(), "the title says which: " + w.titlelabel.text())
-from drawing import TextShape
+from util.drawing import TextShape
 h4.view.additem(TextShape(QPointF(300, 300), "h4 note", "#e53935", 30))
 h4.drawchanged()
 name = h4.drawkey(h4.datakey, 240)
@@ -330,7 +330,7 @@ client = ("import sys\nfrom PySide6.QtCore import QCoreApplication\nfrom PySide6
 	"a = QCoreApplication([])\ns = QLocalSocket()\ns.connectToServer(sys.argv[2])\n"
 	"assert s.waitForConnected(3000)\ns.write((sys.argv[1] + '\\n').encode())\ns.flush()\ns.waitForBytesWritten(3000)\n"
 	"s.waitForReadyRead(30000)\nprint(bytes(s.readAll()).decode().strip())\n")
-p = subprocess.Popen([sys.executable, "-c", client, json.dumps({**base, "capture": dest}), link.SERVER], stdout=subprocess.PIPE, text=True)
+p = subprocess.Popen([sys.executable, "-c", client, "goto " + json.dumps({**base, "capture": dest}), link.SERVER], stdout=subprocess.PIPE, text=True)
 t0 = time.time()
 while p.poll() is None and time.time() - t0 < 40:
 	app.processEvents()
@@ -349,7 +349,7 @@ check(not mainwin.gotorequest(link.parse(json.dumps({**base, "names": ["*dax*"],
 
 # File ▸ Import Operations: a history of orders of TradingView, its trades
 # stepped through here and those checked sent to RoadBook (a fake one)
-import tvops
+from util import tvops
 import opswin
 from datetime import timedelta
 def local(t):
@@ -396,13 +396,18 @@ def accept():
 		def read(s=s, buf=buf):
 			buf.extend(bytes(s.readAll()))
 			if b"\n" in buf:
-				r = json.loads(bytes(buf).split(b"\n")[0])
-				log.write(json.dumps(r) + "\n"); log.flush()
-				if "known" in r:
-					a = {"known": [None for _ in r["known"]], "roadbook": sys.argv[2]}	# the one it has open
-				else:
-					a = {"added": [[d["number"], 100 + d["number"]] for d in r["import"]], "known": [], "saved": True}
-				s.write((json.dumps(a) + "\n").encode()); s.flush(); s.disconnectFromServer()
+				verb, _, rest = bytes(buf).split(b"\n")[0].decode().partition(" ")
+				r = json.loads(rest) if rest.strip() else {}
+				log.write(json.dumps({"verb": verb, **r}) + "\n"); log.flush()
+				if verb == "known":
+					a = {"known": [None for _ in r["items"]], "roadbook": sys.argv[2]}	# the one it has open
+				elif verb == "import":
+					a = {"added": [[d["number"], 100 + d["number"]] for d in r["items"]], "known": [], "saved": True}
+				else:	# ping, open, quit (the test's)
+					a = "ok"
+					if verb == "quit":
+						QTimer.singleShot(100, app.quit)
+				s.write(((a if isinstance(a, str) else json.dumps(a)) + "\n").encode()); s.flush(); s.disconnectFromServer()
 		s.readyRead.connect(read)
 srv.newConnection.connect(accept)
 QTimer.singleShot(60000, app.quit)
@@ -412,7 +417,7 @@ LOG = os.path.join(tempfile.mkdtemp(), "rb.log")
 RBDIR = tempfile.mkdtemp()	# the roadbook RoadBook has open, with its setups
 rb = subprocess.Popen([sys.executable, "-c", fake, LOG, RBDIR, link.RBSERVER], env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
 for _ in range(100):
-	if link.rbask('{"known": []}', 300) is not None:
+	if link.rbup():
 		break
 	time.sleep(0.1)
 n0 = len(w.data)
@@ -442,7 +447,7 @@ check(all(nows[tf] == min(last, t4 + 60 + multitf.after(t3, t4, tf)) for tf in n
 check(all(p.tradeshown is w.tradeshown for _, p in w.multiwins() if p is not w.panes[1]) and w.selected is w.panes[1],
 	"drawn in every pane, the lowest time frame selected, though dropped on another")
 # its position, on the m1 pane: its stop and target moved there are the trade's
-from drawing import TradeShape
+from util.drawing import TradeShape
 m1 = w.panes[1]
 pos = [it for it in m1.view.shapes() if isinstance(it, TradeShape)]
 check(len(pos) == 1 and w.tradeedit[0] is m1 and m1.tradeshown is None, "the trade is a position of the m1 pane's drawing")
@@ -506,7 +511,7 @@ check(abs(w.tradeshown["sl"] - ow.ops[1].stop) < 0.01, "back on the other, as it
 sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
 check(all(t[0][0] in "+-" or t[0].startswith("Short") for t in sh.tags()) and sh.textat == "right", "its tags tell only points, right of it: " + str(sh.tags()))
 others = w.panes[240]
-from drawing import LineShape
+from util.drawing import LineShape
 def lines(p):
 	return sorted(it.label + ("|" if it.line().dx() == 0 else "-") for it in p.view.shapes()
 		if isinstance(it, LineShape) and it.label in mainwin.MainWindow.TRADELINES)
@@ -533,7 +538,7 @@ check(ow.notesbox.toPlainText() == "entered late" and ow.setupbox.currentText() 
 # moved on (Later), drawn on and with what it shows changed, it is sent as it is seen
 w.multistep(3)
 app.processEvents()
-from drawing import TextShape as TS
+from util.drawing import TextShape as TS
 w.panes[240].view.additem(TS(QPointF(120, 120), "seen", "#e53935", 20))
 w.panes[240].drawchanged()
 lowest = min(w.multiwins(), key=lambda x: x[1].datatf)[1]
@@ -543,10 +548,10 @@ end0 = w.multiend
 live = w.grid.grab().toImage()
 ow.send()
 app.processEvents()
-sent = [json.loads(l) for l in open(LOG) if '"import"' in l]
-check(len(sent) == 1 and len(sent[0]["import"]) == 1 and sent[0]["setup"] == "ICT" and sent[0]["roadbook"] == RBDIR,
+sent = [json.loads(l) for l in open(LOG) if json.loads(l)["verb"] == "import"]
+check(len(sent) == 1 and len(sent[0]["items"]) == 1 and sent[0]["setup"] == "ICT" and sent[0]["roadbook"] == RBDIR,
 	"Send to RoadBook sends the one selected, to that roadbook")
-d = sent[0]["import"][0]
+d = sent[0]["items"][0]
 check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl) < 0.5 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
 	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0) and d["notes"] == "entered late" and d["setup"] == "ICT",
 	"with its capture, stop and target, setup and notes, its times local")
@@ -589,16 +594,19 @@ link.istemp = lambda p: os.path.realpath(p) == os.path.realpath(scratch)	# (all 
 link.rbsettings().setValue("recent", ["/no/such/rb", scratch, rbd])
 check(link.rbdefault() == rbd, "its last roadbook, from its settings (not a temporary folder)")
 link.istemp = istemp
-ARGV = os.path.join(tempfile.mkdtemp(), "argv.json")
-link.rbcommand = lambda: [sys.executable, "-c", f"import sys, json; json.dump(sys.argv[1:], open({ARGV!r}, 'w'))"]
-check(link.torb([d], "ICT", rbd) == {"started": True}, "started to add them")
-for _ in range(50):
-	if os.path.exists(ARGV) and os.path.getsize(ARGV):
+LOG2 = os.path.join(tempfile.mkdtemp(), "rb2.log")
+link.rbcommand = lambda: [sys.executable, "-c", fake, LOG2, rbd, link.RBSERVER]
+got = link.torb([d], "ICT", rbd)
+check(got.get("added") == [[d["number"], 100 + d["number"]]], "started to add them, and added: " + str(got))
+asked = [json.loads(l) for l in open(LOG2)]
+asked = [a for a in asked if a["verb"] != "ping"]
+check([a["verb"] for a in asked] == ["open", "import"] and asked[0]["roadbook"] == rbd and asked[1]["setup"] == "ICT",
+	"once it listens, asked to open that roadbook and then to add the trades: " + str(asked))
+for _ in range(20):
+	if not link.rbup():
 		break
+	link.rbask("quit")
 	time.sleep(0.1)
-argv = json.load(open(ARGV))
-check(argv[:2] == ["--roadbook", rbd] and argv[2] == "--import" and json.load(open(argv[3]))["setup"] == "ICT",
-	"with that roadbook and the trades: " + str(argv))
 ow.close()
 app.processEvents()
 check(not any(k.startswith(mainwin.DRAWPFX) for k in w.pending) and w.tradeedit is None

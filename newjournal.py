@@ -7,7 +7,7 @@
 # journals are, unless another one is picked.
 #
 import os
-from upath import showpath
+from util.upath import showpath
 
 from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,

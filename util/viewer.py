@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 	QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QSlider
 )
 
-from drawing import (
+from util.drawing import (
 	DRAWVERSION, FIBSETS, AddCmd, CircleShape, DeleteCmd, FibShape, GeomCmd, LevelsCmd, LineShape, MoveCmd, PencilShape,
 	PropsCmd, RECTSETS, RectShape, StyleCmd, TextCmd, TextShape, TradeShape, allprops, fromdict
 )

@@ -47,7 +47,8 @@ with open(os.path.join(src, "Slow.txt"), "w") as f:
 import dj
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
-import mainwin, indicators, ocrworker
+import mainwin, indicators
+from util import ocrworker
 sys.path.insert(0, os.path.join(%r, "tests"))
 import sandbox
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])

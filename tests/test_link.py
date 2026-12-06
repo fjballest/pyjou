@@ -81,7 +81,7 @@ client = ("import sys\nfrom PySide6.QtCore import QCoreApplication\nfrom PySide6
 	"a = QCoreApplication([])\ns = QLocalSocket()\ns.connectToServer(sys.argv[2])\n"
 	"assert s.waitForConnected(3000)\ns.write((sys.argv[1] + '\\n').encode())\ns.flush()\ns.waitForBytesWritten(3000)\n"
 	"s.waitForReadyRead(3000)\nprint(bytes(s.readAll()).decode().strip())\n")
-p = subprocess.Popen([sys.executable, "-c", client, req, link.SERVER], stdout=subprocess.PIPE, text=True)
+p = subprocess.Popen([sys.executable, "-c", client, "goto " + req, link.SERVER], stdout=subprocess.PIPE, text=True)
 t0 = time.time()
 while p.poll() is None and time.time() - t0 < 20:
 	app.processEvents()

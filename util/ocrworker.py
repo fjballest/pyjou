@@ -1,8 +1,9 @@
 #
-# reads the tags of the images that don't have them yet. The OCR runs in a
-# separate process (this same program with --ocr), so the window keeps
-# working while easyocr runs: in a thread of the Qt app, torch can
-# deadlock and takes the interpreter's lock for long stretches.
+# OCR of images in a separate process (this same program with --ocr, which
+# runs ocr.serve), so the window keeps working while easyocr runs: in a
+# thread of the Qt app, torch can deadlock and takes the interpreter's lock
+# for long stretches. The program's main script sets SCRIPT (dj.py, rb.py)
+# and starts ocr.serve when given OCRFLAG.
 #
 import json
 import os
@@ -10,18 +11,19 @@ import sys
 
 from PySide6.QtCore import QObject, QProcess, Signal
 
-OCRFLAG = "--ocr"	# as in dj.py
+OCRFLAG = "--ocr"
+SCRIPT = None	# the program's main script, set by it
 
 def ocrcommand():
 	"""program and arguments to start the OCR process"""
 	if getattr(sys, "frozen", False):	# the app built by pyinstaller
 		return sys.executable, [OCRFLAG]
-	dj = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dj.py")
-	return sys.executable, [dj, OCRFLAG]
+	return sys.executable, [os.path.abspath(SCRIPT or sys.argv[0]), OCRFLAG]
 
 class OCRWorker(QObject):
 	progress = Signal(int, int)		# done, total
 	tagged = Signal(str, str, list)	# journal dir, image name, OCR results [[text, conf]...]
+	read = Signal(str, list, list)	# image name, [[text, conf]...], their boxes [[x0, y0, x1, y1]...]
 	failed = Signal(str, str)		# image name, error
 	finished = Signal()
 
@@ -62,6 +64,7 @@ class OCRWorker(QObject):
 				self.failed.emit(name, r["error"])
 			else:
 				self.tagged.emit(self.dir, name, r["raw"])
+				self.read.emit(name, r["raw"], r.get("boxes") or [])
 			self.progress.emit(self.done, len(self.paths))
 
 	def error(self, err):

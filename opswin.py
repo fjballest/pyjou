@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 import link
-import tvops
+from util import tvops
 
 HEADERS = ["#", "Date", "Dir", "In", "Out", "Entry", "Exit", "Stop", "Target", "Points", "Result", "RoadBook"]
 STOPCOL, TARGETCOL, PTSCOL, RESCOL = 7, 8, 9, 10
@@ -372,9 +372,6 @@ class OpsWindow(QDialog):
 		res = link.torb([item], setup or None, self.rb)
 		if res.get("error"):
 			QMessageBox.warning(self, "Import Operations", res["error"])
-			return
-		if res.get("started"):
-			self.status.setText(f"RoadBook started, to add trade {o.number}")
 			return
 		added, known = res.get("added") or [], res.get("known") or []
 		num = {n: k for n, k in added + known}

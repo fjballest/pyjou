@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QApplication
 
 import journal
 import mainwin
-import ocrworker
+from util import ocrworker
 import sandbox
 
 def check(cond, what):
@@ -185,7 +185,7 @@ w.dragEnterEvent(en)
 check(not en.isAccepted(), "dropping it on the window does nothing")
 
 # Del deletes the drawing selected, unless the mouse is on the list: then the capture
-from drawing import LineShape
+from util.drawing import LineShape
 from PySide6.QtCore import QPointF as P
 under = {"on": None}
 w.mouseon = lambda x: x is under["on"]

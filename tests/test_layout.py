@@ -13,7 +13,7 @@ os.environ["HOME"] = tempfile.mkdtemp()
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtWidgets import QApplication, QMainWindow, QWidget
 
-import winlayout as wl
+from util import winlayout as wl
 
 def check(cond, what):
 	if not cond:

@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
 	QWidget
 )
 
-from drawing import FIBALL, FIBROWS, FIBSETS, RECTSETS, FibShape, fmtlevels, parselevels
-from viewer import askreplace, pickcolor
+from util.drawing import FIBALL, FIBROWS, FIBSETS, RECTSETS, FibShape, fmtlevels, parselevels
+from util.viewer import askreplace, pickcolor
 
 COLORS = (("Red", "#e53935"), ("Green", "#2e7d32"), ("Blue", "#1e63d6"), ("Orange", "#f57c00"),
 	("Purple", "#8e24aa"), ("Black", "#000000"), ("White", "#ffffff"))
@@ -40,7 +40,7 @@ TOOLS = (
 def fibsettings():
 	"""where the custom levels are kept, the same for every program using
 	this: ~/lib/drawing (appconf.py)"""
-	import appconf
+	from util import appconf
 	return appconf.drawsettings()
 
 def customrows():
@@ -363,7 +363,7 @@ class FibDialog(QDialog):
 		lay.addLayout(row)
 		self.width = self.dash = self.color = None
 		if style is not None:	# (width, dash, color) of a fib drawn
-			from viewer import DASHNAMES, WIDTHS, ColorButton, combo
+			from util.viewer import DASHNAMES, WIDTHS, ColorButton, combo
 			row = QHBoxLayout()
 			row.addWidget(QLabel("Width:"))
 			self.width = combo([(f"{w:g} px", w) for w in WIDTHS], style[0])
@@ -911,8 +911,8 @@ class DrawBar(QToolBar):
 				return None
 			return self.fibkept(r, style, preset)
 		from PySide6.QtCore import QPointF, QRectF
-		from drawing import CircleShape, LineShape, RectShape
-		from viewer import RectDialog, ShapeDialog
+		from util.drawing import CircleShape, LineShape, RectShape
+		from util.viewer import RectDialog, ShapeDialog
 		d = {k: v for k, v in preset.items() if k not in ("color", "width")}
 		args = (preset.get("color", "#e53935"), float(preset.get("width", 2)))
 		try:
