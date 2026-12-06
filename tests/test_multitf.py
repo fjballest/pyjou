@@ -282,6 +282,23 @@ for tf, p in w.multiwins():
 		check(abs(g.t0 - tt[first]) < 1e-6 and p.multinow() == end, f"{m15.tfname(tf)}: the whole week, from Monday to its end")
 	else:
 		check(abs(g.vt1 - g.t0 - spans[tf]) < 1e-6 and abs(g.vt1 - g.tx(end)) < 1e-6, f"{m15.tfname(tf)}: its end, at the scale it had")
+# a double click on the Monday of the week in m15: the lower panes, whose charts end at its end, go there too
+gm = w.datageom
+tt = (gm.bars[0] - gm.bars[5]) / gm.unit
+first = int(np.searchsorted(m15.daynos(gm.utcs), m15.Data.dayn(monday), "left"))
+sp = QPointF(gm.L + (tt[first] + 2 - gm.t0) / (gm.t1 - gm.t0) * gm.pw, gm.T + gm.ph * 0.5)
+hours, price = gm.when(sp.x(), sp.y())
+early = [tf for tf, p in w.multiwins() if tf < 15 and p.datageom.tat(hours) is None]
+QTest.mouseDClick(w.view.viewport(), QtC.MouseButton.LeftButton, pos=w.view.mapFromScene(sp))
+app.processEvents()
+check(early, "a week: the lowest panes don't reach its Monday")
+for tf in early:
+	g = w.panes[tf].datageom
+	at = g.where(hours, price)
+	check(at is not None and g.L <= at[0] <= g.L + g.pw and abs(g.vt1 - g.t0 - spans[tf]) < 1e-6,
+		f"{m15.tfname(tf)}: to the Monday clicked in m15, at its scale")
+w.showdata(("w", monday))
+app.processEvents()
 w.multistep(-1)
 app.processEvents()
 check(abs(w.datageom.t0 - ((w.datageom.bars[0] - w.datageom.bars[5]) / w.datageom.unit)[

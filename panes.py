@@ -514,7 +514,6 @@ class PanesMixin:
 		follow, and a trade shown that day with no cut set, each pane
 		goes on after its exit as long as fits its time frame (tradeend)"""
 		follow = follow and self.indcuts.get(key) is None
-		import multitf
 		if end is None or not self.multion():
 			return
 		self.multiend = end
@@ -523,30 +522,53 @@ class PanesMixin:
 		low = self.getlow()
 		week = getattr(self, "multiweek", None)
 		for _, w in self.multiwins():
-			tf = w.datatf
-			e = (self.tradeend(key, tf) if follow else None) or end
-			whole = week is not None and (tf in multitf.WEEKTFS or tf >= 240)
-			hours = None
-			g = w.datageom
-			if week is not None and not whole and g is not None and g.ok and g.kind == "d" and w.datashowntf == tf:
-				hours = g.vt1 - g.t0	# at the scale it was
-			w.contn = multitf.contn(tf, e, week if whole else None)
-			v = multitf.view(self.data, low, tf, e, tr, hours, week if whole else None)
-			if w is not self:
-				w.tradeshown = tr
-			if v is None:
-				if w is not self:
-					w.view.setimage(None)
-					w.titlelabel.setText(f"{m15.tfname(tf)}: no data" + ("" if tf >= 15 else " (File ▸ Import Data… with m1 candles)"))
-				continue
-			k, zoom = v
-			w.datazooms[(*k, tf)] = zoom
-			w.indcuts[k] = e
-			w.candleends[k] = e
-			if w is self:
-				self.alignedkey = k
-			w.showdata(k, force=True)
+			e = (self.tradeend(key, w.datatf) if follow else None) or end
+			self.alignpane(w, e, tr, low, week)
 		self.multititles()
+
+	def alignpane(self, w, e, tr, low, week, hours=None):
+		"""pane w of the multi-TF view to the chart of its time frame up to
+		UTC time e (see alignpanes); hours, the times it shows, or as
+		LAYOUT says, or as it was when a week is shown"""
+		import multitf
+		tf = w.datatf
+		whole = week is not None and (tf in multitf.WEEKTFS or tf >= 240)
+		g = w.datageom
+		if hours is None and week is not None and not whole and g is not None and g.ok and g.kind == "d" and w.datashowntf == tf:
+			hours = g.vt1 - g.t0	# at the scale it was
+		w.contn = multitf.contn(tf, e, week if whole else None)
+		v = multitf.view(self.data, low, tf, e, tr, hours, week if whole else None)
+		if w is not self:
+			w.tradeshown = tr
+		if v is None:
+			if w is not self:
+				w.view.setimage(None)
+				w.titlelabel.setText(f"{m15.tfname(tf)}: no data" + ("" if tf >= 15 else " (File ▸ Import Data… with m1 candles)"))
+			return False
+		k, zoom = v
+		w.datazooms[(*k, tf)] = zoom
+		w.indcuts[k] = e
+		w.candleends[k] = e
+		if w is self:
+			self.alignedkey = k
+		w.showdata(k, force=True)
+		return True
+
+	def paneto(self, w, hours):
+		"""pane w of the multi-TF view to the chart of the trading day of
+		time hours (see Geom.when), up to its end, at the scale it has,
+		when its chart doesn't reach that time (the m1 pane of a week
+		shown, synced to its Monday): whether it does now"""
+		import multitf
+		d = date.fromordinal(int(hours // 24))
+		if hours - d.toordinal() * 24 > m15.DAYEND:
+			d += timedelta(days=1)
+		e = multitf.dayend(self.data, d)
+		g = w.datageom
+		span = g.vt1 - g.t0 if g is not None and g.ok else None
+		if e is None or not self.alignpane(w, e, getattr(self, "tradeshown", None), self.getlow(), None, span):
+			return False
+		return w.datageom is not None and w.datageom.ok and w.pendinggeom(w.datageom).tat(hours) is not None
 
 	def syncdouble(self, ev):
 		"""a double click on a chart of the multi-TF view, with nothing
@@ -569,11 +591,16 @@ class PanesMixin:
 			return False
 		hours, price = g.when(q.x(), q.y())
 		fx, fy = (q.x() - g.L) / g.pw, (q.y() - g.T) / g.ph
+		moved = False
 		for _, w in host.multiwins():
 			if w is self or not w.datamode or w.datageom is None or not w.datageom.ok or w.datakey is None:
 				continue
 			cur = w.pendinggeom(w.datageom)
 			t = cur.tat(hours)
+			if t is None and host.paneto(w, hours):	# its chart, of another day
+				moved = True
+				cur = w.pendinggeom(w.datageom)
+				t = cur.tat(hours)
 			if t is None:
 				continue
 			span, pspan = cur.vt1 - cur.t0, cur.top - cur.bot
@@ -585,6 +612,8 @@ class PanesMixin:
 			if w.datageom is not None:
 				p = w.datageom.where(hours, price)
 				w.view.setcross(QPointF(*p) if p is not None else None)
+		if moved:
+			host.multititles()
 		return True
 
 	def multistep(self, n):
