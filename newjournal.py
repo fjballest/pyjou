@@ -108,7 +108,7 @@ class NewJournalDialog(QDialog):
 				"or don't download them.")
 			return
 		if os.path.isdir(d) and os.listdir(d):
-			if os.path.exists(os.path.join(d, jconf.FILE)) or any(n.endswith((".png", ".csv.gz")) for n in os.listdir(d)):
+			if jconf.exists(d) or any(n.endswith((".png", ".csv.gz")) for n in os.listdir(d)):
 				QMessageBox.warning(self, "New Journal", f"{d} is a journal already: open it with File ▸ Open Journal….")
 				return
 			if QMessageBox.question(self, "New Journal", f"{d} is not empty. Make the journal in it?") != QMessageBox.StandardButton.Yes:

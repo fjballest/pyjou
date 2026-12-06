@@ -1,5 +1,6 @@
 #
-# The settings of a journal, kept in it (journal.json), so they go with it:
+# The settings of a journal, kept in it (journal.txt, a name = value line
+# for each; journal.json before 3.45, still read), so they go with it:
 # its name (NQ), the symbol its data files are named after (MNQ, as in
 # MNQ-260102.m1.csv.gz), the TradingView symbol its m1 candles come from
 # (CME_MINI:MNQ1!), and whether they are downloaded by themselves, at the
@@ -13,7 +14,14 @@ import json
 import os
 import re
 
-FILE = "journal.json"
+FILE = "journal.txt"
+OLDFILE = "journal.json"	# where they were kept before 3.45
+KEYS = ("name", "symbol", "tvsymbol", "auto")
+HEADER = """# the settings of this journal (DayJournal: Settings), one name = value
+# per line: its name, the symbol its data files are named after, the
+# TradingView symbol its m1 candles come from, and whether they are
+# downloaded by themselves (yes or no)
+"""
 
 # (name, data symbol, TradingView symbol, what it is)
 PRESETS = [
@@ -43,14 +51,42 @@ def nameof(dir):
 	b = os.path.basename(os.path.normpath(dir))
 	return re.sub(r"^DayJournal[-_ ]?", "", b, flags=re.I) or b
 
+def exists(dir):
+	"""whether journal dir has its settings saved"""
+	return any(os.path.exists(os.path.join(dir, n)) for n in (FILE, OLDFILE))
+
+def parse(text):
+	"""the settings in text, name = value lines (# starts a comment)"""
+	d = {}
+	for l in text.splitlines():
+		if l.lstrip().startswith("#"):
+			continue
+		k, eq, v = l.partition("=")
+		if eq and k.strip() in KEYS:
+			v = v.strip()
+			d[k.strip()] = v.lower() in ("yes", "true", "1", "on") if k.strip() == "auto" else v
+	return d
+
 def read(dir):
-	"""the settings saved in journal dir, {} if none"""
+	"""the settings saved in journal dir, {} if none; those in the old
+	file are written in the new one"""
 	try:
 		with open(os.path.join(dir, FILE), encoding="utf-8") as f:
+			return parse(f.read())
+	except OSError:
+		pass
+	try:
+		with open(os.path.join(dir, OLDFILE), encoding="utf-8") as f:
 			d = json.load(f)
-		return d if isinstance(d, dict) else {}
 	except (OSError, ValueError):
 		return {}
+	if not isinstance(d, dict):
+		return {}
+	try:
+		save(dir, d)
+	except OSError:
+		pass
+	return d
 
 def load(dir, legacy=None):
 	"""{name, symbol, tvsymbol, auto} of journal dir: those saved, else
@@ -68,12 +104,20 @@ def load(dir, legacy=None):
 
 def save(dir, conf):
 	"""keep conf ({name, symbol, tvsymbol, auto}) in journal dir"""
-	keep = {k: conf[k] for k in ("name", "symbol", "tvsymbol", "auto") if k in conf}
 	tmp = os.path.join(dir, FILE + ".tmp")
 	with open(tmp, "w", encoding="utf-8") as f:
-		json.dump(keep, f, indent=1)
-		f.write("\n")
+		f.write(HEADER)
+		for k in KEYS:
+			if k in conf:
+				v = conf[k]
+				if k == "auto":
+					v = "no" if v in (False, "false", "no", 0) else "yes"
+				f.write(f"{k} = {v}\n")
 	os.replace(tmp, os.path.join(dir, FILE))
+	try:
+		os.remove(os.path.join(dir, OLDFILE))
+	except OSError:
+		pass
 
 def update(dir, **kw):
 	"""change some settings of journal dir, keeping the others"""

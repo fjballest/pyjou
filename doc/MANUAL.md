@@ -31,7 +31,7 @@ m1 candles come from (`CME_MINI:MNQ1!`), and whether those are downloaded
 by themselves (on by default; see Lower time frames). Its folder is
 `DayJournal` and its name where the journals are (`DayJournalES`), or
 another one picked. These settings are kept in the journal, in
-`journal.json`, and can be changed in Settings; a journal without them gets
+`journal.txt` (a `name = value` line each), and can be changed in Settings; a journal without them gets
 them from its folder's name and its data.
 
 **File ▸ New Window** (⌥⌘N) opens another window on the same journal and
@@ -121,7 +121,7 @@ from another DayJournal window are never moved.
 The first time an image is seen, DayJournal reads its text with OCR in the
 background; the status bar shows how many are left. This takes a few
 seconds per image, and only happens once: the results are kept in
-`.pyjou-tags.json` in the journal directory. An image that changes on disk
+`tags.txt` in the journal directory. An image that changes on disk
 is read again.
 
 Of the text read, the tags are what looks like words. Prices, numbers,
@@ -213,7 +213,7 @@ candles, from the dashed blue line where the week starts (Sunday evening)
 to the end, with the dotted blue lines between days drawn faintly behind
 the profile. Only the swings of about a third of the week's range or more
 count. The images are only read, never changed; the profiles found are kept
-in `.pyjou-weekprof.json` in the journal, and found again when an image
+in `weekprof.json` in the journal, and found again when an image
 changes. A chart with other kinds of candles, or the whole screen captured,
 may give a wrong profile or none.
 

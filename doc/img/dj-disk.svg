@@ -4,8 +4,8 @@
 <text x="30" y="74" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">day261117.png.txt   notes</text>
 <text x="30" y="90" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">day261117.png.drw   drawings</text>
 <text x="30" y="106" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">day261115weekprof.png</text>
-<text x="30" y="122" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">.pyjou-tags.json    OCR cache</text>
-<text x="30" y="138" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">.pyjou-weekprof.json profiles</text>
+<text x="30" y="122" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">tags.txt    OCR cache</text>
+<text x="30" y="138" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">weekprof.json  journal.txt</text>
 <text x="30" y="154" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">aliases.txt  news.txt</text>
 <text x="30" y="170" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">MNQ-220103.m15.csv.gz</text>
 <text x="30" y="186" font-size="12" fill="#52606d" font-family="Menlo, Consolas, monospace">MNQ-230612.m15.csv.gz …</text>
@@ -35,15 +35,15 @@
 <text x="370" y="370" font-size="12.5" fill="#52606d">pixels of the chart at its own</text>
 <text x="370" y="386" font-size="12.5" fill="#52606d">width W0, "width" when &lt; m15</text>
 <rect x="700" y="20" width="280" height="180" rx="6" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
-<text x="710" y="39" font-weight="600" font-size="13.5" fill="#1f2933">settings (QSettings)</text>
+<text x="710" y="39" font-weight="600" font-size="13.5" fill="#1f2933">~/lib/dayjournal/settings</text>
 <text x="710" y="58" font-size="12.5" fill="#52606d">window state, last journal,</text>
 <text x="710" y="74" font-size="12.5" fill="#52606d">indicators/on, indicators/inputs/…</text>
 <text x="710" y="90" font-size="12.5" fill="#52606d">indicators/folders</text>
 <text x="710" y="106" font-size="12.5" fill="#52606d">datasessions, dataprofile</text>
 <text x="710" y="122" font-size="12.5" fill="#52606d">tester/strategy, tf, range, files</text>
-<text x="710" y="138" font-size="12.5" fill="#52606d">drawing: fib sets, saved looks</text>
+<text x="710" y="138" font-size="12.5" fill="#52606d">~/lib/drawing: fib sets, looks</text>
 <rect x="700" y="220" width="280" height="190" rx="6" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.4"/>
-<text x="710" y="239" font-weight="600" font-size="13.5" fill="#1f2933">…/DayJournal/ (app data)</text>
+<text x="710" y="239" font-weight="600" font-size="13.5" fill="#1f2933">~/lib/dayjournal/ (app data)</text>
 <text x="710" y="258" font-size="12.5" fill="#52606d">for every journal:</text>
 <text x="710" y="274" font-size="12.5" fill="#52606d">news.txt  (FETCHED)</text>
 <text x="710" y="290" font-size="12.5" fill="#52606d">holidays.txt  (FETCHEDHOL)</text>

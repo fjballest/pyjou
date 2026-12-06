@@ -13,7 +13,7 @@ import sys
 import time
 import zipfile
 
-from PySide6.QtCore import QDate, QEvent, QObject, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QSettings, QSize, QStandardPaths, Qt, QTimer, QUrl
+from PySide6.QtCore import QDate, QEvent, QObject, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer, QUrl
 from PySide6.QtGui import (
 	QAction, QActionGroup, QBrush, QColor, QCursor, QDesktopServices, QDrag, QFont, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap, QPolygonF, QTextCharFormat
 )
@@ -64,7 +64,17 @@ ALIASHELP = ("One word per line, then : and the words it also finds, separated b
 	"Case and a final s don't matter. # starts a comment.")
 
 def settings():
-	return QSettings("pyjou", "DayJournal")
+	import appconf
+	return appconf.djsettings()	# ~/lib/dayjournal/settings
+
+def libdir():
+	"""the folder with the program's own data, for every journal (the news
+	dates fetched, the indicators imported): ~/lib/dayjournal, which takes
+	what was kept before in the system's data folder"""
+	import appconf
+	old = os.path.join(QStandardPaths.writableLocation(
+		QStandardPaths.StandardLocation.GenericDataLocation), "DayJournal")
+	return appconf.datadir("dayjournal", old)
 
 def trashdropped():
 	"""whether captures dragged in go to the Trash once added (File ▸ Move Dropped Captures to Trash)"""
@@ -893,11 +903,9 @@ class MainWindow(QMainWindow):
 		host, a pane of host's multi-TF view (see mkpane) instead"""
 		super().__init__()
 		if news.FETCHED is None:	# the news dates fetched, for every journal
-			news.FETCHED = os.path.join(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation),
-				"DayJournal", "news.txt")
+			news.FETCHED = os.path.join(libdir(), "news.txt")
 		if indicators.DIR is None:	# the Pine indicators imported, for every journal
-			indicators.setup(os.path.join(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation),
-				"DayJournal", "indicators"), settings)
+			indicators.setup(os.path.join(libdir(), "indicators"), settings)
 		self.dataoverlay = None	# what the indicators draw on the data chart
 		self.indon = list(indicators.enabled())	# the indicators on in this window (a new one starts with the last chosen)
 		self.indknown = {n for n, _ in indicators.scripts()}	# the indicators there were when it was last looked
@@ -1776,7 +1784,7 @@ class MainWindow(QMainWindow):
 			QMessageBox.warning(self, "Download m1 from TradingView", f"Can't download {sym}: {x}")
 			return
 		QApplication.restoreOverrideCursor()
-		if sym != conf["tvsymbol"] or not os.path.exists(os.path.join(self.journal.dir, jconf.FILE)):
+		if sym != conf["tvsymbol"] or not jconf.exists(self.journal.dir):
 			try:
 				jconf.update(self.journal.dir, tvsymbol=sym)
 			except OSError:

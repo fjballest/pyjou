@@ -20,7 +20,12 @@ from search import parsealiases
 from tags import cleantags
 
 NAMERE = re.compile(r"^day(\d{2})(\d{2})(\d{2})(weekprof)?([a-z]?)\.png$", re.IGNORECASE)
-TAGSFILE = ".pyjou-tags.json"
+TAGSFILE = "tags.txt"
+OLDTAGSFILE = ".pyjou-tags.json"	# where they were kept before 3.45 (JSON)
+TAGSHEADER = """# the text OCR read from each image (its tags), so it is read once: a
+# line with the image and its time, then a line for each piece read, with a
+# tab, how sure it is (0 to 1), a tab and the text
+"""
 ALIASFILE = "aliases.txt"	# news: NFP, PPI, CPI (see search.parsealiases)
 TAGSVERSION = 1		# bump when the cache layout changes
 DRAWEXT = ".drw"
@@ -94,6 +99,28 @@ def parsename(name):
 def capturename(d, week=False, letter=""):
 	"""the file name of a capture: day261014.png, day261011weekprof.png, day261014b.png"""
 	return f"day{d:%y%m%d}{'weekprof' if week else ''}{letter}.png"
+
+def parsetags(text):
+	"""the OCR cache in text (see TAGSHEADER): {image: {"mtime", "raw": [[text, conf]...]}}"""
+	d, cur = {}, None
+	for l in text.split("\n"):
+		if not l or l.startswith("#"):
+			continue
+		if l.startswith("\t"):
+			conf, _, t = l[1:].partition("\t")
+			if cur is not None:
+				try:
+					cur["raw"].append([t, float(conf)])
+				except ValueError:
+					pass
+			continue
+		name, _, mt = l.partition("\t")
+		try:
+			mt = float(mt)
+		except ValueError:
+			mt = None
+		cur = d[name.strip()] = {"mtime": mt, "raw": []}
+	return d
 
 class Journal:
 	def __init__(self, dir):
@@ -334,18 +361,36 @@ class Journal:
 		"""read the cache file, keeping what was read meanwhile and is not saved yet"""
 		try:
 			with open(os.path.join(self.dir, TAGSFILE), encoding="utf-8") as f:
-				c = json.load(f)
-			disk = c.get("images", {}) if c.get("version") == TAGSVERSION else {}
-		except (FileNotFoundError, ValueError, AttributeError):
-			disk = {}
+				disk = parsetags(f.read())
+		except OSError:
+			disk = None
+		if disk is None:	# the old one, made the new one
+			try:
+				with open(os.path.join(self.dir, OLDTAGSFILE), encoding="utf-8") as f:
+					c = json.load(f)
+				disk = c.get("images", {}) if c.get("version") == TAGSVERSION else {}
+				if disk:
+					self.cache = {**disk, **self.cache}
+					self.savecache()
+			except (OSError, ValueError, AttributeError):
+				disk = {}
 		self.cache = {**disk, **self.cache}
 
 	def savecache(self):
 		p = os.path.join(self.dir, TAGSFILE)
 		tmp = p + ".tmp"
 		with open(tmp, "w", encoding="utf-8") as f:
-			json.dump({"version": TAGSVERSION, "images": self.cache}, f, ensure_ascii=False, indent=0)
+			f.write(TAGSHEADER)
+			for name in sorted(self.cache):
+				c = self.cache[name]
+				f.write(f"{name}\t{c.get('mtime')!r}\n")
+				for t, conf in c.get("raw", []):
+					f.write(f"\t{conf}\t{' '.join(str(t).split())}\n")
 		os.replace(tmp, p)
+		try:
+			os.remove(os.path.join(self.dir, OLDTAGSFILE))
+		except OSError:
+			pass
 
 	def mtime(self, e):
 		try:

@@ -14,6 +14,8 @@ import drawbar
 import mainwin
 
 DIR = tempfile.mkdtemp()
+import appconf
+appconf.LIBDIR = DIR	# not the user's ~/lib
 
 def ini(name):
 	return lambda: QSettings(os.path.join(DIR, name + ".ini"), QSettings.Format.IniFormat)

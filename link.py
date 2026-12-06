@@ -155,8 +155,8 @@ def rbask(text, wait=30000):
 
 def rbsettings():
 	"""RoadBook's settings (the tests use their own)"""
-	from PySide6.QtCore import QSettings
-	return QSettings("pylg", "RoadBook")
+	import appconf
+	return appconf.rbsettings()
 
 def istemp(p):
 	"""whether folder p is a temporary one (a test's), not a roadbook to use"""

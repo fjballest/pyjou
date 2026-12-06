@@ -129,7 +129,9 @@ makes `dist/DayJournal.app` on macOS. The GitHub workflow
 | `dayYYMMDDweekprof.png` | a week profile: dated a Sunday, it is for the week starting the next day |
 | `dayYYMMDD….txt` | the notes for the image with the same name |
 | `dayYYMMDD….drw` | what is drawn on the image with the same name (JSON) |
-| `.pyjou-tags.json` | the text read from each image, so OCR runs once per image |
+| `tags.txt` | the text read from each image, so OCR runs once per image |
+| `weekprof.json` | the profile found in each week profile image |
+| `journal.txt` | the journal's settings: `name = value` lines |
 | `MNQ-YYMMDD.m15.csv.gz` | the m15 candles imported, by the day of their first one (`.m1.`, `.m5.`… for lower time frames) |
 | `aliases.txt` | the aliases of words for searching |
 | `conditions.txt` | the thresholds of the trend, reversal and consolidation conditions of queries |

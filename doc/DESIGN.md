@@ -62,13 +62,23 @@ instead of `$HOME/u/...` when both are the same directory (`showpath`).
 shown goes through `showpath`, and `Journal` keeps its directory that way.
 Journal directories are compared with `samepath`.
 
+Settings live in plain text files in `~/lib`, never in Qt's native place
+(a binary plist on macOS) or in dot files. `appconf.py` (the same file in
+RoadBook and DayJournal) gives them: `~/lib/roadbook/settings`,
+`~/lib/dayjournal/settings` (QSettings' ini format, a `name = value` line
+each), `~/lib/drawing` for the drawing tools of both, and `~/lib/dayjournal/`
+for DayJournal's own data (news fetched, indicators imported). The first
+time a settings file is used it takes what Qt had kept natively, so
+nothing is lost; old data folders are moved in the same way.
+
 | File | Written by | Contents |
 |------|-----------|----------|
 | `dayYYMMDD[x].png`, `dayYYMMDDweekprof.png` | you | the images; DayJournal never changes them |
 | `<image>.txt` | `Journal.savenotes` | the notes, plain UTF-8 text |
 | `<image>.drw` | `Journal.savedrawing` | the drawings, JSON (below) |
-| `.pyjou-tags.json` | `Journal.savecache` | `{"version": 1, "images": {name: {"mtime", "raw": [[text, confidence]...]}}}` |
-| `.pyjou-weekprof.json` | `Profiles.save` | `{name: {"mtime", "geom": {"px": [[x, y]...], "start", "days", "x0", "x1"}, "points": [[t, v]...], "adjusted"}}`: the profile of each week profile image, in the image and in the week |
+| `tags.txt` | `Journal.savecache` | a line `name<TAB>mtime` per image, then a line `<TAB>confidence<TAB>text` per piece of text read (`.pyjou-tags.json` before 3.45, read once and removed) |
+| `weekprof.json` | `Profiles.save` | a line per image (`.pyjou-weekprof.json` before 3.45): `{name: {"mtime", "geom": {"px": [[x, y]...], "start", "days", "x0", "x1"}, "points": [[t, v]...], "adjusted"}}`: the profile of each week profile image, in the image and in the week |
+| `journal.txt` | `jconf.save` | the journal's settings, `name = value` lines (`journal.json` before 3.45, rewritten when read) |
 | `aliases.txt` | you, or `Journal.savealiases` | search aliases, `word: alias, alias` per line, `#` comments |
 
 All writes go to a temporary file first and then `os.replace` it, so a
@@ -356,7 +366,7 @@ and the file itself when nothing is drawn.
   `p2`. Its JSON has `p1`, `p2`, `right`, `extend`, `diagonal` and
   `levels`; level 0 is at `p2` and 1 at `p1`. `DrawBar` keeps the 20 rows
   of the custom form (`FibDialog`: on, text) and its diagonal as JSON in
-  `QSettings("fjballest", "drawing")`, key `customfibrows`, shared by both
+  `~/lib/drawing` (`appconf.drawsettings`), key `customfibrows`, shared by both
   programs.
 - `DrawBar.detach` moves the bar into a `FloatBar`, a tool window that
   stays on top, remembering where it was (the `QMainWindow` toolbar area,
@@ -398,7 +408,7 @@ and the file itself when nothing is drawn.
   emits `shapesaved(kind, name, preset)` and `DrawBar.shapesaved` keeps the
   `SHAPEKEYS` of it with `saveshape`), as JSON under `savedfibs`,
   `savedrects`, `savedlines`, `savedarrows` and `savedcircles` in
-  `QSettings("fjballest", "drawing")`. `mkfibmenu` and `mkshapemenu(kind)`
+  `~/lib/drawing` (`appconf.drawsettings`). `mkfibmenu` and `mkshapemenu(kind)`
   rebuild the menus after them; picking one calls `ImageView.setpreset(kind,
   preset)` (`presets`, used when the next shape of that kind is made, and
   applied to the ones selected). `SavedDialog` (Edit Saved…) edits
@@ -466,8 +476,8 @@ times and macro times; `test_strategy` the broker and the Strategy Tester.
 `test_strategy` also runs ICTScalp strategy when `ICTSCALP` names its
 source.
 
-`tests/sandbox.py` makes them keep their settings in files of their own,
-since on macOS `QSettings` ignores `HOME` and would use the user's.
+`tests/sandbox.py` makes them keep their settings in files of their own
+(`appconf.LIBDIR` set to a temporary folder), never the user's `~/lib`.
 
 They run without a display and without easyocr: `ocrworker.ocrcommand` is
 replaced by a small script that answers with made up text. `python3 ocr.py

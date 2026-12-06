@@ -182,7 +182,8 @@ def clean(pts, dt=0.05):
 		del pts[-1]
 	return pts
 
-CACHE = ".pyjou-weekprof.json"
+CACHE = "weekprof.json"	# JSON, a line for each capture
+OLDCACHE = ".pyjou-weekprof.json"	# where it was before 3.45
 
 class Profiles:
 	"""the profiles of the week captures of a journal, kept in a file in
@@ -191,11 +192,15 @@ class Profiles:
 		self.path = os.path.join(dir, CACHE)
 		self.dir = dir
 		self.dirty = False
-		try:
-			with open(self.path) as f:
-				self.cache = json.load(f)
-		except (OSError, ValueError):
-			self.cache = {}
+		self.cache = {}
+		for n in (CACHE, OLDCACHE):
+			try:
+				with open(os.path.join(dir, n)) as f:
+					self.cache = json.load(f)
+				self.dirty = n == OLDCACHE	# saved in the new one
+				break
+			except (OSError, ValueError):
+				pass
 
 	def entry(self, name):
 		"""the cache entry of capture name, made now if it is not there or
@@ -246,8 +251,15 @@ class Profiles:
 			return
 		self.dirty = False
 		try:
-			with open(self.path, "w") as f:
-				json.dump(self.cache, f)
+			tmp = self.path + ".tmp"
+			with open(tmp, "w") as f:
+				f.write("{\n" + ",\n".join(json.dumps(k) + ": " + json.dumps(v)
+					for k, v in sorted(self.cache.items())) + "\n}\n")
+			os.replace(tmp, self.path)
+		except OSError:
+			pass
+		try:
+			os.remove(os.path.join(self.dir, OLDCACHE))
 		except OSError:
 			pass
 
