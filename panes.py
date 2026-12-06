@@ -1,0 +1,721 @@
+#
+# The multi-TF view: the panes of time frames, made, laid out, kept in
+# sync, captured (a part of MainWindow, mainwin.py).
+#
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+import os
+import time
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import (
+	QAction, QKeySequence
+)
+from PySide6.QtWidgets import (
+	QApplication, QMenu, QMessageBox, QFrame, QSplitter, QToolBar, QVBoxLayout
+)
+from util.drawbar import DrawBar
+from shiboken6 import isValid
+import m15
+import dataview
+
+import mainwin as M
+
+class PanesMixin:
+	"""the multi-TF view: the panes of time frames, made, laid out, kept in sync, captured"""
+	# ---- the multi time frame view (multitf.py): six panes, each a data window ----
+	def multion(self):
+		"""whether the multi-TF view is shown in this window"""
+		return self.host is None and getattr(self, "gridon", False)
+
+	def multiwins(self):
+		"""[(tf, window)] of the multi-TF view: this one (m15) and the panes"""
+		return [(15, self)] + list(self.panes.items())
+
+	def peers(self):
+		"""the other windows of the multi-TF view this one is in"""
+		if self.host is not None:
+			return [self.host] + [p for p in self.host.panes.values() if p is not self]
+		return list(self.panes.values()) if self.multion() else []
+
+	def setmultitf(self, on):
+		"""show the data view as one chart (off) or as the panes of the multi-TF layout (on)"""
+		on = bool(on)
+		self.multitfact.setChecked(on)
+		self.multitf = on
+		M.settings().setValue("datamultitf", on)
+		if on and self.datamode:
+			self.showgrid(True)
+		elif not on:
+			self.showgrid(False)
+
+	def mkpane(self, slot):
+		"""a pane of the multi-TF view: a window of its own, on this one's journal,
+		data and drawings not saved, for slot of the layout (multitf.Layout),
+		showing the time frame it has there; its draw bar goes in this one's"""
+		import multitf
+		p = M.MainWindow(host=self)
+		p.setWindowFlags(Qt.WindowType.Widget)
+		p.menuBar().hide()
+		p.statusBar().hide()
+		for tb in p.findChildren(QToolBar):
+			if not isinstance(tb, DrawBar):
+				tb.hide()
+		for a in p.findChildren(QAction):	# this window's are the ones; the selected pane gets undo, redo and copy
+			a.setShortcuts([])
+		p.showpanel(p.left, p.listact, False, keep=False)
+		p.showpanel(p.bottom, p.notespanelact, False, keep=False)
+		self.drawstack.addWidget(p.drawbar)
+		p.drawstack.hide()
+		p.titlelabel.hide()	# its chart has its title
+		p.slot = slot
+		p.datatf = self.slottf(slot)
+		p.contn = multitf.spec(p.datatf)[1]
+		p.indon = list(self.indon)
+		p.journal, p.data, p.lowdata = self.journal, self.data, self.getlow()
+		p.pending = self.pending	# saved with this one's
+		p.datapanel.fill(p.data)
+		p.setdatamode(True)
+		return p
+
+	def mkpanes(self, keep=None):
+		"""the panes of the multi-TF view, in its layout (multilayout), in
+		self.grid; the panes of keep ({slot: pane}) are used again where
+		their slots still are, and those left are given back"""
+		import multitf
+		keep = dict(keep or {})
+		lay = self.multilayout()
+		self.frames = {}
+		self.panes = {}
+		self.splitws = {}	# path of each split of the layout -> its QSplitter
+		if getattr(self, "focusfilter", None) is None:
+			self.focusfilter = M.PaneFocus(self)
+		self.handles = {}
+		def build(n, path):
+			if multitf.isleaf(n):
+				slot, tf = n
+				f = QFrame()
+				f.setObjectName("pane")
+				fl = QVBoxLayout(f)
+				fl.setContentsMargins(2, 2, 2, 2)
+				fl.setSpacing(0)
+				if slot == multitf.HOST:
+					self.m15cell = fl
+					w = self
+				else:
+					w = keep.pop(slot, None) or self.mkpane(slot)
+					self.panes[slot] = w
+					fl.addWidget(w)
+				w.view.viewport().installEventFilter(self.focusfilter)
+				f.installEventFilter(self.focusfilter)	# the menu of the layout, on the right button
+				self.frames[w] = f
+				self.handles[w] = M.PaneHandle(f, self, slot)
+				return f
+			sp = QSplitter(Qt.Orientation.Horizontal if n["dir"] == "h" else Qt.Orientation.Vertical)
+			sp.setChildrenCollapsible(False)
+			self.splitws[path] = sp
+			for k, kid in enumerate(n["kids"]):
+				sp.addWidget(build(kid, path + (k,)))
+			for k, c in enumerate(n["sizes"]):
+				sp.setStretchFactor(k, max(1, int(round(c))))
+			W = max(self.width() if n["dir"] == "h" else self.height(), 1000)
+			tot = sum(n["sizes"]) or 1
+			sp.setSizes([max(1, int(W * c / tot)) for c in n["sizes"]])
+			sp.splitterMoved.connect(lambda *_: self.keepsizes())
+			return sp
+		self.grid = build(lay["tree"], ())
+		self.raisehandles()
+		return keep
+
+	def raisehandles(self):
+		"""the panes' handles over their charts"""
+		for h in getattr(self, "handles", {}).values():
+			if isValid(h):
+				h.move(4, 4)
+				h.raise_()
+				h.show()
+
+	def droptarget(self, slot, gpos):
+		"""where the pane of slot dragged to gpos (global) would go:
+		(target for multitf.moveto, the rectangle it would take, in global
+		coordinates), or None. By the edges of the whole view, a column or
+		row of its own there; on the line between two charts or columns, in
+		between; on a chart, at its side by the quarter of it (left, right)
+		or the half (top, bottom) it is on"""
+		import multitf
+		lay = self.multilayout()
+		g = getattr(self, "grid", None)
+		if g is None or multitf.where(lay, slot) is None:
+			return None
+		def grect(wd):
+			return QRect(wd.mapToGlobal(QPoint(0, 0)), wd.size())
+		G = grect(g)
+		if not G.contains(gpos):
+			return None
+		E = 16
+		x, y = gpos.x(), gpos.y()
+		for side, near, r in (("left", x - G.left() < E, QRect(G.left(), G.top(), G.width() // 4, G.height())),
+				("right", G.right() - x < E, QRect(G.right() - G.width() // 4, G.top(), G.width() // 4, G.height())),
+				("above", y - G.top() < E, QRect(G.left(), G.top(), G.width(), G.height() // 4)),
+				("below", G.bottom() - y < E, QRect(G.left(), G.bottom() - G.height() // 4, G.width(), G.height() // 4))):
+			if near:
+				return ("edge", side), r
+		B = 10	# the lines between the kids of a split
+		for path, sp in sorted(self.splitws.items(), key=lambda kv: -len(kv[0])):
+			if not isValid(sp) or sp.count() < 2:
+				continue
+			S = grect(sp)
+			h = sp.orientation() == Qt.Orientation.Horizontal
+			if not S.contains(gpos):
+				continue
+			for k in range(1, sp.count()):
+				a, b = grect(sp.widget(k - 1)), grect(sp.widget(k))
+				at = (a.right() + b.left()) // 2 if h else (a.bottom() + b.top()) // 2
+				if abs((x if h else y) - at) <= B:
+					wd = (S.width() if h else S.height()) // (sp.count() + 1)
+					r = QRect(at - wd // 2, S.top(), wd, S.height()) if h else QRect(S.left(), at - wd // 2, S.width(), wd)
+					return ("gap", path, k), r
+		for w, f in self.frames.items():
+			if not isValid(f):
+				continue
+			F = grect(f)
+			if not F.contains(gpos):
+				continue
+			target = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+			if target == slot:
+				return None
+			fx, fy = (x - F.left()) / max(1, F.width()), (y - F.top()) / max(1, F.height())
+			if fx > 0.75:
+				return ("chart", target, "right"), QRect(F.left() + F.width() // 2, F.top(), F.width() - F.width() // 2, F.height())
+			if fx < 0.25:
+				return ("chart", target, "left"), QRect(F.left(), F.top(), F.width() // 2, F.height())
+			if fy < 0.5:
+				return ("chart", target, "above"), QRect(F.left(), F.top(), F.width(), F.height() // 2)
+			return ("chart", target, "below"), QRect(F.left(), F.top() + F.height() // 2, F.width(), F.height() - F.height() // 2)
+		return None
+
+	def panedrop(self, slot, target):
+		"""the pane of slot dropped at target (droptarget)"""
+		import multitf
+		self.relayout(multitf.moveto(self.multilayout(), slot, target))
+
+	def joinpanes(self):
+		"""the charts selected (click one, shift-click others) joined into the first one"""
+		import multitf
+		sel = [w for w in getattr(self, "joinsel", []) if w in dict((x, 1) for _, x in self.multiwins())]
+		slots = [getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST for w in sel]
+		why = multitf.canjoin(self.multilayout(), slots)
+		if why:
+			QMessageBox.information(self, "Join Charts", why)
+			return
+		self.relayout(multitf.join(self.multilayout(), slots))
+
+	def multilayout(self):
+		"""the layout of the multi-TF view (multitf.py), as kept"""
+		import multitf
+		lay = getattr(self, "layout_", None)
+		if lay is None:
+			got = str(M.settings().value("multitfs", "") or "")	# the time frames of the panes before 3.39
+			try:
+				picked = [int(x) for x in got.split(",")] if got else None
+			except ValueError:
+				picked = None
+			lay = self.layout_ = multitf.loads(str(M.settings().value("multilayout", "") or ""), picked)
+		return lay
+
+	def keepsizes(self):
+		"""the sizes of the columns, rows and charts, as dragged, kept"""
+		import multitf
+		lay = self.multilayout()
+		for path, sp in getattr(self, "splitws", {}).items():
+			try:
+				n = multitf.node(lay, path)
+			except (IndexError, KeyError, TypeError):
+				return
+			if not isValid(sp) or multitf.isleaf(n) or sp.count() != len(n["kids"]):
+				return
+			sz = sp.sizes()
+			if sum(sz) > 0:
+				n["sizes"] = [max(1.0, round(100.0 * v / sum(sz), 1)) for v in sz]
+		self.savelayout(lay)
+
+	def savelayout(self, lay):
+		import multitf
+		self.layout_ = lay
+		M.settings().setValue("multilayout", multitf.dumps(lay))
+
+	def relayout(self, lay):
+		"""the multi-TF view in layout lay, kept: the panes that stay are
+		kept as they are, those gone go, the new ones are made"""
+		import multitf
+		self.savelayout(lay)
+		if not self.multion() or getattr(self, "grid", None) is None:
+			return
+		for _, w in self.multiwins():
+			w.view.commitedit()
+		sel = getattr(self, "selected", self)
+		old = self.grid
+		left = self.mkpanes(self.panes)
+		for p in left.values():	# removed
+			self.drawstack.removeWidget(p.drawbar)
+			p.drawbar.setParent(p)
+			p.setParent(None)
+			p.deleteLater()
+		self.vsplit.replaceWidget(0, self.grid)
+		self.m15cell.addWidget(self.view, 1)
+		self.grid.show()
+		old.hide()
+		old.setParent(None)
+		old.deleteLater()
+		for slot, w in self.panes.items():	# a time frame changed
+			tf = multitf.tfof(lay, slot)
+			if tf and w.datatf != tf:
+				w.datatf = self.slottf(slot)
+				w.contn = multitf.spec(w.datatf)[1]
+		self.selectpane(sel if sel in [x for _, x in self.multiwins()] else self)
+		self.raisehandles()
+		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
+		if key is not None:
+			self.alignpanes(key, self.multiend or self.multiendof(key))
+
+	def layoutmenu(self, m, w=None):
+		"""fill menu m with the changes of the layout of the multi-TF view
+		around pane w (the one selected by default)"""
+		import multitf
+		m.clear()
+		if not self.multion():
+			a = m.addAction("The layout is the multi-TF view's (View ▸ Multi-TF View)")
+			a.setEnabled(False)
+			return m
+		w = w if w is not None else getattr(self, "selected", self)
+		lay = self.multilayout()
+		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+		cols = lay["tree"]["dir"] == "h"	# the view in columns (else rows)
+		group, other = ("Column", "Row") if cols else ("Row", "Column")
+		gbefore, gafter = ("Left", "Right") if cols else ("Above", "Below")
+		tfs = [t for t in m15.TFS if t < m15.DAILY and self.hasdatatf(t)]
+		def othertf(fn):
+			t = self.asktf()
+			if t is not None:
+				fn(t)
+		def tfsub(text, fn):
+			sub = m.addMenu(text)
+			for t in tfs:
+				sub.addAction(m15.tfname(t)).triggered.connect(lambda _=False, t=t: fn(t))
+			sub.addSeparator()
+			sub.addAction("Other…").triggered.connect(lambda _=False: othertf(fn))
+			return sub
+		cur = m.addMenu(f"Time Frame of This Chart ({m15.tfname(w.datatf)})")
+		for t in sorted(set(tfs) | {w.datatf}):
+			a = cur.addAction(m15.tfname(t))
+			a.setCheckable(True)
+			a.setChecked(t == w.datatf)
+			a.triggered.connect(lambda _=False, t=t: self.setpanetf(w, t))
+		cur.addSeparator()
+		cur.addAction("Other…").triggered.connect(lambda _=False: othertf(lambda t: self.setpanetf(w, t)))
+		m.addSeparator()
+		for side in ("above", "below", "left", "right"):
+			tfsub(f"Add Chart {side.title()}", lambda t, side=side: self.relayout(multitf.add(self.multilayout(), slot, t, side)[0]))
+		a = m.addAction("Remove This Chart")
+		a.setEnabled(slot != multitf.HOST)
+		if slot == multitf.HOST:
+			a.setToolTip("the chart of the window itself can be moved, not removed")
+		a.triggered.connect(lambda: self.relayout(multitf.remove(self.multilayout(), slot)))
+		m.addSeparator()
+		for text, side in ((gbefore, gbefore.lower()), (gafter, gafter.lower())):
+			tfsub(f"Add {group} {text}", lambda t, side=side: self.relayout(multitf.addgroup(self.multilayout(), slot, t, side)[0]))
+		a = m.addAction(f"Remove This {group}")
+		a.setEnabled(multitf.canremovegroup(lay, slot))
+		a.triggered.connect(lambda: self.relayout(multitf.removegroup(self.multilayout(), slot)))
+		m.addSeparator()
+		fl = multitf.flipped(lay, slot)	# its charts side by side
+		a = m.addAction("Arrange These Charts in a Column" if fl else "Arrange These Charts in a Row")
+		a.setToolTip("the charts with this one, one over the other" if fl else "the charts with this one, side by side")
+		a.triggered.connect(lambda: self.relayout(multitf.setflip(self.multilayout(), slot, not fl)))
+		sel = [x for x in getattr(self, "joinsel", []) if x in dict((y, 1) for _, y in self.multiwins())]
+		a = m.addAction(f"Join Selected Charts ({len(sel)})" if len(sel) > 1 else "Join Selected Charts")
+		a.setToolTip("keeps the first chart selected, in the room of all of them (shift-click charts to select them)")
+		a.setEnabled(len(sel) > 1)
+		a.triggered.connect(self.joinpanes)
+		a = m.addAction("Reset Layout")
+		a.triggered.connect(lambda: self.relayout(multitf.default()))
+		return m
+
+	def panemenu(self, w, pos):
+		"""the right button on pane w of the multi-TF view, off its drawings"""
+		self.selectpane(w)
+		m = self.layoutmenu(QMenu(self), w)
+		self.panectx = m	# for the tests
+		m.exec(pos)
+		self.panectx = None
+		m.deleteLater()
+
+	def hasdatatf(self, tf):
+		"""whether there is data to draw charts of tf"""
+		return (tf > 0 and not m15.needslow(tf)) or (self.journal is not None and any(tf >= t and tf % t == 0 for t in m15.lowtfs(self.journal.dir)))
+
+	def showgrid(self, on):
+		"""put the panes of the multi-TF view in place of the chart (on), or
+		the chart back"""
+		import multitf
+		if on == getattr(self, "gridon", False) or self.host is not None:
+			return
+		if on:
+			if self.journal is None or self.data is None:
+				return
+			self.view.commitedit()
+			self.singletf = self.datatf
+			tf = self.slottf(15)
+			self.contn = multitf.spec(tf)[1]
+			if self.datatf != tf:
+				self.datatf = tf
+				self.settfs(None, tf)
+			if getattr(self, "grid", None) is None:
+				self.mkpanes()
+			self.vsplit.replaceWidget(0, self.grid)
+			self.m15cell.addWidget(self.view, 1)
+			self.grid.show()
+			self.gridon = True
+			self.raisehandles()	# the window's own over its chart, put in after it
+			self.selectpane(self)
+			self.alignedkey = None
+			key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
+			self.multiweek = self.datakey[1] if self.datakey is not None and self.datakey[0] == "w" else None
+			if key is not None:
+				self.alignpanes(key, self.multiendof(key), True)
+		else:
+			for _, w in self.multiwins():
+				w.view.commitedit()
+			self.gridon = False
+			self.contn = None
+			self.selectpane(self)
+			self.vsplit.replaceWidget(0, self.view)
+			self.grid.hide()
+			self.grid.setParent(self)
+			self.tfcomboact.setVisible(self.datamode)
+			tf = getattr(self, "singletf", self.datatf)
+			if tf != self.datatf:
+				self.datatf = tf
+				self.settfs(None, tf)
+			if self.datamode and self.datakey is not None:
+				self.showdata(self.datakey, force=True)
+
+	def droppanes(self):
+		"""the multi-TF view gone, its panes too (another journal, new data)"""
+		if getattr(self, "grid", None) is None:
+			return
+		self.showgrid(False)
+		for p in self.panes.values():
+			self.drawstack.removeWidget(p.drawbar)
+			p.drawbar.setParent(p)
+			p.deleteLater()
+		self.grid.deleteLater()
+		self.grid = None
+		self.panes, self.frames = {}, {}
+
+	def dayrow(self):
+		"""the data row of the last day, for the multi-TF view on a week"""
+		keys = self.datapanel.keys()
+		if self.datakey is not None and self.datakey[0] == "w":
+			days = [k for k in keys if k[0] == "d" and self.datakey[1] <= k[1] < self.datakey[1] + timedelta(days=7)]
+			if days:
+				return max(days)
+		days = [k for k in keys if k[0] == "d"]
+		return max(days) if days else None
+
+	def selectpane(self, w):
+		"""pane w (or this window) is the one the draw bar, Undo, Redo and
+		Copy Image act on, and the title and tags tell of"""
+		if w not in dict((x, 1) for _, x in self.multiwins()):
+			w = self
+		self.selected = w
+		self.drawstack.setCurrentWidget(w.drawbar)
+		join = [x for x in getattr(self, "joinsel", []) if x is not w] if len(getattr(self, "joinsel", [])) > 1 else []
+		for x, f in getattr(self, "frames", {}).items():
+			f.setStyleSheet("QFrame#pane { border: 2px solid #2962ff; }" if x is w and self.multion()
+				else "QFrame#pane { border: 2px dashed #ff9800; }" if x in join and self.multion()
+				else "QFrame#pane { border: 2px solid transparent; }")
+		for _, x in self.multiwins():
+			on = x is w
+			x.undoact.setShortcut(QKeySequence.StandardKey.Undo if on else QKeySequence())
+			x.redoact.setShortcut(QKeySequence.StandardKey.Redo if on else QKeySequence())
+			x.copyimgact.setShortcut(QKeySequence("Ctrl+Shift+C") if on else QKeySequence())
+		if self.multion():	# the time frame menu and box are the selected pane's
+			self.settfs(None, w.datatf)
+		self.multititles()
+
+	def multititles(self):
+		"""the title of the multi-TF view: its time, and the pane selected"""
+		if not self.multion():
+			return
+		w = getattr(self, "selected", self)
+		now = w.multinow() if isValid(w) else self.multiend	# the selected pane's, each has its own
+		at = (datetime.fromtimestamp(now, ZoneInfo("America/New_York")).strftime(" up to %a %d %b %H:%M New York")
+			if now else "")
+		h = getattr(self, "crossat", None)
+		cur = ""
+		if h is not None:
+			d = date.fromordinal(int(h // 24))
+			m = int(round((h - d.toordinal() * 24) * 60))
+			cur = f" · cursor at {d:%a %d %b} {m // 60:02d}:{m % 60:02d}"
+		self.titlelabel.setText(f"Multi-TF{at}{cur} · {m15.tfname(w.datashowntf)} selected")
+		if w is not self:
+			self.tagslabel.setText(w.tagslabel.text())
+
+	def multinow(self):
+		"""the UTC time (s) of the now of this pane of the multi-TF view,
+		after which no candles are drawn: the one alignpanes set for it,
+		or later when its grip was dragged past it (to the left the grip
+		only stops the indicators, candleends); None out of it"""
+		host = self.host or self
+		if not (host.multion() and host.multiend):
+			return None
+		own = self.candleends.get(self.datakey) if self.datakey is not None else None
+		return int(own) if own is not None else host.multiend
+
+	def multiendof(self, key):
+		"""the UTC time (s) the multi-TF view of data row key ends at: the cut
+		set for it (with the grip at the top of a chart, or Earlier and
+		Later), else a while after the exit of the trade shown, if it is on
+		that day (see multitf.after), else the end of the day's (or week's)
+		last candle; None without data"""
+		import multitf
+		kind, d = key
+		cut = self.indcuts.get(key)
+		if cut is not None:
+			return int(cut)
+		end = self.tradeend(key, min(multitf.tfs()))
+		if end is not None:
+			return end
+		for k in (range(4, -1, -1) if kind == "w" else (0,)):
+			end = multitf.dayend(self.data, d + timedelta(days=k))
+			if end is not None:
+				return end
+		return None
+
+	def tradeend(self, key, tf):
+		"""the UTC time (s) the pane of tf ends at for the trade shown, when
+		it is on the day of data row key: a while after its exit, as the
+		candles there are (see multitf.after); else None"""
+		import multitf
+		kind, d = key
+		tr = getattr(self, "tradeshown", None)
+		if tr is None or kind != "d" or m15.dayof(tr["at"] / 1000) != d:
+			return None
+		at, ex = tr["at"] / 1000, (tr.get("exitat") or tr["at"]) / 1000
+		end = int(ex) + 60	# its minute included
+		last = multitf.dayend(self.data, d)
+		if last is not None and last > end:	# and the candles after it, as many as there are
+			end = min(last, end + multitf.after(at, ex, tf))
+		return end
+
+	def alignpanes(self, key, end, follow=False):
+		"""every pane of the multi-TF view to the chart of its time frame up
+		to UTC time end, the day of key; its indicators run up to it. With
+		follow, and a trade shown that day with no cut set, each pane
+		goes on after its exit as long as fits its time frame (tradeend)"""
+		follow = follow and self.indcuts.get(key) is None
+		import multitf
+		if end is None or not self.multion():
+			return
+		self.multiend = end
+		self.alignedkey = key
+		tr = getattr(self, "tradeshown", None)
+		low = self.getlow()
+		week = getattr(self, "multiweek", None)
+		for _, w in self.multiwins():
+			tf = w.datatf
+			e = (self.tradeend(key, tf) if follow else None) or end
+			whole = week is not None and (tf in multitf.WEEKTFS or tf >= 240)
+			hours = None
+			g = w.datageom
+			if week is not None and not whole and g is not None and g.ok and g.kind == "d" and w.datashowntf == tf:
+				hours = g.vt1 - g.t0	# at the scale it was
+			w.contn = multitf.contn(tf, e, week if whole else None)
+			v = multitf.view(self.data, low, tf, e, tr, hours, week if whole else None)
+			if w is not self:
+				w.tradeshown = tr
+			if v is None:
+				if w is not self:
+					w.view.setimage(None)
+					w.titlelabel.setText(f"{m15.tfname(tf)}: no data" + ("" if tf >= 15 else " (File ▸ Import Data… with m1 candles)"))
+				continue
+			k, zoom = v
+			w.datazooms[(*k, tf)] = zoom
+			w.indcuts[k] = e
+			w.candleends[k] = e
+			if w is self:
+				self.alignedkey = k
+			w.showdata(k, force=True)
+		self.multititles()
+
+	def syncdouble(self, ev):
+		"""a double click on a chart of the multi-TF view, with nothing
+		there (no drawing, no tool at work), syncs the others to it"""
+		if (ev.button() != Qt.MouseButton.LeftButton or self.view.tool != "select" or self.view.drawing is not None
+				or self.view.scaler is not None or self.adjuster is not None):
+			return False
+		at = ev.position().toPoint()
+		if self.view.itemAt(at) not in (None, self.view.pixitem):
+			return False
+		return self.syncpanes(self.view.mapToScene(at))
+
+	def syncpanes(self, q):
+		"""the other panes of the multi-TF view moved to show the time and
+		price at scene point q of this one, where it is in this one (as far
+		across and down), keeping their scales; True when done"""
+		host = self.host or self
+		g = self.datageom
+		if q is None or not host.multion() or not self.datamode or g is None or not g.ok or g.inplot(q.x(), q.y()) != "c":
+			return False
+		hours, price = g.when(q.x(), q.y())
+		fx, fy = (q.x() - g.L) / g.pw, (q.y() - g.T) / g.ph
+		for _, w in host.multiwins():
+			if w is self or not w.datamode or w.datageom is None or not w.datageom.ok or w.datakey is None:
+				continue
+			cur = w.pendinggeom(w.datageom)
+			t = cur.tat(hours)
+			if t is None:
+				continue
+			span, pspan = cur.vt1 - cur.t0, cur.top - cur.bot
+			full = span + w.datageom.margin	# the times across the pane, its margin's too
+			w0, w1 = cur.lim
+			t0 = min(max(t - fx * full, w0), max(w0, w1 - span))
+			top = price + fy * pspan
+			w.setdataview((top, top - pspan, t0, t0 + span))
+			if w.datageom is not None:
+				p = w.datageom.where(hours, price)
+				w.view.setcross(QPointF(*p) if p is not None else None)
+		return True
+
+	def multistep(self, n):
+		"""move the end of the multi-TF view n steps of five minutes"""
+		if not self.multion() or self.multiend is None or self.datakey is None:
+			return
+		self.alignpanes(self.datakey, self.multiend + n * 300)
+
+	def slottf(self, slot):
+		"""the time frame of the pane of slot in the layout (View ▸ Time
+		Frame with the pane selected), if there is data of it"""
+		import multitf
+		tf = multitf.tfof(self.multilayout(), slot) or slot
+		if not self.hasdatatf(tf):
+			return slot if slot < multitf.NEW and self.hasdatatf(slot) else 15
+		return tf if 0 < tf < m15.DAILY else 15
+
+	def setpanetf(self, w, tf):
+		"""show pane w (or this window, the middle one) of the multi-TF view
+		in time frame tf, kept for its place in the layout"""
+		import multitf
+		if tf >= m15.DAILY:
+			self.statusBar().showMessage("The multi-TF view shows time frames under a day", 5000)
+			self.settfs(None, w.datatf)
+			return
+		if tf == w.datatf:
+			return
+		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST
+		self.savelayout(multitf.settf(self.multilayout(), slot, tf))
+		if w.adjuster is not None:
+			w.adjuster.finish(False)
+		w.view.commitedit()
+		w.datatf = tf
+		w.contn = multitf.spec(tf)[1]
+		self.settfs(None, tf)
+		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
+		if key is not None:
+			self.alignpanes(key, self.multiend or self.multiendof(key))
+
+	def savemulti(self, path):
+		"""save the multi-TF view as it is, the indicators run for it, at
+		path (a PNG): whether it did"""
+		if not self.multion():
+			return False
+		for _, w in self.multiwins():
+			w.view.commitedit()
+		QApplication.processEvents()
+		wins = [w for _, w in self.multiwins() if w.datakey is not None and w.view.hasimage()]
+		for w in wins:	# at the size of its pane now (drawn again only if it isn't)
+			w.viewresized()
+		clock = time.time()	# the runs of the indicators still to come, made (each pane drawn again when they are)
+		while any(getattr(w, "datapending", False) for w in wins) and time.time() - clock < 60:
+			QApplication.processEvents()
+			time.sleep(0.01)
+		for w in wins:	# those missing, made now; the others stay as shown, zoom, drawings and all
+			if getattr(w, "datapending", False):
+				w.redrawdata(wait=True)
+		QApplication.processEvents()
+		try:
+			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+		except OSError:
+			return False
+		return self.grid.grab().save(path, "PNG")
+
+	def reanchor(self, v):
+		"""in the continuous view, view v of the chart shown with its middle
+		on a day or week around it: show that one instead, at the same
+		place; True when it did"""
+		g = self.datageom
+		if self.host is not None or self.multion():	# the panes stay at the time they were put at
+			return False
+		if v is None or g is None or not g.segs or self.datakey is None:
+			return False
+		r0, r1 = dataview.trange(g.kind)
+		per = g.per()
+		mid = (v[2] + v[3]) / 2
+		k = round((mid - (r0 + r1) / 2) / per)
+		if k == 0:
+			return False
+		seg = next((sg for sg in g.segs if sg[0] == k), None)
+		if seg is None:
+			return False
+		to = (g.kind, seg[1])
+		tf = self.datashowntf
+		self.datazooms[(*to, tf)] = (v[0], v[1], v[2] - k * per, v[3] - k * per)
+		self.datazooms.pop((*self.datakey, tf), None)
+		self.showdata(to)
+		return True
+
+	EDGEPUSH = 150	# pixels of scrolling past the start or end of a chart that go to the one before or after
+
+	def edgepush(self, dx, cur):
+		"""a scroll of dx pixels (to the right: earlier times) that the chart
+		cur can't follow: once EDGEPUSH of them add up, the day or week
+		before or after, in the same time frame, with as much of its times
+		and prices shown; True when it went"""
+		now = time.monotonic()
+		a = getattr(self, "edgeacc", None)
+		if a is None or (a[0] > 0) != (dx > 0) or now - a[1] > 0.6:
+			a = [0, now]
+		a[0] += dx
+		a[1] = now
+		self.edgeacc = a
+		if abs(a[0]) < self.EDGEPUSH:
+			return False
+		self.edgeacc = None
+		if not self.toneighbour(-1 if dx > 0 else 1, cur):
+			return False
+		self.edgequiet = now + 0.5
+		return True
+
+	def toneighbour(self, step, cur):
+		"""show the day or week step (-1, 1) from the one of geometry cur,
+		as much of it shown as of cur, from where cur was left; True when
+		there is one"""
+		if cur.periods or self.datakey is None:
+			return False
+		kind = self.datakey[0]
+		keys = [k for k in self.datapanel.keys() if k[0] == kind]
+		if self.datakey not in keys:
+			return False
+		i = keys.index(self.datakey) + step
+		if not 0 <= i < len(keys):
+			return False
+		to, tf = keys[i], self.datashowntf
+		low = self.getlow() if m15.needslow(tf) else None
+		v = dataview.edgeview(self.data, to[0], to[1], tf, low, cur.vt1 - cur.t0, cur.top - cur.bot, step < 0)
+		key = (*to, tf)
+		if v is None:
+			self.datazooms.pop(key, None)
+		else:
+			self.datazooms[key] = v
+		self.showdata(to)
+		return True

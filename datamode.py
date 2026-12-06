@@ -1,0 +1,907 @@
+#
+# The data view of the main window: data loaded and imported, the charts
+# drawn, indicators, strategies, queries and swing times on them (a part
+# of MainWindow, mainwin.py).
+#
+import html
+from datetime import timedelta
+import os
+import sys
+from PySide6.QtCore import QDate, QPointF, Qt, QUrl
+from PySide6.QtGui import (
+	QDesktopServices, QPalette, QPixmap
+)
+from PySide6.QtWidgets import (
+	QApplication, QFileDialog, QLineEdit, QMessageBox, QInputDialog
+)
+from capture import savecapture, weekname
+from util.drawbar import glyph
+from shiboken6 import isValid
+import m15
+from util.upath import samepath
+import autofeed
+import jconf
+import indicators
+import dataview
+from dataview import ChartItem, Geom, mapdrawing, render, widened
+import tempfile
+
+import mainwin as M
+
+class DataModeMixin:
+	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
+	# ---- the data view ----
+	def loaddata(self):
+		"""read the m15 data of the journal, if it has any"""
+		grid = self.multion()
+		self.droppanes()	# made again on the new data
+		try:
+			self.data = m15.Data(self.journal.dir) if self.journal else None
+		except (OSError, ValueError) as x:
+			self.data = None
+			self.statusBar().showMessage(f"Can't read the m15 data: {x}", 5000)
+		self.lowdata = None
+		self.findmoves()
+		low = m15.lowtfs(self.journal.dir) if self.journal else []
+		tfs = [t for t in m15.TFS if t >= 15 or (low and t >= low[0] and t % low[0] == 0)]
+		if self.datatf not in tfs and not self.hasdatatf(self.datatf):
+			self.datatf = 15
+		self.settfs(tfs, self.datatf)
+		self.datapanel.fill(self.data)
+		self.dataact.setEnabled(self.journal is not None)
+		if self.datamode:
+			keys = self.datapanel.keys()
+			self.showdata(self.datakey if self.datakey in keys else (keys[-1] if keys else None), force=True)
+			if grid:
+				self.showgrid(True)
+
+	def findmoves(self):
+		"""the condition of each day of the data (query.daymoves: trend,
+		consolidation, chopping…), kept in the journal's moves.txt; days
+		added are found once, and tag their day"""
+		self.moves = {}
+		if self.host is not None or self.data is None or not len(self.data) or self.journal is None:
+			return
+		import query
+		try:
+			self.moves = query.daymoves(self.journal.dir, self.data.rows())
+		except (OSError, ValueError, query.QueryError) as x:
+			self.statusBar().showMessage(f"Can't find the conditions of the days: {x}", 5000)
+
+	def getlow(self):
+		"""the data of the lowest time frame under m15, read now if not yet"""
+		if self.host is not None and self.lowdata is None:	# a pane: its window's
+			self.lowdata = self.host.getlow()
+		if self.lowdata is None and self.journal is not None:
+			low = m15.lowtfs(self.journal.dir)
+			if low:
+				QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+				try:
+					self.lowdata = m15.Data(self.journal.dir, low[0])
+				except (OSError, ValueError) as x:
+					self.statusBar().showMessage(f"Can't read the {m15.tfname(low[0])} data: {x}", 5000)
+				finally:
+					QApplication.restoreOverrideCursor()
+		return self.lowdata
+
+	def settfs(self, tfs, tf):
+		"""the time frames to pick (None keeps them), and tf picked, on the
+		toolbar and in View ▸ Time Frame"""
+		if tfs is not None:
+			self.tftfs = list(tfs)
+		tfs = list(getattr(self, "tftfs", None) or [])
+		if tf and tf not in tfs:	# one typed (Other…), shown in its place
+			tfs = sorted(tfs + [tf])
+		self.datapanel.settfs(tfs, tf)
+		self.tfcombo.blockSignals(True)
+		self.tfcombo.clear()
+		self.tfmenu.clear()
+		for t in tfs:
+			self.tfcombo.addItem(m15.tfname(t), t)
+			a = self.tfmenu.addAction(m15.tfname(t))
+			a.setCheckable(True)
+			a.setData(t)
+			a.triggered.connect(lambda _=False, t=t: self.setdatatf(t))
+		self.tfcombo.addItem("Other…", 0)
+		self.tfmenu.addSeparator()
+		self.tfmenu.addAction("Other…").triggered.connect(lambda: self.setdatatf(0))
+		i = self.tfcombo.findData(tf)
+		if i >= 0:
+			self.tfcombo.setCurrentIndex(i)
+		self.tfcombo.blockSignals(False)
+		for a in self.tfmenu.actions():
+			a.setChecked(a.data() == tf)
+
+	def setdatatf(self, tf):
+		"""draw the charts of the data view in time frame tf; in the
+		multi-TF view, the chart of the pane selected"""
+		if not tf:	# Other…: typed as TradingView writes them
+			tf = self.asktf()
+			if tf is None:
+				self.settfs(None, (getattr(self, "selected", self) if self.multion() else self).datatf)
+				return
+		if self.multion():
+			return self.setpanetf(getattr(self, "selected", self), tf)
+		if tf == self.datatf:
+			return
+		if self.adjuster is not None:
+			self.adjuster.finish(False)
+		self.datatf = tf
+		self.settfs(None, tf)
+		if self.datamode:
+			self.showdata(self.datakey, force=True)
+
+	def asktf(self, title="Time Frame"):
+		"""a time frame typed as TradingView writes them (5, 45, 2H, D), with
+		data to draw it: minutes, or None"""
+		while True:
+			text, ok = QInputDialog.getText(self, title,
+				"Time frame, as in TradingView (minutes: 2, 45, 90; hours: 2H; D, W, M):")
+			if not ok:
+				return None
+			tf = m15.parsetf(text)
+			if tf is not None and self.hasdatatf(tf):
+				return tf
+			QMessageBox.information(self, title, f"“{text}” is not a time frame there is data for: "
+				"a number of minutes, of hours (2H), or D, W, M. Under m15, or not a multiple of m15, "
+				"it takes the m1 (or lower time frame) data.")
+
+	def drawkey(self, k, tf=None):
+		"""the name of the drawing of data chart k in pending"""
+		return M.DRAWPFX + f"{k[0]}:{k[1].isoformat()}:{tf or self.datatf}"
+
+	def addchart(self):
+		"""add the chart of the data view, as drawn in its time frame, to the
+		captures, with its drawing (which can still be edited there)"""
+		k = self.datakey if self.datamode else None
+		if k is None or self.journal is None or not self.datapath or not self.view.hasimage():
+			QMessageBox.information(self, "Add Chart as Capture", "Show a day or week of the data first.")
+			return
+		self.view.commitedit()
+		if self.datapending:	# the indicators as they are for this chart
+			QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+			try:
+				self.redrawdata(wait=True)
+			finally:
+				QApplication.restoreOverrideCursor()
+		kind, d = k
+		week = kind == "w"
+		day = weekname(d) if week else d
+		self.journal.load()
+		name = self.journal.newname(day, week)
+		if name is None:
+			QMessageBox.warning(self, "Add Chart as Capture", f"No names left for {day:%d %b %Y}")
+			return
+		try:
+			savecapture(self.journal, self.datapath, name)
+			drawing = self.view.drawingdata()
+			if drawing and drawing.get("shapes"):
+				self.journal.savedrawing(self.journal.find(name), drawing)
+		except OSError as x:
+			QMessageBox.warning(self, "Add Chart as Capture", f"Can't add it: {x}")
+			return
+		self.applysearch()
+		self.startocr()
+		self.statusBar().showMessage(f"Added {name} to the captures", 5000)
+
+	def drawntexts(self):
+		"""the texts of the drawings of the multi-TF view (or of the chart):
+		text boxes, labels, and the names of fib sets (OTE), one per line,
+		for RoadBook's AutoFeatures"""
+		from util.drawing import FIBSETS
+		from util import drawbar
+		host = self.host or self
+		sets = {tuple(round(x, 4) for x in v): n for n, v in FIBSETS.items()}
+		try:
+			for n, v in drawbar.savedfibs().items():
+				sets.setdefault(tuple(round(x, 4) for x in v.get("levels", ())), n)
+		except Exception as e:
+			print("dj: the fib levels saved:", e, file=sys.stderr)
+		texts = []
+		wins = [w for _, w in host.multiwins()] if host.multion() else [self]
+		for w in wins:
+			for it in w.view.shapes():
+				d = it.todict() if hasattr(it, "todict") else {}
+				if d.get("kind") == "trade":
+					continue
+				for k in ("text", "label"):
+					t = str(d.get(k) or "").strip()
+					if t:
+						texts.append(t)
+				if d.get("kind") == "fib":
+					n = sets.get(tuple(round(x, 4) for x in d.get("levels", ())))
+					if n:
+						texts.append(n)
+		return "\n".join(dict.fromkeys(texts))
+
+	def takecapture(self):
+		"""the camera: the multi-TF view as it is (its six panes, with what is
+		drawn on them and the indicators run) added to the captures of its
+		day, or, with one chart, that chart (addchart); the name, or None"""
+		host = self.host or self
+		if not host.multion():
+			return host.addchart()
+		k = host.datakey
+		if k is None or host.journal is None:
+			QMessageBox.information(host, "Take Capture", "Show a day of the data first.")
+			return None
+		path = os.path.join(tempfile.mkdtemp(prefix="dj-capture-"), "multitf.png")
+		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+		try:
+			ok = host.savemulti(path)
+		finally:
+			QApplication.restoreOverrideCursor()
+		kind, d = k
+		day = m15.dayof(host.multiend - 1) if host.multiend else d
+		host.journal.load()
+		name = host.journal.newname(day, False) if ok else None
+		if name is None:
+			QMessageBox.warning(host, "Take Capture", "Can't take it" if not ok else f"No names left for {day:%d %b %Y}")
+			return None
+		try:
+			savecapture(host.journal, path, name)
+		except OSError as x:
+			QMessageBox.warning(host, "Take Capture", f"Can't add it: {x}")
+			return None
+		host.applysearch()
+		host.startocr()
+		host.statusBar().showMessage(f"Added {name} to the captures", 5000)
+		return name
+
+	def choosedata(self):
+		if self.journal is None:
+			return
+		path, _ = QFileDialog.getOpenFileName(self, "Import Data", os.path.expanduser("~"),
+			"CSV or zip (*.csv *.zip);;All files (*)")
+		if path:
+			self.importdata([path])
+
+	def downloaddata(self):
+		"""File ▸ Download m1 from TradingView…: the last m1 candles of the
+		journal's market added to its data where missing; the symbol asked
+		for is kept in the journal (jconf.py) for the next time and for the
+		downloads made by themselves (autofeed.py)"""
+		if self.journal is None:
+			return
+		from PySide6.QtWidgets import QInputDialog
+		conf = M.journalconf(self.journal.dir)
+		sym, ok = QInputDialog.getText(self, "Download m1 from TradingView",
+			"TradingView symbol (EXCHANGE:SYMBOL, 1! the continuous future):", QLineEdit.EchoMode.Normal,
+			conf["tvsymbol"])
+		sym = sym.strip().upper()
+		if not ok or not sym:
+			return
+		self.statusBar().showMessage(f"Downloading m1 of {sym} from TradingView…")
+		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+		QApplication.processEvents()
+		try:
+			done = autofeed.fetch(self.journal.dir, sym, conf["symbol"], wait=False)
+		except (OSError, ValueError) as x:
+			QApplication.restoreOverrideCursor()
+			self.statusBar().clearMessage()
+			QMessageBox.warning(self, "Download m1 from TradingView", f"Can't download {sym}: {x}")
+			return
+		QApplication.restoreOverrideCursor()
+		if sym != conf["tvsymbol"] or not jconf.exists(self.journal.dir):
+			try:
+				jconf.update(self.journal.dir, tvsymbol=sym)
+			except OSError:
+				pass
+		self.dataarrived(done, sym, [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow)
+			and w.host is None and w.journal is not None and samepath(w.journal.dir, self.journal.dir)])
+		if self.data is not None and len(self.data) and not self.datamode:
+			self.setdatamode(True)
+
+	def feedstarted(self, dir, sym):
+		if self.journal is not None and samepath(self.journal.dir, dir):
+			self.statusBar().showMessage(f"Downloading m1 of {sym} from TradingView…", 5000)
+
+	def feeddone(self, dir, done, err):
+		"""the m1 of journal dir downloaded by itself (autofeed.py)"""
+		if self.journal is None or self.journal.dir != dir or not isValid(self):
+			return
+		if err:
+			self.statusBar().showMessage(f"Can't download m1 from TradingView: {err}", 8000)
+			return
+		self.dataarrived(done, M.journalconf(dir)["tvsymbol"], [self])
+
+	def dataarrived(self, done, sym, wins):
+		"""candles of TradingView's sym added to the data ([(tf, added,
+		skipped)]): read again in windows wins, on its journal"""
+		added = sum(a for _, a, _ in done)
+		msg = f"m1 of {sym} from TradingView: " + (", ".join(f"{a} {m15.tfname(tf)} candles added" for tf, a, _ in done)
+			if added else "the data is up to date")
+		for w in wins:
+			if added:
+				w.view.commitedit()
+				w.loaddata()
+			w.statusBar().showMessage(msg, 8000)
+
+	def importoperations(self, path=None):
+		"""File ▸ Import Operations… (path, a CSV dropped): the window to pick its trades for RoadBook"""
+		import opswin
+		if self.host is not None:	# dropped on a pane of the multi-TF view: the window it is in shows them
+			return self.host.importoperations(path)
+		if self.journal is None:
+			return None
+		return opswin.importoperations(self, path)
+
+	def importdata(self, paths):
+		"""add the candles of the files at paths to the journal's data"""
+		if self.journal is None:
+			return
+		from util import tvops
+		trades = [p for p in paths if tvops.ispositions(p)]	# lists of trades or orders: Import Operations
+		for p in trades:
+			self.importoperations(p)
+		paths = [p for p in paths if p not in trades]
+		if not paths:
+			return
+		if self.data is None:
+			self.data = m15.Data(self.journal.dir)
+		msgs = []
+		for p in paths:
+			self.statusBar().showMessage(f"Importing {os.path.basename(p)}…")
+			QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+			QApplication.processEvents()
+			try:
+				offs = []
+				done = m15.importfile(self.journal.dir, p, self.data, offs)
+			except (OSError, ValueError) as x:
+				QApplication.restoreOverrideCursor()
+				QMessageBox.warning(self, "Import Data", f"Can't import {os.path.basename(p)}: {x}")
+				continue
+			QApplication.restoreOverrideCursor()
+			msgs.append(f"{os.path.basename(p)}: " + ", ".join(f"{added} {m15.tfname(tf)} candles added"
+				+ (f" ({skipped} already there)" if skipped else "") for tf, added, skipped in done)
+				+ ("; prices moved " + ", ".join(f"{o:+g} from {d:%-d %b %Y}" for d, o in offs) + " to match the data there" if offs else ""))
+		self.loaddata()
+		if msgs:
+			self.statusBar().showMessage("; ".join(msgs), 8000)
+			if self.data is not None and len(self.data):
+				self.setdatamode(True)
+				keys = self.datapanel.keys()
+				self.showdata(keys[-1] if keys else None, force=True)
+
+	def datafor(self, e):
+		"""the data row for capture e: its day, or its week"""
+		keys = self.datapanel.keys()
+		if not keys:
+			return None
+		if e is None:
+			return keys[-1]
+		if e.week:
+			k = ("w", e.weekmonday())
+			if k in keys:
+				return k
+		elif ("d", e.day) in keys:
+			return ("d", e.day)
+		d = e.weekmonday() if e.week else e.day
+		days = [k for k in keys if k[0] == ("w" if e.week else "d")] or keys
+		return min(days, key=lambda k: abs((k[1] - d).days))
+
+	def capturefor(self, key):
+		"""the capture for data row key: the week profile of its week, or the
+		capture of its day, or the nearest one"""
+		if self.journal is None or not self.shown or key is None:
+			return None
+		kind, d = key
+		if kind == "w":
+			l = [e for e in self.shown if e.week and e.weekmonday() == d]
+		else:
+			l = [e for e in self.shown if not e.week and e.day == d]
+		return l[0] if l else self.journal.nearest(d, self.shown)
+
+	def setdatamode(self, on):
+		"""show the data view, at the day or week of the capture shown, or
+		go back to the captures at the day or week shown"""
+		on = bool(on) and self.journal is not None
+		self.dataact.setText("&Capture View" if on else "&Data View")
+		self.tfcomboact.setVisible(on)
+		self.contact.setVisible(on)
+		self.multitfact.setVisible(on)
+		self.captureact.setVisible(on)
+		self.earlieract.setEnabled(on)
+		self.lateract.setEnabled(on)
+		if hasattr(self, "indbtnact"):
+			self.indbtnact.setVisible(on)
+		self.tfmenu.setEnabled(on)
+		self.dataact.setIconText("Captures" if on else "Data")
+		self.dataact.setToolTip("back to the captures, on this day or week" if on
+			else "the weeks and days of the m15 data, drawn from the candles with their profiles")
+		if on == self.datamode:
+			return
+		if on:
+			if self.adjuster is not None:
+				self.adjuster.finish(False)
+			self.savenotes()
+			self.view.commitedit()
+			back = self.current
+			self.datamode = True
+			self.view.datalike = False	# the chart's own scrolls (see dataaxis)
+			self.current = None	# no notes or drawings are saved for the data
+			self.capturekey = back.name if back else None
+			self.leftstack.setCurrentIndex(1)
+			self.markcalendar()
+			self.showdata(self.datafor(back), force=True)
+			if self.multitf:
+				self.showgrid(True)
+		else:
+			if self.adjuster is not None:
+				self.adjuster.finish(False)
+			self.savenotes()
+			self.showgrid(False)
+			self.datanoteskey = None	# the notes shown now are a capture's
+			self.datamode = False
+			self.view.datalike = True
+			self.view.pricefn = None
+			self.leftstack.setCurrentIndex(0)
+			self.markcalendar()
+			e = self.capturefor(self.datakey)
+			if e is None and getattr(self, "capturekey", None) and self.journal:
+				e = self.journal.find(self.capturekey)
+			self.show_(e, force=True)
+
+	def showdata(self, key, force=False):
+		"""show the chart of data row key, drawn from its candles"""
+		if not self.datamode:
+			return
+		if self.adjuster is not None and key != self.datakey:
+			self.adjuster.finish(False)	# leaving the chart drops the adjusting
+		self.dayagain = (not force and key == self.datakey and self.multion() and key is not None and key[0] == "d"
+			and getattr(self, "multiweek", None) is not None)	# the day shown, picked when its week is: the day, now
+		if key == self.datakey and not force and self.view.hasimage() and not self.dayagain:
+			self.datapanel.select(key)
+			return
+		if key != self.datakey:
+			self.savenotes()
+		self.datakey = key
+		self.datanoteskey = None
+		self.notes.blockSignals(True)
+		self.notes.setPlainText("")
+		self.notes.blockSignals(False)
+		self.tagslabel.setText("<b>Data:</b> drawn from the candles, in New York time; the profile, sessions and summary from m15")
+		if key is None or self.data is None:
+			self.view.setimage(None)
+			self.titlelabel.setText("No data: File ▸ Import Data…")
+			self.updateactions()
+			return
+		kind, d = key
+		tf = self.datatf
+		low = self.getlow() if m15.needslow(tf) else None
+		path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-{m15.tfname(tf)}.png")
+		if self.renderdata(kind, d, path, tf, low) is None and m15.needslow(tf):
+			self.statusBar().showMessage(f"No {m15.tfname(tf)} data for this {'day' if kind == 'd' else 'week'}: "
+				"drawn in m15", 5000)
+			tf = 15
+			path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-m15.png")
+			self.renderdata(kind, d, path, tf, None)
+		self.datapath = path
+		self.datashowntf = tf
+		name = self.drawkey(key, tf)
+		drawing = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
+		g = self.datageom
+		if g is not None:
+			drawing = widened(drawing, g.unzoomed(), tf)
+		self.view.setimage(path, mapdrawing(drawing, g.unzoomed(), g) if g is not None and g.mapped() else drawing)
+		self.sharpchart()
+		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week " + f"{d:%d %b} – {d + timedelta(days=4):%d %b %Y}") if kind == "w"
+			else f"Data {m15.tfname(tf)}: {d:%a %d %b %Y}")
+		self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
+			f"journal's {m15.DRAWDIR} folder")
+		news = self.journal.news if self.journal else None
+		lines = [f"{day:%a %d} {int(h):02d}:{int(h % 1 * 60):02d} {n}" for day, h, n in
+			([(d, h, n) for h, n in news.of(d)] if kind == "d" else news.inweek(d))] if news else []
+		tags = self.dataentry(kind, d).tags
+		links = " ".join(f'<a href="{html.escape(t)}" style="text-decoration:none">{html.escape(t)}</a>' for t in tags)
+		self.tagslabel.setText((f"<b>Tags:</b> {links}<br>" if tags else "") + (f"<b>News:</b> {html.escape(', '.join(lines))}<br>" if lines else "")
+			+ html.escape(self.data.summary(kind, d)))
+		self.notes.blockSignals(True)
+		self.datanoteskey = key
+		self.notes.setPlainText(self.pending.get(self.noteskey(), self.data.readnotes(kind, d)))
+		self.notes.blockSignals(False)
+		self.notes.setEnabled(True)
+		self.datapanel.select(key)
+		self.calendar.blockSignals(True)
+		self.calendar.setSelectedDate(QDate(d.year, d.month, d.day))
+		self.calendar.blockSignals(False)
+		self.updateactions()
+		self.moved()
+		self.multititles()
+
+	def datawidth(self, kind, tf):
+		"""the width of the data charts so they fill the view, as tall as
+		their own height: None while the view has no size yet"""
+		vp = self.view.maximumViewportSize()
+		if vp.width() < 200 or vp.height() < 150:
+			return None
+		H = 1000 if tf in m15.PERIODS or kind == "d" else 1100
+		return round(H * vp.width() / vp.height())
+
+	PANESCALE = 1.3	# the pixels of a chart in the multi-TF view, per pixel of its pane
+
+	def dataheight(self):
+		"""the height of the data charts: their own (None), or in the panes of
+		the multi-TF view, as tall as the pane, so their text can be read"""
+		if self.host is None and not self.multion():
+			return None
+		vp = self.view.maximumViewportSize()
+		if vp.width() < 120 or vp.height() < 100:
+			return None
+		return round(vp.height() * self.PANESCALE)
+
+	def datasize(self, kind, tf):
+		"""(width, height) of the data charts (see datawidth, dataheight)"""
+		h = self.dataheight()
+		if h is None:
+			return self.datawidth(kind, tf), None
+		vp = self.view.maximumViewportSize()
+		return round(vp.width() * self.PANESCALE), h
+
+	def viewresized(self):
+		"""the view changed size: the data chart is drawn again to fill it"""
+		if not self.datamode or self.datakey is None or not self.view.hasimage():
+			return
+		g = self.datageom
+		kind, tf = self.datakey[0], getattr(self, "datashowntf", self.datatf)
+		w, h = self.datasize(kind, tf)
+		if g is None or w is None or (abs(min(max(w, dataview.MINW if h is None else 300), dataview.MAXW) - g.W) < 8
+				and (h is None or abs(min(max(h, 300), 2000) - g.H) < 8)):
+			return
+		self.showdata(self.datakey, force=True)
+
+	def renderdata(self, kind, d, path, tf, low, wait=False):
+		"""draw the chart of day or week d in tf at path, as zoomed, with or
+		without its profile as the drawings are shown or not; its Geom
+		goes in datageom. The indicators are drawn as their last runs of the
+		chart while the runs for it are made in the background (and it is
+		drawn again when they are done, see indicatorsdone), or as they are
+		run now with wait"""
+		view = self.datazooms.get((kind, d, tf))
+		width, height = self.datasize(kind, tf)
+		cont = self.continuous()
+		g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
+		cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
+		g.cut = cut
+		self.dataoverlay = None
+		self.datapending = False
+		if g.ok and self.windowind():
+			moving = getattr(self, "datamoving", False) and not wait
+			self.dataoverlay, self.datapending, bad = indicators.overlay(self.data, self.getlow, g, tf, wait=wait, run=not moving,
+				names=self.windowind())
+			if bad and not self.datapending:
+				self.statusBar().showMessage("; ".join(bad), 10000)
+		tr = getattr(self, "tradeshown", None)
+		if getattr(self.host or self, "tradeedit", None):	# its position and lines are drawings (marktrade)
+			tr = None
+		if tr is not None and tr["tf"] in (tf, None) and g.ok:	# a trade of the Strategy Tester, drawn as a position
+			import backtest
+			import link
+			ov, paint = self.dataoverlay, (link.markpainter(tr) if tr.get("mark") else backtest.tradepainter(tr))
+			def both(p, geom, ov=ov, paint=paint):
+				if ov is not None:
+					ov(p, geom)
+				paint(p, geom)
+			both.reach = getattr(ov, "reach", None)
+			both.last = getattr(ov, "last", None)
+			self.dataoverlay = both
+		margin = 0
+		far = getattr(self.dataoverlay, "reach", None)
+		last = getattr(self.dataoverlay, "last", None)
+		if far is not None and cut is not None and last is not None and g.ok and g.lastend() is not None:
+			far += max(0, (g.lastend() - tf * 60) * 1000 - last)	# drawn past the last candle shown (see pine.draw.Mapper)
+		share = self.marginshare()
+		if (self.host or self).multion() and g.ok:	# a pane: the same share of room in all of them, right of the now
+			import multitf
+			reach = max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1) if far is not None else 0.0
+			margin = multitf.margin(share, g.t0, g.vt1, reach)
+		elif share is not None and g.ok:	# the room right of the last candle set by hand
+			margin = dataview.marginof(share, g.t0, g.vt1)
+		elif far is not None and g.ok:	# room right of the last candle for what they draw there
+			margin = min(max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * (g.vt1 - g.t0))
+		if margin:
+			g = Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+			g.cut = cut
+		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
+			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
+			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
+			upto=self.multinow())
+		if self.host is not None and tf >= 60:
+			g.sessions = False
+		g.upto = self.multinow()
+		self.datageom = g if img is not None else None
+		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
+		self.view.axesfn = self.chartaxes
+		return img
+
+	def chartaxes(self):
+		"""the price and time axes of the data chart shown, for the tags of
+		its positions on them: (x where the price axis starts, y where the
+		time axis starts, fn(x) the time there, as HH:MM), or None"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return None
+		def timeat(x):
+			if not g.L <= x <= g.L + g.pw:
+				return ""
+			m = int(round(g.when(x, g.T)[0] * 60)) % 1440
+			return f"{m // 60:02d}:{m % 60:02d}"
+		return g.L + g.pw, g.T + g.ph, timeat
+
+	def fillindicators(self):
+		"""the Indicators menu: the scripts imported, on or off, and how to import more"""
+		m = self.indmenu
+		m.clear()
+		on = set(self.windowind())
+		have = indicators.scripts()
+		for name, _ in have:
+			a = m.addAction(name)
+			a.setCheckable(True)
+			a.setChecked(name in on)
+			a.toggled.connect(lambda checked, n=name: self.setindicator(n, checked))
+		if not have:
+			a = m.addAction("No indicators yet")
+			a.setEnabled(False)
+		m.addSeparator()
+		if have:
+			st = m.addMenu("&Settings")
+			for name, _ in have:
+				st.addAction(name + "…", lambda n=name: self.indicatorinputs(n))
+		m.addAction("&Import Indicators…", self.importindicators)
+		own = [name for name, _ in have if indicators.imported(name)]
+		if own:
+			rm = m.addMenu("&Remove")
+			for name in own:
+				rm.addAction(name, lambda n=name: self.removeindicator(n))
+		m.addAction("Indicator Fol&ders…", lambda: indicators.foldersdialog(self) and self.indicatorschanged())
+		m.addAction("Show Indicators &Folder", lambda: (os.makedirs(indicators.DIR, exist_ok=True),
+			QDesktopServices.openUrl(QUrl.fromLocalFile(indicators.DIR))))
+
+	def indicatorinputs(self, name, accept=None):
+		"""edit the inputs of indicator name, as TradingView does"""
+		g = self.datageom if self.datamode else None
+		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+		try:
+			specs, title = indicators.inputsof(name, self.data, self.getlow, g, self.datashowntf if g else 15)
+		finally:
+			QApplication.restoreOverrideCursor()
+		if not specs and g is None:
+			QMessageBox.information(self, "Indicator Settings", "Show a day or week of the data first.")
+			return
+		# the chart follows the inputs while they are edited
+		if indicators.inputsdialog(self, name, specs, title, accept, preview=self.indicatorschanged):
+			self.indicatorschanged()
+
+	def setsessions(self, on):
+		"""draw the session rectangles on the data charts or not, in every window"""
+		M.settings().setValue("datasessions", bool(on))
+		dataview.SHOWSESSIONS = bool(on)
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, M.MainWindow):
+				w.sessionsact.setChecked(bool(on))
+				if w.datamode and w.datakey is not None:
+					w.showdata(w.datakey, force=True)
+
+	def filtered(self):
+		"""the data the search leaves in the list: (day numbers of its days,
+		day numbers of the Mondays of its weeks), or None without a search"""
+		m = self.datapanel.match if self.data is not None else None
+		if m is None:
+			return None
+		days = {self.data.dayn(d) for d in self.data.days() if m("d", d)}
+		weeks = {self.data.dayn(w) for w in self.data.weeks() if m("w", w)}
+		return days, weeks
+
+	def strategytester(self):
+		"""the window to run Pine strategies on the data"""
+		if self.data is None or not len(self.data):
+			QMessageBox.information(self, "Strategy Tester", "There is no data: File ▸ Import Data…")
+			return
+		import backtest
+		w = getattr(self, "testerwin", None)
+		if w is not None and isValid(w) and w.data is self.data:
+			w.fill()
+			w.show()
+			w.raise_()
+			return
+		self.testerwin = backtest.TesterWindow(self)
+		self.testerwin.show()
+
+	def queries(self):
+		"""the window to ask the data with queries"""
+		if self.data is None or not len(self.data):
+			QMessageBox.information(self, "Queries", "There is no data: File ▸ Import Data…")
+			return
+		import querywin
+		w = getattr(self, "querywin", None)
+		if w is None or not isValid(w) or w.dir != self.journal.dir:
+			w = self.querywin = querywin.QueryWindow(self)
+		w.show()
+		w.raise_()
+
+	def swingtimes(self):
+		"""the window of the times swings and retracements started"""
+		if self.data is None or not len(self.data):
+			QMessageBox.information(self, "Swing Times", "There is no data: File ▸ Import Data…")
+			return
+		import patterns
+		w = getattr(self, "swingwin", None)
+		if w is not None and isValid(w) and w.data is self.data:
+			w.compute()
+			w.show()
+			w.raise_()
+			return
+		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+		try:
+			self.swingwin = patterns.PatternsWindow(self.data, self)
+		finally:
+			QApplication.restoreOverrideCursor()
+		self.swingwin.show()
+
+	def setprofilelines(self, on):
+		"""draw the profile lines on the data charts or not, in every window"""
+		M.settings().setValue("dataprofile", bool(on))
+		dataview.SHOWPROFILE = bool(on)
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, M.MainWindow):
+				w.profileact.setChecked(bool(on))
+				if w.datamode and w.datakey is not None:
+					w.showdata(w.datakey, force=True)
+
+	def profileshown(self):
+		"""whether the data chart draws its profile: with the drawings, when Profile Lines is on"""
+		return dataview.SHOWPROFILE and not self.view.hidden
+
+	def windowind(self):
+		"""the indicators on in this window, of those there are; those that
+		appear (imported, or in a folder added) are on as they are by default"""
+		have = {n for n, _ in indicators.scripts()}
+		known = getattr(self, "indknown", None)
+		if known is not None:
+			new = [n for n in indicators.enabled() if n in have and n not in known and n not in self.indon]
+			self.indon += new
+		self.indknown = have
+		return [n for n in self.indon if n in have]
+
+	def setindicator(self, name, on):
+		"""turn indicator name on or off in this window (and so for the
+		windows opened next)"""
+		self.indon = [n for n in self.indon if n != name] + ([name] if on else [])
+		indicators.setenabled(self.indon)
+		if self.datamode and self.datakey is not None:
+			self.showdata(self.datakey, force=True)
+
+	def indicatorschanged(self):
+		"""draw the data chart again with the indicators on now, in every window"""
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, M.MainWindow) and w.datamode and w.datakey is not None:
+				w.showdata(w.datakey, force=True)
+
+	def importindicators(self):
+		paths, _ = QFileDialog.getOpenFileNames(self, "Import Indicators", os.path.expanduser("~"),
+			"Pine scripts (*.txt *.pine);;All files (*)")
+		if not paths:
+			return
+		try:
+			names = indicators.importfiles(paths)
+		except OSError as x:
+			QMessageBox.warning(self, "Import Indicators", f"Can't import them: {x}")
+			return
+		self.statusBar().showMessage(f"Imported {', '.join(names)}", 5000)
+		self.indon = list(dict.fromkeys(self.indon + names))	# on here
+		self.indicatorschanged()
+
+	def removeindicator(self, name):
+		if QMessageBox.question(self, "Remove Indicator", f"Remove {name} from the indicators?") != QMessageBox.StandardButton.Yes:
+			return
+		try:
+			indicators.remove(name)
+		except OSError as x:
+			QMessageBox.warning(self, "Remove Indicator", f"Can't remove it: {x}")
+			return
+		self.indicatorschanged()
+
+	def datahidden(self, hidden):
+		"""the drawings were hidden or shown: the profile of the chart too"""
+		if not self.datamode or self.datakey is None or self.datageom is None or self.datapath is None:
+			return
+		self.redrawdata()
+
+	def redrawdata(self, wait=False):
+		"""draw the data chart shown again, where it is (the drawings stay)"""
+		if not self.datamode or self.datakey is None or self.datageom is None or self.datapath is None:
+			return
+		kind, d = self.datakey
+		tf = self.datashowntf
+		was = self.datageom.margin
+		if self.renderdata(kind, d, self.datapath, tf, self.getlow() if m15.needslow(tf) else None, wait) is not None and self.view.pixitem is not None:
+			if self.datageom.margin != was:	# the drawings are put where they go now
+				self.showdata(self.datakey, force=True)
+				return
+			self.view.pixitem.setPixmap(QPixmap(self.datapath))
+			self.sharpchart()
+
+	def indicatorsdone(self):
+		"""runs of the indicators were made: the chart drawn again if it waited for them"""
+		if getattr(self, "datapending", False) and isValid(self):
+			self.redrawdata()
+
+	def sharpchart(self):
+		"""the image of the data chart shown as a ChartItem, that draws the
+		candles again, sharp, when zoomed in on"""
+		old, g = self.view.pixitem, self.datageom
+		if old is None or g is None or self.datakey is None:
+			return
+		args = (g, self.data, *self.datakey, self.datashowntf,
+			self.profileshown(), self.journal.news if self.journal else None)
+		if isinstance(old, ChartItem):
+			old.args = args
+			old.overlay = self.dataoverlay
+			old.update()
+			return
+		it = ChartItem(old.pixmap(), args)
+		it.overlay = self.dataoverlay
+		it.setZValue(old.zValue())
+		sc = self.view.scene()
+		sc.removeItem(old)
+		sc.addItem(it)
+		self.view.pixitem = it
+
+	BORDER = 70	# pixels of the window by the edges of a data chart where a scroll scales its axes
+
+	def wheelzone(self, g, q):
+		"""what a scroll at scene point q of the chart of g does: "p" scale
+		the prices (on the price axis, or by the left or right edge), "t"
+		the times (on the time axis, or by the top or bottom edge), "z"
+		zoom (around the center), "s" scroll, None off the chart"""
+		where = g.inplot(q.x(), q.y())
+		if where != "c":
+			return where
+		s = self.view.transform().m11() or 1
+		bx, by = min(self.BORDER / s, g.pw / 5), min(self.BORDER / s, g.ph / 5)
+		dl, dr = q.x() - g.L, g.L + g.pw - q.x()
+		dt, db = q.y() - g.T, g.T + g.ph - q.y()
+		side, edge = min(dl, dr) / bx, min(dt, db) / by
+		if min(side, edge) < 1:
+			return "p" if side <= edge else "t"
+		cx, cy = (q.x() - g.L) / g.pw - 0.5, (q.y() - g.T) / g.ph - 0.5
+		return "z" if abs(cx) < 0.25 and abs(cy) < 0.25 else "s"
+
+	def datazoom(self, factor, at=None):
+		"""zoom the data chart by factor on both axes around viewport point
+		at (the center without it), keeping its axes in the window; factor
+		None shows all of it again. True when taken"""
+		g = self.datageom
+		if not self.datamode or g is None or self.datakey is None or self.adjuster is not None or not self.view.hasimage():
+			return False
+		if self.view.mode != "fit":
+			self.view.fit()
+		if at is None:
+			q = QPointF(g.L + g.pw / 2, g.T + g.ph / 2)
+		else:
+			q = self.view.mapToScene(at)
+			q = QPointF(min(max(q.x(), g.L), g.L + g.pw), min(max(q.y(), g.T), g.T + g.ph))
+		v = None if factor is None else self.pendinggeom(g).zoomedat(g.t(q.x()), g.price(q.y()), 1 / factor)
+		self.setdataview(v)
+		return True
+
+	def continuous(self):
+		"""whether the data charts are continuous (see contact) instead of pages"""
+		if self.contn or self.multion():
+			return True
+		return M.settings().value("datacontinuous", False) in (True, "true", "1")
+
+	def setconticon(self):
+		on = self.contact.isChecked()
+		self.contact.setIcon(glyph("strip" if on else "page", self.palette().color(QPalette.ColorRole.ButtonText)))
+		self.contact.setIconText("Continuous" if on else "Page")
+
+	def togglecont(self):
+		"""switch the data charts between pages and continuous, in every window"""
+		on = self.contact.isChecked()
+		M.settings().setValue("datacontinuous", on)
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, M.MainWindow):
+				w.contact.setChecked(on)
+				w.setconticon()
+		self.redrawall()
