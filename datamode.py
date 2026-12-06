@@ -167,8 +167,12 @@ class DataModeMixin:
 		kind, d = k
 		week = kind == "w"
 		day = weekname(d) if week else d
+		htf = kind == "h" or (self.datageom is not None and self.datageom.periods)	# a chart of days, weeks or months
+		if htf and self.datageom is not None and self.datageom.periods:	# named on the first day it shows
+			day = dataview.firstday(self.datageom) or day
+			week = False
 		self.journal.load()
-		name = self.journal.newname(day, week)
+		name = self.journal.newname(day, week, htf=htf)
 		if name is None:
 			QMessageBox.warning(self, "Add Chart as Capture", f"No names left for {day:%d %b %Y}")
 			return
@@ -370,6 +374,10 @@ class DataModeMixin:
 			return None
 		if e is None:
 			return keys[-1]
+		if e.htf:	# all the data
+			k = next((k for k in keys if k[0] == "h"), None)
+			if k is not None:
+				return k
 		if e.week:
 			k = ("w", e.weekmonday())
 			if k in keys:
@@ -386,10 +394,12 @@ class DataModeMixin:
 		if self.journal is None or not self.shown or key is None:
 			return None
 		kind, d = key
-		if kind == "w":
+		if kind == "h":	# the HTF captures
+			l = [e for e in self.shown if e.htf]
+		elif kind == "w":
 			l = [e for e in self.shown if e.week and e.weekmonday() == d]
 		else:
-			l = [e for e in self.shown if not e.week and e.day == d]
+			l = [e for e in self.shown if not e.week and not e.htf and e.day == d]
 		return l[0] if l else self.journal.nearest(d, self.shown)
 
 	def setdatamode(self, on):
@@ -468,6 +478,8 @@ class DataModeMixin:
 			return
 		kind, d = key
 		tf = self.datatf
+		if kind == "h" and tf not in m15.PERIODS:	# all the data: weeks, unless days or months are picked
+			tf = m15.WEEKLY
 		low = self.getlow() if m15.needslow(tf) else None
 		path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-{m15.tfname(tf)}.png")
 		if self.renderdata(kind, d, path, tf, low) is None and m15.needslow(tf):
@@ -486,12 +498,13 @@ class DataModeMixin:
 		self.view.setimage(path, mapdrawing(drawing, g.unzoomed(), g) if g is not None and g.mapped() else drawing)
 		self.sharpchart()
 		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week " + f"{d:%d %b} – {d + timedelta(days=4):%d %b %Y}") if kind == "w"
+			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
 			else f"Data {m15.tfname(tf)}: {d:%a %d %b %Y}")
 		self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
 			f"journal's {m15.DRAWDIR} folder")
 		news = self.journal.news if self.journal else None
 		lines = [f"{day:%a %d} {int(h):02d}:{int(h % 1 * 60):02d} {n}" for day, h, n in
-			([(d, h, n) for h, n in news.of(d)] if kind == "d" else news.inweek(d))] if news else []
+			([(d, h, n) for h, n in news.of(d)] if kind == "d" else news.inweek(d))] if news and kind != "h" else []
 		tags = self.dataentry(kind, d).tags
 		links = " ".join(f'<a href="{html.escape(t)}" style="text-decoration:none">{html.escape(t)}</a>' for t in tags)
 		self.tagslabel.setText((f"<b>Tags:</b> {links}<br>" if tags else "") + (f"<b>News:</b> {html.escape(', '.join(lines))}<br>" if lines else "")
@@ -502,9 +515,10 @@ class DataModeMixin:
 		self.notes.blockSignals(False)
 		self.notes.setEnabled(True)
 		self.datapanel.select(key)
-		self.calendar.blockSignals(True)
-		self.calendar.setSelectedDate(QDate(d.year, d.month, d.day))
-		self.calendar.blockSignals(False)
+		if kind != "h":
+			self.calendar.blockSignals(True)
+			self.calendar.setSelectedDate(QDate(d.year, d.month, d.day))
+			self.calendar.blockSignals(False)
 		self.updateactions()
 		self.moved()
 		self.multititles()
@@ -624,6 +638,8 @@ class DataModeMixin:
 		def timeat(x):
 			if not g.L <= x <= g.L + g.pw:
 				return ""
+			if g.periods:	# the date of the day, week or month there
+				return dataview.perioddate(g, g.t(x))
 			m = int(round(g.when(x, g.T)[0] * 60)) % 1440
 			return f"{m // 60:02d}:{m % 60:02d}"
 		return g.L + g.pw, g.T + g.ph, timeat

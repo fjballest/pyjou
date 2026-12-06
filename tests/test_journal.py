@@ -62,6 +62,13 @@ check(wm(mon, mon, tue) == (2026, 11), "a day counts once")
 wp = journal.parsename("day261129weekprof.png")
 check(journal.groupkeys(wp, {mon: (2026, 12)})[-1][0] == ("w", 2026, 12, mon) and
 	journal.groupkeys(wp)[1][0] == ("m", 2026, 11), "the week profile goes with its week, or its Monday's month")
+h = journal.parsename("htf220103.png")
+check(h is not None and h.htf and h.day == date(2022, 1, 3) and not h.week, "HTF captures by their first day")
+check(journal.parsename("htf220103b.png").htf and journal.parsename("htf220103weekprof.png") is None,
+	"HTF letters, no HTF week profiles")
+check(journal.capturename(date(2022, 1, 3), htf=True) == "htf220103.png", "HTF names")
+check(journal.groupkeys(h)[0][0] == ("h",), "HTF captures go in their own group")
+check(sorted([journal.parsename("day261014.png"), h], key=lambda e: e.sortkey())[0] is h, "HTF captures first")
 e = journal.parsename("day260916b.png")
 check(e and e.extra == "b", "second snapshot name")
 check(journal.parsename("day261399.png") is None and journal.parsename("x.png") is None, "not journal names")

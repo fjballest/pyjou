@@ -88,6 +88,24 @@ w.showdata(("d", d), force=True)
 check(w.datageom.periods and w.datashowntf == m15.DAILY and "Data D" in w.titlelabel.text(), "the data view draws days")
 w.showdata(("w", date(2026, 10, 26)), force=True)
 check(w.datageom.kind == "w" and m15.dayof(w.datageom.starts[-1]) == date(2026, 10, 30), "a week shows the days up to its Friday")
+
+# all the data on high time frames: the HTF row, weekly by default
+g = Geom(data, "h", data.last(), m15.WEEKLY)
+check(g.periods and len(g.starts) == len(data.periodbars("d", data.last(), m15.WEEKLY, n=len(data))[0]) and len(g.starts) >= 14,
+	f"all the weeks in one chart: {len(g.starts)}")
+import dataview
+check(dataview.perioddate(g, len(g.starts) - 1).startswith("Wk "), "the cross shows a week, not a time: " + dataview.perioddate(g, len(g.starts) - 1))
+check(dataview.firstday(g) is not None, "the first day shown, to name HTF captures")
+gm = Geom(data, "h", data.last(), m15.MONTHLY)
+check(dataview.perioddate(gm, 0)[:3] in ("Sep", "Oct"), "months show a month: " + dataview.perioddate(gm, 0))
+gd = Geom(data, "d", d, m15.DAILY)
+check(len(dataview.perioddate(gd, len(gd.starts) - 1).split()) == 4, "days show a day: " + dataview.perioddate(gd, len(gd.starts) - 1))
+keys = [w.datapanel.tree.topLevelItem(i).data(0, dataview.KEYROLE)
+	for i in range(w.datapanel.tree.topLevelItemCount())]
+check(keys and keys[0] is not None and keys[0][0] == "h", f"the HTF row first in the data list: {keys[:2]}")
+w.showdata(("h", data.first()), force=True)
+check(w.datageom.kind == "h" and w.datageom.periods and "all the data" in w.titlelabel.text(),
+	"the HTF row shows all the data: " + w.titlelabel.text())
 w.filltfwindows()
 check("New Window in M" in [a.text() for a in w.newwinmenu.actions()], "and new windows in months")
 

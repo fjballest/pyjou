@@ -536,6 +536,13 @@ class Data:
 
 	def summary(self, kind, d):
 		"""a line with what happened: the range, and when the high and low were"""
+		if kind == "h":	# all the data
+			if not len(self):
+				return ""
+			ih, il = int(self.h.argmax()), int(self.l.argmin())
+			when = lambda k: self.walltime(k).strftime("%d %b %Y")
+			return (f"All the data, {self.first():%d %b %Y} – {self.last():%d %b %Y}, {len(self.weeks())} weeks: "
+				f"High {price(self.h[ih])} ({when(ih)})   Low {price(self.l[il])} ({when(il)})")
 		i, j, zero = self.span(kind, d)
 		if j <= i:
 			return ""

@@ -178,7 +178,7 @@ class CapturesMixin:
 		if d == e.day:
 			self.showcalendarday()
 			return
-		name = self.journal.newname(d, e.week, e)
+		name = self.journal.newname(d, e.week, e, e.htf)
 		if name is None:
 			QMessageBox.warning(self, "Move", f"No names left for {d:%d %b %Y}")
 			self.showcalendarday()

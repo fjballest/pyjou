@@ -152,7 +152,10 @@ profile. `sortkey`, `groupkeys` (year, month and week groups of the list),
 `weekmonth` (the one month a week across two goes in: the one with more
 of its days, the first on a tie; `Journal.weekmonths` has it for each
 week, made at `load`, and the data list uses it too),
-`Journal.weekof` and `Journal.daysof` all build on these. `Journal.weeks`
+`Journal.weekof` and `Journal.daysof` all build on these. Names starting with `htf`
+(`htf220103.png`) are HTF captures (`Entry.htf`): named after their first
+day, sorted first, in their own `("h",)` group, and left out of the days,
+weeks and calendar. `capture.htfguess` tells them in the add window. `Journal.weeks`
 are the Mondays of the weeks with images, and `weekno(monday, first)`
 numbers a week in calendar weeks from the first one (1); `fillist` uses
 them for the week labels and the count. `MainWindow.collapseto` is the
@@ -686,7 +689,12 @@ The data view shows the candles of the journal (`m15.Data`) instead of a
 capture, in the same `ImageView`, so the drawing tools work on it.
 `MainWindow.setdatamode` switches the left panel to `DataPanel` (weeks
 with their days, in month groups, each with its profile) and `showdata(key)`
-(`key` is `("d", date)` or `("w", monday)`) draws the chart:
+(`key` is `("d", date)`, `("w", monday)` or `("h", first)`, the HTF row
+with all the data, weekly unless D or M is picked) draws the chart. On D, W
+and M, `Geom` takes all the candles (`periodbars(n=len(data))`) when
+continuous or for `"h"`, the view a window of the usual `PERIODS` count
+ending at the day or week picked; `perioddate` is the crosshair's date and
+`firstday` the name of a capture made from it:
 
 1. `renderdata` makes a `Geom` for the day or week, the time frame shown
    (`datashowntf`; `getlow` reads the lower time frame data when it is

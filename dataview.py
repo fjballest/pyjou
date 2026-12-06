@@ -61,7 +61,36 @@ def gripx(g):
 	"""where the margin's grip is: x of the last time shown before the margin"""
 	return g.X(g.vt1)
 
+def perioddate(g, t):
+	"""the date of the candle at t of chart g of days, weeks or months, as
+	the crosshair says it: Mon 14 Oct 24, Week 14 Oct 24, Oct 2024"""
+	n = len(g.starts)
+	if not n:
+		return ""
+	k = int(min(max(t // 1, 0), n - 1))
+	s = int(g.starts[k]) + 7 * 3600	# into its first trading day, New York's
+	d = datetime.fromtimestamp(s, ZoneInfo("America/New_York")).date()
+	if g.tf == m15.MONTHLY:
+		return f"{d:%b %Y}"
+	if g.tf == m15.WEEKLY:
+		return f"Wk {d - timedelta(days=d.weekday()):%d %b %y}"
+	return f"{d:%a %d %b %y}"
+
+def firstday(g):
+	"""the first trading day of the candles shown in chart g of days, weeks
+	or months, or None"""
+	n = len(g.starts)
+	if not g.periods or not n:
+		return None
+	k = int(min(max(np.ceil(g.t0 - 1e-9), 0), n - 1))	# the first candle in view
+	s = int(g.starts[k]) + 7 * 3600
+	return datetime.fromtimestamp(s, ZoneInfo("America/New_York")).date()
+
 def title(data, kind, d, tf=15):
+	if kind == "h":
+		first, last = data.first(), data.last()
+		tf = tf if tf in m15.PERIODS else m15.WEEKLY
+		return f"{data.symbol} {m15.tfname(tf)} · all the data, {first:%b %Y} – {last:%b %Y}" if first else data.symbol
 	if tf in m15.PERIODS:
 		end = d + timedelta(days=4) if kind == "w" else d
 		return f"{data.symbol} {m15.tfname(tf)} · to {end:%a %d %b %Y}"
@@ -89,12 +118,22 @@ class Geom:
 		the view can move on over them; contn, how many each way instead
 		of CONTN's; height, in pixels, makes it that tall instead of its own
 		height (and lets it be narrower, for a pane of the multi-TF view)"""
+		if kind == "h" and tf not in m15.PERIODS:	# all the data: in candles of days, weeks or months
+			tf = m15.WEEKLY
 		self.kind, self.d, self.tf = kind, d, tf
-		self.contn = contn or CONTN[kind]
+		self.contn = contn or CONTN.get(kind, 1)
 		self.segs = []	# with cont: [(k, date, shift)], the k-th day or week from d, its candles' wall times moved by shift (s)
 		self.periods = tf in m15.PERIODS	# candles of days, weeks or months, up to d: t counts them
+		window = None	# with cont, or kind "h": all the candles, and the part shown at first
 		if self.periods:
-			st, o, h, l, c, en = data.periodbars(kind, d, tf)
+			if (cont or kind == "h") and data.last() is not None:	# all of them, to scroll over
+				st, o, h, l, c, en = data.periodbars("d", data.last(), tf, n=len(data))
+				if kind != "h":	# at first, as many as a page shows, up to the one of d
+					end = m15.dayend(np.array([m15.Data.dayn(d) + (4 if kind == "w" else 0)]))[0]
+					k = int(np.searchsorted(st, end, "left"))	# those starting before d's end
+					window = (max(0, k - m15.PERIODS[tf]), k)
+			else:
+				st, o, h, l, c, en = data.periodbars(kind, d, tf)
 			self.starts, self.ends = st, en	# UTC seconds
 			self.bars = (np.arange(len(st), dtype=float), o, h, l, c, 0)
 			self.unit, self.cw = 1, 1
@@ -123,6 +162,10 @@ class Geom:
 			r0, r1 = trange(kind)
 			ks = [k for k, _, _ in self.segs]
 			self.lim = (r0 + min(ks) * self.per(), r1 + max(ks) * self.per())
+		if window is not None and window[1] > window[0]:
+			a, b = window
+			self.t0, self.t1 = a - 0.5, b + 2.5
+			h, l = h[a:b], l[a:b]
 		hi, lo = (float(h.max()), float(l.min())) if self.ok else (1, 0)
 		pad = (hi - lo) * 0.04 or 1
 		self.top, self.bot = hi + pad, lo - pad
@@ -887,6 +930,8 @@ class DataDelegate(QStyledItemDelegate):
 		if not key or data is None:
 			return
 		kind, d = key
+		if kind == "h":	# all the data: no profile
+			return
 		pts = data.profile(kind, d)
 		r = option.rect
 		w = min(110, r.width() // 2)
@@ -1027,6 +1072,14 @@ class DataPanel(QWidget):
 					self.groups[mk] = m
 				return m
 			ok = lambda kind, d: self.match is None or self.match(kind, d)
+			if ok("h", data.first()):	# all the data, in one chart of weeks (or days, months), first
+				hi = QTreeWidgetItem([""])
+				hi.setFont(0, bold)
+				hi.setData(0, KEYROLE, ("h", data.first()))
+				hi.setToolTip(0, "all the data in one chart, of weeks (or days or months: View ▸ Time Frame), "
+					"for the captures of high time frames")
+				self.tree.addTopLevelItem(hi)
+				self.rows[("h", data.first())] = hi
 			found = set()	# the groups with something found, opened
 			for w in allweeks:
 				parent = None
@@ -1103,6 +1156,8 @@ class DataPanel(QWidget):
 		¶ on those with notes"""
 		for (kind, d), it in self.rows.items():
 			text = f"Week {d:%d %b %Y}" if kind == "w" else f"{d:%a %d}"
+			if kind == "h":
+				text = f"HTF · {self.data.first():%b %Y} – {self.data.last():%b %Y}"
 			if kind == "d" and not self.weeksbox.isChecked():
 				text = f"{d:%a %d %b}"
 			news = self.newsof(kind, d)
@@ -1119,7 +1174,7 @@ class DataPanel(QWidget):
 	def newsof(self, kind, d):
 		"""the names of the news of day d, or of the week of d, and their holidays abbreviated"""
 		n = getattr(getattr(self.win, "journal", None), "news", None)
-		if n is None:
+		if n is None or kind == "h":
 			return ""
 		return n.marks(d, kind == "w")
 

@@ -1,6 +1,7 @@
 #
 # a day journal: a directory of chart snapshots named dayYYMMDD.png (a day)
-# and dayYYMMDDweekprof.png (the week profile). Weeks start on Monday; a
+# and dayYYMMDDweekprof.png (the week profile), and htfYYMMDD.png (high time
+# frames, dated by the first day in it). Weeks start on Monday; a
 # week profile dated a Sunday is for the week that starts the day after,
 # otherwise it is for the week of its date. A letter after the date (day260916b.png) is another snapshot of
 # the same day. Each image may have notes in a .txt file with its name, and
@@ -19,7 +20,7 @@ from news import News
 from search import parsealiases
 from tags import cleantags
 
-NAMERE = re.compile(r"^day(\d{2})(\d{2})(\d{2})(weekprof)?([a-z]?)\.png$", re.IGNORECASE)
+NAMERE = re.compile(r"^(day|htf)(\d{2})(\d{2})(\d{2})(weekprof)?([a-z]?)\.png$", re.IGNORECASE)
 TAGSFILE = "tags.txt"
 OLDTAGSFILE = ".pyjou-tags.json"	# where they were kept before 3.45 (JSON)
 TAGSHEADER = """# the text OCR read from each image (its tags), so it is read once: a
@@ -38,6 +39,7 @@ class Entry:
 	day: date
 	week: bool = False	# a week profile
 	extra: str = ""		# the letter of a second snapshot of the day
+	htf: bool = False	# a capture of high time frames (htf260103.png), dated by its first day
 	tags: list[str] = field(default_factory=list)
 	notes: str = ""
 	drawtext: str = ""	# what is written in its text boxes
@@ -64,10 +66,13 @@ class Entry:
 		return self.weekmonday() if self.week else self.day
 
 	def sortkey(self):
-		# the week profile comes before the days of its week
-		return (self.groupday(), 0 if self.week else 1, self.extra)
+		# the HTF captures first; the week profile comes before the days of its week
+		return (0 if self.htf else 1, self.groupday(), 0 if self.week else 1, self.extra)
 
 	def label(self):
+		if self.htf:
+			s = f"HTF from {self.day:%d %b %Y}"
+			return f"{s} ({self.extra})" if self.extra else s
 		if self.week:
 			start = self.weekmonday()
 			end = start + timedelta(days=6)
@@ -90,14 +95,20 @@ def parsename(name):
 	m = NAMERE.match(name)
 	if not m:
 		return None
+	htf = m.group(1).lower() == "htf"
+	if htf and m.group(5):
+		return None	# no week profiles of high time frames
 	try:
-		d = date(2000 + int(m.group(1)), int(m.group(2)), int(m.group(3)))
+		d = date(2000 + int(m.group(2)), int(m.group(3)), int(m.group(4)))
 	except ValueError:
 		return None
-	return Entry(name, d, week=m.group(4) is not None, extra=m.group(5).lower())
+	return Entry(name, d, week=m.group(5) is not None, extra=m.group(6).lower(), htf=htf)
 
-def capturename(d, week=False, letter=""):
-	"""the file name of a capture: day261014.png, day261011weekprof.png, day261014b.png"""
+def capturename(d, week=False, letter="", htf=False):
+	"""the file name of a capture: day261014.png, day261011weekprof.png,
+	day261014b.png, or of high time frames, htf220103.png"""
+	if htf:
+		return f"htf{d:%y%m%d}{letter}.png"
 	return f"day{d:%y%m%d}{'weekprof' if week else ''}{letter}.png"
 
 def parsetags(text):
@@ -150,19 +161,20 @@ class Journal:
 		self.entries = entries
 		self.weekmonths = weekmonths(entries)
 
-	def newname(self, d, week=False, keep=None):
+	def newname(self, d, week=False, keep=None, htf=False):
 		"""the name for one more capture of day d (or the week profile dated d):
 		the plain name when it is free, else the first letter not in use
 		(day261014.png, day261014b.png, day261014c.png...), so the slot
 		of a removed capture is used again. None when the letters run out. keep is an entry being moved there:
 		it keeps its name if it is there already, and doesn't count."""
-		if keep is not None and keep.day == d and keep.week == week:
+		week = week and not htf
+		if keep is not None and keep.day == d and keep.week == week and keep.htf == htf:
 			return keep.name
 		used = {x.extra or "a" for x in self.entries
-			if x.day == d and x.week == week and (keep is None or x.name != keep.name)}
+			if x.day == d and x.week == week and x.htf == htf and (keep is None or x.name != keep.name)}
 		for c in "abcdefghijklmnopqrstuvwxyz":
 			if c not in used:
-				return capturename(d, week, "" if c == "a" else c)
+				return capturename(d, week, "" if c == "a" else c, htf)
 		return None
 
 	def rename(self, e, name):
@@ -193,12 +205,12 @@ class Journal:
 		es = [self.find(n) for n in names]
 		if not es or None in es:
 			raise OSError("a capture is not there any more")
-		d, week = es[0].day, es[0].week
-		if {e.name for e in self.capturesof(d, week)} != set(names) or len(set(names)) != len(names):
+		d, week, htf = es[0].day, es[0].week, es[0].htf
+		if {e.name for e in self.capturesof(d, week, htf)} != set(names) or len(set(names)) != len(names):
 			raise OSError("not all the captures of that day")
 		if len(names) > 26:
 			raise OSError("too many captures for one day")
-		new = {e.name: capturename(d, week, "" if i == 0 else "abcdefghijklmnopqrstuvwxyz"[i])
+		new = {e.name: capturename(d, week, "" if i == 0 else "abcdefghijklmnopqrstuvwxyz"[i], htf)
 			for i, e in enumerate(es)}
 		files = []	# (old file, its temporary name, new file)
 		for e in es:
@@ -236,9 +248,10 @@ class Journal:
 		self.load()
 		return new
 
-	def capturesof(self, d, week=False):
-		"""the captures of day d (or the week profiles dated d)"""
-		return [x for x in self.entries if x.day == d and x.week == week]
+	def capturesof(self, d, week=False, htf=False):
+		"""the captures of day d (or the week profiles dated d, or the HTF
+		captures dated d)"""
+		return [x for x in self.entries if x.day == d and x.week == week and x.htf == htf]
 
 	def delete(self, e):
 		"""remove capture e, with its notes, drawing and tags"""
@@ -255,7 +268,7 @@ class Journal:
 		notes, drawing and tags, keeping its date but with the next name
 		free for it (see newname), so nothing is overwritten. move removes
 		it from src. The new name; OSError if it can't be done."""
-		name = self.newname(e.day, e.week)
+		name = self.newname(e.day, e.week, htf=e.htf)
 		if name is None:
 			raise OSError(f"no names left for {e.day:%d %b %Y}")
 		n = parsename(name)
@@ -443,11 +456,11 @@ class Journal:
 		entries = self.entries if entries is None else entries
 		best = None
 		for x in entries:
-			if x.day >= d and not x.week:
+			if x.day >= d and not x.week and not x.htf:
 				return x
 			best = x
 		for x in entries:
-			if x.day >= d:
+			if x.day >= d and not x.htf:
 				return x
 		return best
 
@@ -462,14 +475,14 @@ class Journal:
 	def daysof(self, w):
 		"""the days of week profile w"""
 		start = w.weekmonday()
-		return [x for x in self.entries if not x.week and weekstart(x.day) == start]
+		return [x for x in self.entries if not x.week and not x.htf and weekstart(x.day) == start]
 
 	def days(self):
-		return {x.day for x in self.entries}
+		return {x.day for x in self.entries if not x.htf}
 
 	def weeks(self):
 		"""the Mondays of the weeks with images, in order"""
-		return sorted({weekstart(x.groupday()) for x in self.entries})
+		return sorted({weekstart(x.groupday()) for x in self.entries if not x.htf})
 
 def weekno(monday, first):
 	"""the number of the week of monday, in calendar weeks since the one of
@@ -495,14 +508,17 @@ def weekmonths(entries):
 	"""the month each week with days in entries goes in, as {monday: (year, month)}"""
 	days = {}
 	for e in entries:
-		if not e.week:
+		if not e.week and not e.htf:
 			days.setdefault(weekstart(e.day), []).append(e.day)
 	return {monday: weekmonth(ds) for monday, ds in days.items()}
 
 def groupkeys(e, months=None):
 	"""the year, month and week groups of entry e, as [(key, label)...].
 	A week profile goes in the week it is for. A week goes in the month
-	months gives for it (see weekmonths), or in the month of its Monday."""
+	months gives for it (see weekmonths), or in the month of its Monday.
+	The HTF captures go in a group of their own (first in the list)."""
+	if e.htf:
+		return [(("h",), "HTF")]
 	w = weekstart(e.groupday())
 	y, mo = (months or {}).get(w, (w.year, w.month))
 	return [(("y", y), str(y)),

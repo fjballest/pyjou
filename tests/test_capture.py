@@ -53,6 +53,12 @@ best, week, cands = capture.guess(p, raw("mié 26-10-14", "jue 26-10-15", "jue 2
 check(best == date(2026, 10, 15) and not week, f"the last day not after the file's {best} {week}")
 check([c for c, _ in cands] == [date(2026, 10, 15), date(2026, 10, 14), date(2026, 10, 19)],
 	f"the guess first, then the others as found {cands}")
+htf, first = capture.htfguess(p, raw("NQ1! 1W CME", "2023", "2024", "2025"))
+check(htf and first == date(2023, 1, 1), f"a weekly chart over years is HTF {htf} {first}")
+htf, first = capture.htfguess(p, raw("mié 26-10-14", "jue 26-10-15"))
+check(not htf, "two days in a row are not HTF")
+htf, first = capture.htfguess(p, raw("14/03/2026", "14/10/2026"))
+check(htf and first == date(2026, 3, 14), f"dates months apart are HTF, named on the first {first}")
 check(list(capture.datesin(["14 Sep 2026 26-09-21"])) == [date(2026, 9, 14), date(2026, 9, 21)], "in the order written")
 best, week, cands = capture.guess(p)
 check(best == date(2026, 10, 15) and not week and len(cands) == 1, "no OCR yet: the file date")

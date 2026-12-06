@@ -103,6 +103,31 @@ def guess(path, raw=None):
 	best, week = kindof(best)
 	return best, week, cands
 
+HTFTF = re.compile(r"(?<![\w.])(1D|1W|2W|1M|3M|6M|12M)(?![\w.])")	# the time frames TradingView names in its header
+YEAR = re.compile(r"(?<![\w.,:/-])(20\d\d)(?![\w.,:/-])")	# a year alone, as on the time axis of a chart of weeks
+
+def htfguess(path, raw=None):
+	"""whether the capture at path looks like one of high time frames (days,
+	weeks or months), and the date it would be named on, the first day in
+	it: (htf, date). raw is what the OCR read, as for guess. It is when
+	its header names such a time frame (1D, 1W, 1M...), when its time axis
+	has two years or more, or when the dates in it are two months or more
+	apart; the date is the first one found, else the first of January of
+	the first year, else the day the file was changed"""
+	texts = [t for t, _ in raw or []]
+	fd = filedate(path)
+	ds = sorted(datesin(texts, fd.year))
+	years = sorted({int(y) for t in texts for y in YEAR.findall(t)})
+	tf = any(HTFTF.search(t) for t in texts)
+	htf = tf or len(years) >= 2 or (len(ds) >= 2 and (ds[-1] - ds[0]).days >= 60)
+	if ds:
+		first = ds[0]
+	elif years:
+		first = date(years[0], 1, 1)
+	else:
+		first = fd
+	return htf, first
+
 def weekname(d):
 	"""the date in the name of the week profile for the week of d, or for the week
 	starting the next Monday when d is a weekend day: the Sunday before that week"""
@@ -228,6 +253,11 @@ class CaptureDialog(QDialog):
 		self.weekbox.setToolTip("a week profile is named on the Sunday before its week")
 		self.weekbox.toggled.connect(self.weektoggled)
 		form.addRow("", self.weekbox)
+		self.htfbox = QCheckBox("High time frames (HTF)")
+		self.htfbox.setToolTip("a chart of days, weeks or months, listed under HTF at the top of the list and "
+			"named on the first day in it (htf220103.png); guessed from what is written in it")
+		self.htfbox.toggled.connect(self.htftoggled)
+		form.addRow("", self.htfbox)
 		self.namel = QLabel()
 		form.addRow("Saved as:", self.namel)
 		self.replacebox = QCheckBox("Replace the capture there")
@@ -249,6 +279,7 @@ class CaptureDialog(QDialog):
 		if entry is not None:
 			d = entry.day
 			self.weekbox.setChecked(entry.week)
+			self.htfbox.setChecked(entry.htf)
 			self.dateedit.setDate(QDate(d.year, d.month, d.day))
 			c = journal.cache.get(entry.name)
 			if c is not None:
@@ -269,12 +300,16 @@ class CaptureDialog(QDialog):
 
 	def setguess(self):
 		d, week, cands = guess(self.src, self.raw)
+		htf, first = htfguess(self.src, self.raw)
+		if htf:	# named on its first day
+			d, week = first, False
 		self.candlist = cands
 		self.cands.clear()
 		for c, where in cands:
 			self.cands.addItem(f"{c:%a %d %b %Y} — {where}")
 		if not self.touched:
 			self.setting = True
+			self.htfbox.setChecked(htf)
 			self.weekbox.setChecked(week)
 			self.dateedit.setDate(QDate(d.year, d.month, d.day))
 			self.setting = False
@@ -298,6 +333,8 @@ class CaptureDialog(QDialog):
 		Sunday), any other one for a day; the box can be changed afterwards"""
 		if 0 <= i < len(self.candlist):
 			d, week = kindof(self.candlist[i][0])
+			if self.htf():
+				d, week = self.candlist[i][0], False
 			self.touched = True
 			self.setting = True
 			self.weekbox.setChecked(week)
@@ -310,7 +347,24 @@ class CaptureDialog(QDialog):
 			self.touched = True
 		self.updatename()
 
+	def htftoggled(self, on):
+		if on and self.weekbox.isChecked():
+			self.weekbox.setChecked(False)
+		if not self.setting:
+			self.touched = True
+			if on:	# the first day in it
+				_, first = htfguess(self.src, self.raw)
+				self.setting = True
+				self.dateedit.setDate(QDate(first.year, first.month, first.day))
+				self.setting = False
+		self.updatename()
+
+	def htf(self):
+		return self.htfbox.isChecked()
+
 	def weektoggled(self, on):
+		if on and self.htfbox.isChecked():
+			self.htfbox.setChecked(False)
 		if not self.setting:
 			self.touched = True
 			d = self.date()
@@ -325,13 +379,13 @@ class CaptureDialog(QDialog):
 		return self.dateedit.date().toPython()
 
 	def week(self):
-		return self.weekbox.isChecked()
+		return self.weekbox.isChecked() and not self.htf()
 
 	def there(self):
 		"""the captures already there for the date and kind chosen"""
 		if self.entry is not None:
 			return []
-		return self.journal.capturesof(self.date(), self.week())
+		return self.journal.capturesof(self.date(), self.week(), self.htf())
 
 	def replaced(self):
 		"""the captures this one replaces"""
@@ -339,8 +393,8 @@ class CaptureDialog(QDialog):
 
 	def name(self):
 		if self.replaced():
-			return capturename(self.date(), self.week())
-		return self.journal.newname(self.date(), self.week(), self.entry)
+			return capturename(self.date(), self.week(), htf=self.htf())
+		return self.journal.newname(self.date(), self.week(), self.entry, self.htf())
 
 	def updatename(self):
 		there = self.there()

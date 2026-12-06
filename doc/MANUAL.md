@@ -65,7 +65,8 @@ Images are found by their names: `day261014.png` for a day,
 `day261014b.png` for another chart of that day, and `day261011weekprof.png`
 for a week profile. A week profile dated a Sunday (11 Oct) is for the week
 that starts the next day (Monday 12 Oct); one dated another day is for the
-week of that day. Other files are left alone. New images are picked up as
+week of that day. Charts of high time frames (days, weeks, months, years of
+data) are named `htf220103.png`, after the first day they show. Other files are left alone. New images are picked up as
 they are saved into the directory; **Reload** (⌘R, F5 elsewhere) looks again.
 
 ## Adding captures
@@ -85,6 +86,13 @@ capture and asks for its date:
   Sunday (the profile is then named on that Sunday), and unchecked for any
   other day. Check or uncheck it to change it; a week profile is named on
   the Sunday before its week.
+- **High time frames (HTF)** starts checked when the capture looks like a
+  chart of days, weeks or months: its header names such a time frame (1D,
+  1W, 1M...), its time axis has two years or more, or its dates are two
+  months or more apart. It is then named after the first date found (or
+  the first of January of the first year), `htf230102.png`, and goes to the
+  HTF group at the top of the list. Check or uncheck it to change it; it
+  and **Week profile** can't both be checked.
 - **Dates found** lists the date proposed first, then the other dates in
   the image, in the order they were found (and how many times), and the day
   the file was changed. Pick
@@ -175,7 +183,8 @@ the windows of a journal share its aliases.
 
 ## The list
 
-The list groups the images by year, month and week. Weeks start on Monday,
+The list groups the images by year, month and week. HTF captures go in
+an HTF group at its top. Weeks start on Monday,
 and each week profile is listed first in the week it is for. Click a
 closed group to open it and go to its first image, an open one to close
 it, or use ←/→ on it to open or close it. In the data list a click on a
@@ -584,6 +593,15 @@ to 17:00 with its Asia (20:00–00:00), London (02:00–05:00), NY AM
 is drawn over the candles, and the notes area says the open, high, low,
 close and range, and each session's range. Previous, Next, First, Last and
 Week (day ⇄ its week) move through the data, and the calendar goes to a day.
+
+The first row of the data list, **HTF**, draws all the data in one chart,
+weekly unless D or M is picked (an intraday time frame shows weeks). On D,
+W and M, and on the continuous view of a day or week, the chart has all
+the candles since the first data, the view starting on the last ones; the
+crosshair says the date (`Mon 14 Oct 24`, `Wk 14 Oct 24`, `Oct 2024`)
+instead of a time. Adding a chart of it (**Add Capture** from the data view
+on D, W or M) saves an HTF capture named after the first day in view. The
+multi-TF grid is left while on the HTF row, and comes back after it.
 
 Switching the data view on goes to the day or week of the capture shown;
 switching it off (or **Captures** over the list) goes back to the capture of

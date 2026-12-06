@@ -116,7 +116,7 @@ class CaptureListMixin:
 			return	# keep the last good search
 		days, weeks = self.daysbox.isChecked(), self.weeksbox.isChecked()
 		self.shown = [e for e in self.journal.entries
-			if (weeks if e.week else days) and self.search.match(e)]
+			if (e.htf or (weeks if e.week else days)) and self.search.match(e)]
 		if self.search.expr is not None:
 			# show what was found
 			for e in self.shown:
@@ -200,12 +200,14 @@ class CaptureListMixin:
 
 	def rowlabel(self, e):
 		"""the label of a row with several captures"""
+		if e.htf:
+			return f"From {e.day:%d %b %Y}"
 		return ("Week profile" if e.week else e.day.strftime("%a %d")) + self.marksof(e)
 
 	def marksof(self, e):
 		"""the news and holidays of the day (or week) of capture e, as the lists show them"""
 		n = getattr(self.journal, "news", None) if self.journal else None
-		if n is None:
+		if n is None or e.htf:
 			return ""
 		m = n.marks(e.weekmonday(), True) if e.week else n.marks(e.day)
 		return f"  · {m}" if m else ""
@@ -217,7 +219,9 @@ class CaptureListMixin:
 		return (e.extra or "a") + ("✎" if e.notes.strip() or e.drawn else "")
 
 	def itemtext(self, e):
-		if e.week:
+		if e.htf:
+			s = f"From {e.day:%d %b %Y}" + e.extra
+		elif e.week:
 			s = "Week profile"
 		else:
 			s = e.day.strftime("%a %d") + e.extra	# Tue 26, Tue 26b
@@ -268,9 +272,9 @@ class CaptureListMixin:
 		"""open only the last year, month and week, and the week before
 		when the last one has less than two days"""
 		self.expanded = set()
-		days = [e for e in self.journal.entries if not e.week] if self.journal else []
+		days = [e for e in self.journal.entries if not e.week and not e.htf] if self.journal else []
 		if not days:
-			days = list(self.journal.entries) if self.journal else []
+			days = [e for e in self.journal.entries if not e.htf] if self.journal else []
 		if not days:
 			return
 		weeks = []
@@ -374,7 +378,7 @@ class CaptureListMixin:
 			for d in (self.data.days() if self.data is not None else []):
 				fmts[d] = has
 		else:
-			shown = {e.day for e in self.shown if not e.week}
+			shown = {e.day for e in self.shown if not e.week and not e.htf}
 			other = QTextCharFormat()
 			other.setForeground(Qt.GlobalColor.gray)
 			has = QTextCharFormat()
@@ -402,7 +406,7 @@ class CaptureListMixin:
 		if self.journal is None or not self.shown:
 			return
 		d = qd.toPython()
-		day = [e for e in self.shown if e.day == d and not e.week]
+		day = [e for e in self.shown if e.day == d and not e.week and not e.htf]
 		self.show_(day[0] if day else self.journal.nearest(d, self.shown))
 
 	def tagclicked(self, tag):
@@ -499,7 +503,7 @@ class CaptureListMixin:
 
 	def weektarget(self, e):
 		"""the week profile of day e, or the first day of week profile e"""
-		if e is None or self.journal is None:
+		if e is None or self.journal is None or e.htf:
 			return None
 		if e.week:
 			days = self.journal.daysof(e)
@@ -532,7 +536,7 @@ class CaptureListMixin:
 		one; in the data view, the weeks of the data, to the end of the day
 		shown"""
 		e = self.current
-		k = self.datakey if self.datamode else (("d", e.day) if e is not None and not e.week else None)
+		k = self.datakey if self.datamode else (("d", e.day) if e is not None and not e.week and not e.htf else None)
 		if self.journal is None:
 			return
 		if k is not None:	# a day: its week up to the end of it, from the data
@@ -574,7 +578,7 @@ class CaptureListMixin:
 		cap = None	# the profile of the day so far in the capture shown
 		if self.datamode and self.datakey is not None and self.datakey[0] == "d":
 			d = self.datakey[1]
-		elif not self.datamode and self.current is not None and not self.current.week:
+		elif not self.datamode and self.current is not None and not self.current.week and not self.current.htf:
 			d = self.current.day
 			try:
 				cap = dayprofile(self.journal.path(self.current))
@@ -600,7 +604,7 @@ class CaptureListMixin:
 	def showday(self, d):
 		"""show day d from Match Day: its capture in the captures, or its chart"""
 		if not self.datamode:
-			e = [x for x in self.shown if not x.week and x.day == d]
+			e = [x for x in self.shown if not x.week and not x.htf and x.day == d]
 			if e:
 				self.show_(e[0])
 				return

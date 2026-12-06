@@ -600,11 +600,11 @@ class CaptureList(QTreeWidget):
 			if name is None or abs(r.center().x() - pos.x()) < abs(rr.center().x() - pos.x()):
 				name, rr = n, r
 		t = self.win.journal.find(name) if e is not None and name else None
-		if t is None or t.day != e.day or t.week != e.week:
+		if t is None or t.day != e.day or t.week != e.week or t.htf != e.htf:
 			return None
 		r = rr
 		after = pos.x() >= r.center().x()
-		old = [x.name for x in self.win.journal.capturesof(e.day, e.week)]
+		old = [x.name for x in self.win.journal.capturesof(e.day, e.week, e.htf)]
 		order = [n for n in old if n != e.name]
 		if t.name != e.name:
 			order.insert(order.index(t.name) + after, e.name)
@@ -1430,7 +1430,9 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		"""the day or week d of the data as the search sees it: its news as
 		tags, and its notes"""
 		n = self.journal.news if self.journal else None
-		tags = (n.names(d) if kind == "d" else list(dict.fromkeys(x for _, _, x in n.inweek(d)))) if n else []
+		tags = (n.names(d) if kind == "d" else list(dict.fromkeys(x for _, _, x in n.inweek(d)))) if n and kind != "h" else []
+		if kind == "h":
+			tags = ["htf"]
 		mv = (self.host or self).__dict__.get("moves", {}).get(d) if kind == "d" else None
 		if mv:	# its condition, as queries find it (findmoves)
 			tags = tags + [mv] + (["consolidation"] if mv == "chopping" else [])
@@ -1473,7 +1475,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		if self.datamode:
 			return self.datakey
 		e = self.current
-		if e is None:
+		if e is None or e.htf:
 			return None
 		return ("w", e.weekmonday()) if e.week else ("d", e.day)
 
@@ -1484,6 +1486,16 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		if self.host is not None:
 			return
 		again, self.dayagain = getattr(self, "dayagain", False), False
+		if self.datamode and self.datakey is not None and self.datakey[0] == "h":	# all the data: one chart, not synced
+			if self.multion():
+				self.offforhtf = True	# the panes back when a day or week is picked
+				self.showgrid(False)
+			return
+		if getattr(self, "offforhtf", False):
+			self.offforhtf = False
+			if self.datamode and self.multitf and not self.multion():
+				self.showgrid(True)	# back from all the data
+				return
 		if self.multion() and self.datakey is not None and (self.datakey != self.alignedkey or again):
 			key = self.datakey if self.datakey[0] == "d" else self.dayrow()
 			self.multiweek = self.datakey[1] if self.datakey[0] == "w" else None	# the whole week in m15 and h4
@@ -1528,7 +1540,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		if week:
 			e = next((x for x in self.journal.entries if x.week and x.weekmonday() == monday), None)
 		else:
-			e = next((x for x in self.journal.entries if not x.week and x.day == d), None)
+			e = next((x for x in self.journal.entries if not x.week and not x.htf and x.day == d), None)
 		if e is not None:
 			self.reveal(e)
 
