@@ -142,22 +142,18 @@ makes `dist/dayjournal3.app` on macOS. The GitHub workflow
 | File | What it does |
 |------|--------------|
 | `dj.py` | starts the app; `dj.py --ocr` is the OCR process |
-| `mainwin.py` | the main window: list, search, calendar, image, tags and notes |
+| `mainwin.py` | the main window, made of parts: `actions.py`, `datamode.py`, `datanav.py`, `panes.py`, `trades.py`, `captures.py`, `capturelist.py` |
 | `journal.py` | the journal directory: images, notes, drawings, the tags cache, dates |
 | `capture.py` | adding a capture: guessing its date and the dialog to confirm it |
 | `tags.py` | turns OCR text into tags, dropping what isn't a word |
-| `ocr.py` | easyocr, loaded on first use; `python3 ocr.py x.png` prints what it reads |
-| `ocrworker.py` | runs the OCR in a separate process |
 | `search.py` | search expressions |
-| `viewer.py` | the image view: zoom, the drawing tools and their dialogs (shared with rb) |
-| `drawing.py` | the shapes drawn, their undo commands and their JSON form (shared with rb) |
-| `drawbar.py` | the drawing buttons, their menus and the floating bar (shared with rb) |
+| `util/` | code shared with RoadBook, the same files in both: OCR, the image view and drawing tools, paths, settings, how the apps talk (see `util/README.md`) |
 | `m15.py` | the candles of the journal: importing CSV files, time frames, sessions, New York time |
 | `dataview.py` | the data view: the list of weeks and days and their charts |
 | `indicators.py`, `pine/` | Pine indicators on the charts: a Pine interpreter and its drawings |
 | `backtest.py` | the Strategy Tester |
 | `patterns.py` | Swing Times |
-| `query.py`, `querywin.py` | the query language and its window; `python3 query.py journal 'query'` from a terminal |
+| `query.py`, `qparse.py`, `querywin.py` | the query language and its window; `python3 query.py journal 'query'` from a terminal |
 | `link.py` | what RoadBook asks DayJournal to show |
 | `weekprof.py`, `weekedit.py` | the week profiles found in captures, and adjusting them |
 | `news.py` | the days with US news (FOMC, CPI, PPI, NFP) |

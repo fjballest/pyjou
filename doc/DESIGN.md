@@ -3,7 +3,8 @@
 This is a map of the source for someone about to change it. The
 [user manual](MANUAL.md) says what the program does; this says where and
 how. DayJournal is written in Python with PySide6 (Qt 6), like
-pylg, and uses easyocr for the OCR.
+RoadBook, with which it shares the code in `util/`, and uses easyocr for
+the OCR. The app is `dayjournal3.app` on macOS.
 
 ## The pieces
 
@@ -12,39 +13,70 @@ pylg, and uses easyocr for the OCR.
 | File | What is in it |
 |------|---------------|
 | `dj.py` | `main`: starts the window, or the OCR process with `--ocr` |
-| `mainwin.py` | `MainWindow`: actions, menus, the list, search, calendar, tags, notes, saving |
+| `mainwin.py` | `MainWindow`: the window, its widgets, journals opened, windows in sync, and the helpers its parts share (as `M.name`, `import mainwin as M`) |
+| `actions.py` | `ActionsMixin`, a part of `MainWindow`: its actions, toolbar and menus |
+| `datamode.py` | `DataModeMixin`: the data view, data loaded and imported, the charts drawn, indicators, the strategy tester, queries and swing times |
+| `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
+| `panes.py` | `PanesMixin`: the multi-TF view, its panes made, laid out, kept in sync and captured |
+| `trades.py` | `TradesMixin`: a trade gone to (from RoadBook or Import Operations), its position drawn, edited and moved |
+| `captures.py` | `CapturesMixin`: the captures' drawings, dragging, adding, cut and paste, export, delete and rename |
+| `capturelist.py` | `CaptureListMixin`: the list of captures, search, groups, calendar, tags, week matching, notes and OCR |
 | `journal.py` | `Journal` and `Entry`: the directory, names and dates, notes, drawings, the tags cache. No widgets |
 | `tags.py` | `cleantags`: from OCR text to tags |
-| `ocr.py` | `readimage` with easyocr, and `serve`, the loop of the OCR process |
-| `ocrworker.py` | `OCRWorker`: runs the OCR process with `QProcess` and reads its answers |
+| `util/ocr.py` | `readboxes` and `readimage` with easyocr, and `serve`, the loop of the OCR process (shared with RoadBook) |
+| `util/ocrworker.py` | `OCRWorker`: runs the OCR process (`SCRIPT` with `--ocr`) with `QProcess` and reads its answers |
 | `capture.py` | adding a capture: `guess` (its date from the OCR, its file name and date), `CaptureDialog`, `savecapture` |
 | `search.py` | `Search`: parses and evaluates search expressions |
-| `viewer.py` | `ImageView`: a `QGraphicsView` with the image, the zoom and the drawing tools |
-| `drawing.py` | the shapes (`LineShape`, `PencilShape`, `CircleShape`, `RectShape`, `TextShape`, `FibShape`), the fib level sets, their JSON form and the undo commands |
+| `util/viewer.py` | `ImageView`: a `QGraphicsView` with the image, the zoom and the drawing tools |
+| `util/drawing.py` | the shapes (`LineShape`, `PencilShape`, `CircleShape`, `RectShape`, `TextShape`, `FibShape`), the fib level sets, their JSON form and the undo commands |
 | `weekprof.py` | `profile`: the swings of a week found in its week profile's image; `Profiles`, their cache |
 | `weekedit.py` | `ProfileEditor`: adjusting a week profile on its image, with event filters on the view |
 | `m15.py` | `Data`: the m15 candles of the journal, imported from CSV and kept in files of at most `MAXFILE` bytes named after their first day (`storeof`, `Data.write`), their trading days and weeks in New York time, profiles and sessions. No widgets |
 | `dataview.py` | `Geom` (where a chart puts times and prices), `render` (the chart of a day or week from the candles) and `DataPanel`, the list of the data view; `MainWindow.setdatamode` and `showdata` switch to it |
 | `multitf.py` | the multi-TF view: `LAYOUT` (the time frames by column, the hours each shows and the days its continuous chart has each way), `view` (the data row and view of a time frame's pane up to a UTC time) and `dayend`; the panes are `MainWindow`s of their own, made and put in place by `MainWindow.mkpanes`, `showgrid` and `alignpanes` |
 | `autofeed.py` | the m1 of TradingView downloaded by itself (at the start and every hour): `Feed` runs `fetch` in a thread, which starts `dj.py --feed dir tvsymbol symbol` (`command`, `apart`; `serve` in that process answers a line of JSON) so the window's Python is not kept busy by the download and merge |
-| `drawbar.py` | `DrawBar`: the toolbar for an `ImageView` (the tools and detach, color, width, undo, redo, delete, copy and the eye of Hide as icons drawn by `glyph`, which also draws the magnifiers of the zoom and the gear), `applystyle` (View ▸ Toolbar), and `IndMenu`, the Ind menu of the data view |
+| `util/drawbar.py` | `DrawBar`: the toolbar for an `ImageView` (the tools and detach, color, width, undo, redo, delete, copy and the eye of Hide as icons drawn by `glyph`, which also draws the magnifiers of the zoom and the gear), `applystyle` (View ▸ Toolbar), and `IndMenu`, the Ind menu of the data view |
 | `news.py` | `News`: the FOMC, CPI, PPI and NFP days, built in and fetched, and the holidays, reckoned from their rules and fetched |
 | `indicators.py` | the Pine scripts imported and found in other folders, which are on, their inputs, the background `Runner` and its cache of runs, `overlay` (what they draw on a chart), the settings dialog |
 | `indworker.py` | the processes the runs of the indicators are made in: `run` reads the journal's data once per process and runs a chart's scripts; no Qt |
-| `tvops.py` | the trades of TradingView's CSVs: `read` (a list of trades, or a history of orders, `fromorders`, with their stops and targets), `kind`, `guesszone`, `todict` and `fromdict`; the same file is in RoadBook, where `totrade` makes its trades |
+| `util/tvops.py` | the trades of TradingView's CSVs: `read` (a list of trades, or a history of orders, `fromorders`, with their stops and targets), `kind`, `guesszone`, `todict` and `fromdict`; the same file is in RoadBook, where `totrade` makes its trades |
 | `settingswin.py` | `SettingsDialog`, DayJournal ▸ Settings: the global settings (wick width `wickwidth`, applied as `dataview.WICK` by `apply`; toolbar, captures, roadbook, indicator folders), each applied when changed |
 | `opswin.py` | `OpsWindow`, File ▸ Import Operations: the trades of a CSV, shown in the multi-TF view as they are gone to, with a form for setup (the roadbook's `setups.csv`) and notes; the one selected sent to RoadBook with its capture (`link.torb`), to the roadbook of the setting `roadbook` (`opswin.roadbook`) |
 | `pine/` | the Pine interpreter: `parse.py`, `compile.py` (to Python), `runtime.py` (series, built-ins, drawing objects), `feed.py` (bars of every time frame from the journal's data), `draw.py` (a run painted on a chart), `strategy.py` (the broker of strategies) |
 | `patterns.py` | when swings and retracements start (`byday`, `byweek`, `bymonth`), `PatternsWindow` (View ▸ Swing Times) and the macro times set in an indicator's source (`MacrosDialog`, `withmacros`) |
-| `query.py` | the language of View ▸ Queries: `Candles` (the data in a time frame, resampled from the lowest kept), `Model` (periods, their conditions from what price did in them (`findcond`, from the open, the high and the low in their order and the close, with the thresholds of `conditions.txt`; `zigzag` for the swings), macros (`MACROS`, the killzone :50–:10 ones of ICTlevels), `first`, where price goes past or touches a level, `reject`, where it comes to a level and bounces, `gap`, the RTHOG, NDOG and NWOG as ICTlevels finds them, and `fvglist`, the FVGs of a period in any time frame, with their volume imbalances), `Zone` (a range of prices: a gap, an FVG or a quarter of one), `Parser` (a recursive descent into tuples), `Run` (a query on each period counted) and `Result` (its table and chart); `expand` puts in the names of `definitions.txt` (`Journal.define` keeps them); `python3 query.py journal query` |
-| `link.py` | requests of other programs to show a time (RoadBook's Journal button): `serve` listens on the local socket `DayJournal-goto` (`dj.py` starts it, and reads `--goto` with the same text when RoadBook starts DayJournal), `journalfor` finds the recent journal with data of the instrument, `infer` finds the entry, exit, stop and target prices in the candles from the trade's points (`given` takes the ones RoadBook sends instead, when it has them), `MainWindow.addtradeshape` keeps the trade as a `trade` drawing not yet saved, and `markpainter` draws the entry and exit when there are none (`backtest.tradepainter` draws the position otherwise); `mainwin.gotorequest` picks or opens the window and `MainWindow.gototrade` shows the day |
+| `query.py` | the language of View ▸ Queries: `Candles` (the data in a time frame, resampled from the lowest kept), `Model` (periods, their conditions from what price did in them (`findcond`, from the open, the high and the low in their order and the close, with the thresholds of `conditions.txt`; `zigzag` for the swings), macros (`MACROS`, the killzone :50–:10 ones of ICTlevels), `first`, where price goes past or touches a level, `reject`, where it comes to a level and bounces, `gap`, the RTHOG, NDOG and NWOG as ICTlevels finds them, and `fvglist`, the FVGs of a period in any time frame, with their volume imbalances), `Zone` (a range of prices: a gap, an FVG or a quarter of one), `Run` (a query on each period counted) and `Result` (its table and chart); `expand` puts in the names of `definitions.txt` (`Journal.define` keeps them); `python3 query.py journal query` |
+| `qparse.py` | the language of queries read: `tokens` and `Parser`, a recursive descent into the tuples `query.Run` evaluates |
+| `link.py` | requests of other programs to show a time (RoadBook's Journal button): `serve` answers `goto` requests on the local socket `dayjournal3` (`util/applink.py`; RoadBook starts DayJournal first when it is not running), `journalfor` finds the recent journal with data of the instrument, `infer` finds the entry, exit, stop and target prices in the candles from the trade's points (`given` takes the ones RoadBook sends instead, when it has them), `MainWindow.addtradeshape` keeps the trade as a `trade` drawing not yet saved, and `markpainter` draws the entry and exit when there are none (`backtest.tradepainter` draws the position otherwise); `mainwin.gotorequest` picks or opens the window and `MainWindow.gototrade` shows the day |
 | `querywin.py` | `QueryWindow` (View ▸ Queries and the gear): the query, the saved ones (`queries.txt`), the table and `Chart` (bars, or a grid of shares); a `QCompleter` offers the words of the language as they are typed |
 | `backtest.py` | `backtest` (a strategy run on the data), `Report` (its trades and figures) and `TesterWindow` (View ▸ Strategy Tester) |
 | `tests/` | headless tests; the OCR is faked |
 | `dj.spec` | pyinstaller spec: `dayjournal3.app` on macOS |
 
-`drawing.py`, `drawbar.py` and the drawing part of `viewer.py` are the same
-code used in pylg's graphics window; keep them in step when changing one.
+`util/` holds the code shared with RoadBook: the same files in both apps,
+which must stay the same (`util/README.md` has the rules; `util/check`, run
+by `tests/test_util.py`, says when they differ). The apps import them as
+the package `util`. What differs goes in the app, through the hooks the
+shared files offer, never as an edit for one app.
+
+| `util/` file | What |
+|------|------|
+| `appconf.py` | settings and data in plain text files in `~/lib` |
+| `upath.py` | paths shown as `/u/...`, compared and listed once |
+| `applink.py` | the two apps talking: one line per request on a local socket |
+| `ocr.py`, `ocrworker.py` | OCR in a process of its own |
+| `viewer.py`, `drawing.py`, `drawbar.py` | the image view, the shapes and the drawing toolbar |
+| `winlayout.py`, `helpwin.py`, `tvops.py` | the Window menu, the user guide, TradingView's trades |
+
+## Talking to RoadBook
+
+`util/applink.py`: a request is one line, a verb and its arguments as a
+JSON object (`goto {"instrument": "NASDAQ", "at": ...}`); the answer is one
+line, `ok`, `failed` or a JSON object. Each app listens on a socket named
+after it (`applink.DJ` is `dayjournal3`, `applink.RB` is `rb3`) and every
+app answers `ping`. DayJournal answers `goto` (`link.serve`); RoadBook
+answers `known`, `import` and `open`. When the app asked is not running it
+is started (`applink.command`: `open -a rb3` on macOS) and asked once it
+listens (`applink.start`, `applink.call`); nothing goes on command lines.
 
 ## Data on disk
 
@@ -170,8 +202,9 @@ importing it there is very slow under PySide's import hook. So the OCR runs
 in a separate process: `ocrworker.OCRWorker` starts this same program with
 `--ocr` (`sys.executable` with `dj.py`, or the app itself when built by
 pyinstaller), writes the image paths to its standard input, one per line,
-and reads one JSON line per image back: `{"path", "raw"}` or
-`{"path", "error"}`. `dj.py` handles `--ocr` before importing Qt.
+and reads one JSON line per image back: `{"path", "raw", "boxes"}` or
+`{"path", "error"}`. `dj.py` handles `--ocr` before importing Qt, and sets
+`ocrworker.SCRIPT` to itself. RoadBook uses the same files (`util/`).
 
 `MainWindow.startocr` sends the images whose cache entry is missing or old,
 newest first; `tagged` stores each result, saves the cache every few
@@ -480,9 +513,8 @@ source.
 (`appconf.LIBDIR` set to a temporary folder), never the user's `~/lib`.
 
 They run without a display and without easyocr: `ocrworker.ocrcommand` is
-replaced by a small script that answers with made up text. `python3 ocr.py
-image.png` prints what the real OCR reads in an image and the tags made from
-it, to tune `tags.py`.
+replaced by a small script that answers with made up text. `python3 util/ocr.py
+image.png` prints what the real OCR reads in an image, to tune `tags.py`.
 
 ## Building
 
@@ -604,7 +636,7 @@ changes.
 `weekedit.ProfileEditor` draws `px` over the image with two
 `QGraphicsPathItem`s (made again when the view shows the image again, which
 clears its scene) and takes the mouse and Esc/Return with event filters on
-the view and its viewport, so `viewer.py`, shared with pylg, knows nothing of
+the view and its viewport, so `util/viewer.py`, shared with RoadBook, knows nothing of
 it. Points keep their order in time: a point can't be dragged past its
 neighbours. Showing another capture drops the adjusting.
 
@@ -817,14 +849,14 @@ re-aligns the panes (`positionmoved` keeps `tradeedit` when the position
 was deleted, and `gototrade` keeps `tradeshown` and the alignment for a
 capture of the trade shown, which `shownfor` matches to the minute,
 as RoadBook sends its times: a capture RoadBook asks for itself gets the
-view as left too). Then `link.torb` sends `{"import": [tvops.todict + graph,
+view as left too). Then `link.torb` sends `import {"items": [tvops.todict + graph,
 setup, notes], "setup", "roadbook"}` on
-RoadBook's socket `RoadBook-ops` and reads its answer (`added`, `known`,
-`saved`), or, when it isn't running (`link.rbup`), starts RoadBook with
-`--roadbook dir --import file.json`, the roadbook picked in
+RoadBook's socket (`rb3`) and reads its answer (`added`, `known`,
+`saved`); when it isn't running (`link.rbup`) it starts RoadBook, asks it to
+`open` the roadbook picked in
 `pickroadbook` (RoadBook's last one, `link.rbdefault` from its settings
-`pylg/RoadBook` `recent`, or another folder); `link.rbknown` asks which
-ones it has (`{"known": [...]}`). With `position` in the request (Import
+`~/lib/roadbook/settings` `recent`, or another folder), and then sends it;
+`link.rbknown` asks which ones it has (`known {"items": [...]}`). With `position` in the request (Import
 Operations), `gototrade` gives a trade without stop or target
 `link.defaultstops`, selects the pane of the lowest time frame and
 `editposition` puts the trade there as a `TradeShape` of its pending

@@ -5,15 +5,15 @@
 <text x="32" y="80" font-size="12" font-weight="600" fill="#257de0">the windows (Qt widgets)</text>
 <rect x="36" y="100" width="250" height="140" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.4"/>
 <text x="46" y="119" font-weight="600" font-size="13.5" fill="#1f2933">mainwin.py · MainWindow</text>
-<text x="46" y="138" font-size="12.5" fill="#52606d">menus, list, calendar, search,</text>
-<text x="46" y="154" font-size="12.5" fill="#52606d">notes, tags, saving; the data</text>
-<text x="46" y="170" font-size="12.5" fill="#52606d">mode (showdata, renderdata);</text>
+<text x="46" y="138" font-size="12.5" fill="#52606d">and its parts: actions, datamode,</text>
+<text x="46" y="154" font-size="12.5" fill="#52606d">datanav, panes, trades, captures,</text>
+<text x="46" y="170" font-size="12.5" fill="#52606d">capturelist (list, search, notes);</text>
 <text x="46" y="186" font-size="12.5" fill="#52606d">filtered(): days of the search</text>
 <rect x="300" y="100" width="200" height="66" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.4"/>
-<text x="310" y="119" font-weight="600" font-size="13.5" fill="#1f2933">viewer.py · ImageView</text>
+<text x="310" y="119" font-weight="600" font-size="13.5" fill="#1f2933">util/viewer.py · ImageView</text>
 <text x="310" y="138" font-size="12.5" fill="#52606d">image, zoom, crosshair, tools</text>
 <rect x="300" y="174" width="200" height="66" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.4"/>
-<text x="310" y="193" font-weight="600" font-size="13.5" fill="#1f2933">drawing.py · drawbar.py</text>
+<text x="310" y="193" font-weight="600" font-size="13.5" fill="#1f2933">util/drawing.py, drawbar.py</text>
 <text x="310" y="212" font-size="12.5" fill="#52606d">shapes, undo, DrawBar, IndMenu</text>
 <rect x="514" y="100" width="216" height="66" rx="6" fill="#e8f1fc" stroke="#257de0" stroke-width="1.4"/>
 <text x="524" y="119" font-weight="600" font-size="13.5" fill="#1f2933">dataview.py</text>
@@ -59,10 +59,10 @@
 <rect x="20" y="476" width="600" height="120" rx="10" fill="none" stroke="#7b5bd6" stroke-width="1.2" stroke-dasharray="5 4"/>
 <text x="32" y="470" font-size="12" font-weight="600" fill="#7b5bd6">the OCR process</text>
 <rect x="36" y="490" width="260" height="90" rx="6" fill="#f3eefb" stroke="#7b5bd6" stroke-width="1.4"/>
-<text x="46" y="509" font-weight="600" font-size="13.5" fill="#1f2933">ocrworker.py · OCRWorker</text>
+<text x="46" y="509" font-weight="600" font-size="13.5" fill="#1f2933">util/ocrworker.py · OCRWorker</text>
 <text x="46" y="528" font-size="12.5" fill="#52606d">QProcess: paths in, JSON out</text>
 <rect x="340" y="490" width="264" height="90" rx="6" fill="#f3eefb" stroke="#7b5bd6" stroke-width="1.4"/>
-<text x="350" y="509" font-weight="600" font-size="13.5" fill="#1f2933">ocr.py (dj.py --ocr)</text>
+<text x="350" y="509" font-weight="600" font-size="13.5" fill="#1f2933">util/ocr.py (dj.py --ocr)</text>
 <text x="350" y="528" font-size="12.5" fill="#52606d">easyocr, one JSON line an image</text>
 <path d="M500,56 L500,84" fill="none" stroke="#9aa5b1" stroke-width="1.5" marker-end="url(#a)"/>
 <path d="M200,254 L200,302" fill="none" stroke="#9aa5b1" stroke-width="1.5" marker-end="url(#a)"/>
