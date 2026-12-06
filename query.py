@@ -49,8 +49,8 @@ for _a, _b in ((2.0, 5.0), (7.0, 11.5), (13.5, 16.0)):
 		if _s < _e:
 			MACROS[f"{_h + 1:02d}:00"] = (_s, _e)
 SESSIONORDER = ["asia", "london", "nyam", "nypm"]
-CONDS = ["uptrend", "downtrend", "upreversal", "downreversal", "consolidation"]
-GROUPS = {"trend": ("uptrend", "downtrend"), "reversal": ("upreversal", "downreversal"), "up": ("up",), "down": ("down",),
+CONDS = ["uptrend", "downtrend", "upreversal", "downreversal", "consolidation", "chopping"]
+GROUPS = {"consolidation": ("consolidation", "chopping"), "trend": ("uptrend", "downtrend"), "reversal": ("upreversal", "downreversal"), "up": ("up",), "down": ("down",),
 	"inside": ("q1", "q2", "q3", "q4"), "upper": ("q3", "q4"), "lower": ("q1", "q2")}
 # the thresholds of the conditions, which conditions.txt in the journal can change
 DEFAULTS = {
@@ -58,6 +58,8 @@ DEFAULTS = {
 	"back": 0.5,		# a consolidation: the close this far back from the extreme price went to last
 	"reverse": 0.67,	# a reversal: the close this far back from it
 	"swing": 0.5,		# the swings of a period go at least this part of its range
+	"chop": 4,			# chopping: a consolidation with this many swings or more...
+	"wicks": 0.55,		# ...and this part of its candles' ranges wicks, at least
 	"near": 0.02,		# a reject: coming this near a level, as a part of the average range of a day...
 	"bounce": 0.1,		# ...and then going this far away from it, without a close past it
 }
@@ -113,6 +115,9 @@ def writedefaults(dir):
 			"#	other way (up, then all the way down and most of it back: upreversal)\n"
 			"# none of those: a trend, from the first extreme to the last\n"
 			"# swing: the swings a period has (its swings) go this far\n"
+			"# chop, wicks: a consolidation with chop swings or more, and this part of\n"
+			"#	its candles' ranges wicks (up and down, not bodies), is chopping (and\n"
+			"#	still a consolidation: is consolidation takes both)\n"
 			"# near, bounce: a level is rejected when price comes this near it (or wicks\n"
 			"#	past it), closes back on its side and goes bounce away before any close\n"
 			"#	past it; both as parts of the average range of the days before\n")
@@ -680,7 +685,8 @@ class Model:
 			(down to the low first, then up: upreversal);
 		reversal the other way: b >= reverse (up first, then down and
 			most of it back up: upreversal);
-		consolidation: b >= back (closing in the middle);
+		consolidation: b >= back (closing in the middle); either one is
+			chopping when it chops (see chopping);
 		trend: none of those, the way of the move across the range"""
 		th = self.th
 		r = self.rangeof(p)
@@ -696,15 +702,24 @@ class Model:
 		else:
 			a, b = (hi.price - o) / r, (c - lo.price) / r
 		way, other = ("up", "down") if up else ("down", "up")
-		if a >= th["against"] and b >= th["back"]:
-			return "consolidation"
+		if (a >= th["against"] and b >= th["back"]) or (a < th["against"] and b < th["reverse"] and b >= th["back"]):
+			return "chopping" if self.chopping(p) else "consolidation"
 		if a >= th["against"]:
 			return way + "reversal"
 		if b >= th["reverse"]:
 			return other + "reversal"
-		if b >= th["back"]:
-			return "consolidation"
 		return way + "trend"
+
+	def chopping(self, p):
+		"""whether consolidation p chops: many swings across its range, its
+		candles mostly wicks, up and down"""
+		c = self.c
+		h, l = c.h[p.i:p.j], c.l[p.i:p.j]
+		ranges = float((h - l).sum())
+		if not ranges or self.swings(p) < self.th.get("chop", DEFAULTS["chop"]):
+			return False
+		bodies = float(np.abs(c.o[p.i:p.j] - c.c[p.i:p.j]).sum())
+		return 1 - bodies / ranges >= self.th.get("wicks", DEFAULTS["wicks"])
 
 	def soup(self, i, j, side, level):
 		"""a turtle soup of level in [i, j): price takes it (above, side 1,
@@ -1759,6 +1774,58 @@ def expand(text, defs, depth=0):
 		v = expand(v, defs, depth + 1)
 		return f"({v})" if re.search(r"\s", v) else v
 	return re.sub(r"(?<![\w.:])([A-Za-z_]\w*)(?![\w:])", sub, text)
+
+MOVEFILE = "moves.txt"	# the condition of each day, found once (see daymoves)
+
+def daymoves(dir, rows):
+	"""{date: condition} of the trading days of the m15 candles rows of
+	journal dir: those kept in its moves.txt, and those not there yet
+	found now and added to it (a day once it is over: a later day has
+	candles, or its own reach its end). Found again when the thresholds
+	in conditions.txt change"""
+	th = thresholds(dir)
+	sig = "# " + " ".join(f"{k}={th[k]:g}" for k in ("against", "back", "reverse", "swing", "chop", "wicks"))
+	p = os.path.join(dir, MOVEFILE)
+	kept = {}
+	try:
+		with open(p, encoding="utf-8") as f:
+			lines = f.read().splitlines()
+		if lines and lines[0] == sig:
+			for line in lines[1:]:
+				a = line.split()
+				if len(a) == 2:
+					try:
+						kept[date.fromisoformat(a[0])] = a[1]
+					except ValueError:
+						pass
+	except OSError:
+		pass
+	if rows is None or not len(rows):
+		return kept
+	c = Candles.fromrows(rows)
+	if not c.days:
+		return kept
+	todo = [n for n in c.days if daydate(n) not in kept]
+	if not todo:
+		return kept
+	m = Model(c, th)
+	last = c.days[-1]
+	lastend = int(c.wall[-1]) + 15 * 60
+	new = {}
+	for n in todo:
+		if n == last and lastend < n * DAY + m15.DAYEND * H:	# still going on: not kept
+			continue
+		v = m.cond(m.day(n))
+		if v is not None:
+			new[daydate(n)] = v
+	if new:
+		kept.update(new)
+		try:
+			with open(p, "w", encoding="utf-8") as f:
+				f.write(sig + "\n" + "".join(f"{d.isoformat()} {v}\n" for d, v in sorted(kept.items())))
+		except OSError:
+			pass
+	return kept
 
 class Journal:
 	"""the models of a journal's candles, by time frame, made once"""

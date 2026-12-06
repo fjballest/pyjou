@@ -240,6 +240,39 @@ want = ["consolidation", "uptrend", "downreversal", "consolidation", "uptrend", 
 	"consolidation", "uptrend"]
 check(got == want, "the conditions from what price did: " + ", ".join(shapes))
 check(cm.swings(cm.day(cdays[1])) >= 4 and cm.swings(cm.day(cdays[4])) == 1, "swings counts the back and forth")
+# chopping: a consolidation swinging across its range, its candles mostly wicks
+turns = [(-6, 105), (-4, 100), (-1, 110), (2, 100), (5, 110), (8, 100), (11, 110), (14, 100), (17, 105)]
+for wicky, expect in ((True, "chopping"), (False, "consolidation")):
+	rows = []
+	for c in range(92):
+		h0, h1 = -6 + c / 4, -6 + (c + 1) / 4
+		o, cl = (float(x) for x in path(turns, [h0, h1]))
+		wall = cdays[0] * 86400 + int(h0 * 3600)
+		w = 3 * abs(cl - o) + 0.5 if wicky else 0
+		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl) + w, min(o, cl) - w, cl])
+	ch = query.Model(query.Candles.fromrows(np.array(rows)))
+	p = ch.day(cdays[0])
+	check(ch.cond(p) == expect and query.Run.matches(ch.cond(p), "consolidation"),
+		f"swinging in a range with {'' if wicky else 'no '}long wicks: {expect}, a consolidation too")
+
+# the condition of each day, found once and kept in moves.txt
+md = tempfile.mkdtemp()
+crows = np.array(crows)
+mv = query.daymoves(md, crows[:-4])	# the last day not over yet
+check(sorted(mv) == [query.daydate(n) for n in cdays[:-1]] and list(mv.values()) == want[:-1],
+	"the days over, with their conditions")
+calls = []
+was = query.Model.cond
+query.Model.cond = lambda self, p: calls.append(p) or was(self, p)
+mv = query.daymoves(md, crows)
+check(len(calls) == 1 and mv[query.daydate(cdays[-1])] == want[-1], "kept: only the day added is found")
+check(query.daymoves(md, None) == mv and len(calls) == 1, "and read back from moves.txt")
+with open(os.path.join(md, query.CONDFILE), "w") as f:
+	f.write("against = 0.5\nback = 0.9\n")
+calls.clear()
+query.daymoves(md, crows)
+check(len(calls) == len(cdays), "found again when the thresholds change")
+query.Model.cond = was
 
 # the window, from the gear
 from PySide6.QtWidgets import QApplication

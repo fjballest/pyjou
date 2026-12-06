@@ -760,7 +760,11 @@ it shows. With `multiweek` (a week picked, set in `moved`) the panes of
 (`view(hours=)`). A double click on nothing, or Return (`syncpanes`,
 `ImageView.enterkey`), sets the other panes' views to show that time
 (`Geom.tat`) and price as far across and down, keeping their spans.
-`candlehold` shows `dataview.candletext` of the candle held down on
+Days are tagged with their condition (`MainWindow.findmoves` in
+`loaddata`, `query.daymoves`, cached in `moves.txt` with the thresholds
+on its first line; `dataentry` adds it); `chopping` is a consolidation
+with `chop` swings and `wicks` of its candles' ranges, matched by
+`is consolidation` through `GROUPS`. `candlehold` shows `dataview.candletext` of the candle held down on
 (`Geom.barat`); `paintitle` adds the prices of `Geom.lastbar` to the
 title. `multiendof(key)` is the end:
 `indcuts[key]` (Earlier and Later, `multistep`, or the host's own cut

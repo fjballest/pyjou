@@ -963,6 +963,7 @@ class DataPanel(QWidget):
 		self.tree.setUniformRowHeights(True)
 		self.tree.setItemDelegate(DataDelegate(self))
 		self.tree.currentItemChanged.connect(self.changed)
+		self.tree.itemClicked.connect(self.clicked)
 		self.tree.itemExpanded.connect(lambda it: self.groupopen(it, True))
 		self.tree.itemCollapsed.connect(lambda it: self.groupopen(it, False))
 		lay.addWidget(withrail(self.tree), 1)
@@ -1152,6 +1153,24 @@ class DataPanel(QWidget):
 			self.tree.scrollToItem(it)
 		self.tree.blockSignals(False)
 		self.updateallbtn()
+
+	def clicked(self, it, _col):
+		"""a click on a closed month or week opens it and goes to its first
+		row (the week, for a week), as if it had been open; on an open
+		month it closes it"""
+		if it is None or not it.childCount():
+			return
+		if it.isExpanded():
+			if it.data(0, KEYROLE) is None:
+				it.setExpanded(False)
+			return
+		it.setExpanded(True)
+		first = it
+		while first is not None and not first.data(0, KEYROLE):
+			first = first.child(0) if first.childCount() else None
+		if first is not None and first is not self.tree.currentItem():
+			self.tree.setCurrentItem(first)	# picked by changed
+			self.tree.scrollToItem(first)
 
 	def changed(self, it, _prev):
 		key = it.data(0, KEYROLE) if it is not None else None

@@ -224,7 +224,17 @@ w.groupclicked(g, 0)
 check(not g.isExpanded(), "clicking a group closes it")
 w.applysearch()
 check(not w.groups[("w", 2026, 10, date(2026, 10, 19))].isExpanded(), "groups stay as they were")
-w.groupclicked(w.groups[("w", 2026, 10, date(2026, 10, 19))], 0)
+g = w.groups[("w", 2026, 10, date(2026, 10, 19))]
+w.groupclicked(g, 0)
+first = g.child(0)
+check(g.isExpanded() and w.list.currentItem() is first and w.current is not None
+	and w.current.name in first.data(0, mainwin.NAMESROLE), "clicking a closed group opens it and shows its first capture")
+w.groupclicked(w.groups[("w", 2026, 10, date(2026, 10, 12))], 0)
+w.toggleall()
+w.groupclicked(w.groups[("y", 2026)], 0)
+first = w.groups[("y", 2026)].child(0).child(0).child(0)
+check(isopen("y", 2026) and isopen("m", 2026, 10) and w.list.currentItem() is first, "a closed year: its first month, week and capture")
+w.toggleall()
 w.jump(True)
 check(w.groups[("w", 2026, 10, date(2026, 10, 12))].text(0).startswith("1. Week 12 Oct") and
 	w.groups[("w", 2026, 10, date(2026, 10, 19))].text(0).startswith("2. Week 19 Oct"), "weeks numbered")

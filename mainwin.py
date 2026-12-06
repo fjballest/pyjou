@@ -1535,6 +1535,7 @@ class MainWindow(QMainWindow):
 			self.data = None
 			self.statusBar().showMessage(f"Can't read the m15 data: {x}", 5000)
 		self.lowdata = None
+		self.findmoves()
 		low = m15.lowtfs(self.journal.dir) if self.journal else []
 		tfs = [t for t in m15.TFS if t >= 15 or (low and t >= low[0] and t % low[0] == 0)]
 		if self.datatf not in tfs and not self.hasdatatf(self.datatf):
@@ -1547,6 +1548,19 @@ class MainWindow(QMainWindow):
 			self.showdata(self.datakey if self.datakey in keys else (keys[-1] if keys else None), force=True)
 			if grid:
 				self.showgrid(True)
+
+	def findmoves(self):
+		"""the condition of each day of the data (query.daymoves: trend,
+		consolidation, chopping…), kept in the journal's moves.txt; days
+		added are found once, and tag their day"""
+		self.moves = {}
+		if self.host is not None or self.data is None or not len(self.data) or self.journal is None:
+			return
+		import query
+		try:
+			self.moves = query.daymoves(self.journal.dir, self.data.rows())
+		except (OSError, ValueError, query.QueryError) as x:
+			self.statusBar().showMessage(f"Can't find the conditions of the days: {x}", 5000)
 
 	def getlow(self):
 		"""the data of the lowest time frame under m15, read now if not yet"""
@@ -4626,6 +4640,9 @@ class MainWindow(QMainWindow):
 		tags, and its notes"""
 		n = self.journal.news if self.journal else None
 		tags = (n.names(d) if kind == "d" else list(dict.fromkeys(x for _, _, x in n.inweek(d)))) if n else []
+		mv = (self.host or self).__dict__.get("moves", {}).get(d) if kind == "d" else None
+		if mv:	# its condition, as queries find it (findmoves)
+			tags = tags + [mv] + (["consolidation"] if mv == "chopping" else [])
 		notes = self.data.readnotes(kind, d) if self.data is not None else ""
 		return SimpleNamespace(tags=tags, notes=notes, drawtext="")
 
@@ -4964,8 +4981,22 @@ class MainWindow(QMainWindow):
 		self.updateallbtn()
 
 	def groupclicked(self, item, _col):
-		if item.data(0, Qt.ItemDataRole.UserRole) is None:
-			item.setExpanded(not item.isExpanded())
+		"""a click on a group: an open one closes; a closed one opens, and
+		its first capture is shown, as if it had been open"""
+		if item.data(0, Qt.ItemDataRole.UserRole) is not None:
+			return
+		if item.isExpanded():
+			item.setExpanded(False)
+			return
+		item.setExpanded(True)
+		first = item
+		while first is not None and first.data(0, Qt.ItemDataRole.UserRole) is None:
+			first = first.child(0) if first.childCount() else None
+			if first is not None and first.data(0, Qt.ItemDataRole.UserRole) is None:
+				first.setExpanded(True)
+		if first is not None:
+			self.list.setCurrentItem(first)	# shown by listchanged
+			self.list.scrollToItem(first)
 
 	def initialgroups(self):
 		"""open only the last year, month and week, and the week before

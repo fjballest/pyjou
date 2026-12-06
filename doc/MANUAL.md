@@ -177,7 +177,9 @@ the windows of a journal share its aliases.
 
 The list groups the images by year, month and week. Weeks start on Monday,
 and each week profile is listed first in the week it is for. Click a
-group, or use ←/→ on it, to open or close it. The small triangle above the list opens all the groups, or closes them
+closed group to open it and go to its first image, an open one to close
+it, or use ←/→ on it to open or close it. In the data list a click on a
+closed month or week opens it and goes to its first row (the week). The small triangle above the list opens all the groups, or closes them
 all when some are open. At start only the last year, month and week are
 open, and the week before too when the last one has a single day. Moving to
 an image opens its groups, and a search opens the groups of what it finds.
@@ -1154,12 +1156,17 @@ well below its open and then closed near its high is an upreversal; one
 that ends in the middle of its range is a consolidation. A period with no
 candles (a holiday) has no condition, and is left out of `dist`.
 
+A consolidation that chops is `chopping`: price swung across its range
+again and again (at least `chop` swings, 4) with violent wicks up and down
+(at least `wicks`, 0.55, of its candles' ranges are wicks, not bodies).
+`is consolidation` takes chopping periods too; `dist` shows them apart.
+
 `trend` stands for either trend and `reversal` for either reversal. The
 numbers are the journal's: **Conditions…** opens its `conditions.txt`,
 which has them as parts of the range: `against` (0.5, *a* for a reversal),
 `back` (0.5, *b* for a consolidation) and `reverse` (0.67, *b* for a
 reversal the other way), and `swing` (0.5), the size of the swings counted
-by `swings`. It also has `near` (0.02) and `bounce` (0.1) for `rejects`,
+by `swings`, with `chop` (4) and `wicks` (0.55) for chopping. It also has `near` (0.02) and `bounce` (0.1) for `rejects`,
 as parts of the average range of a day. A change is used by the next
 query.
 
@@ -1534,9 +1541,14 @@ until then; quitting asks: **Save & Quit**, **Quit Without Saving** or
 image's name and a `.txt` extension (`day261014.txt`). Emptying the notes
 removes the file. The days and weeks of the data view have notes too, kept
 in the journal's `m15draw` folder (`d261117.txt`, `w261116.txt`), marked ¶
-in the data list; their tags are their news (CPI, FOMC...), shown over the
-notes with the summary of the day. The search box works in the data view as
-well, finding days and weeks by their news and notes. Images with notes or drawings have a ✎ in the list, and
+in the data list; their tags are their news (CPI, FOMC...) and, for a day,
+its condition as queries find it (`uptrend`, `consolidation`, `chopping`,
+which is tagged `consolidation` too…), shown over the notes with the
+summary of the day. The conditions of the days are found once, as their
+data comes in (a day once it is over), and kept in the journal's
+`moves.txt`; they are found again when `conditions.txt` changes. The search
+box works in the data view as well, finding days and weeks by their news,
+conditions and notes (`chopping`, `consolidation !news`). Images with notes or drawings have a ✎ in the list, and
 their notes show in its tooltip.
 
 ## Settings

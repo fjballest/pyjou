@@ -289,6 +289,23 @@ check(abs(w.datageom.t0 - ((w.datageom.bars[0] - w.datageom.bars[5]) / w.datageo
 w.showdata(("d", d0))
 app.processEvents()
 check(abs(w.panes[240].datageom.vt1 - w.panes[240].datageom.t0 - multitf.spec(240)[0]) < 1e-6, "a day again: as before")
+# each day tagged with its condition, kept in moves.txt
+mv = w.moves.get(d0)
+check(mv in query.CONDS and mv in w.dataentry("d", d0).tags and os.path.exists(os.path.join(J, query.MOVEFILE)),
+	f"the day's condition is a tag of it ({mv}), kept")
+# a click on a closed month of the data list opens it and goes to its first row
+dp = w.datapanel
+mk = sorted(k for k in dp.groups if k[0] == "m")[0]
+g = dp.groups[mk]
+dp.clicked(g, 0)
+check(not g.isExpanded(), "a click on an open month closes it")
+dp.clicked(g, 0)
+app.processEvents()
+cur = dp.tree.currentItem()
+ck = cur.data(0, dataview.KEYROLE) if cur is not None else None
+first = g.child(0).data(0, dataview.KEYROLE)
+check(g.isExpanded() and first[0] == "w" and w.multiweek == first[1] and w.datakey == ck,
+	"a closed month: open, at its first row, its week shown (the multi-TF view on its last day)")
 
 def tradeend(a, x):
 	"""where the view of a trade from a to x ends: a while after its exit, if there are candles"""
