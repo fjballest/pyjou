@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
 )
 
-from journal import capturename, parsename
+from journal import capturename, htfstem, parsename
 from util.ocrworker import OCRWorker
 
 IMAGEEXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff")
@@ -263,10 +263,15 @@ class CaptureDialog(QDialog):
 		form.addRow("", self.htfbox)
 		self.titleedit = QLineEdit()
 		self.titleedit.setPlaceholderText("its date")
-		self.titleedit.setToolTip("what the list shows for this HTF capture instead of its first date")
+		self.titleedit.setToolTip("what the list shows for this HTF capture instead of its first date; "
+			"it names the file too: 2022 rangos → htf2022-rangos.png, then htf2022-rangosb.png...")
+		self.titleedit.textChanged.connect(lambda _: self.updatename())
 		form.addRow("Title:", self.titleedit)
 		self.titlelabel = form.labelForField(self.titleedit)
-		self.namel = QLabel()
+		self.namel = QLineEdit()
+		self.namel.setToolTip("the file name; HTF ones can be changed, as long as they start with htf")
+		self.namel.textEdited.connect(self.nameedited)
+		self.namedit = False	# the user wrote the name
 		form.addRow("Saved as:", self.namel)
 		self.replacebox = QCheckBox("Replace the capture there")
 		self.replacebox.setToolTip("remove the captures of that day (or week) and their drawings, "
@@ -289,6 +294,9 @@ class CaptureDialog(QDialog):
 			self.weekbox.setChecked(entry.week)
 			self.htfbox.setChecked(entry.htf)
 			self.titleedit.setText(entry.title)
+			if entry.stem and not entry.title:	# named by hand: keep its name
+				self.namedit = True
+				self.namel.setText(entry.name)
 			self.dateedit.setDate(QDate(d.year, d.month, d.day))
 			c = journal.cache.get(entry.name)
 			if c is not None:
@@ -375,6 +383,27 @@ class CaptureDialog(QDialog):
 		"""the title for an HTF capture, "" for others"""
 		return " ".join(self.titleedit.text().split()) if self.htf() else ""
 
+	def stem(self):
+		"""what names the file instead of the date: from the title of HTF captures"""
+		return htfstem(self.title())
+
+	def nameedited(self, _text):
+		self.namedit = True
+		self.updatename()
+
+	def typedname(self):
+		"""the HTF name written, made a .png; None when it is not one or
+		is taken"""
+		n = self.namel.text().strip()
+		if n and not n.lower().endswith(".png"):
+			n += ".png"
+		e = parsename(n)
+		if e is None or not e.htf or e.week:
+			return None
+		if (self.entry is None or n != self.entry.name) and os.path.exists(os.path.join(self.journal.dir, n)):
+			return None
+		return n
+
 	def weektoggled(self, on):
 		if on and self.htfbox.isChecked():
 			self.htfbox.setChecked(False)
@@ -398,16 +427,18 @@ class CaptureDialog(QDialog):
 		"""the captures already there for the date and kind chosen"""
 		if self.entry is not None:
 			return []
-		return self.journal.capturesof(self.date(), self.week(), self.htf())
+		return self.journal.capturesof(self.date(), self.week(), self.htf(), self.stem())
 
 	def replaced(self):
 		"""the captures this one replaces"""
 		return self.there() if self.replacebox.isChecked() else []
 
 	def name(self):
+		if self.htf() and self.namedit:
+			return self.typedname()
 		if self.replaced():
-			return capturename(self.date(), self.week(), htf=self.htf())
-		return self.journal.newname(self.date(), self.week(), self.entry, self.htf())
+			return capturename(self.date(), self.week(), htf=self.htf(), stem=self.stem())
+		return self.journal.newname(self.date(), self.week(), self.entry, self.htf(), self.stem())
 
 	def updatename(self):
 		there = self.there()
@@ -418,8 +449,12 @@ class CaptureDialog(QDialog):
 			self.replacebox.setText(f"Replace {there[0].name}" if there else "Replace the capture there")
 		self.titleedit.setVisible(self.htf())
 		self.titlelabel.setVisible(self.htf())
+		self.namel.setReadOnly(not self.htf())
+		if not self.htf():
+			self.namedit = False
 		n = self.name()
-		self.namel.setText(n or "no more letters left for that day")
+		if not self.namedit:
+			self.namel.setText(n or "no more letters left for that day")
 		self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(n is not None)
 
 	def done(self, r):

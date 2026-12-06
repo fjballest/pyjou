@@ -600,11 +600,11 @@ class CaptureList(QTreeWidget):
 			if name is None or abs(r.center().x() - pos.x()) < abs(rr.center().x() - pos.x()):
 				name, rr = n, r
 		t = self.win.journal.find(name) if e is not None and name else None
-		if t is None or t.day != e.day or t.week != e.week or t.htf != e.htf:
+		if t is None or t.slot() != e.slot():
 			return None
 		r = rr
 		after = pos.x() >= r.center().x()
-		old = [x.name for x in self.win.journal.capturesof(e.day, e.week, e.htf)]
+		old = [x.name for x in self.win.journal.capturesof(e.day, e.week, e.htf, e.stem)]
 		order = [n for n in old if n != e.name]
 		if t.name != e.name:
 			order.insert(order.index(t.name) + after, e.name)

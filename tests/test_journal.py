@@ -68,6 +68,15 @@ check(journal.parsename("htf220103b.png").htf and journal.parsename("htf220103we
 	"HTF letters, no HTF week profiles")
 check(journal.capturename(date(2022, 1, 3), htf=True) == "htf220103.png", "HTF names")
 check(journal.groupkeys(h)[0][0] == ("h",), "HTF captures go in their own group")
+t = journal.parsename("htf2022rangos.png")
+check(t.htf and t.stem == "2022rangos" and journal.groupkeys(t)[0][0] == ("h",), "HTF captures named by a title")
+check(journal.htfstem(" NQ semanal / 2022 ñ?") == "NQ-semanal-2022-n" and journal.htfstem("220103") == "220103-",
+	"names from titles fine for the shell, never read as dates")
+es = [journal.parsename(n) for n in ("htf2022rangos.png", "htf2022rangosb.png", "htfrangos.png", "htf220103.png")]
+journal.splitletters(es)
+check([(e.stem, e.extra) for e in es] == [("2022rangos", ""), ("2022rangos", "b"), ("rangos", ""), ("", "")],
+	"the letters of titled names")
+check([e.name for e in sorted(es, key=journal.Entry.sortkey)][0] == "htf220103.png", "dated ones first")
 check(sorted([journal.parsename("day261014.png"), h], key=lambda e: e.sortkey())[0] is h, "HTF captures first")
 e = journal.parsename("day260916b.png")
 check(e and e.extra == "b", "second snapshot name")

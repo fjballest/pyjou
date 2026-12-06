@@ -3,6 +3,7 @@
 #
 import os
 import sys
+import shutil
 import tempfile
 import time
 from datetime import date
@@ -208,6 +209,38 @@ dl.titleedit.setText("NQ  weekly")
 check(dl.titleedit.isVisibleTo(dl) and dl.title() == "NQ weekly", "a title for HTF captures")
 dl.htfbox.setChecked(False)
 check(dl.title() == "", "only for HTF captures")
+dl.reject()
+# a title names HTF captures: htf2022rangos.png, then b, c...
+dl = capture.CaptureDialog(w.journal, w.journal.path(n), entry=n)
+dl.htfbox.setChecked(True)
+dl.titleedit.setText("2022 rangos ñ!")
+check(dl.name() == "htf2022-rangos-n.png" and dl.namel.text() == dl.name(), "titles make names fine for the shell: " + str(dl.name()))
+dl.reject()
+for k in range(3):
+	shutil.copy(w.journal.path(n), os.path.join(src, f"r{k}.png"))
+	dl = capture.CaptureDialog(w.journal, os.path.join(src, f"r{k}.png"))
+	dl.htfbox.setChecked(True)
+	dl.titleedit.setText("2022rangos")
+	nm = dl.name()
+	dl.reject()
+	capture.savecapture(w.journal, os.path.join(src, f"r{k}.png"), nm, (), "2022rangos")
+	w.journal.load()
+check([e.name for e in w.journal.entries if e.stem] == ["htf2022rangos.png", "htf2022rangosb.png", "htf2022rangosc.png"],
+	"the same title gets letters: " + str([e.name for e in w.journal.entries if e.stem]))
+r = w.journal.find("htf2022rangosb.png")
+check(r.stem == "2022rangos" and r.extra == "b" and r.title == "2022rangos" and r.label() == "2022rangos (b)", "its letter")
+check(len(w.journal.capturesof(r.day, False, True, "2022rangos")) == 3, "the three go together")
+dl = capture.CaptureDialog(w.journal, w.journal.path(r), entry=r)
+check(dl.name() == "htf2022rangosb.png", "same title, same name")
+dl.namel.setText("nothtf.png")
+dl.nameedited("")
+check(dl.name() is None and not dl.buttons.button(dl.buttons.StandardButton.Ok).isEnabled(), "HTF names start with htf")
+dl.namel.setText("htfmine")
+dl.nameedited("")
+check(dl.name() == "htfmine.png", "HTF names can be written")
+dl.namel.setText("htf2022rangos.png")
+dl.nameedited("")
+check(dl.name() is None, "not one that is there")
 dl.reject()
 # adding one that replaces the captures of its day
 w.journal.savenotes(w.journal.find("day261014c.png"), "old notes")

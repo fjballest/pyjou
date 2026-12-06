@@ -94,9 +94,15 @@ capture and asks for its date:
   HTF group at the top of the list. Check or uncheck it to change it; it
   and **Week profile** can't both be checked.
 - **Title** (only for HTF captures) is what the list shows instead of
-  its first date, like `NQ weekly 2022–2026`. Double click the capture in
-  the list to change it. It is kept as the first line of its notes file,
-  `title = ...`, apart from the notes, and searches find it.
+  its first date, like `2022 rangos`, and it names the file: its letters
+  and digits, without accents, blanks as `-` (`htf2022-rangos.png`).
+  Captures with the same title get letters as those of a day,
+  `htf2022-rangosb.png`, `htf2022-rangosc.png`, and share a row. Double
+  click the capture in the list to change it (the file is renamed). The
+  title is kept as the first line of its notes file, `title = ...`, apart
+  from the notes, and searches find it.
+- **Saved as** can be written for HTF captures, any name starting with
+  `htf` that is not taken (`.png` is added).
 - **Dates found** lists the date proposed first, then the other dates in
   the image, in the order they were found (and how many times), and the day
   the file was changed. Pick

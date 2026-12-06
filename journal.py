@@ -13,6 +13,7 @@ import os
 from util.upath import showpath
 import re
 import shutil
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
@@ -21,6 +22,8 @@ from search import parsealiases
 from tags import cleantags
 
 NAMERE = re.compile(r"^(day|htf)(\d{2})(\d{2})(\d{2})(weekprof)?([a-z]?)\.png$", re.IGNORECASE)
+HTFRE = re.compile(r"^htf([A-Za-z0-9][A-Za-z0-9_.-]*)\.png$")	# htf2022rangos.png, named by its title
+TITLEDAY = date.max	# the day of HTF captures named by their title: after the dated ones
 TAGSFILE = "tags.txt"
 OLDTAGSFILE = ".pyjou-tags.json"	# where they were kept before 3.45 (JSON)
 TAGSHEADER = """# the text OCR read from each image (its tags), so it is read once: a
@@ -50,6 +53,7 @@ class Entry:
 	week: bool = False	# a week profile
 	extra: str = ""		# the letter of a second snapshot of the day
 	htf: bool = False	# a capture of high time frames (htf260103.png), dated by its first day
+	stem: str = ""		# what names an HTF capture instead of a date: 2022rangos in htf2022rangosb.png
 	tags: list[str] = field(default_factory=list)
 	notes: str = ""
 	title: str = ""		# shown in the list instead of its date (HTF captures)
@@ -76,13 +80,17 @@ class Entry:
 		the Monday of its week"""
 		return self.weekmonday() if self.week else self.day
 
+	def slot(self):
+		"""what the captures of one day (or week profile, or HTF name) share"""
+		return (self.day, self.week, self.htf, self.stem)
+
 	def sortkey(self):
 		# the HTF captures first; the week profile comes before the days of its week
-		return (0 if self.htf else 1, self.groupday(), 0 if self.week else 1, self.extra)
+		return (0 if self.htf else 1, self.groupday(), self.stem.lower(), 0 if self.week else 1, self.extra)
 
 	def label(self):
 		if self.htf:
-			s = self.title or f"HTF from {self.day:%d %b %Y}"
+			s = self.title or self.stem or f"HTF from {self.day:%d %b %Y}"
 			return f"{s} ({self.extra})" if self.extra else s
 		if self.week:
 			start = self.weekmonday()
@@ -105,7 +113,8 @@ def parsename(name):
 	"""the Entry for a file name, or None when it isn't a journal image"""
 	m = NAMERE.match(name)
 	if not m:
-		return None
+		t = HTFRE.match(name)
+		return Entry(name, TITLEDAY, htf=True, stem=t.group(1)) if t else None
 	htf = m.group(1).lower() == "htf"
 	if htf and m.group(5):
 		return None	# no week profiles of high time frames
@@ -115,9 +124,35 @@ def parsename(name):
 		return None
 	return Entry(name, d, week=m.group(5) is not None, extra=m.group(6).lower(), htf=htf)
 
-def capturename(d, week=False, letter="", htf=False):
+def htfstem(title):
+	"""the name for HTF captures with that title, fine for the shell: its
+	letters and digits, without accents, blanks as -, nothing else
+	(2022 rangos → 2022-rangos); "" for none. One that would read as a
+	date gets a - after it"""
+	t = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode()
+	t = re.sub(r"[\s/]+", "-", t.strip())
+	t = re.sub(r"[^A-Za-z0-9_.-]", "", t)
+	t = re.sub(r"-{2,}", "-", t).strip("-._")
+	if re.fullmatch(r"\d{6}(weekprof)?[a-z]?", t, re.I):
+		t += "-"
+	return t
+
+def splitletters(entries):
+	"""tell the letter of HTF captures named by their title: htf2022rangosb
+	is the b of 2022rangos when its title says so, or when htf2022rangos is
+	there"""
+	plain = {e.stem for e in entries if e.stem}
+	for e in entries:
+		s = e.stem
+		if len(s) > 1 and s[-1] in "bcdefghijklmnopqrstuvwxyz" and (htfstem(e.title) == s[:-1] or s[:-1] in plain):
+			e.stem, e.extra = s[:-1], s[-1]
+
+def capturename(d, week=False, letter="", htf=False, stem=""):
 	"""the file name of a capture: day261014.png, day261011weekprof.png,
-	day261014b.png, or of high time frames, htf220103.png"""
+	day261014b.png, or of high time frames, htf220103.png, or, named by
+	stem, htf2022rangos.png, htf2022rangosb.png"""
+	if htf and stem:
+		return f"htf{stem}{letter}.png"
 	if htf:
 		return f"htf{d:%y%m%d}{letter}.png"
 	return f"day{d:%y%m%d}{'weekprof' if week else ''}{letter}.png"
@@ -168,24 +203,29 @@ class Journal:
 			setdrawing(e, self.readdrawing(e))
 			e.tags = self.tagsof(e)
 			entries.append(e)
+		splitletters(entries)
 		entries.sort(key=Entry.sortkey)
 		self.entries = entries
 		self.weekmonths = weekmonths(entries)
 
-	def newname(self, d, week=False, keep=None, htf=False):
+	def newname(self, d, week=False, keep=None, htf=False, stem=""):
 		"""the name for one more capture of day d (or the week profile dated d):
 		the plain name when it is free, else the first letter not in use
 		(day261014.png, day261014b.png, day261014c.png...), so the slot
 		of a removed capture is used again. None when the letters run out. keep is an entry being moved there:
 		it keeps its name if it is there already, and doesn't count."""
 		week = week and not htf
-		if keep is not None and keep.day == d and keep.week == week and keep.htf == htf:
+		stem = stem if htf else ""
+		if stem:
+			d = TITLEDAY
+		slot = (d, week, htf, stem)
+		if keep is not None and keep.slot() == slot:
 			return keep.name
-		used = {x.extra or "a" for x in self.entries
-			if x.day == d and x.week == week and x.htf == htf and (keep is None or x.name != keep.name)}
+		used = {x.extra or "a" for x in self.entries if x.slot() == slot and (keep is None or x.name != keep.name)}
 		for c in "abcdefghijklmnopqrstuvwxyz":
-			if c not in used:
-				return capturename(d, week, "" if c == "a" else c, htf)
+			n = capturename(d, week, "" if c == "a" else c, htf, stem)
+			if c not in used and not (stem and os.path.exists(os.path.join(self.dir, n))):
+				return n
 		return None
 
 	def rename(self, e, name):
@@ -216,12 +256,12 @@ class Journal:
 		es = [self.find(n) for n in names]
 		if not es or None in es:
 			raise OSError("a capture is not there any more")
-		d, week, htf = es[0].day, es[0].week, es[0].htf
-		if {e.name for e in self.capturesof(d, week, htf)} != set(names) or len(set(names)) != len(names):
+		d, week, htf, stem = es[0].slot()
+		if {e.name for e in self.capturesof(d, week, htf, stem)} != set(names) or len(set(names)) != len(names):
 			raise OSError("not all the captures of that day")
 		if len(names) > 26:
 			raise OSError("too many captures for one day")
-		new = {e.name: capturename(d, week, "" if i == 0 else "abcdefghijklmnopqrstuvwxyz"[i], htf)
+		new = {e.name: capturename(d, week, "" if i == 0 else "abcdefghijklmnopqrstuvwxyz"[i], htf, stem)
 			for i, e in enumerate(es)}
 		files = []	# (old file, its temporary name, new file)
 		for e in es:
@@ -259,10 +299,12 @@ class Journal:
 		self.load()
 		return new
 
-	def capturesof(self, d, week=False, htf=False):
+	def capturesof(self, d, week=False, htf=False, stem=""):
 		"""the captures of day d (or the week profiles dated d, or the HTF
-		captures dated d)"""
-		return [x for x in self.entries if x.day == d and x.week == week and x.htf == htf]
+		captures dated d, or named stem)"""
+		if stem:
+			d = TITLEDAY
+		return [x for x in self.entries if x.slot() == (d, week, htf, stem)]
 
 	def delete(self, e):
 		"""remove capture e, with its notes, drawing and tags"""
@@ -279,7 +321,7 @@ class Journal:
 		notes, drawing and tags, keeping its date but with the next name
 		free for it (see newname), so nothing is overwritten. move removes
 		it from src. The new name; OSError if it can't be done."""
-		name = self.newname(e.day, e.week, htf=e.htf)
+		name = self.newname(e.day, e.week, htf=e.htf, stem=e.stem)
 		if name is None:
 			raise OSError(f"no names left for {e.day:%d %b %Y}")
 		n = parsename(name)

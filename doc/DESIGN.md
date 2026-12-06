@@ -158,7 +158,11 @@ day, sorted first, in their own `("h",)` group, and left out of the days,
 weeks and calendar. `capture.htfguess` tells them in the add window. An entry's `title`
 (shown instead of the date of HTF captures) is the first line of its
 notes file, `title = ...`: `splittitle` reads it, `savenotes` writes it
-back before the notes, `settitle` changes it. `Journal.weeks`
+back before the notes, `settitle` changes it. A titled HTF capture is named by `htfstem(title)`
+(`htf2022-rangos.png`, `HTFRE`): its `stem` replaces the date (its day is
+`TITLEDAY`, after the dated ones), `slot()` is what captures with letters
+share, and `splitletters` tells the letter of `htf2022-rangosb.png` from
+its title or the plain name being there. `Journal.weeks`
 are the Mondays of the weeks with images, and `weekno(monday, first)`
 numbers a week in calendar weeks from the first one (1); `fillist` uses
 them for the week labels and the count. `MainWindow.collapseto` is the
