@@ -5,7 +5,6 @@ import math
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen, QPolygonF
 
-import m15
 from . import runtime as R
 
 SIZES = {"tiny": 11, "small": 13, "normal": 15, "large": 20, "huge": 27, "auto": 13}

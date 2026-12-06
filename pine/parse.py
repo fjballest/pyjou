@@ -398,7 +398,7 @@ class Parser:
 			ln = self.lines[self.li]
 			if ln.indent == level and ln.toks[0].k == "id" and ln.toks[0].v == "else":
 				self.li += 1
-				toks, p = self.toks, self.p
+				toks = self.toks
 				self.toks, self.p = ln.toks, 1
 				if self.isid("if"):
 					other = [self.ifst(level)]

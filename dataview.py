@@ -534,7 +534,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	overlay(p, g), when given, paints over the candles (the indicators)"""
 	p.setRenderHint(QPainter.RenderHint.Antialiasing)
 	wall, bo, bh, bl, bc, zero = g.bars
-	W, H, L, R, T, B, pw, ph = g.W, g.H, g.L, g.R, g.T, g.B, g.pw, g.ph
+	L, R, T, B, pw, ph = g.L, g.R, g.T, g.B, g.pw, g.ph
 	t0, t1, top, bot = g.t0, g.t1, g.top, g.bot
 	X, Y = g.X, g.Y
 	unit = g.unit

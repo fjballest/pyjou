@@ -1697,8 +1697,8 @@ class MainWindow(QMainWindow):
 		try:
 			for n, v in drawbar.savedfibs().items():
 				sets.setdefault(tuple(round(x, 4) for x in v.get("levels", ())), n)
-		except Exception:
-			pass
+		except Exception as e:
+			print("dj: the fib levels saved:", e, file=sys.stderr)
 		texts = []
 		wins = [w for _, w in host.multiwins()] if host.multion() else [self]
 		for w in wins:
@@ -1962,7 +1962,7 @@ class MainWindow(QMainWindow):
 		self.notes.blockSignals(True)
 		self.notes.setPlainText("")
 		self.notes.blockSignals(False)
-		self.tagslabel.setText(f"<b>Data:</b> drawn from the candles, in New York time; the profile, sessions and summary from m15")
+		self.tagslabel.setText("<b>Data:</b> drawn from the candles, in New York time; the profile, sessions and summary from m15")
 		if key is None or self.data is None:
 			self.view.setimage(None)
 			self.titlelabel.setText("No data: File ▸ Import Data…")
@@ -4473,7 +4473,6 @@ class MainWindow(QMainWindow):
 			g = w.datageom
 			if g is None or not g.ok or w.datakey is None or not w.view.hasimage():
 				continue
-			xs, ys = [], []
 			for at, price, label, col in ((info["at"], info["price"], "IN", "#2962ff"),
 					(info.get("exitat"), info.get("exitprice"), "OUT", "#ff6d00")):
 				if at is None:

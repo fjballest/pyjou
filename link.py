@@ -15,7 +15,6 @@ import numpy as np
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
-from PySide6.QtNetwork import QLocalServer
 
 import m15
 from util import applink

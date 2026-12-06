@@ -160,17 +160,6 @@ def leaves(l):
 	walk(l["tree"])
 	return out
 
-def splits(l):
-	"""[(path, split)] of every split of l, the root first"""
-	out = []
-	def walk(n, p):
-		if n is not None and not isleaf(n):
-			out.append((p, n))
-			for i, k in enumerate(n["kids"]):
-				walk(k, p + (i,))
-	walk(l["tree"], ())
-	return out
-
 def node(l, path):
 	n = l["tree"]
 	for i in path:

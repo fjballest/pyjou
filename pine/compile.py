@@ -338,8 +338,6 @@ class Compiler:
 				return False
 			if k == "name" and s[1] not in f.locals and not self.invname(s[1], hoisted):
 				return False
-			if k == "attr" and dotted(s) is None and False:
-				return False
 		return True
 
 	def invname(self, n, hoisted):

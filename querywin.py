@@ -8,7 +8,7 @@ import os
 from PySide6.QtCore import QEvent, QPointF, QRectF, QStringListModel, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QCompleter, QDialog, QHBoxLayout, QHeaderView,
-	QInputDialog, QLabel, QListWidget, QListWidgetItem, QMessageBox, QPushButton, QSplitter, QTableWidget,
+	QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QSplitter, QTableWidget,
 	QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
 
 import m15

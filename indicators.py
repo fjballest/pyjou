@@ -11,11 +11,9 @@ and pine/ out leaves it as it was."""
 import json
 import os
 import shutil
+import sys
 import threading
 
-import numpy as np
-
-import m15
 
 DIR = None	# set by the main window: …/DayJournal/indicators
 EXTS = (".txt", ".pine")
@@ -86,12 +84,6 @@ def enabled():
 def setenabled(names):
 	if _settings is not None:
 		_settings().setValue("indicators/on", list(names))
-
-def toggle(name, on):
-	names = [n for n in enabled() if n != name]
-	if on:
-		names.append(name)
-	setenabled(names)
 
 def inputs(name):
 	"""{input key: value} of script name, where not its default"""
@@ -354,8 +346,8 @@ def shutdown(timeout=2):
 			r.pool.shutdown(wait=False, cancel_futures=True)
 			for p in procs:	# not left running after the program
 				p.terminate()
-		except Exception:
-			pass
+		except Exception as e:
+			print("indicators: stopping their processes:", e, file=sys.stderr)
 
 def cancel():
 	"""stop the runs in the background (the chart is being moved)"""

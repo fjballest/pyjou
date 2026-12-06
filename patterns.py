@@ -12,7 +12,7 @@
 # (a pullback that is not the swing's end).
 #
 import numpy as np
-from datetime import date, timedelta
+from datetime import timedelta
 from util.upath import showpath
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer

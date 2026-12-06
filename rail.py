@@ -5,7 +5,7 @@
 # scrolled (up, more detail) or closes them (down, less), keeping the row
 # under the mouse where it is, so it zooms the list in and out there.
 #
-from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtCore import QPoint, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 from shiboken6 import isValid

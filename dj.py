@@ -49,13 +49,13 @@ def finish():
 	try:
 		import indicators
 		indicators.shutdown()
-	except Exception:
-		pass
+	except Exception as e:
+		print("dj: stopping the indicators:", e, file=sys.stderr)
 	try:
 		import mainwin
 		mainwin.settings().sync()
-	except Exception:
-		pass
+	except Exception as e:
+		print("dj: writing the settings:", e, file=sys.stderr)
 	sys.stdout.flush()
 	sys.stderr.flush()
 
