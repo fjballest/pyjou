@@ -17,8 +17,11 @@ import copy
 import json
 import math
 
+from datetime import timedelta
+
 import numpy as np
 
+import dataview
 import m15
 from dataview import Geom
 
@@ -378,16 +381,19 @@ def dayend(data, d):
 	g = Geom(data, "d", d, 15)
 	return g.lastend() if g.ok else None
 
-def view(data, low, tf, end, trade=None):
+def view(data, low, tf, end, trade=None, hours=None, week=None):
 	"""((kind, day), view) of the chart of tf that ends at UTC time end:
 	the continuous day chart of the trading day of end, showing the hours
-	of tf in LAYOUT before it and ROOM after, and the prices of the candles
-	in it (and of trade, a trade shown ({at, exitat, price, exitprice, sl,
-	tp}), when it is in view); None without candles"""
+	of tf in LAYOUT before it (or hours, or since the Monday of week, a
+	date, when given), and the prices of the candles in it (and of trade,
+	a trade shown ({at, exitat, price, exitprice, sl, tp}), when it is in
+	view); None without candles. The view ends at end: the room right of
+	it is the chart's margin (see margin), the same share of every pane"""
 	if m15.needslow(tf) and (low is None or tf % low.tf):
 		return None
-	hours, days = spec(tf)
+	hours = hours or spec(tf)[0]
 	d = m15.dayof(end - 1)
+	days = contn(tf, end, week)
 	g = Geom(data, "d", d, tf, low if m15.needslow(tf) else None, cont=True, contn=days)
 	if not g.ok or g.utcs is None:
 		return None
@@ -395,8 +401,11 @@ def view(data, low, tf, end, trade=None):
 	k = int(np.searchsorted(g.utcs, end - 1, "right")) - 1	# the candle of the end
 	if k < 0:
 		return None
-	t1 = tt[k] + g.cw
+	t1 = min(tt[k] + g.cw, g.tx(end))
 	t0 = max(g.lim[0], t1 - hours)
+	if week is not None:
+		first = int(np.searchsorted(m15.daynos(g.utcs), m15.Data.dayn(week), "left"))
+		t0 = tt[min(first, k)]
 	on = (tt + g.cw > t0) & (tt < t1)
 	wall, o, h, l, c, zero = g.bars
 	hi, lo = float(h[on].max()), float(l[on].min())
@@ -407,4 +416,27 @@ def view(data, low, tf, end, trade=None):
 			ps = [p for p in ps if p is not None]
 			hi, lo = max([hi] + ps), min([lo] + ps)
 	pad = (hi - lo) * 0.06 or 1
-	return ("d", d), (hi + pad, lo - pad, t0, t1 + ROOM * (t1 - t0))
+	return ("d", d), (hi + pad, lo - pad, t0, t1)
+
+WEEKTFS = (15, 240)	# the time frames whose panes show the whole week, when one is picked; the others keep their scale
+
+def contn(tf, end, week=None):
+	"""the trading days each way the continuous chart of the pane of tf
+	ending at UTC time end has: those of LAYOUT, or more to show the
+	whole week of week (its Monday)"""
+	days = spec(tf)[1]
+	if week is not None:
+		days = max(days, weekdays(week, m15.dayof(end - 1)))
+	return days
+
+def weekdays(monday, d):
+	"""the trading days from monday to day d, d not counted"""
+	return sum(1 for k in range((d - monday).days) if (monday + timedelta(days=k)).weekday() < 5)
+
+def margin(share, t0, t1, reach=0.0):
+	"""the room right of the now of a pane showing t0 to t1 (its now): the
+	share of its width set by hand (dataview.marginof), or else ROOM, or
+	more for what the indicators draw there (reach, in t)"""
+	if share is not None:
+		return dataview.marginof(share, t0, t1)
+	return max(ROOM * (t1 - t0), min(reach, dataview.MAXMARGIN * (t1 - t0)))

@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -34,6 +34,7 @@ import link
 import mainwin
 import multitf
 import query
+import dataview
 from dataview import Geom
 
 # a journal of 15 trading days of m1 candles (m15 made from them)
@@ -61,8 +62,7 @@ for tf in multitf.tfs():
 	g = Geom(data, "d", k[1], tf, low if tf < 15 else None, v, cont=True, contn=multitf.spec(tf)[1])
 	tt = (g.bars[0] - g.bars[5]) / g.unit
 	last = g.utcs[g.utcs < end].max()
-	check(last + tf * 60 == end and abs(g.tx(end) - (v[3] - (v[3] - v[2]) * multitf.ROOM / (1 + multitf.ROOM))) < 1e-6,
-		f"{m15.tfname(tf)}: up to the end, with room after it")
+	check(last + tf * 60 == end and abs(g.tx(end) - v[3]) < 1e-6, f"{m15.tfname(tf)}: up to the end (the room after it is the margin's)")
 	on = (tt >= v[2]) & (tt < g.tx(end))
 	check(on.sum() >= 20, f"{m15.tfname(tf)}: {on.sum()} candles before it")
 check(multitf.view(data, None, 1, end) is None, "no m1 chart without m1 data")
@@ -87,7 +87,10 @@ e = multitf.dayend(data, m15.Data.daydate(n))
 check(w.multiend == e and all(p.indcuts.get(p.datakey) == e for p in wins.values()), "all up to the end of the day, the indicators too")
 for tf, p in wins.items():
 	g = p.datageom
-	check(g.t0 < g.tx(e) < g.vt1, f"{m15.tfname(tf)}: its now in view")
+	check(g.t0 < g.tx(e) and abs(g.X(g.tx(e)) - dataview.gripx(g)) < 1 and g.margin > 0,
+		f"{m15.tfname(tf)}: its now in view, at the margin's grip")
+	share = (g.L + g.pw - dataview.gripx(g)) / g.pw
+	check(abs(share - multitf.ROOM / (1 + multitf.ROOM)) < 0.01, f"{m15.tfname(tf)}: room after it, as in every pane ({share:.3f})")
 check(w.multitfact.isVisible() and not w.tfcomboact.isVisible() or True, "the button in the data view")
 # selecting a pane
 h4 = w.panes[240]
@@ -195,6 +198,97 @@ w.selectpane(w.panes[1])
 w.setdatatf(1)
 app.processEvents()
 check(w.panes[1].datashowntf == 1, "and back to m1")
+
+# the margin set by hand: the same share of every pane, right of its now, where its grip is
+w.setmarginshare(0.25)
+w.redrawall()
+app.processEvents()
+for _, p in w.multiwins():
+	g = p.datageom
+	share = (g.L + g.pw - dataview.gripx(g)) / g.pw
+	check(abs(share - 0.25) < 0.01 and abs(g.X(g.tx(p.multinow())) - dataview.gripx(g)) < 1,
+		f"{m15.tfname(p.datatf)}: a quarter of it right of its now, at the grip ({share:.3f})")
+w.setmarginshare(None)
+w.redrawall()
+app.processEvents()
+# the title tells the prices of the last candle shown
+for _, p in w.multiwins():
+	g = p.datageom
+	k = g.lastbar()
+	check(k is not None and g.barutc(k) < p.multinow() <= g.barutc(k) + g.tf * 60, f"{m15.tfname(p.datatf)}: the last candle, the one of its now")
+o, h, l, c = w.datageom.ohlc(w.datageom.lastbar())
+check(dataview.ohlctext(o, h, l, c) == f"O {m15.price(o)}  H {m15.price(h)}  L {m15.price(l)}  C {m15.price(c)}", "its prices, short")
+# holding the mouse down on a candle: its prices and ranges
+m5 = w.panes[5]
+g = m5.datageom
+k = g.lastbar() - 3
+tt = (g.bars[0] - g.bars[5]) / g.unit
+o, h, l, c = g.ohlc(k)
+sp = QPointF(g.X(tt[k] + g.cw / 2), g.Y((h + l) / 2))
+pt = m5.view.mapFromScene(sp)
+QTest.mousePress(m5.view.viewport(), QtC.MouseButton.LeftButton, pos=pt)
+t = time.time()
+while time.time() - t < (m5.HOLD + 300) / 1000:
+	app.processEvents()
+	time.sleep(0.01)
+tip = getattr(m5, "candletip", None) or ""
+check(f"{m15.price(h)}" in tip and f"{m15.price(h - l)}" in tip and f"{m15.price(abs(o - c))}" in tip and "H−L" in tip and "O−C" in tip,
+	"held down on a candle: its prices, and H−L and O−C as absolute values")
+QTest.mouseRelease(m5.view.viewport(), QtC.MouseButton.LeftButton, pos=pt)
+app.processEvents()
+check(getattr(m5, "candletip", None) is None and m5.holding is None, "let go, it goes")
+# a double click where there is nothing: the other panes go to that time and price, at their scales
+m1 = w.panes[1]
+g1 = m1.datageom
+spans = {tf: (p.datageom.vt1 - p.datageom.t0, p.datageom.top - p.datageom.bot) for tf, p in w.multiwins()}
+sp = QPointF(g1.L + g1.pw * 0.3, g1.T + g1.ph * 0.4)
+hours, price = g1.when(sp.x(), sp.y())
+QTest.mouseDClick(m1.view.viewport(), QtC.MouseButton.LeftButton, pos=m1.view.mapFromScene(sp))
+app.processEvents()
+for tf, p in w.multiwins():
+	if p is m1:
+		continue
+	g = p.datageom
+	span, pspan = spans[tf]
+	at = g.where(hours, price)
+	check(at is not None and abs(g.vt1 - g.t0 - span) < 1e-6 and abs(g.top - g.bot - pspan) < 1e-6
+		and abs(at[1] - (g.T + g.ph * 0.4)) < 2 and (tf >= 240 or abs(at[0] - (g.L + g.pw * 0.3)) < 3),
+		f"{m15.tfname(tf)}: at that time and price, as far across and down, at its scale")
+	check(p.view.cross is not None, f"{m15.tfname(tf)}: the crosshair there")
+# Return does the same at the crosshair, from the m5 pane
+g5 = m5.datageom
+sp = QPointF(g5.L + g5.pw * 0.6, g5.T + g5.ph * 0.5)
+hours, price = g5.when(sp.x(), sp.y())
+m5.view.cross = sp
+m5.view.setFocus()
+QTest.keyClick(m5.view, QtC.Key.Key_Return)
+app.processEvents()
+g = w.datageom
+at = g.where(hours, price)
+check(at is not None and abs(at[0] - (g.L + g.pw * 0.6)) < 3, "Return syncs them at the crosshair")
+# a week: the whole of it in m15 and h4, the others at their scales, up to its end
+d0 = m15.Data.daydate(days[-1])
+monday = d0 - timedelta(days=d0.weekday())
+spans = {tf: p.datageom.vt1 - p.datageom.t0 for tf, p in w.multiwins()}
+w.showdata(("w", monday))
+app.processEvents()
+end = multitf.dayend(data, d0)
+for tf, p in w.multiwins():
+	g = p.datageom
+	k = int(np.searchsorted(g.utcs, end - 1, "right")) - 1
+	first = int(np.searchsorted(m15.daynos(g.utcs), m15.Data.dayn(monday), "left"))
+	tt = (g.bars[0] - g.bars[5]) / g.unit
+	if tf in (15, 240):
+		check(abs(g.t0 - tt[first]) < 1e-6 and p.multinow() == end, f"{m15.tfname(tf)}: the whole week, from Monday to its end")
+	else:
+		check(abs(g.vt1 - g.t0 - spans[tf]) < 1e-6 and abs(g.vt1 - g.tx(end)) < 1e-6, f"{m15.tfname(tf)}: its end, at the scale it had")
+w.multistep(-1)
+app.processEvents()
+check(abs(w.datageom.t0 - ((w.datageom.bars[0] - w.datageom.bars[5]) / w.datageom.unit)[
+	int(np.searchsorted(m15.daynos(w.datageom.utcs), m15.Data.dayn(monday), "left"))]) < 1e-6, "Earlier keeps the week")
+w.showdata(("d", d0))
+app.processEvents()
+check(abs(w.panes[240].datageom.vt1 - w.panes[240].datageom.t0 - multitf.spec(240)[0]) < 1e-6, "a day again: as before")
 
 def tradeend(a, x):
 	"""where the view of a trade from a to x ends: a while after its exit, if there are candles"""

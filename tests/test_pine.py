@@ -165,6 +165,13 @@ if bar_index == 3
 '''
 r = run(src, bars(20))
 check(len(r.lines) == 5 and r.lines[-1].x1 == 19, "the oldest lines go past the limit")
+src = '''
+indicator("T", max_boxes_count = 80, max_labels_count = 70)
+box.new(bar_index, high, bar_index + 1, low)
+label.new(bar_index, high)
+'''
+r = run(src, bars(100))
+check(len(r.boxes) == 80 and len(r.labels) == 70, "max_boxes_count and max_labels_count are kept (boxes: not 'boxs')")
 
 # errors
 try:

@@ -749,7 +749,20 @@ there.
 
 `alignpanes(key, end)` puts every pane at `multitf.view` of its time frame
 (in `datazooms`), its cut at `end` (`indcuts`, so the indicators run up to
-it), and the trade shown in `tradeshown`. `multiendof(key)` is the end:
+it), and the trade shown in `tradeshown`. The view ends at the now: the
+room after it is the margin, `multitf.margin` in `renderdata` (the share
+of the grip, `marginshare`, else `ROOM` of the times shown or the
+indicators' reach), so the now is at the grip in every pane; the cut grip
+dragged into the margin (`pullcandles`) stretches the view to the candles
+it shows. With `multiweek` (a week picked, set in `moved`) the panes of
+`multitf.WEEKTFS` (and h4 up) show the week from its Monday
+(`view(week=)`, `contn`), and the others keep their span
+(`view(hours=)`). A double click on nothing, or Return (`syncpanes`,
+`ImageView.enterkey`), sets the other panes' views to show that time
+(`Geom.tat`) and price as far across and down, keeping their spans.
+`candlehold` shows `dataview.candletext` of the candle held down on
+(`Geom.barat`); `paintitle` adds the prices of `Geom.lastbar` to the
+title. `multiendof(key)` is the end:
 `indcuts[key]` (Earlier and Later, `multistep`, or the host's own cut
 grip), a while after the exit of `tradeshown` on its day (`tradeend(key,
 tf)` for the lowest tf: its minute plus `multitf.after(at, ex, tf)`, a tenth

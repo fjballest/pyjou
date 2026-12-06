@@ -6,10 +6,11 @@
 #
 import copy
 import os
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
 	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QComboBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 )
@@ -252,6 +253,64 @@ class Geom:
 			return int(self.utcs[k]) + self.tf * 60
 		start = int(wall[k])
 		return start - m15.nyoffset(start + 5 * 3600) + self.tf * 60
+
+	def shownbars(self):
+		"""how many of the candles are drawn: all, or those before the now
+		of the multi-TF view (upto)"""
+		n = len(self.bars[0])
+		upto = getattr(self, "upto", None)
+		if upto is not None and self.utcs is not None:
+			n = int(np.searchsorted(self.utcs, upto, "left"))
+		return n
+
+	def barat(self, x):
+		"""the index of the candle drawn at x (within half a candle of it), or None"""
+		n = self.shownbars()
+		if not n:
+			return None
+		tt = (self.bars[0][:n] - self.bars[5]) / self.unit
+		t = self.t(x)
+		k = int(np.searchsorted(tt, t, "right")) - 1
+		if 0 <= k < n and t < tt[k] + self.cw:
+			return k
+		return None
+
+	def lastbar(self):
+		"""the index of the last candle drawn in view, or None"""
+		n = self.shownbars()
+		if not n:
+			return None
+		tt = (self.bars[0][:n] - self.bars[5]) / self.unit
+		k = int(np.searchsorted(tt, self.vt1, "left")) - 1
+		return k if k >= 0 and tt[k] + self.cw > self.t0 else None
+
+	def barutc(self, k):
+		"""the UTC time (s) candle k starts at"""
+		if self.periods:
+			return int(self.starts[k])
+		if self.utcs is not None:
+			return int(self.utcs[k])
+		wall = int(self.bars[0][k])
+		return wall - m15.nyoffset(wall + 5 * 3600)
+
+	def ohlc(self, k):
+		"""(open, high, low, close) of candle k"""
+		return tuple(float(self.bars[j][k]) for j in (1, 2, 3, 4))
+
+	def tat(self, hours):
+		"""the t of time hours (see when), whether in view or not; None out
+		of the days or weeks of the chart"""
+		if self.periods:
+			wall = (hours - EPOCH1 * 24) * 3600
+			return self.tx(wall - m15.nyoffset(wall + 5 * 3600))
+		r0, r1 = trange(self.kind)
+		for k, d, _ in (self.segs or [(0, self.d, 0)]):
+			u = hours - d.toordinal() * 24
+			if self.kind == "w":
+				u /= 24
+			if r0 <= u <= r1:
+				return u + k * self.per()
+		return None
 
 	def where(self, hours, price):
 		"""the point of time hours (see when) and price, or None off the chart"""
@@ -632,9 +691,53 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		days = [d] if kind == "d" else [d + timedelta(days=k) for k in range(5)]
 		hs = [(day, news.holiday(day)) for day in days if news.holiday(day)]
 		hol = "   · " + ", ".join(h if kind == "d" else f"{day:%a} {h}" for day, h in hs) if hs else ""
-	p.drawText(QRectF(L, 8, pw, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, title(data, kind, d, tf) + "   (New York time)" + hol)
+	paintitle(p, g, title(data, kind, d, tf), "   (New York time)" + hol)
 	paintgrip(p, g)
 	paintcut(p, g)
+
+def ohlctext(o, h, l, c):
+	"""the prices of a candle, short"""
+	return f"O {m15.price(o)}  H {m15.price(h)}  L {m15.price(l)}  C {m15.price(c)}"
+
+def candletext(g, k):
+	"""what the popup of candle k of chart g says, as HTML: its time, its
+	prices, and its ranges high to low and open to close (absolute)"""
+	o, h, l, c = g.ohlc(k)
+	ny = datetime.fromtimestamp(g.barutc(k), ZoneInfo("America/New_York"))
+	when = f"{ny:%a %d %b %Y}" if g.periods else f"{ny:%a %d %b %H:%M}"
+	rows = [("O", o), ("H", h), ("L", l), ("C", c), ("H−L", h - l), ("O−C", abs(o - c))]
+	cells = "".join(f"<tr><td><b>{n}</b></td><td align=right>&nbsp;{m15.price(v)}</td></tr>"
+		+ ("<tr><td colspan=2><hr></td></tr>" if n == "C" else "") for n, v in rows)
+	return f"<b>{when}</b> &nbsp;{m15.tfname(g.tf)}<table cellspacing=0>{cells}</table>"
+
+def paintitle(p, g, text, more):
+	"""the title of the chart, bold, and after it, smaller, the prices of
+	its last candle in view (more, what follows the title, left out when
+	there is no room for both)"""
+	f = p.font()
+	k = g.lastbar() if g.ok else None
+	o = ohlctext(*g.ohlc(k)) if k is not None else ""
+	small = QFont(f)
+	small.setPixelSize(14)
+	small.setBold(False)
+	room = g.pw
+	fm, sm = QFontMetricsF(f), QFontMetricsF(small)
+	if o and fm.horizontalAdvance(text + more) + 18 + sm.horizontalAdvance(o) > room:
+		more = ""
+	head = text + more
+	p.drawText(QRectF(g.L, 8, room, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, head)
+	if not o:
+		return
+	x = g.L + fm.horizontalAdvance(head) + 18
+	p.setFont(small)
+	p.setPen(QColor(90, 94, 105))
+	if x + sm.horizontalAdvance(o) > g.L + room:	# no room after it: under it, in the chart
+		r = QRectF(g.L + 2, g.T + 2, min(room - 4, sm.horizontalAdvance(o) + 8), 18)
+		p.fillRect(r, QColor(255, 255, 255, 210))
+		p.drawText(r.adjusted(4, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
+	else:
+		p.drawText(QRectF(x, 8, g.L + room - x, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
+	p.setFont(f)
 
 CUTCOLOR = QColor(255, 152, 0)	# the grip of the indicators' last candle
 

@@ -1439,6 +1439,7 @@ class MainWindow(QMainWindow):
 		self.titlelabel.setFont(f)
 		self.view = ImageView()
 		self.view.delkey = lambda: self.delpressed(True)
+		self.view.enterkey = lambda: self.syncpanes(self.view.cross)
 		self.view.dclickzoom = False	# a double tap zooms; double clicks are for the drawings
 		self.view.navigate.connect(self.navigate)
 		self.view.hint.connect(lambda t: self.statusBar().showMessage(t) if t else self.statusBar().clearMessage())
@@ -1927,7 +1928,9 @@ class MainWindow(QMainWindow):
 			return
 		if self.adjuster is not None and key != self.datakey:
 			self.adjuster.finish(False)	# leaving the chart drops the adjusting
-		if key == self.datakey and not force and self.view.hasimage():
+		self.dayagain = (not force and key == self.datakey and self.multion() and key is not None and key[0] == "d"
+			and getattr(self, "multiweek", None) is not None)	# the day shown, picked when its week is: the day, now
+		if key == self.datakey and not force and self.view.hasimage() and not self.dayagain:
 			self.datapanel.select(key)
 			return
 		if key != self.datakey:
@@ -2068,7 +2071,11 @@ class MainWindow(QMainWindow):
 		if far is not None and cut is not None and last is not None and g.ok and g.lastend() is not None:
 			far += max(0, (g.lastend() - tf * 60) * 1000 - last)	# drawn past the last candle shown (see pine.draw.Mapper)
 		share = self.marginshare()
-		if share is not None and g.ok:	# the room right of the last candle set by hand
+		if (self.host or self).multion() and g.ok:	# a pane: the same share of room in all of them, right of the now
+			import multitf
+			reach = max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1) if far is not None else 0.0
+			margin = multitf.margin(share, g.t0, g.vt1, reach)
+		elif share is not None and g.ok:	# the room right of the last candle set by hand
 			margin = dataview.marginof(share, g.t0, g.vt1)
 		elif far is not None and g.ok:	# room right of the last candle for what they draw there
 			margin = min(max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * (g.vt1 - g.t0))
@@ -2736,6 +2743,7 @@ class MainWindow(QMainWindow):
 			self.selectpane(self)
 			self.alignedkey = None
 			key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
+			self.multiweek = self.datakey[1] if self.datakey is not None and self.datakey[0] == "w" else None
 			if key is not None:
 				self.alignpanes(key, self.multiendof(key), True)
 		else:
@@ -2877,10 +2885,17 @@ class MainWindow(QMainWindow):
 		self.alignedkey = key
 		tr = getattr(self, "tradeshown", None)
 		low = self.getlow()
+		week = getattr(self, "multiweek", None)
 		for _, w in self.multiwins():
 			tf = w.datatf
 			e = (self.tradeend(key, tf) if follow else None) or end
-			v = multitf.view(self.data, low, tf, e, tr)
+			whole = week is not None and (tf in multitf.WEEKTFS or tf >= 240)
+			hours = None
+			g = w.datageom
+			if week is not None and not whole and g is not None and g.ok and g.kind == "d" and w.datashowntf == tf:
+				hours = g.vt1 - g.t0	# at the scale it was
+			w.contn = multitf.contn(tf, e, week if whole else None)
+			v = multitf.view(self.data, low, tf, e, tr, hours, week if whole else None)
 			if w is not self:
 				w.tradeshown = tr
 			if v is None:
@@ -2896,6 +2911,45 @@ class MainWindow(QMainWindow):
 				self.alignedkey = k
 			w.showdata(k, force=True)
 		self.multititles()
+
+	def syncdouble(self, ev):
+		"""a double click on a chart of the multi-TF view, with nothing
+		there (no drawing, no tool at work), syncs the others to it"""
+		if (ev.button() != Qt.MouseButton.LeftButton or self.view.tool != "select" or self.view.drawing is not None
+				or self.view.scaler is not None or self.adjuster is not None):
+			return False
+		at = ev.position().toPoint()
+		if self.view.itemAt(at) not in (None, self.view.pixitem):
+			return False
+		return self.syncpanes(self.view.mapToScene(at))
+
+	def syncpanes(self, q):
+		"""the other panes of the multi-TF view moved to show the time and
+		price at scene point q of this one, where it is in this one (as far
+		across and down), keeping their scales; True when done"""
+		host = self.host or self
+		g = self.datageom
+		if q is None or not host.multion() or not self.datamode or g is None or not g.ok or g.inplot(q.x(), q.y()) != "c":
+			return False
+		hours, price = g.when(q.x(), q.y())
+		fx, fy = (q.x() - g.L) / g.pw, (q.y() - g.T) / g.ph
+		for _, w in host.multiwins():
+			if w is self or not w.datamode or w.datageom is None or not w.datageom.ok or w.datakey is None:
+				continue
+			cur = w.pendinggeom(w.datageom)
+			t = cur.tat(hours)
+			if t is None:
+				continue
+			span, pspan = cur.vt1 - cur.t0, cur.top - cur.bot
+			full = span + w.datageom.margin	# the times across the pane, its margin's too
+			w0, w1 = cur.lim
+			t0 = min(max(t - fx * full, w0), max(w0, w1 - span))
+			top = price + fy * pspan
+			w.setdataview((top, top - pspan, t0, t0 + span))
+			if w.datageom is not None:
+				p = w.datageom.where(hours, price)
+				w.view.setcross(QPointF(*p) if p is not None else None)
+		return True
 
 	def multistep(self, n):
 		"""move the end of the multi-TF view n steps of five minutes"""
@@ -3213,7 +3267,10 @@ class MainWindow(QMainWindow):
 			return False
 		if t == QEvent.Type.MouseMove:
 			g = c["g"]
-			cut = g.cutat(self.view.mapToScene(ev.position().toPoint()).x())
+			x = self.view.mapToScene(ev.position().toPoint()).x()
+			if (self.host or self).multion() and x > g.X(g.vt1) and self.pullcandles(c, g, x):
+				return True
+			cut = g.cutat(x)
 			if cut is None and (self.host or self).multion() and g.lastend():	# a pane's now: up to its last candle
 				cut = int(g.lastend())
 			if cut is None:
@@ -3240,6 +3297,32 @@ class MainWindow(QMainWindow):
 				self.showdata(self.datakey, force=True)
 			return True
 		return False
+
+	def pullcandles(self, c, g, x):
+		"""the cut grip of a pane of the multi-TF view dragged into its
+		margin, to x of geometry g (the pane's when the drag started): the
+		candles up to there are drawn, the view stretched to end at them
+		(its now at the grip again); True when there were more"""
+		import numpy as np
+		if g.utcs is None or not len(g.utcs):
+			return False
+		tt = (g.bars[0] - g.bars[5]) / g.unit
+		k = int(np.searchsorted(tt, g.t(x), "right")) - 1
+		if k < 0:
+			return False
+		end = int(g.utcs[k]) + g.tf * 60
+		was = self.multinow() or 0
+		if end <= was and self.candleends.get(c["key"]) == end:
+			return True
+		end = max(end, int(g.lastend() or end))
+		self.candleends[c["key"]] = end
+		self.indcuts[c["key"]] = end
+		key = (*c["key"], self.datashowntf)
+		self.datazooms[key] = (g.top, g.bot, g.t0, max(g.vt1, g.tx(end)))
+		if not c["timer"]:
+			c["timer"] = True
+			QTimer.singleShot(30, self.cutapply)
+		return True
 
 	def cutapply(self):
 		c = getattr(self, "cutting", None)
@@ -3311,6 +3394,56 @@ class MainWindow(QMainWindow):
 				for p in (w.panes.values() if w.multion() else ()):
 					if p.datakey is not None:
 						p.showdata(p.datakey, force=True)
+
+	HOLD = 450	# ms the mouse is held down still on a candle for its popup
+
+	def candlehold(self, ev):
+		"""holding the mouse down still on a candle of a data chart shows a
+		popup with its prices and its ranges (see dataview.candletext),
+		until it is let go"""
+		t = ev.type()
+		h = getattr(self, "holding", None)
+		if t == QEvent.Type.MouseButtonPress:
+			self.holding = None
+			g = self.datageom
+			if (not self.datamode or g is None or not g.ok or ev.button() != Qt.MouseButton.LeftButton
+					or self.view.tool != "select" or self.adjuster is not None or not self.view.hasimage()):
+				return
+			at = ev.position().toPoint()
+			q = self.view.mapToScene(at)
+			if g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem):
+				return
+			h = self.holding = {"at": QPointF(ev.position()), "g": g, "x": q.x(), "shown": False}
+			timer = QTimer(self)
+			timer.setSingleShot(True)
+			timer.timeout.connect(lambda h=h: self.candlepopup(h))
+			timer.start(self.HOLD)
+			h["timer"] = timer
+			return
+		if h is None:
+			return
+		if t == QEvent.Type.MouseMove and (ev.position() - h["at"]).manhattanLength() <= 4:
+			return
+		h["timer"].stop()
+		h["timer"].deleteLater()
+		self.holding = None
+		if h["shown"]:
+			QToolTip.hideText()
+			self.candletip = None
+
+	def candlepopup(self, h):
+		"""the popup of the candle held down on (see candlehold)"""
+		if getattr(self, "holding", None) is not h or not isValid(self):
+			return
+		g = h["g"]
+		k = g.barat(h["x"])
+		if k is None or g is not self.datageom:
+			return
+		import dataview
+		h["shown"] = True
+		self.candletip = dataview.candletext(g, k)	# for the tests
+		vp = self.view.viewport()
+		QToolTip.showText(vp.mapToGlobal(h["at"].toPoint()) + QPoint(14, -10), self.candletip, vp)
 
 	SCROLLSLACK = 8	# pixels the image may scroll and still be taken as fitting the view
 
@@ -3565,9 +3698,12 @@ class MainWindow(QMainWindow):
 				QTimer.singleShot(0, self.sendcross)	# once the view has moved its own
 			if t == QEvent.Type.MouseButtonDblClick and self.datamode and self.margindrag(ev):
 				return True
-			if t in (QEvent.Type.Wheel, QEvent.Type.MouseButtonDblClick):
+			if t == QEvent.Type.MouseButtonDblClick:
+				return self.dataaxis(ev) or self.syncdouble(ev)
+			if t == QEvent.Type.Wheel:
 				return self.dataaxis(ev)
 			if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease):
+				self.candlehold(ev)
 				return self.datapan(ev)
 			return False
 		if hasattr(self, "calview") and obj is self.calview.viewport():
@@ -4270,6 +4406,7 @@ class MainWindow(QMainWindow):
 				if edit:	# its position goes there: the others mark it with lines
 					self.tradeedit = (lowest, info.get("label") or "")
 				self.indcuts.pop(key, None)
+				self.multiweek = None
 				self.alignpanes(key, self.multiendof(key), True)
 				self.selectpane(lowest)
 				if edit:
@@ -4538,8 +4675,10 @@ class MainWindow(QMainWindow):
 		global following
 		if self.host is not None:
 			return
-		if self.multion() and self.datakey is not None and self.datakey != self.alignedkey:
+		again, self.dayagain = getattr(self, "dayagain", False), False
+		if self.multion() and self.datakey is not None and (self.datakey != self.alignedkey or again):
 			key = self.datakey if self.datakey[0] == "d" else self.dayrow()
+			self.multiweek = self.datakey[1] if self.datakey[0] == "w" else None	# the whole week in m15 and h4
 			if key is not None:
 				self.alignpanes(key, self.multiendof(key), True)
 		if following or not self.isVisible():	# a window being made doesn't move the others

@@ -81,6 +81,8 @@ class ImageView(QGraphicsView):
 		# takes it first (to delete the image when the mouse is on a list of
 		# them, say): it says if it did
 		self.delkey = None
+		# Return or Enter calls enterkey, when set by the window (with nothing being typed)
+		self.enterkey = None
 		self.fibform = None	# see editfib
 		# the configurations of a kind of drawing for its context menu: set by
 		# the window (the drawing bar), called with the menu, the kind and the
@@ -1333,6 +1335,8 @@ class ImageView(QGraphicsView):
 		if k in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
 			if self.delkey is None or not self.delkey():
 				self.deleteselected()
+		elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.enterkey is not None and self.enterkey():
+			pass
 		elif k == Qt.Key.Key_Escape and self.scaler is not None:
 			self.cancelscale()
 		elif k == Qt.Key.Key_Escape:

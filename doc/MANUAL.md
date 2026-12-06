@@ -689,6 +689,15 @@ chart shown, in its time frame, to the captures of its day (or as the week
 profile of its week), with what is drawn on it, which can still be edited
 there.
 
+### Candle prices
+
+The title of a data chart says, after it, smaller, the prices of its last
+candle in view: open, high, low and close (in a narrow pane, under the
+title). Holding the mouse down still on a candle (with the select tool,
+off the drawings) shows a popup with its time, its open, high, low and
+close, and its ranges high to low and open to close, as absolute values;
+it goes when the mouse is let go or moved.
+
 ### Scaling a chart
 
 A data chart is as wide as its window: a wider window shows the hours wider
@@ -783,8 +792,12 @@ and charts are kept.
 
 The panes start at the same "now", each showing before it as much as suits
 its time frame (ten days in h4, three in h1, thirty hours in m15, seven
-hours in m5 and three and a half in m3 and m1), with some room after it, and
-their indicators run up to it. The "now" is the time set with **View ▸
+hours in m5 and three and a half in m3 and m1), and their indicators run
+up to it. The room after it is the margin: the same share of every pane,
+the "now" (the last candle) at the blue grip on the time axis. Dragging
+that grip, in any pane, sets the share for all of them; a double click on
+it gives it back (about a tenth, or more for what the indicators draw
+there). The "now" is the time set with **View ▸
 Multi-TF Earlier** and **Later** (⌘⌥← and ⌘⌥→, five minutes each), else the
 a while after the exit of the trade shown, on its day, as far as there are
 candles: in each pane a tenth of the hours it shows, at least three of its
@@ -795,11 +808,21 @@ candles are drawn after it, so the view shows only what was known then.
 Each pane has its own orange grip at the top, for that pane only (the
 others stay where they are): dragged to the left it sets the last candle
 its indicators run on, and its candles stay as they were; dragged to the
-right, past its "now" (over the room after it), it shows more candles, up
-to there. The title says the "now" of the pane selected. A double click on
+right, past its "now" (into the margin), it shows more candles, up to
+there, the chart stretched to end at them. The title says the "now" of the pane selected. A double click on
 a grip puts its indicators back at the pane's last candle, and Earlier,
 Later or another trade or day put all the panes together again. Turn it
 off to go back to one chart, in the time frame it had.
+
+A double click on a pane where there is nothing (no drawing, no tool at
+work), or Return with the mouse over it, moves the other panes to that time
+and price, each at its own scale: the point goes as far across and down in
+each pane as it is in the one clicked, and the crosshair marks it.
+
+Picking a week in the list shows the whole week, from Monday up to its
+end, in the m15 and h4 panes; the others (m5, m3, m1, h1) stay at the
+scale they had and show the end of the week. Earlier and Later keep the
+week; picking a day goes back to the day.
 
 **File ▸ Import Operations** makes the captures of the trades it sends to
 RoadBook of this view, as it is shown then: its panes, as you left them.

@@ -1835,8 +1835,9 @@ COLOR_BLACK = hexcolor(COLORS["black"])
 def indicator(*a, **k):
 	RT.title = a[0] if a else k.get("title", "")
 	RT.overlay = k.get("overlay", a[2] if len(a) > 2 else False)
-	for kind in ("line", "label", "box", "polyline"):
-		n = k.get(f"max_{kind}s_count")
+	for kind, arg in (("line", "max_lines_count"), ("label", "max_labels_count"), ("box", "max_boxes_count"),
+			("polyline", "max_polylines_count")):
+		n = k.get(arg)
 		if n is not None:
 			RT.limits[kind] = int(n)
 
