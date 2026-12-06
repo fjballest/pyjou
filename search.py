@@ -114,7 +114,8 @@ class Search:
 	def match(self, entry):
 		if self.expr is None:
 			return True
-		return self.eval(self.expr, list(entry.tags) + [entry.notes or "", entry.drawtext or ""])
+		return self.eval(self.expr, list(entry.tags) + [entry.notes or "", entry.drawtext or "",
+			getattr(entry, "title", "")])
 
 	@staticmethod
 	def error(text, aliases=None):

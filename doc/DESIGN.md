@@ -155,7 +155,10 @@ week, made at `load`, and the data list uses it too),
 `Journal.weekof` and `Journal.daysof` all build on these. Names starting with `htf`
 (`htf220103.png`) are HTF captures (`Entry.htf`): named after their first
 day, sorted first, in their own `("h",)` group, and left out of the days,
-weeks and calendar. `capture.htfguess` tells them in the add window. `Journal.weeks`
+weeks and calendar. `capture.htfguess` tells them in the add window. An entry's `title`
+(shown instead of the date of HTF captures) is the first line of its
+notes file, `title = ...`: `splittitle` reads it, `savenotes` writes it
+back before the notes, `settitle` changes it. `Journal.weeks`
 are the Mondays of the weeks with images, and `weekno(monday, first)`
 numbers a week in calendar weeks from the first one (1); `fillist` uses
 them for the week labels and the count. `MainWindow.collapseto` is the

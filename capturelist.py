@@ -201,7 +201,7 @@ class CaptureListMixin:
 	def rowlabel(self, e):
 		"""the label of a row with several captures"""
 		if e.htf:
-			return f"From {e.day:%d %b %Y}"
+			return e.title or f"From {e.day:%d %b %Y}"
 		return ("Week profile" if e.week else e.day.strftime("%a %d")) + self.marksof(e)
 
 	def marksof(self, e):
@@ -220,7 +220,7 @@ class CaptureListMixin:
 
 	def itemtext(self, e):
 		if e.htf:
-			s = f"From {e.day:%d %b %Y}" + e.extra
+			s = e.title or f"From {e.day:%d %b %Y}" + e.extra
 		elif e.week:
 			s = "Week profile"
 		else:
@@ -230,6 +230,8 @@ class CaptureListMixin:
 	@staticmethod
 	def itemtip(e):
 		tip = " ".join(e.tags[:30])
+		if e.htf:
+			tip = e.label() + (f", from {e.day:%d %b %Y}" if e.title else "") + ("\n\n" + tip if tip else "")
 		if e.notes.strip():
 			tip = e.notes.strip()[:300] + ("\n\n" + tip if tip else "")
 		return tip

@@ -31,6 +31,16 @@ ALIASFILE = "aliases.txt"	# news: NFP, PPI, CPI (see search.parsealiases)
 TAGSVERSION = 1		# bump when the cache layout changes
 DRAWEXT = ".drw"
 UDIRS = ("/u", "~/u")	# where the trade directory is, when there is one
+TITLEPFX = "title = "	# the first line of a notes file with a title
+
+def splittitle(text):
+	"""the title in the first line of the text of a notes file, and the
+	notes after it: ("", text) when it has none"""
+	if text.startswith(TITLEPFX):
+		first, _, rest = text.partition("\n")
+		return first[len(TITLEPFX):].strip(), rest
+	return "", text
+
 
 @dataclass
 class Entry:
@@ -42,6 +52,7 @@ class Entry:
 	htf: bool = False	# a capture of high time frames (htf260103.png), dated by its first day
 	tags: list[str] = field(default_factory=list)
 	notes: str = ""
+	title: str = ""		# shown in the list instead of its date (HTF captures)
 	drawtext: str = ""	# what is written in its text boxes
 	drawn: bool = False	# something is drawn on it
 
@@ -71,7 +82,7 @@ class Entry:
 
 	def label(self):
 		if self.htf:
-			s = f"HTF from {self.day:%d %b %Y}"
+			s = self.title or f"HTF from {self.day:%d %b %Y}"
 			return f"{s} ({self.extra})" if self.extra else s
 		if self.week:
 			start = self.weekmonday()
@@ -153,7 +164,7 @@ class Journal:
 			e = parsename(n)
 			if e is None:
 				continue
-			e.notes = self.readnotes(e)
+			e.title, e.notes = splittitle(self.readnotes(e))
 			setdrawing(e, self.readdrawing(e))
 			e.tags = self.tagsof(e)
 			entries.append(e)
@@ -333,9 +344,17 @@ class Journal:
 		except FileNotFoundError:
 			return ""
 
+	def settitle(self, e, title):
+		"""set the title of e, kept as the first line of its notes file"""
+		e.title = " ".join(title.split())
+		self.savenotes(e, e.notes)
+
 	def savenotes(self, e, text):
-		"""write the notes of e; empty notes remove the file"""
+		"""write the notes of e, after its title if it has one; nothing to
+		write removes the file"""
 		p = self.path(e, notes=True)
+		if e.title:
+			text = f"{TITLEPFX}{e.title}\n{text}"
 		if text.strip() == "":
 			if os.path.exists(p):
 				os.remove(p)
@@ -344,7 +363,7 @@ class Journal:
 			with open(tmp, "w", encoding="utf-8") as f:
 				f.write(text)
 			os.replace(tmp, p)
-		e.notes = text
+		e.title, e.notes = splittitle(text)
 
 	# ---- drawings ----
 	def readdrawing(self, e):

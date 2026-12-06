@@ -93,6 +93,10 @@ capture and asks for its date:
   the first of January of the first year), `htf230102.png`, and goes to the
   HTF group at the top of the list. Check or uncheck it to change it; it
   and **Week profile** can't both be checked.
+- **Title** (only for HTF captures) is what the list shows instead of
+  its first date, like `NQ weekly 2022–2026`. Double click the capture in
+  the list to change it. It is kept as the first line of its notes file,
+  `title = ...`, apart from the notes, and searches find it.
 - **Dates found** lists the date proposed first, then the other dates in
   the image, in the order they were found (and how many times), and the day
   the file was changed. Pick

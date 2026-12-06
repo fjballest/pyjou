@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
-	QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QLabel, QVBoxLayout
+	QCheckBox, QComboBox, QDateEdit, QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QVBoxLayout
 )
 
 from journal import capturename, parsename
@@ -137,10 +137,11 @@ def weekname(d):
 		return d + timedelta(days=1)
 	return d - timedelta(days=d.weekday() + 1)
 
-def savecapture(journal, src, name, replace=()):
+def savecapture(journal, src, name, replace=(), title=""):
 	"""copy the image at src into the journal as name, as a PNG. replace
 	are captures removed first, once the copy is made, with their drawings
-	and tags; their notes are kept for the new one. The path saved."""
+	and tags; their notes are kept for the new one. title is the one
+	shown for it in the list (HTF captures). The path saved."""
 	dst = os.path.join(journal.dir, name)
 	replaced = [e.name for e in replace]
 	if os.path.exists(dst) and name not in replaced:
@@ -164,8 +165,10 @@ def savecapture(journal, src, name, replace=()):
 	os.replace(tmp, dst)
 	syncfile(journal.dir)
 	journal.load()
-	if notes:
-		journal.savenotes(journal.find(name), notes + "\n")
+	if notes or title:
+		e = journal.find(name)
+		e.title = " ".join(title.split())
+		journal.savenotes(e, notes + "\n" if notes else "")
 	return dst
 
 def syncfile(path):
@@ -258,6 +261,11 @@ class CaptureDialog(QDialog):
 			"named on the first day in it (htf220103.png); guessed from what is written in it")
 		self.htfbox.toggled.connect(self.htftoggled)
 		form.addRow("", self.htfbox)
+		self.titleedit = QLineEdit()
+		self.titleedit.setPlaceholderText("its date")
+		self.titleedit.setToolTip("what the list shows for this HTF capture instead of its first date")
+		form.addRow("Title:", self.titleedit)
+		self.titlelabel = form.labelForField(self.titleedit)
 		self.namel = QLabel()
 		form.addRow("Saved as:", self.namel)
 		self.replacebox = QCheckBox("Replace the capture there")
@@ -280,6 +288,7 @@ class CaptureDialog(QDialog):
 			d = entry.day
 			self.weekbox.setChecked(entry.week)
 			self.htfbox.setChecked(entry.htf)
+			self.titleedit.setText(entry.title)
 			self.dateedit.setDate(QDate(d.year, d.month, d.day))
 			c = journal.cache.get(entry.name)
 			if c is not None:
@@ -362,6 +371,10 @@ class CaptureDialog(QDialog):
 	def htf(self):
 		return self.htfbox.isChecked()
 
+	def title(self):
+		"""the title for an HTF capture, "" for others"""
+		return " ".join(self.titleedit.text().split()) if self.htf() else ""
+
 	def weektoggled(self, on):
 		if on and self.htfbox.isChecked():
 			self.htfbox.setChecked(False)
@@ -403,6 +416,8 @@ class CaptureDialog(QDialog):
 			self.replacebox.setText(f"Replace the {len(there)} captures there")
 		else:
 			self.replacebox.setText(f"Replace {there[0].name}" if there else "Replace the capture there")
+		self.titleedit.setVisible(self.htf())
+		self.titlelabel.setVisible(self.htf())
 		n = self.name()
 		self.namel.setText(n or "no more letters left for that day")
 		self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(n is not None)

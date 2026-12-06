@@ -246,7 +246,7 @@ class CapturesMixin:
 			name = dlg.name()
 			gone = dlg.replaced()
 			try:
-				savecapture(self.journal, p, name, gone)
+				savecapture(self.journal, p, name, gone, dlg.title())
 				for x in gone:
 					self.forget(x.name)
 					if self.current is not None and self.current.name == x.name:
@@ -594,6 +594,11 @@ class CapturesMixin:
 		dlg = CaptureDialog(self.journal, self.journal.path(e), self, entry=e)
 		if dlg.exec() != QDialog.DialogCode.Accepted:
 			return
+		if dlg.title() != e.title:
+			self.journal.settitle(e, dlg.title())
+			if dlg.name() in (None, e.name):
+				self.applysearch()
+				self.reveal(e, force=True)
 		name = dlg.name()
 		if name is None or name == e.name:
 			return
