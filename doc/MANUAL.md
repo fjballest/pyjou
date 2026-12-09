@@ -1496,7 +1496,14 @@ has the stop and the target of each trade, or a list of trades (the
 Strategy Tester's or paper trading's *List of Trades ▸ Export*). Of the
 orders, those filled open and close each position, and the stop and the
 limit (or take profit) placed while it is open are its stop and its target
-(as they were last, if they were moved).
+(as they were last, if they were moved). It reads too Tradovate's
+*Performance.csv*: a row per trade, with its buy and its sell (a short
+one was sold first), their prices and times (month/day/year) and its
+result (`$(1.40)` is a loss).
+
+**Type** above the list is the type every trade sent gets in RoadBook:
+demo for TradingView's (paper trading), real for Tradovate's, unless
+another one is picked there.
 
 A window lists them, kept above DayJournal's (also when it is full
 screen): their day, direction, entry and exit times and prices, stop,

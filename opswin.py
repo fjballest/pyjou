@@ -1,7 +1,7 @@
 #
 # File ▸ Import Operations…: the trades of a CSV of TradingView (tvops.py:
 # a list of trades, or a history of orders, which has their stops and
-# targets too), to step through here and send to RoadBook one by one. The
+# targets too) or Tradovate's Performance.csv, to step through here and send to RoadBook one by one. The
 # one selected is shown in the multi-TF view, up to its exit: its position
 # in the lowest time frame, where its stop and target can be moved, and
 # lines at its entry and exit in the others; you can draw there too. Send
@@ -72,8 +72,8 @@ class OpsWindow(QDialog):
 		self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 		self.resize(1060, 640)
 		top = QVBoxLayout(self)
-		what = "orders" if tvops.kind(path) == "orders" else "trades"
-		info = QLabel(f"{len(ops)} trades in {os.path.basename(path)}, a list of {what}"
+		what = {"orders": "a list of orders", "tradovate": "Tradovate's trades"}.get(tvops.kind(path), "a list of trades")
+		info = QLabel(f"{len(ops)} trades in {os.path.basename(path)}, {what}"
 			+ (f" ({len(bad)} left out: {bad[0]}{'…' if len(bad) > 1 else ''})" if bad else "")
 			+ ". The one selected is shown in the multi-TF view: move its stop and target on its position "
 			"(m1) and draw what you like there, write its notes, and Send to RoadBook adds it with a capture "
@@ -93,10 +93,19 @@ class OpsWindow(QDialog):
 			zone = tvops.guesszone(ops, data)
 		if zone is not None:
 			self.zonebox.setCurrentIndex(tvops.ZONES.index(zone))
-		self.zonebox.setToolTip("the time zone of the TradingView account the file was exported from"
+		self.zonebox.setToolTip("the time zone of the account the file was exported from"
 			+ ("; picked as the one where the prices are in the candles" if zone is not None else ""))
 		self.zonebox.currentIndexChanged.connect(lambda _: self.refill())
 		opts.addWidget(self.zonebox)
+		opts.addSpacing(16)
+		opts.addWidget(QLabel("Type:"))
+		self.typebox = QComboBox()
+		for k, name in tvops.TYPES.items():
+			self.typebox.addItem(f"{k} {name}", k)
+		self.typebox.setCurrentIndex(max(self.typebox.findData(ops[0].ttype() if ops else "D"), 0))
+		self.typebox.setToolTip("the type of the trades sent to RoadBook: paper trading is demo, "
+			"Tradovate's trades real, by default")
+		opts.addWidget(self.typebox)
 		opts.addSpacing(16)
 		opts.addWidget(QLabel("Roadbook:"))
 		self.rblabel = QLabel("")
@@ -367,7 +376,7 @@ class OpsWindow(QDialog):
 			return
 		if setup:
 			settings().setValue("opssetup", setup)
-		item = dict(tvops.todict(self.local(o)), graph=path, setup=setup or None, notes=notes or None,
+		item = dict(tvops.todict(self.local(o)), type=self.typebox.currentData(), graph=path, setup=setup or None, notes=notes or None,
 			texts=self.win.drawntexts() or None)	# for RoadBook's AutoFeatures, with the notes
 		res = link.torb([item], setup or None, self.rb)
 		if res.get("error"):
@@ -402,7 +411,7 @@ def importoperations(win, path=None):
 	from PySide6.QtWidgets import QFileDialog
 	if path is None:
 		path, _ = QFileDialog.getOpenFileName(win, "Import Operations", os.path.expanduser("~/Downloads"),
-			"TradingView list of trades or history of orders (*.csv);;All files (*)")
+			"TradingView list of trades or orders, Tradovate trades (*.csv);;All files (*)")
 		if not path:
 			return None
 	try:

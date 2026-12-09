@@ -572,6 +572,8 @@ d = sent[0]["items"][0]
 check(d["number"] == 2 and d["stop"] == ow.ops[1].stop and abs(d["stop"] - newsl) < 0.5 and d["target"] == p3 - 30 and os.path.getsize(d["graph"]) > 10000
 	and tvops.fromdict(d).at == datetime.fromtimestamp(t3).replace(microsecond=0) and d["notes"] == "entered late" and d["setup"] == "ICT",
 	"with its capture, stop and target, setup and notes, its times local")
+check(d["type"] == "D" and d["source"] == "tv" and ow.typebox.currentData() == "D",
+	"paper trading goes as demo (the Type box of the window)")
 check("seen" in (d.get("texts") or "").split("\n"), "and the texts drawn on the panes, for AutoFeatures: " + repr(d.get("texts")))
 g15 = w.datageom
 v15 = [it for it in w.view.shapes() if isinstance(it, LineShape) and it.label == "IN" and it.line().dx() == 0]
