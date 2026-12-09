@@ -508,7 +508,8 @@ def edgeview(data, kind, d, tf, low, tspan, pspan, end):
 	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
 	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
-def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True, upto=None):
+def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True, upto=None,
+		geom=None):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
 	low, the data of a lower time frame, under m15) as a QImage, saved at
 	path when given; None without candles. view is the part shown (see
@@ -518,10 +519,13 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	(see Geom), cont and contn the continuous view, height the image's,
 	sessions whether the session boxes are drawn (as SHOWSESSIONS says),
 	upto a UTC time (s) the candles starting at or after it are left out at
-	(the "now" of the multi-TF view)"""
+	(the "now" of the multi-TF view), geom the caller's Geom of the same
+	chart, told where the title has the prices (ohlcbox, see ohlctag)"""
 	g = Geom(data, kind, d, tf, low, view, margin, width, cont, contn, height)
 	if not g.ok:
 		return None
+	if geom is not None:
+		geom.ohlcbox = None
 	g.cut = cut
 	g.sessions = sessions
 	g.upto = upto
@@ -530,6 +534,8 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	p = QPainter(img)
 	paintchart(p, g, data, kind, d, tf, profile, news, overlay=overlay)
 	p.end()
+	if geom is not None:	# where the title has the prices, for ohlctag
+		geom.ohlcbox = getattr(g, "ohlcbox", None)
 	if path:
 		img.save(path)
 	return img
@@ -773,14 +779,36 @@ def paintitle(p, g, text, more):
 		return
 	x = g.L + fm.horizontalAdvance(head) + 18
 	p.setFont(small)
-	p.setPen(QColor(90, 94, 105))
+	p.setPen(OHLCPEN)
 	if x + sm.horizontalAdvance(o) > g.L + room:	# no room after it: under it, in the chart
 		r = QRectF(g.L + 2, g.T + 2, min(room - 4, sm.horizontalAdvance(o) + 8), 18)
 		p.fillRect(r, QColor(255, 255, 255, 210))
 		p.drawText(r.adjusted(4, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
+		g.ohlcbox = (r, True)
 	else:
 		p.drawText(QRectF(x, 8, g.L + room - x, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
+		g.ohlcbox = (QRectF(x, 8, g.L + room - x, 30), False)
 	p.setFont(f)
+
+OHLCPEN = QColor(90, 94, 105)	# the prices in the title
+
+def ohlctag(g, x):
+	"""the prices of the candle at x in the title, where those of the last
+	candle are, for the crosshair at x (see ImageView.crossfn): [(rect,
+	text, font, fg, bg)], none when no candle is there"""
+	box = getattr(g, "ohlcbox", None)
+	k = g.barat(x) if box is not None and g.ok and g.L <= x <= g.L + g.pw else None
+	if k is None:
+		return []
+	r, inchart = box
+	f = QFont()
+	f.setPixelSize(14)
+	o = ohlctext(*g.ohlc(k))
+	w = QFontMetricsF(f).horizontalAdvance(o)
+	if inchart:	# its box, wider when it has to be
+		r = QRectF(r.left(), r.top(), max(r.width(), min(g.pw - 4, w + 8)), r.height())
+		return [(r, "", f, OHLCPEN, QColor(255, 255, 255)), (r.adjusted(4, 0, 0, 0), o, f, OHLCPEN, None)]
+	return [(r, o, f, OHLCPEN, QColor(255, 255, 255))]
 
 CUTCOLOR = QColor(255, 152, 0)	# the grip of the indicators' last candle
 

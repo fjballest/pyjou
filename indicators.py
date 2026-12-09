@@ -32,7 +32,7 @@ def setup(dirpath, settings):
 	_settings = settings
 
 def folders():
-	"""the other folders searched for scripts, in order (after DIR)"""
+	"""the other folders searched for scripts, in order (before DIR)"""
 	if _settings is None:
 		return []
 	v = _settings().value("indicators/folders", [])
@@ -45,13 +45,15 @@ def setfolders(paths):
 		_settings().setValue("indicators/folders", [p for p in dict.fromkeys(paths) if p])
 
 def searched():
-	"""the folders scripts are looked for in, in order: DIR, then folders()"""
-	return [f for f in [DIR] + folders() if f]
+	"""the folders scripts are looked for in, in order: folders(), then DIR
+	(the imported ones, the builtin folder), so a script kept in a folder
+	of one's own wins over an old copy imported"""
+	return [f for f in folders() + [DIR] if f]
 
 def scripts():
-	"""[(name, path)] of the scripts, by name: those imported (in DIR) and
-	those in the other folders; the first one found of a name, in the order
-	of searched(), is the one"""
+	"""[(name, path)] of the scripts, by name: those in the other folders
+	and those imported (in DIR); the first one found of a name, in the
+	order of searched(), is the one"""
 	found = {}
 	for d in searched():
 		try:
@@ -66,10 +68,20 @@ def scripts():
 					found[name] = p
 	return sorted(found.items(), key=lambda x: x[0].lower())
 
+def importedpath(name):
+	"""the path of script name in DIR (imported), or None"""
+	if DIR is None:
+		return None
+	for ext in EXTS:
+		p = os.path.join(DIR, name + ext)
+		if os.path.isfile(p):
+			return p
+	return None
+
 def imported(name):
-	"""whether script name is one imported (in DIR), which can be removed"""
-	p = dict(scripts()).get(name)
-	return p is not None and DIR is not None and os.path.dirname(os.path.abspath(p)) == os.path.abspath(DIR)
+	"""whether script name was imported (is in DIR), and so can be removed;
+	one of the other folders of the same name may be the one used"""
+	return importedpath(name) is not None
 
 def enabled():
 	"""the names of the scripts that are on"""
@@ -119,10 +131,13 @@ def importfiles(paths):
 	return names
 
 def remove(name):
-	"""remove script name, if imported (the other folders are left alone)"""
-	for n, p in scripts():
-		if n == name and imported(n):
-			os.remove(p)
+	"""remove script name, if imported (the other folders are left alone,
+	and their script of that name, if any, stays on)"""
+	p = importedpath(name)
+	if p is not None:
+		os.remove(p)
+	if name in dict(scripts()):	# one of another folder: still there
+		return
 	setenabled([n for n in enabled() if n != name])
 	setinputs(name, {})
 
@@ -670,13 +685,10 @@ def foldersdialog(parent):
 	dlg = QDialog(parent)
 	dlg.setWindowTitle("Indicator Folders")
 	lay = QVBoxLayout(dlg)
-	note = QLabel("Indicators (.txt or .pine) are looked for in the imported ones first, then in these "
-		"folders, in this order: the first one found of a name is the one used.")
+	note = QLabel("Indicators (.txt or .pine) are looked for in these folders first, in this order, "
+		"then in the imported ones: the first one found of a name is the one used.")
 	note.setWordWrap(True)
 	lay.addWidget(note)
-	first = QLabel(f"1. {DIR}  (imported)")
-	first.setEnabled(False)
-	lay.addWidget(first)
 	row = QHBoxLayout()
 	lst = QListWidget()
 	lst.addItems(folders())
@@ -704,6 +716,9 @@ def foldersdialog(parent):
 	col.addStretch(1)
 	row.addLayout(col)
 	lay.addLayout(row)
+	last = QLabel(f"Then: {DIR}  (imported)")
+	last.setEnabled(False)
+	lay.addWidget(last)
 	bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
 	bb.accepted.connect(dlg.accept)
 	bb.rejected.connect(dlg.reject)

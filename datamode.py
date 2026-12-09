@@ -619,14 +619,24 @@ class DataModeMixin:
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
 			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
-			upto=self.multinow())
+			upto=self.multinow(), geom=g)
 		if self.host is not None and tf >= 60:
 			g.sessions = False
 		g.upto = self.multinow()
 		self.datageom = g if img is not None else None
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		self.view.axesfn = self.chartaxes
+		self.view.crossfn = self.crossohlc
 		return img
+
+	def crossohlc(self, p):
+		"""the prices of the candle under the crosshair at p, in the title
+		over those of the last one (see dataview.ohlctag)"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return []
+		import dataview
+		return dataview.ohlctag(g, p.x())
 
 	def chartaxes(self):
 		"""the price and time axes of the data chart shown, for the tags of

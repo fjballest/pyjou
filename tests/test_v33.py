@@ -177,7 +177,11 @@ imp = os.path.join(src, "Same.txt")
 with open(imp, "w") as fh:
 	fh.write('indicator("Same imported", overlay = true)\nplot(close)\n')
 indicators.importfiles([imp])
-check(dict(indicators.scripts())["Same"].startswith(indicators.DIR) and indicators.imported("Same"), "the imported ones come first")
+check(dict(indicators.scripts())["Same"] == os.path.join(f2, "Same.txt") and indicators.imported("Same"),
+	"the folders come before the imported ones")
+indicators.setfolders([])
+check(dict(indicators.scripts())["Same"].startswith(indicators.DIR), "the imported one when no folder has it")
+indicators.setfolders([f2, f1])
 check(not indicators.imported("Other"), "those of other folders aren't imported")
 indicators.remove("Other")
 check(os.path.exists(os.path.join(f2, "Other.pine")), "and removing one leaves its folder alone")

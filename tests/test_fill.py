@@ -183,6 +183,17 @@ vp.update = lambda *a: got.append(a[0] if a else None)
 v.setcross(QPointF(pt.x() + g2.pw * 0.2, pt.y() + g2.ph * 0.3))
 del vp.update
 check(any(r is not None and r.contains(r0) for r in got), "the crosshair's old tags are erased as it moves")
+# the title tells the prices of the candle under the crosshair, else the last one's
+import dataview
+gc = w.datageom
+check(gc.ohlcbox is not None, "the title's prices are placed")
+xs = [gc.L + gc.pw * f for f in (0.1, 0.25, 0.5)]
+ks = [gc.barat(x) for x in xs]
+check(all(k is not None for k in ks), "candles under the crosshair")
+for x, k in zip(xs, ks):
+	more = v.moretags(QPointF(x, gc.T + gc.ph / 2))
+	check(more and more[-1][1].strip() == dataview.ohlctext(*gc.ohlc(k)), "the prices of candle %d in the title" % k)
+check(v.moretags(QPointF(gc.L - 5, gc.T + 5)) == [], "none off the candles: the last one's")
 QTest.mouseDClick(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, at(g2.cutx(), g2.T - 6))
 settle(w)
 check(("d", d) not in w.indcuts and w.datageom.cut is None, "a double click: the last candle again")

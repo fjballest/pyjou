@@ -923,11 +923,12 @@ click more; a click outside closes it. A right click on one opens its
 settings. A new window starts with the indicators of the one it was opened
 from. **Remove** forgets one, and **Show Indicators Folder**
 opens where they are kept. **Indicator Folders…** adds other folders to
-look for indicators in (a folder of Pine scripts kept elsewhere, say): the
-imported ones are looked for first, then those folders in the order listed
-(**Up** and **Down** change it), and the first one found of a name is the
-one used. Indicators of those folders are not removed from the menu; take
-the folder out instead.
+look for indicators in (a folder of Pine scripts kept elsewhere, say):
+those folders are looked for first, in the order listed (**Up** and
+**Down** change it), then the imported ones, and the first one found of a
+name is the one used. So editing a script in its own folder is enough, even
+if an older copy of it was imported. Indicators of those folders are not
+removed from the menu; take the folder out instead.
 
 An indicator is run on the candles as if the last candle shown were the
 last one: on the whole day or week, its last candle; zoomed in, the last
