@@ -9,7 +9,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
 	QApplication, QComboBox, QMenu, QStyle, QToolBar, QToolButton
 )
-from util.drawbar import applystyle, glyph
+from util.drawbar import STYLES, applystyle, glyph
 from util.winlayout import windowmenu
 from util.helpwin import addtopics, showguide
 import dataview
@@ -294,6 +294,8 @@ class ActionsMixin:
 					w.setbuttonstyle(style)
 		applystyle(self.journaltb, style, (self.toolsact,))
 		self.drawbar.setbuttonstyle(style)
+		if getattr(self, "indbtn", None) is not None:	# Ind, a button of its own
+			self.indbtn.setToolButtonStyle(STYLES.get(style, STYLES["both"]))
 		for a in getattr(self, "styleacts", {}).values():
 			a.setChecked(a.data() == style)
 
