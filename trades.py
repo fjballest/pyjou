@@ -22,7 +22,7 @@ class TradesMixin:
 		if r.get("edit"):	# edited for RoadBook's import window: on one chart, in m1
 			tradeedit.of(self).begin(r)
 		elif ed is not None:	# another request while editing: what was drawn is kept, the view put back
-			ed.leave()
+			ed.leave(send=False)
 			ed.end()
 		if r.get("multitf") and not self.multitf and not r.get("edit"):
 			self.setmultitf(True)

@@ -603,8 +603,8 @@ check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not ow.sendbtn.is
 for it in [it for it in w.panes[240].view.shapes() if isinstance(it, TS)]:
 	w.panes[240].view.scene().removeItem(it)
 w.panes[240].drawchanged()
-# a trade of RoadBook's import window edited here (tradeedit.py): on one m1 chart, its notes in the
-# notes form, Done Editing on the toolbar sends it back; nothing kept in the journal
+# trades of RoadBook's import window edited here (tradeedit.py): on one m1 chart, its notes in the
+# notes form; going to another one sends the one left to RoadBook; nothing kept in the journal
 import tradeedit
 from util.drawing import LineShape
 before = {k: json.dumps(v, sort_keys=True) for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX)}
@@ -621,8 +621,8 @@ ed = tradeedit.editing(w)
 def shapes():
 	return [(x.get("kind"), x.get("label") or "") for x in (w.view.drawingdata() or {}).get("shapes", [])]
 check(ed is not None and not w.multion() and w.datatf == 1 and w.notes.toPlainText() == "from rb"
-	and w.donebtnact.isVisible() and w.doneeditact.isEnabled() and ("trade", "Long #1") in shapes(),
-	"going to one to edit shows it on one m1 chart, with its position, notes and Done Editing: " + str(shapes()))
+	and w.stopeditact.isEnabled() and ("trade", "Long #1") in shapes(),
+	"going to one to edit shows it on one m1 chart, with its position and notes: " + str(shapes()))
 nkeys = {k for k in w.pending if k.startswith(mainwin.NOTESPFX)}
 w.view.additem(LineShape(QPointF(20, 20), QPointF(80, 60), "#000000", 1.5, False, "solid", "seen", None,
 	"above", "right", 12, True))
@@ -630,21 +630,25 @@ w.drawchanged()
 w.notes.setPlainText("entered late")
 check(ed.notes == "entered late" and {k for k in w.pending if k.startswith(mainwin.NOTESPFX)} == nkeys,
 	"the notes form holds its notes, not the day's")
+check(tradeedit.request("notes", {"trade": 1, "at": rq["at"], "notes": "written in rb"}) == {"ok": True}
+	and w.notes.toPlainText() == "written in rb" and ed.notes == "written in rb", "notes written in RoadBook come to the form")
+w.notes.setPlainText("entered late")
 mainwin.gotorequest(dict(rq2), w)
-app.processEvents()
-sent = [json.loads(l) for l in open(LOG) if json.loads(l)["verb"] == "notes"]
-check(sent and sent[-1]["trade"] == 1 and sent[-1]["notes"] == "entered late" and ("line", "seen") not in shapes()
-	and ("trade", "Short #2") in shapes() and tradeedit.editing(w) is not None, "going to another one tells RoadBook its notes, "
-	"and its drawing goes: " + str(shapes()))
-mainwin.gotorequest(dict(rq, notes="entered late"), w)
-app.processEvents()
-check(("line", "seen") in shapes() and w.notes.toPlainText() == "entered late", "back to it, it is as it was left")
-w.editaction("done")
 app.processEvents()
 got = [json.loads(l) for l in open(LOG) if json.loads(l)["verb"] == "edited"]
 check(len(got) == 1 and got[0]["notes"] == "entered late" and got[0]["trade"] == 1 and os.path.getsize(got[0]["graph"]) > 1000
 	and got[0]["tf"] == "m1" and got[0]["texts"] == "seen" and got[0]["sl"] is not None and got[0]["tp"] is not None,
-	"Done Editing sends its chart, notes, texts, stop and target to RoadBook: " + str(got[-1:]))
+	"going to another one sends the one left to RoadBook, as it was: " + str(got[-1:]))
+check(("line", "seen") not in shapes() and ("trade", "Short #2") in shapes() and tradeedit.editing(w) is not None,
+	"and its drawing goes from the chart: " + str(shapes()))
+mainwin.gotorequest(dict(rq, notes="entered late"), w)
+app.processEvents()
+check(("line", "seen") in shapes() and w.notes.toPlainText() == "entered late", "back to it, it is as it was left")
+fin = tradeedit.request("finish", {})
+check(fin["edited"]["trade"] == 1 and os.path.getsize(fin["edited"]["graph"]) > 1000 and tradeedit.editing(w) is not None,
+	"RoadBook asks for the one edited, as it is, to import it")
+fin = tradeedit.request("finish", {"end": True})
+app.processEvents()
 after = {k: json.dumps(v, sort_keys=True) for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX)}
 def kinds(k, v):
 	kind, d, tf = k[len(mainwin.DRAWPFX):].split(":")
@@ -653,8 +657,8 @@ def kinds(k, v):
 		if not (x.get("kind") == "line" and x.get("label") in w.TRADELINES))	# the marks of a trade shown go
 diff = [k for k in set(after) | set(before) if kinds(k, json.loads(after[k]) if k in after else None)
 	!= kinds(k, json.loads(before[k]) if k in before else None)]
-check(tradeedit.editing(w) is None and not diff and w.multion() and w.datatf == tf0 and not w.donebtnact.isVisible(),
-	"and nothing of it is kept in the journal, the view as it was: " + str(diff))
+check(tradeedit.editing(w) is None and not diff and w.multion() and w.datatf == tf0 and not w.stopeditact.isEnabled(),
+	"its window closed, nothing of them is kept in the journal, the view as it was: " + str(diff))
 ow.show()
 rb.kill()
 rb.wait()

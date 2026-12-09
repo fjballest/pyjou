@@ -75,6 +75,9 @@ def serve(app, handle):
 	from PySide6.QtCore import QTimer
 
 	def answer(verb, args):
+		if verb in ("notes", "finish"):	# of a trade of RoadBook edited here (tradeedit.py)
+			import tradeedit
+			return tradeedit.request(verb, args or {})
 		if verb != "goto":
 			return "failed"
 		r = parse(json.dumps(args))

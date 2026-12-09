@@ -3,21 +3,21 @@
 # imported. RoadBook asks to go to it with edit (link.py): it is shown on
 # one chart, in m1 (the multi-TF view is left while editing), with its
 # position, and the notes form below the chart holds its notes, not those
-# of the day. You draw on it and move its stop and target; Done Editing,
-# highlighted on the toolbar, saves the chart as it is and sends it, with
-# the notes, the texts drawn and the stop and target, back to RoadBook
-# ("edited"), which checks the trade for importing there; Cancel Editing
-# leaves it. Going to another trade from RoadBook keeps what was drawn for
-# this one, to find it again when it is gone back to, and tells RoadBook
-# its notes ("notes"). Nothing of it is kept in the journal: its drawings
-# are put back as they were before editing, and the view as it was, once
-# done or cancelled.
+# of the day. You draw on it, move its stop and target and write its
+# notes. Going to another trade from RoadBook takes this one as it was
+# left: the chart saved as it is goes to RoadBook ("edited") with the
+# notes, the texts drawn and the stop and target, and what was drawn for
+# it is kept here, to find it again when it is gone back to. RoadBook asks
+# for the one being edited when it imports ("finish"), and its notes
+# written there come here ("notes"). Nothing of it is kept in the journal:
+# its drawings are put back as they were before editing, and the view as
+# it was, once RoadBook's window is closed (or File ▸ Stop Editing).
 #
 import copy
 import os
 import tempfile
 
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication
 
 import link
 import m15
@@ -110,18 +110,22 @@ class Editing:
 			QApplication.processEvents()
 		w.updatetitle()
 
-	def leave(self):
-		"""going to another one: what was drawn for this one is kept, its
-		notes told to RoadBook, and the journal's drawings put back"""
+	def leave(self, send=True):
+		"""going to another one: this one, as left, goes to RoadBook (with
+		send), what was drawn for it is kept, and the journal's drawings
+		put back; what was sent, or None"""
 		r = self.r
 		w = self.win
 		w.view.commitedit()
+		state = self.state()
+		if send and state is not None:
+			link.rbask("edited", state, 10000)
 		ch = {k: v for k, v in self.changed().items() if v is not None}
 		if ch:
 			self.kept[keyof(r)] = ch
-		link.rbask("notes", {"trade": r.get("trade"), "at": r.get("at"), "notes": self.notes.strip()}, 5000)
 		self.r = None
 		self.putback()
+		return state
 
 	def end(self):
 		"""done or cancelled: the journal's drawings and the view back as they were"""
@@ -156,33 +160,25 @@ class Editing:
 		pts = sh["points"]
 		return round(g.price(pts[1][1]), 2), round(g.price(pts[2][1]), 2)
 
-	def done(self):
-		"""send its capture, notes, texts, stop and target to RoadBook, and end"""
+	def state(self):
+		"""what RoadBook gets of the one edited, as it is now: the chart saved
+		as it is, its notes, texts drawn, stop and target; None if none"""
 		w, r = self.win, self.r
 		if r is None:
-			return
+			return None
 		w.view.commitedit()
 		QApplication.processEvents()
 		path = os.path.join(tempfile.mkdtemp(prefix="dj-edit-"), f"trade{r.get('trade') or 0}.png")
 		if not w.savechart(path) or not os.path.exists(path):
-			QMessageBox.warning(w, "Done Editing", "The chart could not be saved.")
-			return
+			path = None
 		sl, tp = self.tradeprices()
 		texts = "\n".join(x for x in (w.drawntexts() or "").split("\n") if x and x not in w.TRADELINES)
-		args = {"trade": r.get("trade"), "at": r.get("at"), "graph": path, "notes": self.notes.strip(),
+		return {"trade": r.get("trade"), "at": r.get("at"), "graph": path, "notes": self.notes.strip(),
 			"texts": texts or None, "sl": sl, "tp": tp, "tf": m15.tfname(w.datashowntf)}
-		got = link.rbask("edited", args)
-		if not isinstance(got, dict) or got.get("error"):
-			why = got.get("error") if isinstance(got, dict) else "RoadBook is not running, or did not answer."
-			QMessageBox.warning(w, "Done Editing", why)
-			return
-		self.kept.pop(keyof(r), None)
-		self.end()
 
-	def cancel(self):
-		"""leave it as it was in RoadBook: what was drawn for it goes"""
-		if self.r is not None:
-			self.kept.pop(keyof(self.r), None)
+	def stop(self):
+		"""editing ends: what was drawn for them goes, and the view is put back"""
+		self.kept = {}
 		self.end()
 
 def of(win):
@@ -192,6 +188,30 @@ def of(win):
 	if ed is None:
 		ed = w.rbedit = Editing(w)
 	return ed
+
+def request(verb, args):
+	"""RoadBook's notes (the notes written there for the one edited) or
+	finish (the one edited, as it is, in the answer, editing ended with
+	end): the answer"""
+	from PySide6.QtWidgets import QApplication
+	eds = [w.rbedit for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow)
+		and getattr(w, "rbedit", None) is not None and w.rbedit.active()]
+	if verb == "notes":
+		k = (args.get("trade"), int(args.get("at") or 0))
+		for ed in eds:
+			if keyof(ed.r) == k:
+				ed.notes = str(args.get("notes") or "")
+				ed.shownotes()
+				return {"ok": True}
+		return {"ok": False}
+	if verb == "finish":
+		state = eds[0].state() if eds else None
+		if args.get("end"):
+			for w in [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow)
+					and getattr(w, "rbedit", None) is not None and (w.rbedit.active() or w.rbedit.base is not None)]:
+				w.rbedit.stop()
+		return {"edited": state}
+	return "failed"
 
 def editing(win):
 	"""the editing of win, when a trade is edited there, or None"""

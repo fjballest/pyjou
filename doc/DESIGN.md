@@ -41,7 +41,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `indworker.py` | the processes the runs of the indicators are made in: `run` reads the journal's data once per process and runs a chart's scripts; no Qt |
 | `util/tvops.py` | the trades of TradingView's CSVs: `read` (a list of trades, or a history of orders, `fromorders`, with their stops and targets), `kind`, `guesszone`, `todict` and `fromdict`; the same file is in RoadBook, where `totrade` makes its trades |
 | `settingswin.py` | `SettingsDialog`, DayJournal ▸ Settings: the global settings (wick width `wickwidth`, applied as `dataview.WICK` by `apply`; toolbar, captures, roadbook, indicator folders), each applied when changed |
-| `tradeedit.py` | `Editing`: a trade of RoadBook's import window edited here (goto with `edit`) on one m1 chart, its notes in the notes form; Done Editing (toolbar) sends the chart and notes back (`edited`), leaving it for another keeps its drawings and sends its notes (`notes`); the drawings and view put back as they were |
+| `tradeedit.py` | `Editing`: a trade of RoadBook's import window edited here (goto with `edit`) on one m1 chart, its notes in the notes form; leaving it for another sends it as it is (`edited`) and keeps its drawings; answers RoadBook's `notes` and `finish`; the drawings and view put back as they were |
 | `opswin.py` | `OpsWindow`, File ▸ Import Operations: the trades of a CSV, shown in the multi-TF view as they are gone to, with a form for setup (the roadbook's `setups.csv`) and notes; the one selected sent to RoadBook with its capture (`link.torb`), to the roadbook of the setting `roadbook` (`opswin.roadbook`) |
 | `pine/` | the Pine interpreter: `parse.py`, `compile.py` (to Python), `runtime.py` (series, built-ins, drawing objects), `feed.py` (bars of every time frame from the journal's data), `draw.py` (a run painted on a chart), `strategy.py` (the broker of strategies) |
 | `patterns.py` | when swings and retracements start (`byday`, `byweek`, `bymonth`), `PatternsWindow` (View ▸ Swing Times) and the macro times set in an indicator's source (`MacrosDialog`, `withmacros`) |
@@ -74,7 +74,7 @@ shared files offer, never as an edit for one app.
 JSON object (`goto {"instrument": "NASDAQ", "at": ...}`); the answer is one
 line, `ok`, `failed` or a JSON object. Each app listens on a socket named
 after it (`applink.DJ` is `dayjournal3`, `applink.RB` is `rb3`) and every
-app answers `ping`. DayJournal answers `goto` (`link.serve`); RoadBook
+app answers `ping`. DayJournal answers `goto`, `notes` and `finish` (`link.serve`); RoadBook
 answers `known`, `import`, `open`, `edited` and `notes` (a trade of its import window
 edited here, `tradeedit.py`; `goto` with `edit` starts it). When the app asked is not running it
 is started (`applink.command`: `open -a rb3` on macOS) and asked once it

@@ -1560,18 +1560,16 @@ window, so there is nothing to save.
 Going to a trade in RoadBook's **File ▸ Import Operations** window shows
 it here on one chart, in m1 (the multi-TF view is left while editing),
 with its position, and the notes form below the chart holds the trade's
-notes (those written in RoadBook, if any), not the day's. A highlighted
-**Done Editing #n** button and **Cancel Editing** show on the toolbar
-(and in the File menu; ⌘↩ is Done Editing). Draw on the chart, move its
-stop and target on its position and write its notes; **Done Editing**
-saves the chart as it is and sends it to RoadBook with the notes, the
-texts drawn (for AutoFeatures) and the stop and target, where the trade
-is checked for importing. Going to another trade from RoadBook keeps what
-you drew for this one, to find it again when you go back to it, and its
-notes go to RoadBook's Notes column. **Cancel Editing** drops it. Nothing
-of it is kept in the journal: once done or cancelled, the drawings go back
-to what they were and the view to what it was (the multi-TF view, if it
-was on).
+notes, not the day's; notes written in RoadBook's window for it show up
+there too. Draw on the chart, move its stop and target on its position
+and write its notes. Going to another trade from RoadBook takes this one
+as you left it: the chart as it is goes to RoadBook, with its notes, the
+texts drawn (for AutoFeatures) and its stop and target, and what you drew
+is kept here, to find it again when you go back to it. RoadBook's Import
+Checked takes the one being edited as it is then. Nothing of it is kept in
+the journal: once RoadBook's window is closed (or **File ▸ Stop Editing
+for RoadBook**), the drawings go back to what they were and the view to
+what it was (the multi-TF view, if it was on).
 
 ## Taking captures
 
