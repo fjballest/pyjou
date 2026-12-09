@@ -172,7 +172,7 @@ def box(p, g, m, b, big):
 	if edge is not None and edge.alpha() and (b.border_width or 0) > 0:
 		p.setPen(pen(edge, b.border_width, b.border_style))
 		p.drawRect(r)
-	if b.text:
+	if b.text and not R.isna(b.text):
 		c = qcolor(b.text_color, QColor("black"))
 		p.setPen(c)
 		p.setFont(font(b.text_size if b.text_size != "auto" else "small", b.formatting))
