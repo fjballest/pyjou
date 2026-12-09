@@ -211,6 +211,7 @@ def gotorequest(r, first=None):
 	else:
 		w.openjournal(d)
 	return w.gototrade(r)
+LASTDAY = "@last"	# saveday: the newest day was shown, show the newest one
 following = False	# synced windows are being moved: they don't move others
 
 DRAGMIME = "application/x-pyjou-drag"	# a capture dragged from the list
@@ -987,6 +988,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 			path = self.startjournal()
 		if path:
 			self.openjournal(path)
+			self.restoreday()
 
 	def mkwidgets(self):
 		# left: search, list, calendar
@@ -1234,6 +1236,47 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		QTimer.singleShot(0, lambda: self.addcaptures(paths, trash))
 
 	# ---- journals ----
+	def saveday(self):
+		"""remember the journal, view and day (or week) shown, for restoreday"""
+		if self.host is not None or self.journal is None:
+			return
+		if self.datamode:
+			keys = self.datapanel.keys()
+			what = repr(self.datakey) if self.datakey is not None else ""
+			if keys and self.datakey == keys[-1]:
+				what = LASTDAY
+		else:
+			what = self.current.name if self.current else ""
+			if self.shown and self.current is self.shown[-1]:
+				what = LASTDAY
+		mode = "data" if self.datamode else "captures"
+		settings().setValue("lastday", "\n".join((self.journal.dir, mode, what)))
+
+	def restoreday(self):
+		"""show the day (or week) shown when DayJournal quit, in its view,
+		when it is the same journal (the newest one, if that was the newest
+		then); else the newest day stays"""
+		v = settings().value("lastday", "")
+		parts = str(v or "").split("\n")
+		if len(parts) != 3 or self.journal is None or not samepath(parts[0], self.journal.dir):
+			return
+		_, mode, what = parts
+		if mode == "data":
+			self.setdatamode(True)
+			if what == LASTDAY:
+				self.jump(True)
+				return
+			for k in self.datapanel.keys():
+				if repr(k) == what:
+					self.showdata(k)
+					break
+		elif what == LASTDAY:
+			self.jump(True)
+		elif what:
+			e = self.journal.find(what)
+			if e is not None:
+				self.show_(e)
+
 	def startjournal(self):
 		"""the last journal used, or the first one found"""
 		for p in recentjournals() + defaultjournals():
@@ -1574,6 +1617,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		if not self.keepdrawings("quitting"):
 			ev.ignore()
 			return
+		self.saveday()
 		self.stopocr()
 		self.savecache()
 		super().closeEvent(ev)

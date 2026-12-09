@@ -7,7 +7,10 @@ search, keeps notes for each image, and lets you draw on them. See
 
 ## Opening a journal
 
-At start DayJournal opens the journal used last. The first time, it opens
+At start DayJournal opens the journal used last, on the day (or week) and
+in the view, captures or data, it showed when it quit. When that was the
+newest day, it opens on the newest one, which may be a newer day by then.
+Another journal opens on its newest day. The first time, it opens
 the first `DayJournal*` directory in `/u/trade` (or `~/u/trade`). When there
 is no `/u` or `~/u` directory, it looks in `trade` in your documents directory
 (`~/Documents/trade` on macOS, `Documents\trade` on Windows), and in the
