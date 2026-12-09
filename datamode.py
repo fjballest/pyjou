@@ -512,6 +512,9 @@ class DataModeMixin:
 		self.notes.blockSignals(True)
 		self.datanoteskey = key
 		self.notes.setPlainText(self.pending.get(self.noteskey(), self.data.readnotes(kind, d)))
+		import tradeedit
+		if tradeedit.editing(self) is not None:	# the notes of the trade edited instead
+			self.notes.setPlainText(tradeedit.editing(self).notes)
 		self.notes.blockSignals(False)
 		self.notes.setEnabled(True)
 		self.datapanel.select(key)

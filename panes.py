@@ -657,6 +657,8 @@ class PanesMixin:
 		"""save the multi-TF view as it is, the indicators run for it, at
 		path (a PNG), or only its pane pane (a window of multiwins): whether
 		it did"""
+		if pane is not None and not self.multion():
+			return self.savechart(path)
 		if not self.multion():
 			return False
 		for _, w in self.multiwins():
@@ -680,6 +682,24 @@ class PanesMixin:
 		if pane is not None:
 			return pane.view.grab().save(path, "PNG")
 		return self.grid.grab().save(path, "PNG")
+
+	def savechart(self, path):
+		"""save the chart of the data view as it is, the indicators run for
+		it, at path (a PNG): whether it did"""
+		self.view.commitedit()
+		QApplication.processEvents()
+		clock = time.time()
+		while getattr(self, "datapending", False) and time.time() - clock < 60:
+			QApplication.processEvents()
+			time.sleep(0.01)
+		if getattr(self, "datapending", False):
+			self.redrawdata(wait=True)
+		QApplication.processEvents()
+		try:
+			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+		except OSError:
+			return False
+		return self.view.grab().save(path, "PNG")
 
 	def reanchor(self, v):
 		"""in the continuous view, view v of the chart shown with its middle

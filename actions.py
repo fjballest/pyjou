@@ -223,6 +223,31 @@ class ActionsMixin:
 		tb.setMovable(False)
 		tb.setIconSize(QSize(18, 18))
 		tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+		# Done Editing (and Cancel), only while a trade of RoadBook's import is edited (tradeedit.py)
+		self.doneeditact = QAction("Done Editing", self)
+		self.doneeditact.setShortcut(QKeySequence("Ctrl+Return"))
+		self.doneeditact.setToolTip("send the chart, its notes, stop and target to RoadBook's import window, "
+			"where the trade is checked for importing (⌘↩)")
+		self.doneeditact.triggered.connect(lambda: self.editaction("done"))
+		self.canceleditact = QAction("Cancel Editing", self)
+		self.canceleditact.setToolTip("leave the trade as it was in RoadBook; what was drawn for it goes")
+		self.canceleditact.triggered.connect(lambda: self.editaction("cancel"))
+		db = QToolButton(tb)
+		db.setDefaultAction(self.doneeditact)
+		db.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+		db.setStyleSheet("QToolButton { background: #ff9800; color: black; font-weight: bold; "
+			"border-radius: 4px; padding: 3px 10px; }")
+		self.donebtn = db
+		self.donebtnact = tb.addWidget(db)
+		cb = QToolButton(tb)
+		cb.setDefaultAction(self.canceleditact)
+		cb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+		self.cancelbtnact = tb.addWidget(cb)
+		self.editsepact = tb.addSeparator()
+		for a in (self.donebtnact, self.cancelbtnact, self.editsepact):
+			a.setVisible(False)
+		self.doneeditact.setEnabled(False)
+		self.canceleditact.setEnabled(False)
 		# first, so they don't end up hidden under » when the window is narrow
 		tb.addAction(self.listact)
 		tb.addAction(self.notespanelact)
@@ -279,6 +304,22 @@ class ActionsMixin:
 		self.addToolBar(tb)
 		self.setbuttonstyle(self.buttonstyle())
 
+	def showeditbar(self, on, trade=None):
+		"""show Done Editing and Cancel Editing on the toolbar (on), for trade
+		number trade of RoadBook, or hide them"""
+		self.doneeditact.setText(f"Done Editing #{trade}" if on and trade else "Done Editing")
+		for a in (self.donebtnact, self.cancelbtnact, self.editsepact):
+			a.setVisible(on)
+		self.doneeditact.setEnabled(on)
+		self.canceleditact.setEnabled(on)
+
+	def editaction(self, what):
+		"""Done Editing or Cancel Editing of the trade of RoadBook edited"""
+		import tradeedit
+		ed = tradeedit.editing(self)
+		if ed is not None:
+			ed.done() if what == "done" else ed.cancel()
+
 	@staticmethod
 	def buttonstyle():
 		"""how the toolbars show their buttons: "both" (icons and text), "icons" or "text" """
@@ -309,6 +350,8 @@ class ActionsMixin:
 		f.addAction(self.openact)
 		f.addMenu(self.recentmenu)
 		f.addAction(self.saveact)
+		f.addAction(self.doneeditact)	# while a trade of RoadBook is edited
+		f.addAction(self.canceleditact)
 		f.addAction(self.addact)
 		f.addAction(self.trashact)
 		f.addAction(self.importdataact)

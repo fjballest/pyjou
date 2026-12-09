@@ -1,130 +1,199 @@
 #
 # A trade of RoadBook's Import Operations window edited here before it is
-# imported: RoadBook asks to go to it with edit (link.py), and it is shown
-# in the multi-TF view, its position in the m1 pane, with a small window to
-# write its notes. You draw on its charts and move its stop and target;
-# Done Editing saves the pane selected (m1, unless another one is picked)
-# and sends it, with the notes, the texts drawn and the stop and target,
-# back to RoadBook ("edited"), which checks the trade for importing there.
-# Nothing of it is kept in the journal: the drawings are put back as they
-# were before, when done or cancelled.
+# imported. RoadBook asks to go to it with edit (link.py): it is shown on
+# one chart, in m1 (the multi-TF view is left while editing), with its
+# position, and the notes form below the chart holds its notes, not those
+# of the day. You draw on it and move its stop and target; Done Editing,
+# highlighted on the toolbar, saves the chart as it is and sends it, with
+# the notes, the texts drawn and the stop and target, back to RoadBook
+# ("edited"), which checks the trade for importing there; Cancel Editing
+# leaves it. Going to another trade from RoadBook keeps what was drawn for
+# this one, to find it again when it is gone back to, and tells RoadBook
+# its notes ("notes"). Nothing of it is kept in the journal: its drawings
+# are put back as they were before editing, and the view as it was, once
+# done or cancelled.
 #
 import copy
 import os
 import tempfile
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 import link
 import m15
 import mainwin as M
 
-class TradeEdit(QDialog):
-	def __init__(self, win):
-		super().__init__(win)
-		self.win, self.r, self.snap = win, None, None
-		self.setWindowFlag(Qt.WindowType.Tool, True)	# above DayJournal's windows, full screen too
-		self.resize(420, 260)
-		top = QVBoxLayout(self)
-		self.info = QLabel("")
-		self.info.setWordWrap(True)
-		top.addWidget(self.info)
-		top.addWidget(QLabel("Notes"))
-		self.notes = QPlainTextEdit()
-		self.notes.setToolTip("the notes of the trade in RoadBook (not kept in the journal)")
-		top.addWidget(self.notes, 1)
-		btns = QHBoxLayout()
-		self.status = QLabel("")
-		btns.addWidget(self.status, 1)
-		cancel = QPushButton("Cancel")
-		cancel.setToolTip("leave it as it was in RoadBook's window; what was drawn goes")
-		cancel.clicked.connect(self.cancel)
-		self.donebtn = QPushButton("Done Editing")
-		self.donebtn.setDefault(True)
-		self.donebtn.setToolTip("send its capture (the pane selected) and notes to RoadBook's import "
-			"window, where it is checked for importing; what was drawn goes from the journal")
-		self.donebtn.clicked.connect(self.done_)
-		btns.addWidget(cancel)
-		btns.addWidget(self.donebtn)
-		top.addLayout(btns)
-
-	def start(self, r):
-		"""edit trade r (a goto request with edit), dropping one edited before"""
-		if self.r is not None:
-			self.restore()
-		self.r = r
-		self.snap = r.get("snap") if r.get("snap") is not None else snapshot(self.win)
-		n = r.get("trade")
-		self.setWindowTitle(f"Edit Trade #{n} for RoadBook" if n else "Edit Trade for RoadBook")
-		self.info.setText("Draw on its charts and move its stop and target on its position; write its "
-			"notes here. Done Editing sends the pane selected (m1 unless you pick another) and the notes "
-			"to RoadBook's import window. Nothing of it stays in the journal.")
-		self.notes.setPlainText(str(r.get("notes") or ""))
-		self.status.setText("")
-		self.show()
-		self.raise_()
-
-	def restore(self):
-		"""the drawings of the journal back as they were before editing"""
-		w = self.win
-		w.dropposition()
-		w.tradeshown = None
-		for x in (w.panes.values() if w.multion() else []):
-			x.view.commitedit()
-		for _ in range(2):	# again, once what the panes had shown is gone from them
-			pend = w.pending
-			for k in [k for k in pend if k.startswith(M.DRAWPFX) and k not in (self.snap or {})]:
-				pend.pop(k)
-			pend.update(self.snap or {})
-			for _, x in (w.multiwins() if w.multion() else []):
-				x.tradeshown = None
-				if x.datakey is not None:
-					x.showdata(x.datakey, force=True)
-			QApplication.processEvents()
-		w.updatetitle()
-		self.r = self.snap = None
-
-	def cancel(self):
-		self.close()
-
-	def closeEvent(self, e):
-		if self.r is not None:
-			self.restore()
-		super().closeEvent(e)
-
-	def done_(self):
-		"""send the capture and notes of the trade to RoadBook, then leave it"""
-		w, r = self.win, self.r
-		if r is None or not w.multion():
-			self.close()
-			return
-		pane = w.selected if getattr(w, "selected", None) in [x for _, x in w.multiwins()] else w
-		path = os.path.join(tempfile.mkdtemp(prefix="dj-edit-"), f"trade{r.get('trade') or 0}.png")
-		if not w.savemulti(path, pane) or not os.path.exists(path):
-			QMessageBox.warning(self, "Done Editing", "The pane selected could not be saved.")
-			return
-		tr = getattr(w, "tradeshown", None) or {}
-		texts = "\n".join(x for x in (w.drawntexts() or "").split("\n") if x not in w.TRADELINES)	# not its IN and OUT
-		args = {"trade": r.get("trade"), "at": r.get("at"), "graph": path,
-			"notes": self.notes.toPlainText().strip(), "texts": texts or None,
-			"sl": tr.get("sl"), "tp": tr.get("tp"), "tf": m15.tfname(pane.datatf)}
-		got = link.rbask("edited", args)
-		if not isinstance(got, dict) or got.get("error"):
-			why = got.get("error") if isinstance(got, dict) else "RoadBook is not running, or did not answer."
-			QMessageBox.warning(self, "Done Editing", why)
-			return
-		self.close()
-
 def snapshot(win):
 	"""the drawings of the data charts of win not saved yet"""
 	return {k: copy.deepcopy(v) for k, v in win.pending.items() if k.startswith(M.DRAWPFX)}
 
-def start(win, r):
-	"""edit trade r in window win (the host of the multi-TF view)"""
+def keyof(r):
+	"""what tells trade r from the others: its number and its entry"""
+	return (r.get("trade"), int(r.get("at") or 0))
+
+class Editing:
+	"""the trade of RoadBook edited in window win (a host window)"""
+	def __init__(self, win):
+		self.win = win
+		self.r = None		# the request of the trade edited
+		self.base = None	# the drawings before any editing
+		self.view = None	# (multitf, datatf) before editing
+		self.kept = {}		# {keyof: the drawings changed for it} of those left without done
+		self.notes = ""
+
+	def active(self):
+		return self.r is not None
+
+	def begin(self, r):
+		"""called by gototrade before it goes to r: the one edited is left,
+		kept; the view becomes one chart in m1"""
+		w = self.win
+		if self.r is not None:
+			self.leave()
+		if self.base is None:
+			self.base = snapshot(w)
+			self.view = (w.multitf, w.datatf)
+		if w.multitf:
+			w.setmultitf(False)
+		if w.datatf != 1 and w.hasdatatf(1):
+			w.datatf = 1
+			w.settfs(None, 1)
+
+	def start(self, r):
+		"""called by gototrade once it shows r: what was drawn for it before
+		comes back, and its notes go to the notes form"""
+		w = self.win
+		self.r = r
+		self.notes = str(r.get("notes") or "")
+		kept = self.kept.pop(keyof(r), None)
+		if kept:
+			w.pending.update(copy.deepcopy(kept))
+		w.showeditbar(True, r.get("trade"))
+		if not w.bottom.isVisible():
+			w.showpanel(w.bottom, w.notespanelact, True, keep=False)
+		if w.datakey is not None:
+			w.showdata(w.datakey, force=True)	# its notes, and what was kept, shown
+		self.shownotes()
+
+	def shownotes(self):
+		"""its notes in the notes form of the window"""
+		w = self.win
+		w.notes.blockSignals(True)
+		w.notes.setPlainText(self.notes)
+		w.notes.setPlaceholderText(f"the notes of trade #{self.r.get('trade')} for RoadBook" if self.r else "")
+		w.notes.blockSignals(False)
+		w.notes.setEnabled(True)
+
+	def changed(self):
+		"""the drawings changed for it since editing began"""
+		base = self.base or {}
+		now = snapshot(self.win)
+		out = {k: v for k, v in now.items() if k not in base or not M.samedrawing(v, base[k])}
+		for k in base:
+			if k not in now:
+				out[k] = None
+		return out
+
+	def putback(self):
+		"""the drawings as they were before editing, shown so"""
+		w = self.win
+		w.view.commitedit()
+		w.dropposition()
+		w.tradeshown = None
+		for _ in range(2):	# again, once what the chart had shown is gone from it
+			pend = w.pending
+			for k in [k for k in pend if k.startswith(M.DRAWPFX) and k not in (self.base or {})]:
+				pend.pop(k)
+			pend.update(copy.deepcopy(self.base or {}))
+			if w.datamode and w.datakey is not None:
+				w.showdata(w.datakey, force=True)
+			QApplication.processEvents()
+		w.updatetitle()
+
+	def leave(self):
+		"""going to another one: what was drawn for this one is kept, its
+		notes told to RoadBook, and the journal's drawings put back"""
+		r = self.r
+		w = self.win
+		w.view.commitedit()
+		ch = {k: v for k, v in self.changed().items() if v is not None}
+		if ch:
+			self.kept[keyof(r)] = ch
+		link.rbask("notes", {"trade": r.get("trade"), "at": r.get("at"), "notes": self.notes.strip()}, 5000)
+		self.r = None
+		self.putback()
+
+	def end(self):
+		"""done or cancelled: the journal's drawings and the view back as they were"""
+		w = self.win
+		self.r = None
+		self.putback()
+		self.base = None
+		w.showeditbar(False)
+		w.notes.setPlaceholderText("")
+		if self.view is not None:
+			multi, tf = self.view
+			self.view = None
+			if tf != w.datatf:
+				w.datatf = tf
+				w.settfs(None, tf)
+			if multi and not w.multitf:
+				w.setmultitf(True)
+			elif w.datamode and w.datakey is not None:
+				w.showdata(w.datakey, force=True)
+
+	def tradeprices(self):
+		"""(stop, target) of its position as left on the chart, or Nones"""
+		w = self.win
+		g = w.datageom
+		label = None
+		tr = (self.r or {})
+		label = f"{'Long' if tr.get('dir', 1) > 0 else 'Short'}" + (f" #{tr['trade']}" if tr.get("trade") else "")
+		data = w.view.drawingdata() or {}
+		sh = next((x for x in data.get("shapes", []) if x.get("kind") == "trade" and (x.get("label") or "") == label), None)
+		if sh is None or g is None:
+			return None, None
+		pts = sh["points"]
+		return round(g.price(pts[1][1]), 2), round(g.price(pts[2][1]), 2)
+
+	def done(self):
+		"""send its capture, notes, texts, stop and target to RoadBook, and end"""
+		w, r = self.win, self.r
+		if r is None:
+			return
+		w.view.commitedit()
+		QApplication.processEvents()
+		path = os.path.join(tempfile.mkdtemp(prefix="dj-edit-"), f"trade{r.get('trade') or 0}.png")
+		if not w.savechart(path) or not os.path.exists(path):
+			QMessageBox.warning(w, "Done Editing", "The chart could not be saved.")
+			return
+		sl, tp = self.tradeprices()
+		texts = "\n".join(x for x in (w.drawntexts() or "").split("\n") if x and x not in w.TRADELINES)
+		args = {"trade": r.get("trade"), "at": r.get("at"), "graph": path, "notes": self.notes.strip(),
+			"texts": texts or None, "sl": sl, "tp": tp, "tf": m15.tfname(w.datashowntf)}
+		got = link.rbask("edited", args)
+		if not isinstance(got, dict) or got.get("error"):
+			why = got.get("error") if isinstance(got, dict) else "RoadBook is not running, or did not answer."
+			QMessageBox.warning(w, "Done Editing", why)
+			return
+		self.kept.pop(keyof(r), None)
+		self.end()
+
+	def cancel(self):
+		"""leave it as it was in RoadBook: what was drawn for it goes"""
+		if self.r is not None:
+			self.kept.pop(keyof(self.r), None)
+		self.end()
+
+def of(win):
+	"""the editing of window win (its host)"""
 	w = win.host or win
 	ed = getattr(w, "rbedit", None)
 	if ed is None:
-		ed = w.rbedit = TradeEdit(w)
-	ed.start(r)
+		ed = w.rbedit = Editing(w)
 	return ed
+
+def editing(win):
+	"""the editing of win, when a trade is edited there, or None"""
+	ed = getattr(win.host or win, "rbedit", None)
+	return ed if ed is not None and ed.active() else None

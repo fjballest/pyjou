@@ -775,7 +775,13 @@ class CaptureListMixin:
 		return None if e is None else e.notes
 
 	def savenotes(self):
-		"""the notes shown, as typed, are pending until saved (File ▸ Save)"""
+		"""the notes shown, as typed, are pending until saved (File ▸ Save);
+		while a trade of RoadBook is edited, they are its notes"""
+		import tradeedit
+		ed = tradeedit.editing(self)
+		if ed is not None:
+			ed.notes = self.notes.toPlainText()
+			return
 		name = self.noteskey()
 		if name is None:
 			return

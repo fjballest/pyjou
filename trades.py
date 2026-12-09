@@ -17,13 +17,14 @@ class TradesMixin:
 		else lines at its entry and exit"""
 		if self.data is None or not len(self.data):
 			return False
-		ed = getattr(self.host or self, "rbedit", None)
-		if r.get("edit") and ed is not None and ed.r is not None:	# another one edited: the last one goes
-			ed.restore()
-		if r.get("edit"):	# the drawings as they are before it, put back when done
-			import tradeedit
-			r["snap"] = tradeedit.snapshot(self.host or self)
-		if r.get("multitf") and not self.multitf:
+		import tradeedit
+		ed = tradeedit.editing(self)
+		if r.get("edit"):	# edited for RoadBook's import window: on one chart, in m1
+			tradeedit.of(self).begin(r)
+		elif ed is not None:	# another request while editing: what was drawn is kept, the view put back
+			ed.leave()
+			ed.end()
+		if r.get("multitf") and not self.multitf and not r.get("edit"):
 			self.setmultitf(True)
 		if not self.datamode:
 			self.setdatamode(True)
@@ -56,7 +57,7 @@ class TradesMixin:
 		same = r.get("capture") and self.multion() and getattr(self, "shownfor", None) == this	# the trade shown, as left
 		if not (same and shown is not None):
 			self.tradeshown = info	# else the one shown, as moved on its position, stays
-		tf = getattr(self, "datashowntf", self.datatf)
+		tf = self.datatf if r.get("edit") else getattr(self, "datashowntf", self.datatf)	# edited: m1
 		if tf > 60:
 			self.setdatatf(15)
 			tf = 15
@@ -92,14 +93,14 @@ class TradesMixin:
 		else:
 			self.showdata(key, force=True)
 		self.showNormal() if self.isMinimized() else None
-		self.raise_()
-		self.activateWindow()
+		if r.get("focus", True):	# RoadBook's window keeps it while its notes are written there
+			self.raise_()
+			self.activateWindow()
 		if r.get("capture"):	# with pane, only the pane of the trade (m1), else the six
 			pane = min(self.multiwins(), key=lambda x: x[1].datatf)[1] if r.get("pane") and self.multion() else None
 			return self.savemulti(r["capture"], pane)
-		if r.get("edit") and self.multion():	# edited for RoadBook's import window, then sent back
-			import tradeedit
-			tradeedit.start(self, r)
+		if r.get("edit"):	# edited for RoadBook's import window, then sent back
+			tradeedit.of(self).start(r)
 		return True
 
 	def liveopswin(self):
