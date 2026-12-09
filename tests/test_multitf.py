@@ -628,5 +628,14 @@ ow.close()
 app.processEvents()
 check(not any(k.startswith(mainwin.DRAWPFX) for k in w.pending) and w.tradeedit is None
 	and not [it for it in m1.view.shapes() if isinstance(it, TradeShape)], "closed, the position leaves no drawing to save")
+# indicators changed (on, off or their inputs): the panes are drawn again too
+check(w.multion(), "the multi-TF view still on")
+drawn = []
+for p in w.panes.values():
+	p.showdata = (lambda key, force=False, p=p, f=p.showdata: (drawn.append(p), f(key, force=force)))
+w.indicatorschanged()
+check(set(drawn) == {p for p in w.panes.values() if p.datakey is not None}, "indicators changed: every pane drawn again")
+for p in w.panes.values():
+	del p.showdata
 w.close()
 print("ALL OK")

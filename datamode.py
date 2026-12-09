@@ -798,10 +798,9 @@ class DataModeMixin:
 			self.showdata(self.datakey, force=True)
 
 	def indicatorschanged(self):
-		"""draw the data chart again with the indicators on now, in every window"""
-		for w in QApplication.topLevelWidgets():
-			if isinstance(w, M.MainWindow) and w.datamode and w.datakey is not None:
-				w.showdata(w.datakey, force=True)
+		"""draw the data charts again with the indicators on now (and their
+		inputs), in every window and in the panes of their multi-TF views"""
+		self.redrawall()
 
 	def importindicators(self):
 		paths, _ = QFileDialog.getOpenFileNames(self, "Import Indicators", os.path.expanduser("~"),
