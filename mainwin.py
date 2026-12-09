@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 
 from journal import Journal, defaultjournals, setdrawing, tradedir
 from search import Search
-from util.drawbar import DrawBar
+from util.drawbar import DrawBar, glyph
 from util.viewer import ImageView
 from weekprof import Profiles, similarity
 from rail import withrail
@@ -1152,6 +1152,8 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		tb.addSeparator()
 		b = QToolButton(tb)
 		b.setText("Ind")
+		b.setIcon(glyph("ind", self.palette().color(QPalette.ColorRole.ButtonText)))
+		b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
 		b.setToolTip("the indicators shown in this window: click to show or hide them (the menu stays open), "
 			"right click one for its settings")
 		b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
