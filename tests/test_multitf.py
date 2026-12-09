@@ -418,6 +418,8 @@ def accept():
 				log.write(json.dumps({"verb": verb, **r}) + "\n"); log.flush()
 				if verb == "known":
 					a = {"known": [None for _ in r["items"]], "roadbook": sys.argv[2]}	# the one it has open
+				elif verb == "edited":
+					a = {"ok": True}
 				elif verb == "import":
 					a = {"added": [[d["number"], 100 + d["number"]] for d in r["items"]], "known": [], "saved": True}
 				else:	# ping, open, quit (the test's)
@@ -601,6 +603,42 @@ check(ow.table.item(1, opswin.RBCOL).text() == "trade 102" and not ow.sendbtn.is
 for it in [it for it in w.panes[240].view.shapes() if isinstance(it, TS)]:
 	w.panes[240].view.scene().removeItem(it)
 w.panes[240].drawchanged()
+# a trade of RoadBook's import window edited here (tradeedit.py): Done Editing sends it back, nothing kept
+from util.drawing import LineShape
+before = {k: json.dumps(v, sort_keys=True) for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX)}
+rq = dict(ow.request(ow.ops[0]), edit=True, notes="from rb")
+ow.hide()
+app.processEvents()
+mainwin.gotorequest(rq, w)
+app.processEvents()
+ed = getattr(w, "rbedit", None)
+check(ed is not None and ed.isVisible() and ed.notes.toPlainText() == "from rb" and w.tradeedit,
+	"going to one to edit shows its notes and its position")
+low = min(w.panes.items())[1]
+low.view.additem(LineShape(QPointF(20, 20), QPointF(80, 60), "#000000", 1.5, False, "solid", "seen", None,
+	"above", "right", 12, True))
+low.drawchanged()
+check(any(k not in before or json.dumps(v, sort_keys=True) != before[k] for k, v in w.pending.items()
+	if k.startswith(mainwin.DRAWPFX)), "drawn on while edited")
+ed.notes.setPlainText("entered late")
+w.selectpane(low)
+ed.done_()
+app.processEvents()
+got = [json.loads(l) for l in open(LOG) if json.loads(l)["verb"] == "edited"]
+check(len(got) == 1 and got[0]["notes"] == "entered late" and got[0]["trade"] == ow.ops[0].number
+	and os.path.getsize(got[0]["graph"]) > 1000 and got[0]["tf"] == m15.tfname(low.datatf) and "seen" in got[0]["texts"]
+	and got[0]["sl"] is not None and got[0]["tp"] is not None,
+	"Done Editing sends its pane, notes, texts, stop and target to RoadBook: " + str(got[-1:]))
+after = {k: json.dumps(v, sort_keys=True) for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX)}
+def kinds(k, v):
+	kind, d, tf = k[len(mainwin.DRAWPFX):].split(":")
+	v = v if v is not None else w.data.readdrawing(kind, date.fromisoformat(d), int(tf))
+	return sorted((x.get("kind"), x.get("label") or x.get("text") or "") for x in (v or {}).get("shapes", [])
+		if not (x.get("kind") == "line" and x.get("label") in w.TRADELINES))	# the marks of a trade shown go
+diff = [k for k in set(after) | set(before) if kinds(k, json.loads(after[k]) if k in after else None)
+	!= kinds(k, json.loads(before[k]) if k in before else None)]
+check(not ed.isVisible() and not diff and not w.tradeedit, "and nothing of it is kept in the journal: " + str(diff))
+ow.show()
 rb.kill()
 rb.wait()
 # RoadBook not running: started with the roadbook picked (its last one, or another)

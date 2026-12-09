@@ -1555,6 +1555,20 @@ roadbook named, and **Other Roadbook…** lets you pick another. The
 position leaves the drawing when you go to another trade or close the
 window, so there is nothing to save.
 
+### Editing a trade for RoadBook's import
+
+Going to a trade in RoadBook's **File ▸ Import Operations** window shows
+it here in the multi-TF view, its position in the m1 pane, with a small
+window, **Edit Trade for RoadBook**, for its notes (those written in
+RoadBook, if any). Draw on its charts, move its stop and target on its
+position and write its notes; **Done Editing** saves the pane selected
+(m1, unless you pick another one) and sends it to RoadBook with the
+notes, the texts drawn (for AutoFeatures) and the stop and target, where
+the trade is checked for importing. **Cancel** sends nothing. Either way
+nothing of it is kept in the journal: the drawings go back to what they
+were before it was shown, and going to another trade from RoadBook drops
+the one edited and not done.
+
 ## Taking captures
 
 In the data view, the camera of the toolbar (**Capture**, File ▸ Take

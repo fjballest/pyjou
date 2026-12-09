@@ -653,9 +653,10 @@ class PanesMixin:
 		if key is not None:
 			self.alignpanes(key, self.multiend or self.multiendof(key))
 
-	def savemulti(self, path):
+	def savemulti(self, path, pane=None):
 		"""save the multi-TF view as it is, the indicators run for it, at
-		path (a PNG): whether it did"""
+		path (a PNG), or only its pane pane (a window of multiwins): whether
+		it did"""
 		if not self.multion():
 			return False
 		for _, w in self.multiwins():
@@ -676,6 +677,8 @@ class PanesMixin:
 			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 		except OSError:
 			return False
+		if pane is not None:
+			return pane.view.grab().save(path, "PNG")
 		return self.grid.grab().save(path, "PNG")
 
 	def reanchor(self, v):

@@ -17,6 +17,12 @@ class TradesMixin:
 		else lines at its entry and exit"""
 		if self.data is None or not len(self.data):
 			return False
+		ed = getattr(self.host or self, "rbedit", None)
+		if r.get("edit") and ed is not None and ed.r is not None:	# another one edited: the last one goes
+			ed.restore()
+		if r.get("edit"):	# the drawings as they are before it, put back when done
+			import tradeedit
+			r["snap"] = tradeedit.snapshot(self.host or self)
 		if r.get("multitf") and not self.multitf:
 			self.setmultitf(True)
 		if not self.datamode:
@@ -88,9 +94,19 @@ class TradesMixin:
 		self.showNormal() if self.isMinimized() else None
 		self.raise_()
 		self.activateWindow()
-		if r.get("capture"):
-			return self.savemulti(r["capture"])
+		if r.get("capture"):	# with pane, only the pane of the trade (m1), else the six
+			pane = min(self.multiwins(), key=lambda x: x[1].datatf)[1] if r.get("pane") and self.multion() else None
+			return self.savemulti(r["capture"], pane)
+		if r.get("edit") and self.multion():	# edited for RoadBook's import window, then sent back
+			import tradeedit
+			tradeedit.start(self, r)
 		return True
+
+	def liveopswin(self):
+		"""the window of Import Operations, while it is open, or None"""
+		from shiboken6 import isValid
+		ow = getattr(self, "opswin", None)
+		return ow if ow is not None and isValid(ow) and ow.isVisible() else None
 
 	def editposition(self, w, info):
 		"""draw trade info in pane w of the multi-TF view as a position of
@@ -103,7 +119,7 @@ class TradesMixin:
 		w.addtradeshape(w.datakey, w.datashowntf, g.unzoomed(), info)
 		self.tradeedit = (w, info.get("label") or "")
 		w.showdata(w.datakey, force=True)
-		ow = getattr(self, "opswin", None)
+		ow = self.liveopswin()
 		if ow is not None and info["sl"] is not None and info["tp"] is not None:
 			ow.adjusted(info["sl"], info["tp"])
 
@@ -187,7 +203,7 @@ class TradesMixin:
 		if moved:	# its entry is the trade's: back where it was, with the stop and target as set
 			w.addtradeshape(w.datakey, w.datashowntf, g.unzoomed(), tr)
 			w.showdata(w.datakey, force=True)
-		ow = getattr(host, "opswin", None)
+		ow = host.liveopswin()
 		if ow is not None:
 			ow.adjusted(sl, tp)
 
