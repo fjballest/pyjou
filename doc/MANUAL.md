@@ -1499,7 +1499,8 @@ limit (or take profit) placed while it is open are its stop and its target
 (as they were last, if they were moved). It reads too Tradovate's
 *Performance.csv*: a row per trade, with its buy and its sell (a short
 one was sold first), their prices and times (month/day/year) and its
-result (`$(1.40)` is a loss).
+result (`$(1.40)` is a loss). A trade of the nano Nasdaq (NNQ) is shown
+with the journal of the micro (MNQ).
 
 **Type** above the list is the type every trade sent gets in RoadBook:
 demo for TradingView's (paper trading), real for Tradovate's, unless
