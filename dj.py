@@ -45,7 +45,7 @@ def main():
 	import mainwin
 	app.gotoserver = link.serve(app, lambda r: mainwin.gotorequest(r, w))
 	from util.fileopen import Opener
-	app.opener = Opener(app, mainwin.openedfiles)	# Open With, the Dock, the Share menu
+	app.opener = Opener(app, mainwin.openedfiles, mainwin.reopened)	# Open With, the Dock, the Share menu
 	code = app.exec()
 	finish()
 	os._exit(code)

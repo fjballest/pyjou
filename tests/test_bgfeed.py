@@ -127,4 +127,17 @@ w.newsread = lambda: calls.append("news")
 mainwin.bgrequest("news", {})
 check(calls == ["news"], "news: the windows read the news dates again")
 w.close()
+# a click on DayJournal's Dock icon that went to the helper (the same app on macOS)
+calls = []
+was = bgfeed.opendj
+bgfeed.opendj = lambda: calls.append(1) or True
+h.started = __import__("time").time()
+h.dockclick()
+check(calls == [], "not as the helper starts")
+h.started -= 10
+h.dockclick()
+check(calls == [1], "then DayJournal to the front")
+bgfeed.opendj = was
+bgfeed.activate(None)	# nothing, out of macOS or without a process
+
 print("ALL OK")

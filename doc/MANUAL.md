@@ -708,7 +708,9 @@ DayJournal starts the helper when it opens with the setting on, and does
 not download by itself then; the helper keeps running after DayJournal
 quits, until **Quit** in its menu (DayJournal starts it again the next
 time) or the setting is turned off. It is the same program, started as
-`dj --bg`. Only one download writes at a time, of DayJournal or the
+`dj --bg`; on macOS a click on DayJournal's Dock icon, or a file opened
+with it, may go to the helper, which hands it to DayJournal (started
+when it is not running) and brings its window to the front. Only one download writes at a time, of DayJournal or the
 helper: a lock file, `~/lib/dayjournal/download.lock`, is held while one
 writes, so the menu entries of DayJournal say to try again later when
 the helper is writing.
@@ -1012,6 +1014,15 @@ Defaults** puts back the script's values. While you change them the chart
 is drawn again with the values in the window, so you see their effect; **OK**
 keeps them and **Cancel** puts back the ones there were. The values changed
 are kept for every journal.
+
+**Configurations**, next to **Restore Defaults**, lists the configurations
+saved for that indicator: pick one to set its inputs (still to be kept
+with **OK**). Write a name in its **Save as** field and press **Save** (or
+Return) to save the inputs shown under that name, replacing one saved with
+the same name; **Delete** removes one. Each is a plain text file,
+`~/lib/dayjournal/indicators/configs/<indicator>/<name>.txt`, one input
+per line as `group|title|inline = value`, the value in JSON, only those
+not at their defaults.
 
 Only the part of Pine the journal's indicators use is understood: a script
 that uses something else, or fails as it runs, says why at the bottom of

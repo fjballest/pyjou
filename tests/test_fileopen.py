@@ -61,6 +61,46 @@ mainwin.openedfiles(shots + [other])
 check(added == [shots], "images opened become captures of the journal")
 mainwin.openedfiles([other])
 check(len(added) == 1, "other files are left alone")
+# a click on the Dock icon (reopen: the app made active) shows a window
+from PySide6.QtCore import QEvent, Qt
+class Active:
+	def type(self):
+		return QEvent.Type.ApplicationStateChange
+app.applicationState = lambda: Qt.ApplicationState.ApplicationActive	# what Qt says then
+clicks = []
+op2 = Opener(app, got.append, lambda: clicks.append(1))
+check(op2.eventFilter(app, Active()) is False, "the activation goes on")
+wait(50)
+check(clicks and set(clicks) == {1}, "and calls reopen")
+w.showMinimized()
+wait(50)
+mainwin.reopened()
+wait(50)
+check(w.isVisible() and not w.isMinimized(), "a window minimized comes back when none is shown")
+others = len([x for x in app.topLevelWidgets() if isinstance(x, mainwin.MainWindow)])
+mainwin.reopened()
+check(len([x for x in app.topLevelWidgets() if isinstance(x, mainwin.MainWindow)]) == others,
+	"and nothing changes when one is shown")
+del app.applicationState
+# files that went to the helper (the same app on macOS) reach DayJournal
+import link
+srv = link.serve(app, lambda r: None)
+from util import applink
+import threading
+def ask(verb, args):
+	out = []
+	t = threading.Thread(target=lambda: out.append(applink.ask(link.SERVER, verb, args, 3000)))
+	t.start()
+	while t.is_alive():
+		wait(20)
+	return out[0]
+got2 = ask("show", None)
+check(isinstance(got2, dict) and got2.get("pid") == os.getpid(), "show answers with the process, to activate it")
+added.clear()
+check(ask("files", {"paths": shots}) == "ok", "the helper hands over the files")
+wait(100)
+check(added == [shots], "and they become captures")
+
 # the Share menu's shortcut, as bin/mkshare makes it
 import plistlib
 from util import sharemenu

@@ -115,6 +115,75 @@ def setinputs(name, values):
 		else:
 			_settings().remove("indicators/inputs/" + name)
 
+# ---------------------------------------------------------------- saved configurations of the inputs
+
+CONFHEAD = "# DayJournal indicator configuration: input = value (JSON), those not at their defaults"
+
+def confdir(name):
+	"""where the configurations of script name are kept: one text file
+	each, DIR/configs/name/conf.txt"""
+	return os.path.join(DIR, "configs", safename(name))
+
+def safename(n):
+	n = n.strip().replace("/", "_").replace(os.sep, "_")
+	return "_" + n[1:] if n.startswith(".") else n
+
+def configs(name):
+	"""the names of the configurations saved for script name, sorted"""
+	try:
+		files = os.listdir(confdir(name))
+	except (OSError, TypeError):
+		return []
+	return sorted((f[:-4] for f in files if f.endswith(".txt") and not f.startswith(".")), key=str.lower)
+
+def parseconf(text):
+	"""{input key: value} of a configuration file's text: lines key = value,
+	the value in JSON (the key may hold " = ": the first split leaving JSON wins)"""
+	out = {}
+	for line in text.splitlines():
+		if not line.strip() or line.lstrip().startswith("#"):
+			continue
+		i = line.find(" = ")
+		while i >= 0:
+			try:
+				v = json.loads(line[i + 3:])
+			except ValueError:
+				i = line.find(" = ", i + 1)
+				continue
+			out[line[:i]] = tuple(v) if isinstance(v, list) else v
+			break
+	return out
+
+def loadconfig(name, conf):
+	"""{input key: value} of configuration conf of script name ({} if none)"""
+	try:
+		with open(os.path.join(confdir(name), safename(conf) + ".txt"), encoding="utf-8") as f:
+			return parseconf(f.read())
+	except OSError:
+		return {}
+
+def saveconfig(name, conf, values):
+	"""save values ({input key: value}) as configuration conf of script
+	name, replacing one of that name: the name it was saved as"""
+	conf = safename(conf)
+	if not conf:
+		raise ValueError("no name for the configuration")
+	d = confdir(name)
+	os.makedirs(d, exist_ok=True)
+	lines = [CONFHEAD] + [f"{k} = {json.dumps(list(v) if isinstance(v, tuple) else v, ensure_ascii=False)}"
+		for k, v in values.items()]
+	tmp = os.path.join(d, conf + ".txt.new")
+	with open(tmp, "w", encoding="utf-8") as f:
+		f.write("\n".join(lines) + "\n")
+	os.replace(tmp, os.path.join(d, conf + ".txt"))
+	return conf
+
+def delconfig(name, conf):
+	try:
+		os.remove(os.path.join(confdir(name), safename(conf) + ".txt"))
+	except OSError:
+		pass
+
 def importfiles(paths):
 	"""copy the scripts at paths into DIR, turned on: [names]"""
 	os.makedirs(DIR, exist_ok=True)
@@ -469,8 +538,8 @@ def inputsdialog(parent, name, specs, title, accept=None, preview=None):
 	from PySide6.QtCore import QDateTime, QTimer, QTimeZone
 	from PySide6.QtGui import QColor, QIcon, QPixmap
 	from PySide6.QtWidgets import (QCheckBox, QColorDialog, QComboBox, QDateTimeEdit, QDialog, QDialogButtonBox,
-		QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QSpinBox,
-		QVBoxLayout, QWidget)
+		QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton,
+		QScrollArea, QSpinBox, QVBoxLayout, QWidget, QWidgetAction)
 	from pine import runtime as R
 
 	values = inputs(name)
@@ -658,8 +727,71 @@ def inputsdialog(parent, name, specs, title, accept=None, preview=None):
 	buttons.rejected.connect(dlg.reject)
 	buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults).clicked.connect(
 		lambda: [put(spec.defval) for spec, get, put, w in editors])
+	# saved configurations: pick one to set its inputs, or save these under a name
+	confbtn = QPushButton("Configurations")
+	confmenu = QMenu(confbtn)
+	confbtn.setMenu(confmenu)
+	buttons.addButton(confbtn, QDialogButtonBox.ButtonRole.ResetRole)
+	conf = {"name": "", "edit": None}	# the last one used or saved; the menu's name field
+
+	def useconf(c):
+		got = loadconfig(name, c)
+		for spec, get, put, w in editors:
+			put(got.get(spec.key, spec.defval))
+		conf["name"] = c
+
+	def saveconf(n=None):
+		if n is None:
+			n = conf["edit"].text() if conf["edit"] is not None else ""
+		n = n.strip()
+		if not n:
+			return
+		try:
+			conf["name"] = saveconfig(name, n, collect())
+		except (OSError, ValueError) as e:
+			QMessageBox.warning(dlg, "Configurations", f"Can't save the configuration {n}: {e}")
+			return
+		confmenu.close()
+
+	def delconf(conf):
+		if QMessageBox.question(dlg, "Configurations", f"Delete the configuration {conf}?") \
+				== QMessageBox.StandardButton.Yes:
+			delconfig(name, conf)
+
+	def fillmenu():
+		confmenu.clear()
+		have = configs(name)
+		for c in have:
+			confmenu.addAction(c, lambda c=c: useconf(c))
+		if have:
+			dm = confmenu.addMenu("Delete")
+			for c in have:
+				dm.addAction(c, lambda c=c: delconf(c))
+		else:
+			a = confmenu.addAction("No configurations saved")
+			a.setEnabled(False)
+		confmenu.addSeparator()
+		box = QWidget()
+		row = QHBoxLayout(box)
+		row.setContentsMargins(8, 4, 8, 4)
+		row.addWidget(QLabel("Save as"))
+		edit = conf["edit"] = QLineEdit(conf["name"])
+		edit.setPlaceholderText("Name")
+		edit.setMinimumWidth(180)
+		edit.returnPressed.connect(lambda: saveconf())
+		row.addWidget(edit, 1)
+		save = QPushButton("Save")
+		save.clicked.connect(lambda: saveconf())
+		row.addWidget(save)
+		wa = QWidgetAction(confmenu)
+		wa.setDefaultWidget(box)
+		confmenu.addAction(wa)
+		edit.setFocus()
+		edit.selectAll()
+	confmenu.aboutToShow.connect(fillmenu)
 	top.addWidget(buttons)
 	dlg.editors = editors
+	dlg.useconf, dlg.saveconf, dlg.fillconfs, dlg.confmenu = useconf, saveconf, fillmenu, confmenu	# tests
 	shown["ready"] = True
 	ok = accept(dlg) if accept is not None else dlg.exec() == QDialog.DialogCode.Accepted
 	timer.stop()
