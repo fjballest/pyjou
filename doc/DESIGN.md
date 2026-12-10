@@ -28,7 +28,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `capture.py` | adding a capture: `guess` (its date from the OCR, its file name and date), `CaptureDialog`, `savecapture` |
 | `search.py` | `Search`: parses and evaluates search expressions |
 | `util/viewer.py` | `ImageView`: a `QGraphicsView` with the image, the zoom and the drawing tools |
-| `util/drawing.py` | the shapes (`LineShape`, `PencilShape`, `CircleShape`, `RectShape`, `TextShape`, `FibShape`), the fib level sets, their JSON form and the undo commands |
+| `util/drawing.py` | the shapes (`LineShape`, `PencilShape`, `CircleShape`, `RectShape`, `TextShape`, `FibShape`), the fib level sets, their JSON form, the undo commands and `History` (the undo of each image, kept while the app runs) |
 | `weekprof.py` | `profile`: the swings of a week found in its week profile's image; `Profiles`, their cache |
 | `weekedit.py` | `ProfileEditor`: adjusting a week profile on its image, with event filters on the view |
 | `m15.py` | `Data`: the m15 candles of the journal, imported from CSV and kept in files of at most `MAXFILE` bytes named after their first day (`storeof`, `Data.write`), their trading days and weeks in New York time, profiles and sessions. No widgets |

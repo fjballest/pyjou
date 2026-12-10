@@ -404,13 +404,38 @@ Notes** (⌘N) show their panel again.
 ## Drawing
 
 The buttons above the image, on the left, draw on it: **Pencil** (free hand), **Line**,
-**Arrow**, **Circle**, **Rect**, **Text**, **Fib** and **Trade**. Pick one and drag on the image (for
-Text, click where the box goes and type; click elsewhere or press Esc when
-done). Hold Shift while placing the end of a line or an arrow to keep it
-horizontal or vertical. With the image focused the keys S, P, L, A, C, R,
-T, F and O pick the tools too.
+**Arrow**, **Ellipse**, **Rect**, **Text**, **Fib** and **Trade**. With the image
+focused the keys S, P, L, A, C, R, T, F and O pick the tools too.
 
-**Line**, **Arrow** and **Circle** open a window when you double click
+Lines, arrows, ellipses and rectangles are drawn as fibs: click the first
+point, move the mouse (the drawing follows it) and click the second point;
+a drag from one to the other does it too. The right button, or Esc, drops
+the one being drawn. A double click on the second point extends it: a line
+goes across the image, an arrow on to the edge of the image, and a
+rectangle to the right edge. Hold Shift to keep a line or an arrow
+horizontal or vertical.
+
+- **Line** and **Arrow**: from one end to the other.
+- **Ellipse**: first its center, then any point of its edge; the ellipse
+  goes through it (Shift makes it a circle). Selected, it shows its center
+  and the ends of its two radii, across and up: drag the center to move it,
+  and the end of a radius to change that radius (with Shift, both, as a
+  circle).
+- **Rect**: a corner, then the opposite one.
+- **Text**: click where the box goes and type; click elsewhere or press Esc
+  when done.
+
+After each drawing the tool is **Select** again, so the next clicks don't
+draw another one: press **Tab** to take the tool you drew with again (Tab
+in a tool goes back to Select). **Space** shows the tools at the mouse, with
+their menus (the kinds of rectangle, the fib levels and the looks saved);
+picking one takes it and hides them, and the bar itself stays as it was.
+
+Undo and Redo go back through everything drawn on an image since the app
+was opened: going to another image and back, or zooming a data chart,
+keeps them.
+
+**Line**, **Arrow** and **Ellipse** open a window when you double click
 them, to change their **Color**, **Width** and **Style** (solid, dashed,
 dotted) and give them a **Label**, with its **Text size** and **Label
 color**. The label goes **Above**, **Center** (across it; the line stops

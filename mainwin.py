@@ -1136,6 +1136,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		self.view.hint.connect(lambda t: self.statusBar().showMessage(t) if t else self.statusBar().clearMessage())
 		self.view.drawchanged.connect(self.drawchanged)
 		self.view.hiddenchanged.connect(self.datahidden)
+		self.view.canon = (self.tocanon, self.fromcanon)	# a data chart's undo goes on when it is zoomed
 		self.resizetimer = QTimer(self)
 		self.resizetimer.setSingleShot(True)
 		self.resizetimer.setInterval(250)

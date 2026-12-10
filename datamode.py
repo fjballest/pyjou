@@ -31,6 +31,20 @@ import mainwin as M
 class DataModeMixin:
 	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
 	# ---- the data view ----
+	def tocanon(self, data):
+		"""a data chart's drawing data as kept for undo: as on the whole
+		chart, whatever the zoom (see ImageView.canon)"""
+		g = self.datageom
+		if not self.datamode or g is None or not g.mapped():
+			return data
+		return mapdrawing(data, g, g.unzoomed())
+
+	def fromcanon(self, data):
+		g = self.datageom
+		if not self.datamode or g is None or not g.mapped():
+			return data
+		return mapdrawing(data, g.unzoomed(), g)
+
 	def loaddata(self):
 		"""read the m15 data of the journal, if it has any"""
 		grid = self.multion()
