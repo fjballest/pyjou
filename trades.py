@@ -46,8 +46,10 @@ class TradesMixin:
 		if given:
 			info.update(given, mark=False, dir=1 if r.get("dir", 1) > 0 else -1, points=r.get("out"), profit=None)
 		if r.get("position") and self.multitf and not info["mark"] and (info["sl"] is None or info["tp"] is None):
+			from util import tvops
+			dist = tvops.defstop(r.get("instrument") or "", info["price"])	# 20 points for the Nasdaq
 			sl, tp = link.defaultstops(self.getlow() or self.data, at, int(ex) if ex else None,
-				info["dir"], info["price"], info["exitprice"])	# a small one, to be moved on the position
+				info["dir"], info["price"], info["exitprice"], dist)	# to be moved on the position
 			info["sl"] = info["sl"] if info["sl"] is not None else sl
 			info["tp"] = info["tp"] if info["tp"] is not None else tp
 		d = m15.dayof(at)
@@ -208,17 +210,21 @@ class TradesMixin:
 		if ow is not None:
 			ow.adjusted(sl, tp)
 
+	MINCANDLES = 6	# the candles a position is drawn over at least, its exit dot where it was
+
 	def addtradeshape(self, key, tf, g, info):
 		"""add trade info (see gototrade) to the drawing of chart key in tf,
 		of geometry g (the whole chart), as a position, replacing one of
-		the same trade there; pending until saved"""
+		the same trade there (its zones over MINCANDLES candles at least,
+		so a fast one is seen); pending until saved"""
 		from util.drawing import TradeShape
 		def at(ms, price):
 			return [round(g.X(g.tx(ms / 1000)), 1), round(g.Y(price), 1)]
 		xe = info["exitat"] or info["at"] + 3600 * 1000
+		xz = max(xe, info["at"] + self.MINCANDLES * tf * 60 * 1000)	# its zones: wide enough to be seen
 		e = at(info["at"], info["price"])
-		pts = [e, at(xe, info["sl"] if info["sl"] is not None else info["price"]),
-			at(xe, info["tp"] if info["tp"] is not None else info["price"])]
+		pts = [e, at(xz, info["sl"] if info["sl"] is not None else info["price"]),
+			at(xz, info["tp"] if info["tp"] is not None else info["price"])]
 		if info["exitprice"] is not None:
 			pts.append(at(xe, info["exitprice"]))
 		label = info.get("label") or ""

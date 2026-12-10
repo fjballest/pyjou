@@ -1,6 +1,6 @@
 #
 # the days with US news that move the market: FOMC decisions (14:00 New
-# York), CPI, PPI and NFP (the Employment Situation) releases (08:30). The
+# York, its press conference at 14:30, marked too on the charts), CPI, PPI and NFP (the Employment Situation) releases (08:30). The
 # dates from 2022 on are built in, from the Federal Reserve's and the BLS's
 # calendars (the later ones as scheduled); fetch() reads those calendars
 # again for the dates scheduled since, kept in FETCHED for every journal;
@@ -26,6 +26,8 @@ NEWSFILE = "news.txt"
 TIMES = {"FOMC": 14.0, "CPI": 8.5, "PPI": 8.5, "NFP": 8.5}
 FETCHED = None	# the file fetch writes, set by the app (in its data folder)	# New York hour of the release
 DEFTIME = 8.5
+# what follows a release, marked on the charts too: (hours after it, name)
+AFTER = {"FOMC": ((0.5, "FOMC conf"),)}
 
 FOMC = """
 2022-01-26 2022-03-16 2022-05-04 2022-06-15 2022-07-27 2022-09-21 2022-11-02 2022-12-14
@@ -206,6 +208,14 @@ class News:
 		"""the news of day d, by time: [(hour, name)]"""
 		return sorted((h, n) for n, h in self.days.get(d, {}).items())
 
+	def chart(self, d):
+		"""the times marked on the charts of day d: of(d) with what follows them (AFTER)"""
+		out = []
+		for h, n in self.of(d):
+			out.append((h, n))
+			out += [(h + dh, x) for dh, x in AFTER.get(n, ())]
+		return sorted(out)
+
 	def names(self, d):
 		"""the names of the news of day d, and of its holiday (and Holiday): its tags"""
 		return [n for _, n in self.of(d)] + ([self.hol[d], "Holiday"] if d in self.hol else [])
@@ -214,9 +224,10 @@ class News:
 		"""the name of the holiday of day d, or None"""
 		return self.hol.get(d)
 
-	def inweek(self, monday):
-		"""the news of the week of monday: [(date, hour, name)]"""
-		return [(monday + timedelta(days=k), h, n) for k in range(5) for h, n in self.of(monday + timedelta(days=k))]
+	def inweek(self, monday, chart=False):
+		"""the news of the week of monday: [(date, hour, name)]; with chart, as chart gives them"""
+		of = self.chart if chart else self.of
+		return [(monday + timedelta(days=k), h, n) for k in range(5) for h, n in of(monday + timedelta(days=k))]
 
 	def marks(self, d, week=False):
 		"""what the lists show of day d (or of the week of monday d): the

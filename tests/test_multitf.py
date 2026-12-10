@@ -512,6 +512,10 @@ if p2 > p1:
 	check(sl < float(lowd.l[k1:k2 + 1].min()) and tp == p2, "a won one's default stop past its worst price, its target its exit")
 else:
 	check(sl == p1 - round(max(p1 - p2, 0.25) / 0.25) * 0.25 or sl <= p2, "a lost one's default stop at its exit")
+sl20, _ = link.defaultstops(lowd, t1, t2, 1, p1, p2, 20)
+worst = p1 - float(lowd.l[k1:k2 + 1].min())
+if p2 > p1:
+	check(sl20 == p1 - 20 if worst < 20 else sl20 < p1 - worst, "with 20 points as usual, unless it went further: " + str((sl20, worst)))
 ow.ops.append(lst)
 ow.known.append(None)
 ow.fill()

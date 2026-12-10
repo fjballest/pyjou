@@ -22,6 +22,8 @@ def check(cond, what):
 import news
 n = news.News()
 check(n.of(date(2024, 6, 12)) == [(8.5, "CPI"), (14.0, "FOMC")], "CPI and FOMC the same day, by time")
+check(n.chart(date(2024, 6, 12)) == [(8.5, "CPI"), (14.0, "FOMC"), (14.5, "FOMC conf")]
+	and n.names(date(2024, 6, 12)) == ["CPI", "FOMC"], "the charts mark the FOMC press conference too, not a tag")
 check(n.names(date(2026, 11, 13)) == ["PPI"] and n.names(date(2026, 11, 16)) == [], "PPI days, and days without news")
 d = tempfile.mkdtemp()
 with open(os.path.join(d, news.NEWSFILE), "w") as f:

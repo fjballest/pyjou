@@ -63,18 +63,25 @@ def setups(rb):
 class OpsWindow(QDialog):
 	def __init__(self, win, path, ops, bad=None):
 		super().__init__(win)
+		paths = path if isinstance(path, list) else [path]	# the list of trades, and those adding to it
+		path = paths[0]
 		self.win, self.ops, self.path = win, ops, path
 		self.known = [None] * len(ops)	# the trade of RoadBook each one is, when it has it
 		self.notes = {}		# {number: (setup, notes)} written for each one
 		self.shown = None	# the number of the one whose form is shown
-		self.setWindowTitle(f"Import Operations — {os.path.basename(path)}")
+		names = " + ".join(os.path.basename(p) for p in paths)
+		self.setWindowTitle(f"Import Operations — {names}")
 		self.setWindowFlag(Qt.WindowType.Tool, True)	# above DayJournal's windows, full screen too
 		self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 		self.resize(1060, 640)
 		top = QVBoxLayout(self)
 		what = {"orders": "a list of orders", "tradovate": "Tradovate's trades"}.get(tvops.kind(path), "a list of trades")
-		info = QLabel(f"{len(ops)} trades in {os.path.basename(path)}, {what}"
+		first = sum(o.stopfrom == "first" for o in ops)
+		last = sum(o.stopfrom == "last" for o in ops)
+		info = QLabel(f"{len(ops)} trades in {names}, {what}"
 			+ (f" ({len(bad)} left out: {bad[0]}{'…' if len(bad) > 1 else ''})" if bad else "")
+			+ (f"; {first} with the stop they were entered with" if first else "")
+			+ (f"; {last} with their last stop, maybe moved" if last else "")
 			+ ". The one selected is shown in the multi-TF view: move its stop and target on its position "
 			"(m1) and draw what you like there, write its notes, and Send to RoadBook adds it with a capture "
 			"of that view as it is then.")
@@ -406,23 +413,32 @@ class OpsWindow(QDialog):
 
 
 def importoperations(win, path=None):
-	"""File ▸ Import Operations… (path, a CSV dropped, or one asked for):
-	the window to pick its trades; None when there are none"""
+	"""File ▸ Import Operations… (path, a CSV dropped, a list of them that
+	go together, see tvops.groups, or those asked for): the window to pick
+	its trades; None when there are none"""
 	from PySide6.QtWidgets import QFileDialog
 	if path is None:
-		path, _ = QFileDialog.getOpenFileName(win, "Import Operations", os.path.expanduser("~/Downloads"),
-			"TradingView list of trades or orders, Tradovate trades (*.csv);;All files (*)")
-		if not path:
-			return None
+		got, _ = QFileDialog.getOpenFileNames(win, "Import Operations", os.path.expanduser("~/Downloads"),
+			"TradingView list of trades or orders and activity log, Tradovate trades and orders (*.csv);;All files (*)")
+		gs = tvops.groups(got)
+		if got and not gs:
+			QMessageBox.information(win, "Import Operations", "No list of trades in "
+				+ ", ".join(os.path.basename(p) for p in got)
+				+ ". An activity log or an Orders.csv only adds the stops of the trades of one: pick them together.")
+		w = None
+		for g in gs:
+			w = importoperations(win, g)
+		return w
+	paths = path if isinstance(path, list) else [path]
 	try:
-		ops, bad = tvops.read(path)
+		ops, bad, _ = tvops.readall(paths)
 	except (OSError, ValueError, UnicodeDecodeError) as e:
-		QMessageBox.warning(win, "Import Operations", f"Can't read {os.path.basename(path)}: {e}")
+		QMessageBox.warning(win, "Import Operations", f"Can't read {os.path.basename(paths[0])}: {e}")
 		return None
 	if not ops:
-		QMessageBox.information(win, "Import Operations", f"No trades in {os.path.basename(path)}.")
+		QMessageBox.information(win, "Import Operations", f"No trades in {os.path.basename(paths[0])}.")
 		return None
-	w = OpsWindow(win, path, ops, bad)
+	w = OpsWindow(win, paths, ops, bad)
 	w.show()
 	w.raise_()
 	win.opswin = w

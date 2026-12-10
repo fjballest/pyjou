@@ -705,7 +705,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		p.setFont(f)
 		days = [(d, 0)] if kind == "d" else [(d + timedelta(days=k), k) for k in range(5)]
 		for day, k in days:
-			for n, (h, name) in enumerate(news.of(day)):
+			for n, (h, name) in enumerate(news.chart(day)):
 				x = X(h if kind == "d" else k + h / 24)
 				p.setPen(QPen(NEWSCOLOR, 2, Qt.PenStyle.DashLine))
 				p.drawLine(QPointF(x, T), QPointF(x, T + ph))

@@ -167,12 +167,14 @@ def candleat(data, s):
 		return None
 	return k
 
-def defaultstops(data, at, exitat, d, price, exitprice):
+def defaultstops(data, at, exitat, d, price, exitprice, dist=None):
 	"""(stop, target) prices for a trade that has none, to be adjusted by
-	hand: a stop a little past the worst price before its exit (at
-	least two candles of data wide, as their mean range before the
-	entry), or at the exit when it lost; the target at the exit when it
-	won, else at twice the stop; (None, None) without its entry candle"""
+	hand: dist points from the entry (tvops.defstop), unless the price went
+	further against it before its exit, then a little past that worst
+	price; without dist, a little past it but at least two candles of
+	data wide (as their mean range before the entry). At the exit when it
+	lost. The target at the exit when it won, else at twice the stop;
+	(None, None) without its entry candle"""
 	k = candleat(data, at)
 	if k is None:
 		return None, None
@@ -183,7 +185,9 @@ def defaultstops(data, at, exitat, d, price, exitprice):
 	worst = float(price - data.l[k:j + 1].min()) if d > 0 else float(data.h[k:j + 1].max() - price)
 	won = exitprice is not None and d * (exitprice - price) > 0
 	if exitprice is not None and not won:
-		risk = max(abs(exitprice - price), atr)
+		risk = abs(exitprice - price) if dist else max(abs(exitprice - price), atr)
+	elif dist:
+		risk = dist if worst < dist else worst + max(atr / 2, 0.25)
 	else:
 		risk = max(max(worst, 0.0) + atr / 2, 2 * atr) or 1.0
 	tick = 0.25

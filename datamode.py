@@ -336,8 +336,13 @@ class DataModeMixin:
 			return
 		from util import tvops
 		trades = [p for p in paths if tvops.ispositions(p)]	# lists of trades or orders: Import Operations
-		for p in trades:
-			self.importoperations(p)
+		gs = tvops.groups(trades)	# each with the files adding to it
+		if trades and not gs:
+			QMessageBox.information(self, "Import Operations", "No list of trades in "
+				+ ", ".join(os.path.basename(p) for p in trades)
+				+ ". An activity log or an Orders.csv only adds the stops of the trades of one: drop them together.")
+		for g in gs:
+			self.importoperations(g)
 		paths = [p for p in paths if p not in trades]
 		if not paths:
 			return
@@ -504,7 +509,7 @@ class DataModeMixin:
 			f"journal's {m15.DRAWDIR} folder")
 		news = self.journal.news if self.journal else None
 		lines = [f"{day:%a %d} {int(h):02d}:{int(h % 1 * 60):02d} {n}" for day, h, n in
-			([(d, h, n) for h, n in news.of(d)] if kind == "d" else news.inweek(d))] if news and kind != "h" else []
+			([(d, h, n) for h, n in news.chart(d)] if kind == "d" else news.inweek(d, True))] if news and kind != "h" else []
 		tags = self.dataentry(kind, d).tags
 		links = " ".join(f'<a href="{html.escape(t)}" style="text-decoration:none">{html.escape(t)}</a>' for t in tags)
 		self.tagslabel.setText((f"<b>Tags:</b> {links}<br>" if tags else "") + (f"<b>News:</b> {html.escape(', '.join(lines))}<br>" if lines else "")

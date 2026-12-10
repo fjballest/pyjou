@@ -886,7 +886,8 @@ candles alone (or the sessions the indicators draw).
 
 ### News days
 
-The days of FOMC decisions (14:00 New York), and of CPI, PPI and NFP
+The days of FOMC decisions (14:00 New York, with its press conference
+at 14:30 marked too as `FOMC conf` on the charts), and of CPI, PPI and NFP
 releases (08:30), from 2022 to 2027, are built in, from the Federal
 Reserve's and the BLS's calendars. **File ▸ Update News Dates** reads those
 calendars again for the dates scheduled since, and keeps them for every
@@ -1502,6 +1503,24 @@ one was sold first), their prices and times (month/day/year) and its
 result (`$(1.40)` is a loss). A trade of the nano Nasdaq (NNQ) is shown
 with the journal of the micro (MNQ).
 
+**Several files together.** Dropping (or picking) several CSVs at once
+combines them: one list of trades, and files that only add its stops.
+With TradingView's list of trades (or history of orders), its *activity
+log* of paper trading (*Registro de actividad*, every "Modify position ...
+with SL x and TP y" by time) gives each trade the stop and target it was
+entered with: the first after its entry fill, not those it was moved to.
+With Tradovate's *Performance.csv* or *Position History.csv* (read alike),
+its *Orders.csv* gives the bracket stop and target of each trade; that is
+the last stop the trade had, so it may have been moved, and its notes say
+`(TDV#n, last stop)`. A history of orders dropped with a list of trades
+gives its last stops the same way. The other files TradingView exports
+(balances, positions, orders) are not needed. The window says how many
+trades got a stop so. A trade with no stop known gets the usual one: 20
+points for the Nasdaq (5 for the S&P, 40 for the Dow, 20 for the DAX...,
+else 0.075% of its price), unless it lost, so it was stopped at its exit;
+on the chart, DayJournal places it past the worst price before the exit
+when the price went further than that.
+
 **Type** above the list is the type every trade sent gets in RoadBook:
 demo for TradingView's (paper trading), real for Tradovate's, unless
 another one is picked there.
@@ -1524,14 +1543,17 @@ shown in the multi-TF view up to a while after its exit, with the pane of the lo
 time frame (m1) selected, wherever the CSV was dropped. There the trade is
 a position object of the drawing (see Trade positions): drag its stop and
 its target to where they were, and those are the trade's (in the list and
-in what goes to RoadBook); its entry and exit stay at the trade's. Every
+in what goes to RoadBook); its entry and exit stay at the trade's. Its
+zones span six candles at least, so a trade of a minute or two is seen;
+its exit dot stays at its exit. Every
 pane has dashed lines across at its entry and exit prices, labelled IN and OUT
 on the right, and the other panes lines up and down through the middle of
 the candles of its entry and exit (IN at the top, OUT at the bottom), so
 their candles are seen. Above h1 the panes have no lines between days. They
-are drawings like any other: **Clear** takes them away with the position. A list of trades has no stops, so each
-one starts with a small one (a little past the worst price before its
-exit, or at its exit when it lost) and its target at its exit (twice the
+are drawings like any other: **Clear** takes them away with the position. A trade with no stop known
+(see Several files together) starts with the usual one, 20 points for
+the Nasdaq (or a little past the worst price before its exit if that was
+further, or at its exit when it lost) and its target at its exit (twice the
 stop when it lost), for you to move. Draw anything else you want on the
 panes too.
 
