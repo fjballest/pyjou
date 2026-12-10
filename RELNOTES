@@ -1,0 +1,616 @@
+v4.0 2026-12-10
+	- Downloads in the background: Settings ▸ Downloads starts a helper in
+	  the menu bar that downloads the m1 data of the journals hourly and the
+	  news dates a week before those known run out. Its menu has Open
+	  DayJournal, Open RoadBook, Download m1 Data, Update News, Add Share
+	  Menu Shortcuts and Quit. DayJournal then doesn't download by itself,
+	  and only one download writes at a time.
+	- Share menu: images opened from other apps (Open With, the Dock icon,
+	  or the macOS Share menu through a shortcut made by bin/mkshare) are
+	  taken in.
+	- Dock: a click on DayJournal's Dock icon brings it to the front, also
+	  when macOS gives the click to the menu-bar helper, and DayJournal
+	  shows a window again when none is shown.
+	- Indicator inputs: a Configurations menu next to Restore Defaults lists
+	  the configurations saved for the indicator (pick one to set its
+	  inputs, or delete it), with a Save as field to save the inputs shown
+	  under a name. They are plain text files in
+	  ~/lib/dayjournal/indicators/configs.
+	- The day going on is shown up to its last candle with the margin right
+	  after it, as in the multi-TF panes, so what indicators draw past their
+	  last bar is in the margin again.
+	- Drawing: lines, arrows, ellipses and rectangles are drawn as fibs,
+	  with a click and then a second point (a drag still works); a double
+	  click extends them (a line across, an arrow to the edge, a rectangle
+	  to the right edge) and the right button drops them. Circle is now
+	  Ellipse (shift for a circle). After each drawing the tool is Select
+	  again, Tab takes the last tool, and space shows the tools at the mouse
+	  with the bar's icons. A look picked for a drawing (a kind of
+	  rectangle, a saved look, fib levels) is the one of the next drawings
+	  of its kind. Undo of each image is kept while the app runs.
+	- Import Operations for RoadBook: CSVs dropped together combine to give
+	  each trade its initial stop, trades with no stop get 20 points for NQ,
+	  trade marks span 6 candles at least, and the FOMC conference is marked
+	  at 14:30.
+	- New icons for Import, Capture, Captures and Data.
+v3.55 2026-12-09
+	- Editing trades for RoadBook's Import Operations: a trade picked in
+	  RoadBook opens on one m1 chart, to draw on it and write its notes in
+	  DayJournal's notes form. Going to another trade keeps the one left as
+	  it is, with its drawings. Notes written in RoadBook show here. File ▸
+	  Stop Editing for RoadBook ends it, and the view returns to what it
+	  was.
+	- Tradovate trades of the nano Nasdaq (NNQ) use the charts and data of
+	  the micro (MNQ).
+	- Pine: a box with no text no longer shows "nan" (FVGs4's IFVG boxes).
+v3.51 2026-12-09
+	- Started again, DayJournal opens on the day (or week) and view,
+	  captures or data, it showed when it quit. If that was the newest day,
+	  it opens on the newest one, which may be a newer day by then.
+	- New icons: the drawing bar and zoom buttons use Phosphor duotone
+	  icons; Ind has a bar chart and Clear an eraser; the text tool's T is
+	  an outline.
+	- Ind and the line style box follow View ▸ Toolbar (icons and text,
+	  icons or text); the line style box shows only its line unless icons
+	  and text are shown.
+	- Title prices follow the candle under the crosshair; indicator folders
+	  are searched before the imported ones; indicator changes redraw the
+	  multi-TF panes.
+	- HTF captures can have titles, and are named by them.
+v3.50.2 2026-12-06
+	- D, W and M charts, and the continuous view, show all the data since
+	  the
+	  first candle, opening on the latest ones.
+	- The crosshair shows a date (not a time) on D, W and M.
+	- New HTF row at the top of the data list: all the data in one chart,
+	  weekly by default.
+	- HTF captures, named htf<first date>.png and listed first; the add
+	  window
+	  guesses them and has a "High time frames (HTF)" box to override.
+v3.50.1 2026-12-06
+	- Settings and data are plain text you can read and edit. Settings live
+	  in `~/lib/dayjournal/settings`, and news and indicators in
+	  `~/lib/dayjournal/`. In a journal, `journal.txt` (name = value lines),
+	  `tags.txt` and `weekprof.json` replace the old hidden `.pyjou-*`
+	  files. Old files and settings are moved in the first time the app
+	  runs.
+	- DayJournal and RoadBook now send each other one line per request. This
+	  version works with RoadBook 3.0 (rb3.app), not with older RoadBooks.
+	- Multi-TF week view: a double click on an early day of the week now
+	  moves the m1, m3 and m5 panes to that day too.
+	- Inside: code shared with RoadBook is in `util/`, the main window is
+	  split into parts, dead code is gone, and errors that used to be hidden
+	  are printed on stderr. There are more tests.
+v3.44.1 2026-12-06
+	Multi-TF view
+	- The right margin is the same share of every pane, with the last candle
+	  (the "now") at the blue grip; dragging the grip in any pane sets it
+	  for all.
+	- A double click on empty chart space, or Return, moves the other panes
+	  to that time and price, each keeping its scale.
+	- Picking a week shows the whole week in m15 and h4; m5, m3, m1 and h1
+	  keep their scale and show the end of the week.
+
+	Charts
+	- Chart titles show the last candle's open, high, low and close, small.
+	- Holding the mouse down on a candle shows its time, OHLC, and its H-L
+	  and O-C ranges (absolute values).
+
+	Indicators
+	- Fix: `max_boxes_count` was ignored, so only 50 boxes were kept (FVG
+	  C.E. lines showed without their boxes).
+
+	Conditions and list
+	- Days of the data are tagged with their condition (uptrend,
+	  consolidation…), found once as the data comes in and kept in
+	  `moves.txt`.
+	- New condition `chopping`: a consolidation swinging across its range
+	  with long wicks; `is consolidation` matches it too.
+	- A click on a closed group of the list (or a month or week of the data
+	  list) opens it and goes to its first entry.
+v3.41.1 2026-12-04
+v3.41 2026-12-04
+	Multi-TF view
+	- Other time frames: **Other…** at the end of the time frame menus takes
+	  any time frame written as TradingView does (`5`, `45`, `2H`, `4h`,
+	  `D`, `W`, `M`). Those made of m15 candles use the m15 data, the others
+	  need m1.
+	- Each chart has a small box at its top left: drag it to move the chart,
+	  with a blue rectangle showing where it will go (above, below or beside
+	  a chart in its column, between columns, or by the edges of the view
+	  for a new column or a row under all of them).
+	- Charts can sit side by side inside a column; **Add Chart
+	  Above/Below/Left/Right**; **Arrange These Charts in a Row/Column**
+	  changes only that column.
+	- Shift-click charts to select them and **Join Selected Charts** keeps
+	  the first one, in the room of all of them.
+	- Layouts saved by 3.39 and 3.40 are converted.
+
+	Data
+	- The m1 downloads from TradingView run in a process of their own, so
+	  the window doesn't wait on them.
+	- Switching to data mode is much faster with years of data (the day list
+	  is made once, not for every multi-TF chart).
+v3.39 2026-12-04
+	- **Multi-TF layout**: the right button on a chart (or View ▸ Multi-TF
+	  Layout) adds charts above or below in any time frame, moves them up,
+	  down or to the next column, removes them, adds and removes columns,
+	  arranges them in rows or columns, and resets the layout. The layout,
+	  its time frames and the widths of its columns are kept.
+	- **m1 from TradingView by itself**: each journal open downloads its m1
+	  in the background at the start and every hour (on by default; Settings
+	  ▸ Journal). The TradingView symbol is kept in the journal
+	  (`journal.json`).
+	- **File ▸ New Journal…**: a journal in a folder, for an instrument of
+	  the list (micro futures for NQ, ES, YM, RTY, CL, GC, SI; CFDs for DAX,
+	  Euro Stoxx 50, FTSE, CAC, IBEX, AEX, MIB) or your own: its name, data
+	  symbol, TradingView symbol and auto-download.
+	- New windows in other time frames are tiled with the data windows
+	  already shown, each near where it was.
+	- New Window from the multi-TF view opens a single chart, in the time
+	  frame of the pane last selected.
+v3.38 2026-12-03
+	- **Download m1 from TradingView** (Tools menu): adds the latest m1
+	  candles where they are missing.
+	- **Importing candles fills holes**: an import that started late no
+	  longer leaves a gap that later imports can't fill.
+	- **Crosshair price and time** are shown on the axes of the data charts.
+	- **Indicators' cut**: with the triangle moved left, what the indicators
+	  draw past their last bar goes in the margin, as without it; a pane's
+	  cut grip stops only its indicators, its candles stay.
+	- **Save & Quit** in the unsaved drawings and notes question (Save &
+	  Open when opening another journal).
+	- Documents moved to `doc/`, with their PDFs rebuilt.
+v3.34 2026-11-30
+	- **Multi-TF view**: six live data panes (h4, h1, m15, m1, m5, m3), with
+	  a time frame per pane and the cursor time in the title. Each pane has
+	  its own "now" grip. A trade is shown past its exit, more in the higher
+	  time frames.
+	- **Import Operations**: TradingView operations or orders CSV files.
+	  - One trade at a time, with its position in the lowest time frame.
+	    Drag its stop and target there.
+	  - IN/OUT lines on the entry and exit candles in every pane.
+	  - Setup from the roadbook's setups, and notes.
+	  - Take Capture, and Send to RoadBook, which sends the view exactly as
+	    seen, with the texts drawn on it for AutoFeatures. It goes to the
+	    roadbook RoadBook has open, and starts RoadBook when needed.
+	- **Trade position drawing**: a tool, with tags in points and entry/exit
+	  marks on the axes.
+	- **Drawing**:
+	  - A drag near a point (or inside a stop or target zone) reshapes the
+	    drawing instead of moving it.
+	  - Picking a look from a tool's menu takes that tool.
+	- **Settings window**: candle wick width (3 px by default), toolbar
+	  style, captures, roadbook, indicator folders.
+	- **Toolbar**: a camera button adds the view to the captures.
+	- **Charts**:
+	  - Continuous data charts that move on over the days around.
+	  - An orange grip sets the last candle the indicators run on.
+	  - No day lines above h1.
+	- **Requests from RoadBook**: a request with no instrument goes to the
+	  journal open, and a missing journal is reported without blocking.
+	- **Docs**: PDFs with a table of contents and bookmarks.
+v3.16.1 2026-11-28
+	Queries:
+
+	- Simpler conditions: trend, reversal and consolidation, decided by the
+	  open, high, low and close and the order they came in. Retrace and
+	  mixed are gone, and periods with no candles are left out.
+	- `macro` is a period: the ICTlevels killzone macros, :50 to :10, named
+	  by hour.
+	- Names: `premarket := 0700-0900` defines a name usable in later
+	  queries, kept in the journal's definitions.txt.
+	- `list day is consolidation` and `count day takes …` work without
+	  `where`.
+	- FVGs include their volume imbalances.
+	- Tab completes a word when only one fits, and otherwise lists them.
+	- Windows of the day can be written as 0700-0900.
+
+	The README now describes the data features.
+v3.16 2026-11-28
+v3.15 2026-11-28
+	- The data view has m2 among its time frames (made from m1 data).
+	- RoadBook's new Journal button shows a trade here: DayJournal finds the
+	  journal with data of its instrument, opens it if needed, and shows the
+	  day zoomed on the trade, with lines at its entry and exit. A running
+	  DayJournal goes to it; one not running is started.
+v3.14 2026-11-28
+	Queries grow a lot:
+
+	- Opening gaps, computed as ICTlevels does: `rthog` (16:15 close to
+	  09:30 open), `ndog` (17:00 close to 18:00 open) and `nwog` (Friday's
+	  close to Sunday's open), with high, low, ce, dq, uq, settle, open,
+	  dir, size and their quarters q1…q4. A price followed by a gap says
+	  where it is in it: `dist day.close.rthog`.
+	- FVG levels of a period in any time frame: `fvg`, `lastfvg`, `bullfvg`,
+	  `lastbearfvg`…, `fvgs` (how many), with a number for the time frame:
+	  `london.lastbullfvg5.ce`.
+	- New conditions: `touches`, `inside`, `rejects` (to a level and
+	  bouncing, with no close past it) and `fills` (all the way across a gap
+	  or an FVG).
+	- m2 among the time frames, word completion while typing, and many more
+	  examples in the manual.
+	- The summary says how many of how many periods a where leaves: "on 60
+	  of 256 weeks".
+	- A query can be typed in the main window's search box after a ?: `?
+	  share day fills rthog`.
+v3.13 2026-11-28
+	- **NY PM** (13:30–16:00) is drawn with the session rectangles of the
+	  data view, after Asia, London and NY AM.
+	- **Queries**: `session` means any of the four sessions. Each session of
+	  each day is counted, `prev session` is the one just before (whatever
+	  its name), and `by session` groups by name:
+
+	      dist session.cond by session
+	      share session takes prev session.high by session tf 5
+	      avg session.range by session, weekday
+v3.12 2026-11-28
+	**Queries** (View ▸ Queries…, also in the gear): ask the m15 data in a
+	line and get a table and a chart. Periods (years to minutes: day, week,
+	mon…fri, asia, london, nyam, nypm, h9, 08:30-10:00), their conditions
+	from what price did in them (trend, consolidation, reversal, retrace,
+	mixed), their highs and lows and when they were made, and what price did
+	after: `takes`, turtle `soups`, `above`, `below`, one `then` another, in
+	any time frame the data makes (`tf 5`, `tf 1`).
+
+	    share day takes asia.low then asia.high by weekday tf 5
+	    dist week.high.day where mon is uptrend
+	    share day soups asia.low tf 5
+
+	Queries are saved in the journal, the conditions' thresholds are in its
+	conditions.txt, and the manual has a full section with examples.
+
+	**Toolbar**: drawn icons for the zoom, copy, show/hide and the drawing
+	tools; View ▸ Toolbar shows icons and text, icons only or text only; a
+	gear button with Swing Times, Strategy Tester, Queries, Match Day and
+	Match Week.
+v3.11 2026-11-27
+	- **Dropped captures go to the Trash.** When you drop an image on the
+	  window and add it, DayJournal checks that the copy in the journal is
+	  written to disk and reads back as the same image. Then it moves the
+	  file you dropped to the Trash, so captures already in the journal
+	  don't pile up on the Desktop. If the check or the move fails, the file
+	  stays where it was and DayJournal tells you. **File ▸ Move Dropped
+	  Captures to Trash** turns this off; it is on at first. Files added
+	  with Add Capture… and captures dragged from another DayJournal window
+	  are never moved.
+v3.10 2026-11-27
+	- **Trades by period.** A new By Period tab in the Strategy Tester
+	  groups the trades by year, month, weekday or killzone (Asia, London,
+	  NY AM, NY PM, or Other, in New York time). For each group it shows the
+	  trades, net profit and points, win rate and profit factor, so you can
+	  see if a strategy only made money in one year or one session.
+	- **Compare inputs.** The new Compare tab runs the strategy once for
+	  each value of an input, or for every combination of two inputs. Each
+	  run adds a row with its figures and the net points of each year. Click
+	  a row to see that run in the other tabs.
+	- **Command line.** `python3 backtest.py` runs a strategy on a journal's
+	  data without the window, for long runs or many runs. See the manual
+	  for the options.
+v3.9 2026-11-27
+	- **See a trade on the chart.** In the Strategy Tester's List of Trades,
+	  click a trade. The data view jumps to its day, in the time frame the
+	  test ran on, zoomed in on the trade. The trade is drawn as a long or
+	  short position: a green target zone and a red stop zone, each with its
+	  price and distance, the entry, and a dashed line to the exit with the
+	  result in points and dollars. The drawing goes away when you close the
+	  Strategy Tester.
+v3.8 2026-11-27
+	- **Room after the last candle.** A small blue triangle on the time axis
+	  of a data chart marks where the candles' times end. Drag it left for
+	  more room after the last candle, or right for less. The room stays
+	  that share of the chart's width, zoomed or not, in every window.
+	  Double click it to go back to the room the indicators need.
+v3.7 2026-11-27
+	- **Swing Times.** View ▸ Swing Times… shows when swings and
+	  retracements usually start, from all the data: by time of the day, by
+	  hour of the week and by trading day of the month. With a search in the
+	  list, only the days it leaves count.
+	- **Macro times.** Macro Times… turns the likeliest times of the day
+	  into macro windows and, once you confirm the change, writes them into
+	  an indicator's line marked `// @dj-macros`.
+	- **Strategy Tester.** View ▸ Strategy Tester… runs a Pine strategy on
+	  the data, filling orders as TradingView does. It shows the figures,
+	  the equity, the list of trades (a double click shows the day) and the
+	  trades by hour, and exports the trades as CSV. With a search, it keeps
+	  only the trades of the days the search leaves.
+	- **Charts fill the window.** Data charts are as wide as their window,
+	  and drawings stay at their times and prices.
+	- **Design document.** It now has diagrams of the modules, the data
+	  structures and how charts, indicators and strategies run.
+v3.6 2026-11-27
+	- **Compact drawing bar.** Undo, Redo and Delete are icons now.
+	- **Ind menu.** At the end of the drawing bar, in the data view: the
+	  indicators shown in this window. Click to show or hide them, and the
+	  menu stays open to click more; a click outside closes it. Right click
+	  one to open its settings.
+	- **Indicators per window.** Each window shows its own indicators. A new
+	  window starts with those of the window it was opened from.
+v3.5 2026-11-26
+	- **Holidays.** The days the markets close or close early (New Year's
+	  Day, MLK Day, Presidents Day, Good Friday, Memorial Day, Juneteenth,
+	  Independence Day, Labor Day, Thanksgiving, Christmas, the day after
+	  Thanksgiving, Christmas Eve, July 3) and the bank holidays (Columbus
+	  Day, Veterans Day) are marked like the news days. Their captures get
+	  the holiday's name and Holiday as tags, the data and capture lists
+	  show it abbreviated (Thu 26 · Thksg), and the chart's title names it.
+	- **Captures list.** It now shows the news days too, as the data list
+	  does.
+	- **Calendar.** Holidays have a red background and news days a green
+	  one.
+	- **Update News Dates** also reads the NYSE's and the Federal Reserve's
+	  holiday calendars. news.txt can add a holiday by its name (or Hday),
+	  or take one away with -.
+v3.4.1 2026-11-26
+	- **No crash on quit.** Quitting with several data windows open no
+	  longer makes macOS report that DayJournal quit unexpectedly. The
+	  indicators' background work is stopped and the settings are written
+	  before it ends.
+v3.4 2026-11-26
+	- **Indicators wait while a chart moves.** While a data chart is
+	  scrolled, scaled, pinched or dragged, its indicators aren't run: it
+	  shows what they drew last, and any run already going is stopped. Once
+	  the chart has been still for a second, they run for where it ended up.
+v3.3 2026-11-26
+	- **Profile Lines.** View ▸ Profile Lines shows or hides the profile
+	  lines of the data charts on their own, so the drawings can be shown
+	  without them.
+	- **Scrolling on a data chart.** Scrolling by the left or right edge of
+	  the chart scales its prices, and by the top or bottom edge its times,
+	  as on the axes. Around the center it zooms in or out on both, and
+	  anywhere else it moves the chart (sideways, or with ⇧, over its
+	  times).
+	- **Axes always shown.** Zoom +/−, double clicks and pinching scale a
+	  data chart's prices and times instead of enlarging the image, so its
+	  axes stay in the window. Fit shows all of it again.
+	- **Indicator folders.** Indicators ▸ Indicator Folders… adds other
+	  folders to look for indicators in. The imported ones come first, then
+	  the folders in the order listed, and the first one found of a name is
+	  used.
+	- **Room past the last bar.** When an indicator draws ahead of the last
+	  candle, the chart keeps room for it there, with no candles in it.
+v3.2 2026-11-26
+	- **D, W and M time frames.** The time frame box of the data view also
+	  offers days, weeks and months, made from the journal's m15 data: the
+	  last 130 days, 104 weeks or 120 months up to the day picked (or the
+	  Friday of the week picked), with months and years on the time axis.
+	- **Indicators there too.** Indicators, the crosshair of synced windows
+	  and drawings work on them. Those charts have no profile, sessions or
+	  news lines.
+v3.1 2026-11-26
+	- **Pine indicators.** View ▸ Indicators imports TradingView Pine
+	  scripts (their source, as a .txt or .pine file) and draws them on the
+	  data charts. A check mark turns each one on or off, and the app
+	  remembers which are on. ICTlevels, FVGS+IFVG+OTE and the other
+	  indicators of the project work. Only the part of Pine those scripts
+	  use is supported, and a script that fails shows why on the chart.
+	- **As of the last candle shown.** An indicator runs as if the last
+	  candle shown were the last one: the day's or week's last candle, or
+	  the one at the right edge when zoomed in. Higher and lower time frames
+	  come from the journal's m15 and lower data.
+	- **In the background.** While you scale, move or change the day, the
+	  chart keeps its last drawing and is drawn again when the new runs are
+	  done.
+	- **Inputs.** Indicators ▸ Settings edits an indicator's inputs as
+	  TradingView does, and keeps the values.
+	- **Captures.** Add Chart as Capture includes what the indicators draw.
+	- **Session rectangles.** View ▸ Session Rectangles shows or hides the
+	  session boxes on the data charts.
+v3.0 2026-11-26
+	- **Scroll rail.** A thin line runs along the left of the list of
+	  captures and the data list, with a circle at each row that opens or
+	  closes. Scrolling on the line zooms the list at that point. Scroll up
+	  to open a group, or the groups inside it. Scroll down to close them
+	  again. The row under the mouse stays where it is.
+	- **Notes and search in the data view.** Days and weeks of the data can
+	  have notes, marked ¶ in the list. Their tags are their news (CPI, PPI,
+	  NFP, FOMC), shown with the day's summary. The search box also filters
+	  the data list by news and notes.
+	- **New windows in other time frames.** In the data view, the Window
+	  button's menu opens the chart in another time frame. When the screen
+	  has room, the original window goes on the left and the new ones on the
+	  right.
+	- **The main window.** The Window menu layouts now put first the window
+	  that shows its list and calendar.
+v2.9 2026-11-26
+	- **Data files.** The m15 data is kept in files of at most 512 KB, named
+	  after their first day (MNQ-260102.m15.csv.gz). Files you already had
+	  are renamed that way.
+	- **Lower time frames.** File ▸ Import Data… also takes an m1 (or m3,
+	  m5) dump, such as TradingView's
+	  `time_utc_close;open;high;low;close;volume`. It keeps those candles
+	  and builds the m15 candles from them. The data charts can be drawn in
+	  m1 to h4. Pick the time frame on the toolbar or in View ▸ Time Frame,
+	  and use File ▸ New Window to look at a day in another time frame.
+	  Drawings are kept per time frame.
+	- **Contract rolls.** When imported candles overlap the m15 data you
+	  already have, they are shifted to match it, with one price offset per
+	  contract. Older data takes the earliest offset, so it continues
+	  without a jump. The status bar shows the offsets it used.
+	- **Add Chart as Capture** (⇧⌘K) adds the chart shown, with its
+	  drawings, to the captures.
+	- **Scaling the charts.** Scroll over the price or time axis of a data
+	  chart to scale it. A double click on the axis shows all of it again.
+	  Once a chart is scaled, dragging it moves through the data. Drawings
+	  stay at their prices and times. When you zoom in on the image, the
+	  chart is redrawn so the candles stay sharp. Hide now also hides the
+	  profile line.
+	- **News days.** FOMC, CPI, PPI and NFP dates from 2022 to 2027 are
+	  built in. Each news day gets an orange line at its release time on the
+	  charts, and its name appears in the data list and in the summary. The
+	  captures of those days get it as a tag, so searching `CPI` finds them.
+	  File ▸ Update News Dates reads the Fed and BLS calendars for newer
+	  dates. A `news.txt` in the journal can add other dates or remove one.
+	- **New windows.** New windows open with only the image showing. Their
+	  Sync button makes them follow the main window to the day or week
+	  shown, and on data charts the crosshair also appears in the synced
+	  windows. New windows on the data view start synced; new windows on a
+	  capture don't.
+v2.8 2026-11-24
+	- **m15 data.** File ▸ Import m15 Data… (or dropping the file on the
+	  window) adds the 15 minute candles of a TradingView CSV export, or a
+	  zip with it, to the journal, kept compressed. A later file adds only
+	  the candles after the last one kept, so overlapping exports don't make
+	  duplicates.
+	- **The data view.** The Data button (⇧⌘D; it says Captures while in it,
+	  to go back) lists the weeks with data by month, with their days and
+	  the profile of each. Weeks and Days boxes and +/−, m and w open and
+	  close them as in the list of captures. Picking one draws its candles
+	  in New York time, with the Asia, London and NY AM sessions of
+	  ICTlevels and its profile. Switching views keeps the day or week.
+	- **Drawings and profiles on the data charts.** What you draw on a data
+	  chart is kept per day or week, and Edit ▸ Adjust Profile… adjusts its
+	  profile as on a week capture (Find the Data Profile Again forgets it).
+	- **Match Week with the data.** It compares with the week profiles of
+	  the captures and every week of the data; on a day, its week up to the
+	  end of that day.
+	- **Match Day** (⇧⌘Y). It compares the day so far, read from an m15
+	  capture in New York time (with the previous Asia session and the
+	  midnight line before it) or from the data up to a time, with the whole
+	  days of the data.
+v2.7 2026-11-22
+	- **Week profiles in the list.** The row of each week profile is taller
+	  and draws the profile of the week at its right: the swings that frame
+	  it (Monday up, Tuesday down, Wednesday up to the high...), found in
+	  the capture's candles from the dashed line where the week starts. The
+	  captures are only read; the profiles are kept in
+	  `.pyjou-weekprof.json` in the journal.
+	- **Edit ▸ Adjust Week Profile… (⇧⌘R).** Draws the profile on its
+	  capture to fix it by hand: drag a point, click a segment to add one,
+	  right click one to remove it; double click or Return keeps it, Esc
+	  cancels.
+	- **Edit ▸ Match Week… (⇧⌘M).** With a week in progress shown (a capture
+	  of the week so far), lists the full weeks that went the same way over
+	  the same days, best first, with a score. While the list is open, each
+	  week's profile in the journal shows the part matched in red and what
+	  came after.
+v2.6 2026-11-22
+	- **Scale Panel, reworked.** After clicking where the two charts meet
+	  and near the time axis of the one to scale, drag that chart up or down
+	  to put a price on its level in the other chart (a line across the
+	  whole image shows it), then scale it with the scroll wheel or a shift
+	  drag, keeping that price in place. Drag again as often as needed; a
+	  double click ends and asks before replacing the PNG.
+	- **Drawings follow the scaling.** Drawings on the chart scaled, above
+	  the line, move and scale with it and are saved with the image.
+	- **Help ▸ DayJournal User Guide (⌘?).** The user guide in a window,
+	  with its sections and a search that lists the sections with the words
+	  and marks them. **Help ▸ Guide Topics** opens it at a section, and on
+	  macOS the Help menu's search lists the guide's sections under Help
+	  Topics.
+v2.5 2026-11-22
+	- **A row a day.** Each day is one row in the list. A day with several
+	  captures shows them side by side as compact names (a, b, c..., ✎ when
+	  they have notes or drawings), the one shown highlighted. Click one, or
+	  use ← and →, to show it; drag one before or after another to reorder
+	  them, as before.
+	- **Edit ▸ Scale Panel… (⇧⌘S).** For captures with two charts side by
+	  side: click where they meet, click near the time axis of the chart to
+	  scale, and drag a point above it up or down. That chart is scaled
+	  vertically above the line, so its price levels match the other's;
+	  below the line it stays as it is. DayJournal asks before replacing the
+	  PNG with the result.
+	- Also has the export of v2.4.
+v2.4 2026-11-22
+	- **File ▸ Export All… and Export Selected….** They save the captures
+	  shown in the list (as the search and the Days and Weeks boxes leave
+	  them), or the one selected (or those of the year, month or week
+	  selected), as PNGs with their drawings, at the image's size, in one
+	  zip file.
+v2.3.3 2026-11-22
+	- **Fib levels show while drawing.** With **From 2**, the lines of a fib
+	  being drawn start at the first point, so you see the levels as you
+	  place the second and third points; once done they go from the second
+	  point to the third, as before.
+v2.3.2 2026-11-17
+	- **Green and black icon.** The calendar's IFVG chart now has green up
+	  candles and black down candles, and no EMA.
+v2.3.1 2026-11-15
+	- **A cleaner icon.** The calendar's IFVG chart without its first two
+	  and last two candles, so what is left is bigger and reads better in
+	  the Dock.
+	- **Finder shows the version.** Get Info on the app shows its version,
+	  as About does.
+v2.3 2026-11-15
+	- **A new icon.** The calendar now holds an IFVG chart, matching
+	  RoadBook's icon. Superseded by v2.3.1's cleaner version.
+v2.2 2026-11-15
+	- **✎ marks drawings too.** In the list, an image now has the ✎ mark
+	  when it has notes or drawings, not only notes. The mark follows as you
+	  draw or clear the drawings.
+v2.1 2026-11-15
+	- **View ▸ Open in Preview shows the drawings.** It opens a PNG of the
+	  image with the drawings shown on it, at the image's real size, instead
+	  of the bare image. With nothing drawn it opens the image itself.
+v2.0 2026-11-15
+	- **About shows the version.** Help ▸ About (on macOS, the application
+	  menu) names the release you have, here 2.0.
+	- **New numbering.** From now on fixes bump the third number (2.0.1) and
+	  new features the second (2.1).
+	- **Old downloads removed.** Releases before the first working build
+	  only shipped a program file that could not start; their downloads are
+	  gone, and their notes stay.
+v1.8 2026-11-15
+v1.7 2026-11-15
+v1.6 2026-11-15
+	- **Extend lines across the image.** A line's form has **Extend across
+	  the image**: a horizontal line runs edge to edge, a vertical one top
+	  to bottom, any other until it meets the edges. On an extended line,
+	  aligning the label Left or Right (Top or Bottom when vertical) puts it
+	  at that end, and the line stops before it.
+	- **Box side handles, and shift on corners.** A selected rectangle also
+	  has a handle on each side, to resize it one way only. Shift on a
+	  corner keeps it level or plumb, as with lines.
+	- **Copy and paste drawings.** C-c copies the selected drawings and C-v
+	  pastes them under the mouse.
+	- **Hide/Show replaces Cross.** The crosshair is always on. **Hide** (H
+	  on the image) hides all the drawings, and **Show** brings them back.
+	- **Edit a fib's levels with a double click**, and change a saved look
+	  or fib with **Edit…** in Edit Saved.
+	- **Edits show live.** The drawing follows each change in its form,
+	  colors and fib levels included. OK keeps the result as one undo step,
+	  and Cancel puts it back.
+	- **From 2 for fibs.** A new box in the fib form starts the lines at the
+	  second point, so they run from point 2 to point 3.
+	- **Right-click a drawing to pick a configuration.** The menu lists the
+	  fib sets, or the looks for rectangles, lines, arrows and circles. The
+	  current one is checked, and picking another changes the drawing to it
+	  (and others of its kind selected with it).
+	- The manual and design notes cover all of this.
+
+	Binaries: `dj-v1.6-macos`, `dj-v1.6-linux`, `dj-v1.6-windows`.
+v1.5 2026-11-15
+	- **Saved drawing presets.** When you define custom Fib levels, a
+	  rectangle, a line or a circle, you can give it a short name in **Save
+	  as**, and it shows up in that tool's menu next time.
+	- **Edit Saved…** in each of those menus lets you rename, remove and
+	  reorder the saved presets.
+	- **Clear in the Fib form** unchecks all the levels at once.
+	- **Free names are used again.** A new capture takes the first free name
+	  for its day. A name left by a deleted or moved capture is reused
+	  before going on to the next letter.
+	- **Reorder a day's captures by dragging.** Drop a capture before or
+	  after another one of the same day in the list (a line shows where it
+	  goes). That day's captures are renamed to the new order
+	  (`day261014.png`, then `b`, `c`… with no gaps), with their notes,
+	  drawings and tags. Week profiles reorder the same way.
+	- **Reshape drawings by dragging their handles.** A drawing you select
+	  shows small squares: the two ends of a line or arrow, the corners of a
+	  rectangle or circle, and the two points and the right end of a Fib.
+	  Drag one to move just that point (with shift, a line's end stays level
+	  or plumb with the other). Undo puts it back.
+	- **Del does what you mean.** With drawings selected and the mouse on
+	  the image, Del deletes those drawings, never the capture. With the
+	  mouse on the list of captures, Del deletes the capture.
+	- The manual and design notes cover all of this.
+
+	Binaries: `dj-v1.5-macos`, `dj-v1.5-linux`, `dj-v1.5-windows`.
+v1.4 2026-11-09
+v1.3 2026-11-06
+v1.2 2026-11-06
+v1.1 2026-10-28
+v1.0 2026-10-25
+	drawing capabilities and fixes
+v0.2 2026-10-23
+v0.1 2026-10-23
+	initial release
