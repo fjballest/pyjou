@@ -1,0 +1,64 @@
+#
+# headless tests of files macOS asks DayJournal to open (Open With, the
+# Dock, the Share menu): QT_QPA_PLATFORM=offscreen python3 tests/test_fileopen.py
+#
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+
+from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer
+from PySide6.QtGui import QColor, QFileOpenEvent, QImage
+from PySide6.QtWidgets import QApplication
+
+import mainwin
+from util import ocrworker
+from util.fileopen import Opener
+import sandbox  # noqa: F401
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+def wait(ms):
+	loop = QEventLoop()
+	QTimer.singleShot(ms, loop.quit)
+	loop.exec()
+
+ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
+app = QApplication.instance() or QApplication([])
+src = tempfile.mkdtemp()
+shots = []
+for n in ("a.png", "b.png"):
+	img = QImage(400, 200, QImage.Format.Format_RGB32)
+	img.fill(QColor(240, 240, 230))
+	img.save(os.path.join(src, n))
+	shots.append(os.path.join(src, n))
+other = os.path.join(src, "notes.txt")
+open(other, "w").write("x")
+
+# the opener gathers the files of one request
+got = []
+op = Opener(app, got.append)
+for p in shots + [shots[0], "/no/such/file.png"]:
+	QCoreApplication.sendEvent(app, QFileOpenEvent(p))
+check(got == [], "nothing handed over at once")
+wait(500)
+check(got == [shots], "the files of a request handed over together, once each")
+
+# the window in front adds the images as captures
+j = tempfile.mkdtemp()
+w = mainwin.MainWindow(j)
+w.show()
+added = []
+w.addcaptures = lambda paths, trash=False: added.append(paths)
+mainwin.openedfiles(shots + [other])
+check(added == [shots], "images opened become captures of the journal")
+mainwin.openedfiles([other])
+check(len(added) == 1, "other files are left alone")
+print("done")

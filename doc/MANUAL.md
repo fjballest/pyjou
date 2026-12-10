@@ -128,6 +128,14 @@ capture and asks for its date:
 another format), keeps what the OCR read as its tags, and shows it.
 Dropping several captures asks for each one in turn.
 
+On macOS a capture can also come from other apps: Finder's **Open With ▸
+DayJournal**, a drop on DayJournal's Dock icon, or **Share ▸ DayJournal** in
+the Share menu (the one of a screenshot's thumbnail too). It goes to the
+journal of the window in front, asking its date as above (today, at first).
+The Share menu entry is a shortcut made once with `bin/mkshare dayjournal3
+DayJournal` (Shortcuts asks to add it, and must allow running scripts in
+Settings ▸ Advanced).
+
 A file dropped is then moved to the Trash (the Recycle Bin on Windows),
 once its copy in the journal is written to the disk and reads back as the
 same image, so the Desktop doesn't fill with captures already in the

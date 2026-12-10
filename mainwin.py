@@ -123,6 +123,33 @@ def bgrequest(verb, args):
 		for w in wins:
 			w.newsread()
 
+def openedfiles(paths):
+	"""images macOS asked to open (Open With, the Dock, the Share menu's
+	shortcut, util/fileopen.py): captures of the journal in the window in
+	front, asking their dates as Add Capture does"""
+	from capture import isimage
+	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.host is None and isValid(w)]
+	w = QApplication.activeWindow()
+	if w not in wins:
+		w = next((x for x in wins if x.isVisible() and x.journal is not None), None)
+	if w is None:
+		w = next((x for x in wins if x.isVisible()), None)
+	if w is None:
+		w = MainWindow(None)
+		w.show()
+	if w.isMinimized():
+		w.showNormal()
+	w.raise_()
+	w.activateWindow()
+	imgs = [p for p in paths if isimage(p)]
+	if not imgs:
+		return
+	if w.journal is None:
+		QMessageBox.warning(w, "Add Capture", "Open a journal first to add "
+			+ ", ".join(os.path.basename(p) for p in imgs) + ".")
+		return
+	w.addcaptures(imgs)
+
 def tileorder(at, cells):
 	"""cells put in the order of the points at (the centers of the windows
 	to tile), so that each window goes to a cell near where it is: the
