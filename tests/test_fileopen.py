@@ -61,4 +61,14 @@ mainwin.openedfiles(shots + [other])
 check(added == [shots], "images opened become captures of the journal")
 mainwin.openedfiles([other])
 check(len(added) == 1, "other files are left alone")
+# the Share menu's shortcut, as bin/mkshare makes it
+import plistlib
+from util import sharemenu
+wf = sharemenu.workflow("dayjournal3")
+check(plistlib.loads(plistlib.dumps(wf, fmt=plistlib.FMT_BINARY)) == wf, "the shortcut is a plist")
+run = wf["WFWorkflowActions"][0]["WFWorkflowActionParameters"]["Script"]
+check("open -a 'dayjournal3'" in run and wf["WFWorkflowTypes"] == ["ActionExtension"],
+	"it opens what is shared with the app, from the Share Sheet")
+mk = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin", "mkshare")).read()
+check(sharemenu.SCRIPT in mk, "the same script as bin/mkshare")
 print("done")

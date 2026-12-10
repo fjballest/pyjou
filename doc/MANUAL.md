@@ -133,7 +133,8 @@ DayJournal**, a drop on DayJournal's Dock icon, or **Share ▸ DayJournal** in
 the Share menu (the one of a screenshot's thumbnail too). It goes to the
 journal of the window in front, asking its date as above (today, at first).
 The Share menu entry is a shortcut made once with `bin/mkshare dayjournal3
-DayJournal` (Shortcuts asks to add it, and must allow running scripts in
+DayJournal`, or with **Add Share Menu Shortcuts** in the menu of the helper in
+the menu bar (see below) (Shortcuts asks to add it, and must allow running scripts in
 Settings ▸ Advanced).
 
 A file dropped is then moved to the Trash (the Recycle Bin on Windows),
@@ -698,8 +699,10 @@ Update News Dates**) when those known for a report run out within a week,
 or were last read a month ago (trying once a day at most). The windows
 open read the data and news again when it is done. Its menu says when
 each was last done, and has **Open DayJournal**, **Open RoadBook**,
-**Download m1 Data**, **Update News** (both at once) and **Quit**. When
-it can't download it says so once, in a notification.
+**Download m1 Data**, **Update News** (both at once), on macOS **Add Share
+Menu Shortcuts** (DayJournal and RoadBook in the Share menu again, see
+[Adding captures](#adding-captures); Shortcuts asks to add each one) and
+**Quit**. When it can't download it says so once, in a notification.
 
 DayJournal starts the helper when it opens with the setting on, and does
 not download by itself then; the helper keeps running after DayJournal

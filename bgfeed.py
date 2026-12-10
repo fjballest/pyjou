@@ -238,6 +238,9 @@ class Helper:
 		self.menu.addAction("Download m1 Data", self.feed)
 		self.menu.addAction("Update News", lambda: self.news(True))
 		self.menu.addSeparator()
+		if sys.platform == "darwin":
+			self.menu.addAction("Add Share Menu Shortcuts", self.addshare)
+			self.menu.addSeparator()
 		self.menu.addAction("Quit", self.quit)
 		self.tray = None
 		if tray and QSystemTrayIcon.isSystemTrayAvailable():
@@ -264,6 +267,18 @@ class Helper:
 	def opened(self, got):
 		if got is not True:
 			self.notify(f"Can't open it: {got}")
+
+	def addshare(self):
+		"""DayJournal and RoadBook in the Share menu (util/sharemenu.py):
+		Shortcuts asks to add each one"""
+		from util import applink, sharemenu
+		dj = applink.DJ
+		if getattr(sys, "frozen", False):
+			dj = os.path.basename(sys.executable.split(".app/")[0])
+		bad = [f"{t}: {e}" for a, t in ((dj, "DayJournal"), (applink.RB, "RoadBook"))
+			if (e := sharemenu.add(a, t)) is not None]
+		if bad:
+			self.notify("Can't add the Share menu shortcuts. " + "; ".join(bad))
 
 	def notify(self, text):
 		if self.tray is not None:
