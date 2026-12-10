@@ -1,0 +1,373 @@
+#
+# The downloads in the background: with Settings ▸ Download in the
+# background on, DayJournal starts itself again as a helper with no
+# window (dj.py --bg), an icon in the menu bar (the system tray out of
+# macOS) whose menu opens DayJournal or RoadBook, downloads the m1 or
+# updates the news dates now, and quits. The helper keeps running when
+# DayJournal quits; DayJournal starts it when it opens with the setting
+# on, and asks it to quit when the setting is turned off.
+#
+# Every hour it downloads the m1 of the recent journals set to download
+# by themselves (jconf.py), as autofeed.py does in DayJournal, which then
+# does not. It reads the news calendars again (news.fetch) when the dates
+# known for a report run out within NEWSAHEAD days, or when they were last
+# read more than NEWSOLD days ago, trying at most once a day. Only one
+# download writes at a time (autofeed.locked). The DayJournal running is
+# told when they are done, to read the data or news again
+# (util/applink.py: data and news; it answers show by coming to the front).
+#
+# It listens on its own socket (SERVER) for feed, news and quit, so there
+# is only one helper and DayJournal can ask it.
+#
+import os
+import sys
+import threading
+import time
+from datetime import date, timedelta
+
+FLAG = "--bg"
+SERVER = "dayjournal3bg"	# the helper's socket
+EVERY = 3600				# seconds between m1 downloads
+NEWSAHEAD = 7				# days before the news dates known end
+NEWSOLD = 30				# days after which they are read again anyway
+NEWSRETRY = 86400			# seconds between tries of the news calendars
+
+def command():
+	"""how to start the helper: this program with FLAG"""
+	if getattr(sys, "frozen", False):
+		return [sys.executable, FLAG]
+	return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dj.py"), FLAG]
+
+def running():
+	from util import applink
+	return applink.up(SERVER)
+
+def ensure():
+	"""start the helper unless it is running: whether it was started"""
+	import subprocess
+	if running():
+		return False
+	try:
+		subprocess.Popen(command(), close_fds=True, start_new_session=True,
+			stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+	except OSError as e:
+		print("dj: can't start the background helper:", e, file=sys.stderr)
+		return False
+	return True
+
+def stop():
+	"""ask the helper running to quit"""
+	from util import applink
+	return applink.ask(SERVER, "quit", None, 3000)
+
+def settings():
+	"""DayJournal's settings, as written last (DayJournal writes them)"""
+	import autofeed
+	if autofeed.SETTINGS is not None:	# in DayJournal, and the tests
+		s = autofeed.SETTINGS()
+	else:
+		from util import appconf
+		s = appconf.djsettings()
+	s.sync()
+	return s
+
+def journals():
+	"""the recent journals of DayJournal set to download by themselves:
+	[(dir, conf)]"""
+	import jconf
+	from util.upath import uniqpaths
+	s = settings()
+	v = s.value("recent", [])
+	v = [v] if isinstance(v, str) else list(v or [])
+	out = []
+	for d in uniqpaths(p for p in v if p and os.path.isdir(p)):
+		c = jconf.load(d, lambda sym: str(s.value("tvsymbol/" + sym, "") or ""))
+		if c.get("auto") and c.get("tvsymbol"):
+			out.append((d, c))
+	return out
+
+def newsend(n=None):
+	"""the last day the news dates known reach for every report: the
+	earliest of the last dates of each one (news.TIMES)"""
+	import news
+	n = n or news.News()
+	last = {}
+	for d, got in n.days.items():
+		for name in got:
+			if name in news.TIMES and d > last.get(name, date.min):
+				last[name] = d
+	return min(last.values()) if last else date.min
+
+def newsdue(today=None, n=None, fetched=None):
+	"""whether the news calendars are to be read again: the dates known
+	end within NEWSAHEAD days, or they were read NEWSOLD days ago"""
+	import news
+	today = today or date.today()
+	if newsend(n) - today <= timedelta(days=NEWSAHEAD):
+		return True
+	path = fetched or news.FETCHED
+	try:
+		age = time.time() - os.path.getmtime(path)
+	except (OSError, TypeError):
+		return True
+	return age > NEWSOLD * 86400
+
+def nodock():
+	"""on macOS, no icon in the Dock nor menu bar of its own: an accessory
+	app (NSApplicationActivationPolicyAccessory), with ctypes"""
+	if sys.platform != "darwin":
+		return
+	try:
+		import ctypes
+		import ctypes.util
+		objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+		objc.objc_getClass.restype = ctypes.c_void_p
+		objc.objc_getClass.argtypes = [ctypes.c_char_p]
+		objc.sel_registerName.restype = ctypes.c_void_p
+		objc.sel_registerName.argtypes = [ctypes.c_char_p]
+		addr = ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
+		send0 = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(addr)
+		send1 = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(addr)
+		app = send0(objc.objc_getClass(b"NSApplication"), objc.sel_registerName(b"sharedApplication"))
+		send1(app, objc.sel_registerName(b"setActivationPolicy:"), 1)
+	except Exception as e:
+		print("dj: the helper stays in the Dock:", e, file=sys.stderr)
+
+def trayicon():
+	"""the icon of the menu bar: a calendar with an arrow down, drawn in
+	black as a mask (macOS draws it in the menu bar's color)"""
+	from PySide6.QtCore import QPointF, QRectF, Qt
+	from PySide6.QtGui import QIcon, QPainter, QPen, QPixmap
+	icon = QIcon()
+	for size in (16, 32, 44):
+		pm = QPixmap(size, size)
+		pm.fill(Qt.GlobalColor.transparent)
+		p = QPainter(pm)
+		p.setRenderHint(QPainter.RenderHint.Antialiasing)
+		k = size / 16
+		pen = QPen(Qt.GlobalColor.black, 1.3 * k)
+		pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+		pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+		p.setPen(pen)
+		p.drawRoundedRect(QRectF(1.5 * k, 3 * k, 13 * k, 11.5 * k), 1.5 * k, 1.5 * k)
+		p.drawLine(QPointF(1.5 * k, 6 * k), QPointF(14.5 * k, 6 * k))
+		for x in (4.5, 11.5):
+			p.drawLine(QPointF(x * k, 1.5 * k), QPointF(x * k, 4 * k))
+		p.drawLine(QPointF(8 * k, 7.5 * k), QPointF(8 * k, 12.5 * k))
+		p.drawLine(QPointF(6 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
+		p.drawLine(QPointF(10 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
+		p.end()
+		icon.addPixmap(pm)
+	icon.setIsMask(True)
+	return icon
+
+def opendj():
+	"""DayJournal to the front, started when not running (a new instance:
+	on macOS the helper is the same app)"""
+	import subprocess
+	from util import applink
+	if applink.ask(applink.DJ, "show", None, 3000) is not None:
+		return True
+	if getattr(sys, "frozen", False) and sys.platform == "darwin":
+		app = sys.executable.split(".app/")[0] + ".app"
+		cmd = ["open", "-n", app]
+	elif getattr(sys, "frozen", False):
+		cmd = [sys.executable]
+	else:
+		cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dj.py")]
+	try:
+		subprocess.Popen(cmd, close_fds=True, start_new_session=True)
+	except OSError as e:
+		return str(e)
+	return True
+
+def openrb():
+	"""RoadBook to the front, started when not running"""
+	import subprocess
+	from util import applink
+	if sys.platform == "darwin":
+		cmd = applink.command(applink.RB)	# open -a: to the front too
+	elif applink.ask(applink.RB, "show", None, 3000) is not None:
+		return True
+	else:
+		cmd = applink.command(applink.RB)
+	if not cmd:
+		return "RoadBook is not installed where it can be started from here."
+	try:
+		subprocess.Popen(cmd, close_fds=True, start_new_session=True)
+	except OSError as e:
+		return str(e)
+	return True
+
+def tell(verb, args=None):
+	"""tell the DayJournal running, if any"""
+	from util import applink
+	applink.ask(applink.DJ, verb, args, 5000)
+
+def hhmm(t):
+	return time.strftime("%H:%M", time.localtime(t))
+
+class Helper:
+	"""the helper: its icon in the menu bar, the timer and the downloads"""
+	def __init__(self, app, tray=True):
+		from PySide6.QtCore import QObject, QTimer, Signal
+		from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+		import autofeed
+		import news
+		from util import appconf
+
+		class Relay(QObject):
+			done = Signal(str, str)		# what ("m1" or "news"), the text for its menu line
+		self.app = app
+		self.relay = Relay()
+		self.relay.done.connect(self.finished)
+		news.FETCHED = news.FETCHED or os.path.join(appconf.datadir("dayjournal"), "news.txt")
+		autofeed.APART = True
+		self.busy = set()	# "m1", "news" going on
+		self.bad = {}		# what -> the last failure told
+		self.newstried = 0
+		self.menu = QMenu()
+		self.m1line = self.menu.addAction("m1: not downloaded yet")
+		self.newsline = self.menu.addAction("News: " + self.newsstate())
+		for a in (self.m1line, self.newsline):
+			a.setEnabled(False)
+		self.menu.addSeparator()
+		self.menu.addAction("Open DayJournal", lambda: self.opened(opendj()))
+		self.menu.addAction("Open RoadBook", lambda: self.opened(openrb()))
+		self.menu.addSeparator()
+		self.menu.addAction("Download m1 Data", self.feed)
+		self.menu.addAction("Update News", lambda: self.news(True))
+		self.menu.addSeparator()
+		self.menu.addAction("Quit", self.quit)
+		self.tray = None
+		if tray and QSystemTrayIcon.isSystemTrayAvailable():
+			self.tray = QSystemTrayIcon(trayicon())
+			self.tray.setToolTip("DayJournal: m1 and news downloads")
+			self.tray.setContextMenu(self.menu)
+			self.tray.show()
+		self.timer = QTimer()
+		self.timer.setInterval(EVERY * 1000)
+		self.timer.timeout.connect(self.tick)
+
+	def start(self):
+		self.timer.start()
+		self.tick()
+
+	def tick(self):
+		"""every hour: quit if the setting was turned off, else download"""
+		import autofeed
+		if settings().value(autofeed.BGKEY, False) not in (True, "true", "1"):
+			return self.quit()
+		self.feed()
+		self.news(False)
+
+	def opened(self, got):
+		if got is not True:
+			self.notify(f"Can't open it: {got}")
+
+	def notify(self, text):
+		if self.tray is not None:
+			from PySide6.QtWidgets import QSystemTrayIcon
+			self.tray.showMessage("DayJournal", text, QSystemTrayIcon.MessageIcon.Warning, 8000)
+		else:
+			print("dj --bg:", text, file=sys.stderr)
+
+	def newsstate(self):
+		end = newsend()
+		return f"dates known up to {end.isoformat()}" if end != date.min else "no dates known"
+
+	def feed(self):
+		"""download the m1 of the journals now, in a thread"""
+		if "m1" in self.busy:
+			return False
+		todo = journals()
+		if not todo:
+			self.m1line.setText("m1: no journal set to download by itself")
+			return False
+		self.busy.add("m1")
+		self.m1line.setText("m1: downloading…")
+		threading.Thread(target=self.feedwork, args=(todo,), daemon=True).start()
+		return True
+
+	def feedwork(self, todo):
+		import autofeed
+		said, bad = [], []
+		for d, c in todo:
+			name = c.get("name") or os.path.basename(d)
+			try:
+				done = autofeed.fetch(d, c["tvsymbol"], c.get("symbol"))
+			except Exception as x:	# the thread must always answer
+				bad.append(f"{name}: {x}")
+				continue
+			added = sum(a for _, a, _ in done)
+			said.append(f"{name} +{added}" if added else f"{name} up to date")
+			tell("data", {"dir": d, "done": [list(x) for x in done], "tvsymbol": c["tvsymbol"]})
+		text = f"m1 {hhmm(time.time())}: " + ", ".join(said + bad)
+		self.relay.done.emit("m1", text + ("\n" + "; ".join(bad) if bad else ""))
+
+	def news(self, now):
+		"""read the news calendars again now, or when it is due"""
+		if "news" in self.busy:
+			return False
+		if not now and (time.time() - self.newstried < NEWSRETRY or not newsdue()):
+			return False
+		self.newstried = time.time()
+		self.busy.add("news")
+		self.newsline.setText("News: reading the calendars…")
+		threading.Thread(target=self.newswork, daemon=True).start()
+		return True
+
+	def newswork(self):
+		import autofeed
+		import news
+		try:
+			with autofeed.locked():
+				res = news.fetch()
+		except Exception as x:
+			res = {"news": str(x) or type(x).__name__}
+		bad = [f"{n}: {r}" for n, r in res.items() if not isinstance(r, int)]
+		tell("news")
+		self.relay.done.emit("news", "News: " + self.newsstate() + ("\n" + "; ".join(bad) if bad else ""))
+
+	def finished(self, what, text):
+		self.busy.discard(what)
+		line, _, bad = text.partition("\n")
+		(self.m1line if what == "m1" else self.newsline).setText(line)
+		told, self.bad[what] = self.bad.get(what), bad
+		if bad and bad != told:	# once, not every hour
+			self.notify(f"Can't read {'the news calendars' if what == 'news' else 'the m1'}: {bad}")
+
+	def answer(self, verb, args):
+		from PySide6.QtCore import QTimer
+		if verb == "feed":
+			QTimer.singleShot(0, self.feed)
+			return None
+		if verb == "news":
+			QTimer.singleShot(0, lambda: self.news(True))
+			return None
+		if verb == "quit":
+			QTimer.singleShot(0, self.quit)
+			return None
+		return "failed"
+
+	def quit(self):
+		if self.tray is not None:
+			self.tray.hide()
+		self.app.quit()
+
+def main(argv):
+	"""dj.py --bg: the helper, unless one is running"""
+	from PySide6.QtWidgets import QApplication
+	from util import applink
+	app = QApplication(argv)
+	app.setApplicationName("DayJournal")
+	app.setOrganizationName("pyjou")
+	app.setQuitOnLastWindowClosed(False)
+	nodock()
+	h = Helper(app)
+	srv = applink.serve(SERVER, app, h.answer)
+	if srv is None:	# another one runs
+		return 0
+	from PySide6.QtCore import QTimer
+	QTimer.singleShot(0, h.start)	# its quit needs the loop running
+	return app.exec()

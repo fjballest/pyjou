@@ -679,6 +679,29 @@ with one, put `TV_USER=name` and `TV_PASS=password` in `~/lib/tvbars` (the
 file the `tvbars` script in ~/bin reads; accounts with two-factor login
 can't log in so).
 
+#### Downloading in the background
+
+With **Download m1 data and news dates in the background** set in
+Settings, a helper with an icon in the menu bar (a calendar with an arrow
+down; the system tray on Windows and Linux) makes those downloads
+instead, even with DayJournal closed: every hour the m1 of the recent
+journals set to download by themselves, and the news dates (as **File ▸
+Update News Dates**) when those known for a report run out within a week,
+or were last read a month ago (trying once a day at most). The windows
+open read the data and news again when it is done. Its menu says when
+each was last done, and has **Open DayJournal**, **Open RoadBook**,
+**Download m1 Data**, **Update News** (both at once) and **Quit**. When
+it can't download it says so once, in a notification.
+
+DayJournal starts the helper when it opens with the setting on, and does
+not download by itself then; the helper keeps running after DayJournal
+quits, until **Quit** in its menu (DayJournal starts it again the next
+time) or the setting is turned off. It is the same program, started as
+`dj --bg`. Only one download writes at a time, of DayJournal or the
+helper: a lock file, `~/lib/dayjournal/download.lock`, is held while one
+writes, so the menu entries of DayJournal say to try again later when
+the helper is writing.
+
 Another feed may quote another contract, so its prices can differ from
 those already there by a few points, and by a different amount after each
 contract roll. When the candles imported overlap the m15 data there, each
@@ -1650,6 +1673,9 @@ settings of every window and journal, each applied at once:
   its data symbol (when it has no data yet), its TradingView symbol, and
   whether its m1 is downloaded from TradingView by itself, at the start
   and every hour.
+- **Downloads**: whether the m1 data and the news dates are downloaded
+  in the background, by a helper in the menu bar (see Downloading in the
+  background).
 
 ## Help
 

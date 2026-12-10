@@ -1008,6 +1008,11 @@ class DataPanel(QWidget):
 		self.backbtn.setToolTip("back to the captures, on this day or week")
 		top.addStretch()
 		top.addWidget(self.backbtn)
+		from util.drawbar import glyph
+		fg = self.palette().color(QPalette.ColorRole.ButtonText)
+		for b, kind in ((self.importbtn, "import"), (self.capbtn, "camera"), (self.backbtn, "captures")):
+			b.setIcon(glyph(kind, fg))
+			b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
 		lay.addLayout(top)
 		kinds = QHBoxLayout()
 		self.allbtn = QToolButton()

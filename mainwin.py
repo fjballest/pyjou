@@ -98,6 +98,30 @@ def journalconf(dir):
 	return jconf.load(dir, lambda sym: str(settings().value("tvsymbol/" + sym, "") or ""))
 
 autofeed.CONF = journalconf
+autofeed.SETTINGS = lambda: settings()
+
+def bgrequest(verb, args):
+	"""what the helper in the menu bar asks (bgfeed.py): show (a window to
+	the front), data (the m1 of args' dir downloaded: its windows read it
+	again) or news (the news dates read again)"""
+	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.host is None and isValid(w)]
+	if verb == "show":
+		w = next((w for w in wins if w.isVisible()), None)
+		if w is None:
+			w = MainWindow(None)
+			w.show()
+		if w.isMinimized():
+			w.showNormal()
+		w.raise_()
+		w.activateWindow()
+	elif verb == "data" and args.get("dir"):
+		on = [w for w in wins if w.journal is not None and samepath(w.journal.dir, args["dir"])]
+		done = [tuple(x) for x in args.get("done") or []]
+		if on:
+			on[0].dataarrived(done, args.get("tvsymbol") or "", on)
+	elif verb == "news":
+		for w in wins:
+			w.newsread()
 
 def tileorder(at, cells):
 	"""cells put in the order of the points at (the centers of the windows
@@ -1443,7 +1467,13 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		QApplication.processEvents()
 		try:
-			res = news.fetch()
+			with autofeed.locked(False):	# not while the helper writes it (bgfeed.py)
+				res = news.fetch()
+		except BlockingIOError as x:
+			QApplication.restoreOverrideCursor()
+			self.statusBar().clearMessage()
+			QMessageBox.warning(self, "Update News Dates", f"Can't read them now: {x}. Try again in a while.")
+			return
 		finally:
 			QApplication.restoreOverrideCursor()
 		self.statusBar().clearMessage()

@@ -4,7 +4,9 @@
 # drawn, the toolbar, the captures, the roadbook of Import Operations and
 # the folders of the indicators; and those of the journal of the window,
 # kept in it (jconf.py): its name, symbols and whether its m1 candles are
-# downloaded from TradingView by themselves. Each change applies at once.
+# downloaded from TradingView by themselves, and whether those downloads
+# and the news dates' are made in the background by the helper in the
+# menu bar (bgfeed.py). Each change applies at once.
 #
 import os
 
@@ -95,6 +97,19 @@ class SettingsDialog(QDialog):
 		f.addWidget(folders)
 		top.addWidget(ind)
 
+		dl = QGroupBox("Downloads")
+		f = QVBoxLayout(dl)
+		import autofeed
+		self.bg = QCheckBox("Download m1 data and news dates in the background, from an icon in the menu bar")
+		self.bg.setToolTip("a helper with an icon in the menu bar downloads the m1 of the journals set to download "
+			"by themselves every hour, and the news dates before those known run out, even with DayJournal closed; "
+			"its menu opens DayJournal or RoadBook, downloads now and quits. DayJournal then doesn't download "
+			"by itself, and starts the helper when it opens")
+		self.bg.setChecked(autofeed.background())
+		self.bg.toggled.connect(self.setbackground)
+		f.addWidget(self.bg)
+		top.addWidget(dl)
+
 		self.jgroup = QGroupBox("Journal")
 		f = QFormLayout(self.jgroup)
 		self.jname, self.jsymbol, self.jtv = QLineEdit(), QLineEdit(), QLineEdit()
@@ -152,6 +167,25 @@ class SettingsDialog(QDialog):
 			return
 		if c["auto"] and key in ("auto", "tvsymbol"):
 			autofeed.feed().watch(j.dir, force=True)
+
+	def setbackground(self, on):
+		"""Download in the background: the helper started, or asked to quit
+		and the open journals downloaded by DayJournal again"""
+		import autofeed
+		import bgfeed
+		from PySide6.QtWidgets import QApplication
+		settings().setValue(autofeed.BGKEY, bool(on))
+		settings().sync()
+		if not autofeed.ENABLED:	# the tests
+			return
+		if on:
+			bgfeed.ensure()
+			return
+		bgfeed.stop()
+		from mainwin import MainWindow
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, MainWindow) and w.host is None and w.journal is not None:
+				autofeed.feed().watch(w.journal.dir, force=True)
 
 	def setwick(self, v):
 		settings().setValue(WICKKEY, int(v))

@@ -422,6 +422,7 @@ class DataModeMixin:
 			self.indbtnact.setVisible(on)
 		self.tfmenu.setEnabled(on)
 		self.dataact.setIconText("Captures" if on else "Data")
+		self.dataact.setIcon(glyph("captures" if on else "data", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.dataact.setToolTip("back to the captures, on this day or week" if on
 			else "the weeks and days of the m15 data, drawn from the candles with their profiles")
 		if on == self.datamode:

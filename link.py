@@ -78,6 +78,10 @@ def serve(app, handle):
 		if verb in ("notes", "finish"):	# of a trade of RoadBook edited here (tradeedit.py)
 			import tradeedit
 			return tradeedit.request(verb, args or {})
+		if verb in ("show", "data", "news"):	# from the helper in the menu bar (bgfeed.py)
+			import mainwin
+			QTimer.singleShot(0, lambda: mainwin.bgrequest(verb, args or {}))
+			return "ok"
 		if verb != "goto":
 			return "failed"
 		r = parse(json.dumps(args))

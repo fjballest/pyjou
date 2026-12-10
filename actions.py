@@ -214,6 +214,7 @@ class ActionsMixin:
 			"Ctrl+Shift+D", "switch between the captures and the weeks and days of the m15 data, "
 			"drawn from the candles with their profiles")
 		self.dataact.setIconText("Data")
+		self.dataact.setIcon(glyph("data", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.recentmenu = QMenu("Open &Recent", self)
 		self.recentmenu.aboutToShow.connect(self.fillrecent)
 
