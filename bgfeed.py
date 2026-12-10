@@ -112,26 +112,54 @@ def newsdue(today=None, n=None, fetched=None):
 		return True
 	return age > NEWSOLD * 86400
 
+def objc():
+	"""send(obj, selector, *ints): objc_msgSend with ctypes (macOS), for
+	the few calls to AppKit made here; class(name)"""
+	import ctypes
+	import ctypes.util
+	lib = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+	lib.objc_getClass.restype = ctypes.c_void_p
+	lib.objc_getClass.argtypes = [ctypes.c_char_p]
+	lib.sel_registerName.restype = ctypes.c_void_p
+	lib.sel_registerName.argtypes = [ctypes.c_char_p]
+	addr = ctypes.cast(lib.objc_msgSend, ctypes.c_void_p).value
+	fns = {}
+	def send(obj, sel, *args):
+		n = len(args)
+		if n not in fns:
+			fns[n] = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
+				*[ctypes.c_long] * n)(addr)
+		return fns[n](obj, lib.sel_registerName(sel), *args)
+	def cls(name):
+		return lib.objc_getClass(name)
+	return send, cls
+
 def nodock():
 	"""on macOS, no icon in the Dock nor menu bar of its own: an accessory
 	app (NSApplicationActivationPolicyAccessory), with ctypes"""
 	if sys.platform != "darwin":
 		return
 	try:
-		import ctypes
-		import ctypes.util
-		objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
-		objc.objc_getClass.restype = ctypes.c_void_p
-		objc.objc_getClass.argtypes = [ctypes.c_char_p]
-		objc.sel_registerName.restype = ctypes.c_void_p
-		objc.sel_registerName.argtypes = [ctypes.c_char_p]
-		addr = ctypes.cast(objc.objc_msgSend, ctypes.c_void_p).value
-		send0 = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p)(addr)
-		send1 = ctypes.CFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_long)(addr)
-		app = send0(objc.objc_getClass(b"NSApplication"), objc.sel_registerName(b"sharedApplication"))
-		send1(app, objc.sel_registerName(b"setActivationPolicy:"), 1)
+		send, cls = objc()
+		app = send(cls(b"NSApplication"), b"sharedApplication")
+		send(app, b"setActivationPolicy:", 1)
 	except Exception as e:
 		print("dj: the helper stays in the Dock:", e, file=sys.stderr)
+
+def activate(pid):
+	"""on macOS, make the app of process pid the active one, its windows
+	in front: an app in the background can't bring itself to the front
+	(macOS 14), but the active one (the helper, when the Dock was clicked)
+	can hand it over"""
+	if sys.platform != "darwin" or not isinstance(pid, int):
+		return
+	try:
+		send, cls = objc()
+		app = send(cls(b"NSRunningApplication"), b"runningApplicationWithProcessIdentifier:", pid)
+		if app:
+			send(app, b"activateWithOptions:", 3)	# all windows, ignoring other apps
+	except Exception as e:
+		print("dj: can't bring DayJournal to the front:", e, file=sys.stderr)
 
 def trayicon():
 	"""the icon of the menu bar: a calendar with an arrow down, drawn in
@@ -166,7 +194,10 @@ def opendj():
 	on macOS the helper is the same app)"""
 	import subprocess
 	from util import applink
-	if applink.ask(applink.DJ, "show", None, 3000) is not None:
+	got = applink.ask(applink.DJ, "show", None, 3000)
+	if got is not None:
+		if isinstance(got, dict):
+			activate(got.get("pid"))
 		return True
 	if getattr(sys, "frozen", False) and sys.platform == "darwin":
 		app = sys.executable.split(".app/")[0] + ".app"
@@ -219,6 +250,7 @@ class Helper:
 		class Relay(QObject):
 			done = Signal(str, str)		# what ("m1" or "news"), the text for its menu line
 		self.app = app
+		self.started = time.time()
 		self.relay = Relay()
 		self.relay.done.connect(self.finished)
 		news.FETCHED = news.FETCHED or os.path.join(appconf.datadir("dayjournal"), "news.txt")
@@ -263,6 +295,28 @@ class Helper:
 			return self.quit()
 		self.feed()
 		self.news(False)
+
+	def dockclick(self):
+		"""the helper made active: on macOS it is the same app as
+		DayJournal, so a click on DayJournal's Dock icon, or one made
+		while only the helper runs, may come here: DayJournal to the
+		front (started when not running)"""
+		if time.time() - self.started < 3:	# not as it starts
+			return
+		self.opened(opendj())
+
+	def openfiles(self, paths):
+		"""files macOS asked the app to open (Open With, the Share menu)
+		that came to the helper: to DayJournal, started if needed"""
+		from util import applink
+		got = opendj()
+		if got is not True:
+			return self.opened(got)
+		for _ in range(40):	# a DayJournal just started takes a while to listen
+			if applink.ask(applink.DJ, "files", {"paths": paths}, 3000) is not None:
+				return
+			time.sleep(0.5)
+		self.notify("DayJournal did not take the files.")
 
 	def opened(self, got):
 		if got is not True:
@@ -383,6 +437,8 @@ def main(argv):
 	srv = applink.serve(SERVER, app, h.answer)
 	if srv is None:	# another one runs
 		return 0
+	from util.fileopen import Opener
+	app.opener = Opener(app, h.openfiles, h.dockclick)	# what went to DayJournal's Dock icon
 	from PySide6.QtCore import QTimer
 	QTimer.singleShot(0, h.start)	# its quit needs the loop running
 	return app.exec()

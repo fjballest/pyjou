@@ -369,6 +369,50 @@ check(lastlabel() == ["5 3 solid"] and set(indicators.inputs("Inputs")) == {"Mai
 w.indicatorinputs("Inputs", lambda dlg: [put(spec.defval) for spec, get, put, wd in dlg.editors] and True)
 settle(w)
 check(lastlabel() == ["3 2 dotted"] and indicators.inputs("Inputs") == {}, "back to the defaults")
+# saved configurations of the inputs
+def saveone(dlg):
+	ed = {spec.title: (get, put, wd) for spec, get, put, wd in dlg.editors}
+	ed["Count"][1](8)
+	ed["Color"][1]((10, 20, 30, 40))
+	dlg.saveconf("Wide / one")
+	dlg.fillconfs()
+	seen["menu"] = [a.text() for a in dlg.confmenu.actions() if a.text()]
+	return False
+w.indicatorinputs("Inputs", saveone)
+settle(w)
+check(indicators.configs("Inputs") == ["Wide _ one"], "a configuration saved under a name: " + str(indicators.configs("Inputs")))
+check(seen["menu"][:2] == ["Wide _ one", "Delete"], "the Configurations menu lists it: " + str(seen["menu"]))
+txt = open(os.path.join(indicators.confdir("Inputs"), "Wide _ one.txt")).read()
+check("Main|Count| = 8" in txt and "Main|Color|a = [10, 20, 30, 40]" in txt, "kept as plain text: " + txt)
+check(indicators.inputs("Inputs") == {}, "and Cancel leaves the inputs as they were")
+check(indicators.parseconf("a = b = 1\nx = \"s = t\"\n# no\n") == {"a = b": 1, "x": "s = t"}, "keys and values with =")
+w.indicatorinputs("Inputs", lambda dlg: dlg.saveconf("Two") or True)
+check(indicators.configs("Inputs") == ["Two", "Wide _ one"] and indicators.loadconfig("Inputs", "Two") == {},
+	"one with the defaults")
+def useone(dlg):
+	dlg.useconf("Wide _ one")
+	return True
+w.indicatorinputs("Inputs", useone)
+settle(w)
+check(lastlabel() == ["8 2 dotted"] and indicators.inputs("Inputs")["Main|Color|a"] == (10, 20, 30, 40),
+	"picking it sets its inputs")
+def overwrite(dlg):
+	ed = {spec.title: (get, put, wd) for spec, get, put, wd in dlg.editors}
+	ed["Count"][1](4)
+	dlg.saveconf("Two")
+	dlg.useconf("Wide _ one")
+	seen["count"] = ed["Count"][0]()
+	dlg.useconf("Two")
+	seen["count2"] = ed["Count"][0]()
+	return True
+w.indicatorinputs("Inputs", overwrite)
+settle(w)
+check(seen["count"] == 8 and seen["count2"] == 4 and lastlabel() == ["4 2 dotted"],
+	"saving under an existing name replaces it")
+indicators.delconfig("Inputs", "Two")
+check(indicators.configs("Inputs") == ["Wide _ one"], "and one can be deleted")
+w.indicatorinputs("Inputs", lambda dlg: [put(spec.defval) for spec, get, put, wd in dlg.editors] and True)
+settle(w)
 indicators.remove("Inputs")
 
 # the session rectangles

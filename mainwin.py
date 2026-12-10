@@ -106,7 +106,11 @@ def bgrequest(verb, args):
 	again) or news (the news dates read again)"""
 	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.host is None and isValid(w)]
 	if verb == "show":
-		w = next((w for w in wins if w.isVisible()), None)
+		w = QApplication.activeWindow()
+		if w not in wins:
+			w = next((w for w in wins if w.isVisible() and not w.isMinimized()), None)
+		if w is None:
+			w = next((w for w in wins if w.isVisible()), None)
 		if w is None:
 			w = MainWindow(None)
 			w.show()
@@ -122,6 +126,13 @@ def bgrequest(verb, args):
 	elif verb == "news":
 		for w in wins:
 			w.newsread()
+
+def reopened():
+	"""the app made active, as by a click on its Dock icon: a window to the
+	front when none is shown (all minimized or closed), as the helper's show"""
+	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.host is None and isValid(w)]
+	if not any(w.isVisible() and not w.isMinimized() for w in wins):
+		bgrequest("show", {})
 
 def openedfiles(paths):
 	"""images macOS asked to open (Open With, the Dock, the Share menu's
