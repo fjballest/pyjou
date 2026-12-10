@@ -1,3 +1,5 @@
+	- doc/coderules.md: coding rules after The Practice of Programming,
+	  read by Claude through CLAUDE.md.
 v4.0 2026-12-10
 	- Downloads in the background: Settings ▸ Downloads starts a helper in
 	  the menu bar that downloads the m1 data of the journals hourly and the
