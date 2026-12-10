@@ -985,6 +985,10 @@ run where the chart went once it has been still for a second.
 When an indicator draws past the last candle (a label or line ahead of
 it), the chart keeps room for it right of that candle, up to a quarter of
 the times shown, with no candles in it.
+The day going on (the last day of the data, or its week) is shown up to
+its last candle, the "now", at the same scale as a whole day, so that room
+(the margin) is right after it, as in the panes of the multi-TF view; a
+view moved or zoomed past the now is moved back to end at it.
 
 The small blue triangle on the time axis marks where the candles' times
 end. Drag it left to keep more room right of the last candle, or right to

@@ -584,6 +584,10 @@ class DataModeMixin:
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
 		g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
+		live = self.liveview(g, kind, d)
+		if live is not None:	# the day or week going on: up to its now, the margin after it
+			view = live
+			g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
 		cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
 		g.cut = cut
 		self.dataoverlay = None
@@ -614,7 +618,7 @@ class DataModeMixin:
 		if far is not None and cut is not None and last is not None and g.ok and g.lastend() is not None:
 			far += max(0, (g.lastend() - tf * 60) * 1000 - last)	# drawn past the last candle shown (see pine.draw.Mapper)
 		share = self.marginshare()
-		if (self.host or self).multion() and g.ok:	# a pane: the same share of room in all of them, right of the now
+		if ((self.host or self).multion() or live is not None) and g.ok:	# a pane or the day going on: room right of the now
 			import multitf
 			reach = max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1) if far is not None else 0.0
 			margin = multitf.margin(share, g.t0, g.vt1, reach)
@@ -637,6 +641,39 @@ class DataModeMixin:
 		self.view.axesfn = self.chartaxes
 		self.view.crossfn = self.crossohlc
 		return img
+
+	def liveview(self, g, kind, d):
+		"""the view of chart g of the last day (or week) of the data, out of
+		the multi-TF view, when it shows times past its last candle (the
+		now): moved to end at the now, at the same scale, so the room after
+		it is the margin, where the indicators draw past their last bar, as
+		in the panes; None when it ends at the now or before"""
+		if (self.host or self).multion() or not g.ok or g.periods or kind not in ("d", "w"):
+			return None
+		last = self.data.last()
+		if last is None or (d != last if kind == "d" else not d <= last < d + timedelta(days=7)):
+			return None
+		end = g.lastend()
+		if end is None:
+			return None
+		now = g.tx(end)
+		if now >= g.vt1 - 1e-9:
+			return None
+		span = g.vt1 - g.t0
+		t0 = max(g.lim[0], now - span)
+		if now <= t0:
+			return None
+		if g.view() is not None:	# zoomed or moved: its prices kept
+			return (g.top, g.bot, t0, now)
+		import numpy as np
+		wall, o, h, l, c, zero = g.bars
+		tt = (wall - zero) / g.unit
+		on = (tt + g.cw > t0) & (tt < now)
+		if not on.any():
+			return None
+		hi, lo = float(h[on].max()), float(l[on].min())
+		pad = (hi - lo) * 0.04 or 1
+		return (hi + pad, lo - pad, t0, now)
 
 	def crossohlc(self, p):
 		"""the prices of the candle under the crosshair at p, in the title
