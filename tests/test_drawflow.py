@@ -196,6 +196,11 @@ app.processEvents()
 qb = w.drawbar.quickbar
 check(isinstance(qb, QuickBar) and qb.isVisible(), "space shows the tools")
 check(w.drawbar.isVisible() and w.drawbar.floating is None, "the bar stays as it was")
+from PySide6.QtWidgets import QToolButton
+for t in ("line", "rect", "fib"):
+	qbtn, bbtn = qb.tools.widgetForAction(w.drawbar.toolacts[t]), w.drawbar.widgetForAction(w.drawbar.toolacts[t])
+	check(isinstance(qbtn, QToolButton) and qbtn.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonTextOnly
+		and qbtn.toolButtonStyle() == bbtn.toolButtonStyle() and not qbtn.icon().isNull(), f"{t}: the bar's icon")
 w.drawbar.toolacts["rect"].trigger()
 app.processEvents()
 check(w.drawbar.quickbar is None and v.tool == "rect", "picking one takes it and hides them")
