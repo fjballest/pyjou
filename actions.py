@@ -196,6 +196,8 @@ class ActionsMixin:
 		self.importdataact = self.mkaction("Import &Data…", self.choosedata, None, None,
 			"add the candles of a CSV exported from TradingView (or a zip with it), in m15 or a lower time frame "
 			"(m1 also makes m15), to the journal's data; only those after the last one kept or before the first are added")
+		self.importdataact.setIconText("Import")
+		self.importdataact.setIcon(glyph("import", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.tvdataact = self.mkaction("Download m&1 from TradingView…", self.downloaddata, None, None,
 			"get the last m1 candles of the journal's market from TradingView (about three or four trading days) "
 			"and add those missing to the data, as Import Data does: run it every day or two to keep the data complete")
@@ -243,6 +245,7 @@ class ActionsMixin:
 		tb.addWidget(ob)
 		tb.addAction(self.saveact)
 		tb.addAction(self.reloadact)
+		tb.addAction(self.importdataact)
 		nb = QToolButton(tb)	# with a menu of time frames, in the data view
 		nb.setDefaultAction(self.newwinact)
 		self.newwinmenu = QMenu(nb)
@@ -265,6 +268,16 @@ class ActionsMixin:
 		tb.addAction(self.contact)
 		self.contact.setVisible(False)	# in the data view
 		tb.addAction(self.multitfact)
+		self.layoutsbtn = QToolButton(tb)	# the layouts saved, in the multi-TF view
+		self.layoutsbtn.setToolTip("the layout of the multi-TF view: pick one saved, or save this one under a name "
+			"(* when it was changed since)")
+		self.layoutsbtn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+		self.layoutsbtn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+		self.layoutsmenu = QMenu(self.layoutsbtn)
+		self.layoutsmenu.aboutToShow.connect(lambda: self.filllayouts(self.layoutsmenu))
+		self.layoutsbtn.setMenu(self.layoutsmenu)
+		self.layoutsact = tb.addWidget(self.layoutsbtn)
+		self.layoutsact.setVisible(False)	# in the multi-TF view
 		tb.addAction(self.captureact)
 		tb.addSeparator()
 		for a in (self.fitact, self.realact, self.zoominact, self.zoomoutact):

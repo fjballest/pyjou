@@ -106,7 +106,6 @@ class DataModeMixin:
 		tfs = list(getattr(self, "tftfs", None) or [])
 		if tf and tf not in tfs:	# one typed (Other…), shown in its place
 			tfs = sorted(tfs + [tf])
-		self.datapanel.settfs(tfs, tf)
 		self.tfcombo.blockSignals(True)
 		self.tfcombo.clear()
 		self.tfmenu.clear()

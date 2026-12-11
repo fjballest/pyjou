@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
-	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QComboBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 )
 
 import numpy as np
@@ -25,7 +25,9 @@ EPOCH1 = date(1970, 1, 1).toordinal()
 
 KEYROLE = Qt.ItemDataRole.UserRole + 10	# ("w" or "d", date) of a row
 
-UP, DOWN = QColor("#089981"), QColor("#2a2e39")	# green up, black down, as the charts
+UP, DOWN = QColor("#33af58"), QColor("#636363")	# the bodies: green up, grey down
+CANDLEPEN = QColor("black")	# the wicks and the bodies' edges
+MINEDGED = 4.0	# bodies narrower than this (pixels) have no edge, all fill
 WICK = 3.0	# the width of the candles' wicks (pixels of the chart), DayJournal ▸ Settings
 PROFCOLOR = QColor("#26c6da")
 NEWSCOLOR = QColor("#ff9800")	# the lines of the news releases
@@ -683,6 +685,8 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 
 	# the candles
 	bw = max(1.0, slot * 0.7)
+	edge = QPen(CANDLEPEN, 1)
+	edge.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
 	xlo, xhi = (clip.left() - slot, clip.right() + slot) if clip is not None else (-1e9, 1e9)
 	upto = getattr(g, "upto", None)
 	n = len(wall)
@@ -692,11 +696,14 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		x = X(x) + slot / 2
 		if not xlo <= x <= xhi:
 			continue
-		col = UP if c >= o else DOWN
-		p.setPen(QPen(col, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
+		p.setPen(QPen(CANDLEPEN, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
 		p.drawLine(QPointF(x, Y(h)), QPointF(x, Y(l)))
 		y0, y1 = Y(max(o, c)), Y(min(o, c))
-		p.fillRect(QRectF(x - bw / 2, y0, bw, max(1.0, y1 - y0)), col)
+		body = QRectF(x - bw / 2, y0, bw, max(1.0, y1 - y0))
+		p.fillRect(body, UP if c >= o else DOWN)
+		if bw >= MINEDGED:
+			p.setPen(edge)
+			p.drawRect(body)
 
 	# the news: a line at the time of each release
 	if news is not None and not g.periods:
@@ -741,8 +748,10 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		hs = [(day, news.holiday(day)) for day in days if news.holiday(day)]
 		hol = "   · " + ", ".join(h if kind == "d" else f"{day:%a} {h}" for day, h in hs) if hs else ""
 	paintitle(p, g, title(data, kind, d, tf), "   (New York time)" + hol)
-	paintgrip(p, g)
+	paintmargin(p, g)
 	paintcut(p, g)
+	for name in GRIPLOOKS:
+		paintgrip(p, g, name)
 
 def ohlctext(o, h, l, c):
 	"""the prices of a candle, short"""
@@ -774,21 +783,26 @@ def paintitle(p, g, text, more):
 	if o and fm.horizontalAdvance(text + more) + 18 + sm.horizontalAdvance(o) > room:
 		more = ""
 	head = text + more
-	p.drawText(QRectF(g.L, 8, room, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, head)
+	p.drawText(QRectF(g.L, TITLETOP, room, TITLEH), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, head)
 	if not o:
 		return
 	x = g.L + fm.horizontalAdvance(head) + 18
+	w = sm.horizontalAdvance(o)
 	p.setFont(small)
 	p.setPen(OHLCPEN)
-	if x + sm.horizontalAdvance(o) > g.L + room:	# no room after it: under it, in the chart
-		r = QRectF(g.L + 2, g.T + 2, min(room - 4, sm.horizontalAdvance(o) + 8), 18)
+	if x + w > g.L + room:	# no room after it: under it, in the chart
+		r = QRectF(g.L + 2, g.T + 2, min(room - 4, w + 8), 18)
 		p.fillRect(r, QColor(255, 255, 255, 210))
 		p.drawText(r.adjusted(4, 0, 0, 0), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
 		g.ohlcbox = (r, True)
-	else:
-		p.drawText(QRectF(x, 8, g.L + room - x, 30), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
-		g.ohlcbox = (QRectF(x, 8, g.L + room - x, 30), False)
+	else:	# just the room of its text, above the grip of the indicators' cut
+		h = sm.height()
+		r = QRectF(x, TITLETOP + (TITLEH - h) / 2, w + 2, h)
+		p.drawText(r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, o)
+		g.ohlcbox = (r, False)
 	p.setFont(f)
+
+TITLETOP, TITLEH = 2, 24	# the line of the title, over the grip at the top of the chart
 
 OHLCPEN = QColor(90, 94, 105)	# the prices in the title
 
@@ -808,43 +822,58 @@ def ohlctag(g, x):
 	if inchart:	# its box, wider when it has to be
 		r = QRectF(r.left(), r.top(), max(r.width(), min(g.pw - 4, w + 8)), r.height())
 		return [(r, "", f, OHLCPEN, QColor(255, 255, 255)), (r.adjusted(4, 0, 0, 0), o, f, OHLCPEN, None)]
+	r = QRectF(r.left(), r.top(), max(r.width(), min(g.L + g.pw - r.left(), w + 2)), r.height())	# over the last one's, no more
 	return [(r, o, f, OHLCPEN, QColor(255, 255, 255))]
 
-CUTCOLOR = QColor(255, 152, 0)	# the grip of the indicators' last candle
+def cutpath(g):
+	"""the grip at the top of chart g that sets the indicators' last candle"""
+	x, y = g.cutx(), g.T
+	return gripath(x, y - 2, -1)
+
+def marginpath(g):
+	"""the grip on the time axis of chart g that sets the room right of the
+	last candle"""
+	return gripath(gripx(g), g.T + g.ph + 2, 1)
+
+def gripath(x, y, dir):
+	"""a grip: a triangle pointing at x, y, from below (dir 1) or above (-1)"""
+	path = QPainterPath()
+	path.moveTo(x, y)
+	path.lineTo(x - GRIP, y + dir * GRIP * 1.4)
+	path.lineTo(x + GRIP, y + dir * GRIP * 1.4)
+	path.closeSubpath()
+	return path
+
+GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mouse
+	"cut": (cutpath, QColor(255, 152, 0)),	# the indicators' last candle
+	"margin": (marginpath, QColor(37, 125, 224)),
+}
+GRIPALPHA, HOTALPHA = 90, 200	# the fill of a grip, and of one under the mouse
+
+def paintgrip(p, g, name, hot=False):
+	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse"""
+	path, col = GRIPLOOKS[name]
+	fill = QColor(col)
+	fill.setAlpha(HOTALPHA if hot else GRIPALPHA)
+	p.setPen(QPen(col.darker(130) if hot else col, 2.0 if hot else 1.2))
+	p.setBrush(fill)
+	p.drawPath(path(g))
+	p.setBrush(Qt.BrushStyle.NoBrush)
 
 def paintcut(p, g):
-	"""the grip at the top of the chart that sets the last candle the
-	indicators see; a line down the chart when it is not the last one"""
-	x, y = g.cutx(), g.T
+	"""a line down the chart at the indicators' last candle when it is not
+	the last one"""
 	if g.cut is not None:
+		x = g.cutx()
 		p.setPen(QPen(QColor(255, 152, 0, 170), 1, Qt.PenStyle.DashLine))
-		p.drawLine(QPointF(x, y), QPointF(x, g.T + g.ph))
-	path = QPainterPath()
-	path.moveTo(x, y - 2)
-	path.lineTo(x - GRIP, y - 2 - GRIP * 1.4)
-	path.lineTo(x + GRIP, y - 2 - GRIP * 1.4)
-	path.closeSubpath()
-	p.setPen(QPen(CUTCOLOR, 1.2))
-	p.setBrush(QColor(255, 152, 0, 90))
-	p.drawPath(path)
-	p.setBrush(Qt.BrushStyle.NoBrush)
+		p.drawLine(QPointF(x, g.T), QPointF(x, g.T + g.ph))
 
-def paintgrip(p, g):
-	"""the grip on the time axis that sets the room right of the last candle"""
-	x, y = gripx(g), g.T + g.ph
+def paintmargin(p, g):
+	"""a line down the chart where the room right of the last candle starts"""
 	if g.margin > 0:
-		pen = QPen(QColor(120, 130, 145, 150), 1, Qt.PenStyle.DotLine)
-		p.setPen(pen)
-		p.drawLine(QPointF(x, g.T), QPointF(x, y))
-	path = QPainterPath()
-	path.moveTo(x, y + 2)
-	path.lineTo(x - GRIP, y + 2 + GRIP * 1.4)
-	path.lineTo(x + GRIP, y + 2 + GRIP * 1.4)
-	path.closeSubpath()
-	p.setPen(QPen(QColor(37, 125, 224), 1.2))
-	p.setBrush(QColor(37, 125, 224, 90))
-	p.drawPath(path)
-	p.setBrush(Qt.BrushStyle.NoBrush)
+		x = gripx(g)
+		p.setPen(QPen(QColor(120, 130, 145, 150), 1, Qt.PenStyle.DotLine))
+		p.drawLine(QPointF(x, g.T), QPointF(x, g.T + g.ph))
 
 class ChartItem(QGraphicsPixmapItem):
 	"""the image of a data chart in the view, that paints the chart again,
@@ -853,19 +882,30 @@ class ChartItem(QGraphicsPixmapItem):
 		super().__init__(pixmap)
 		self.args = args	# for paintchart: (geom, data, kind, d, tf, profile, news)
 		self.overlay = None	# and its overlay
+		self.hot = None	# the grip under the mouse (see GRIPLOOKS), shown so
 		self.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+
+	def sethot(self, name):
+		if name != self.hot:
+			self.hot = name
+			self.update()
 
 	def paint(self, painter, option, widget=None):
 		lod = QStyleOptionGraphicsItem.levelOfDetailFromTransform(painter.worldTransform())
 		if lod <= 1.05 or self.args is None:
 			super().paint(painter, option, widget)
-			return
-		r = option.exposedRect
-		painter.save()
-		painter.setClipRect(r)
-		painter.fillRect(r, QColor("white"))
-		paintchart(painter, *self.args, clip=r, overlay=self.overlay)
-		painter.restore()
+		else:
+			r = option.exposedRect
+			painter.save()
+			painter.setClipRect(r)
+			painter.fillRect(r, QColor("white"))
+			paintchart(painter, *self.args, clip=r, overlay=self.overlay)
+			painter.restore()
+		if self.hot is not None and self.args is not None:
+			painter.save()
+			painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+			paintgrip(painter, self.args[0], self.hot, True)
+			painter.restore()
 
 def oldwidth(kind, tf):
 	"""the width of the charts of the lower time frames before they were all
@@ -988,32 +1028,6 @@ class DataPanel(QWidget):
 		self.info = QLabel()
 		self.info.setWordWrap(True)
 		lay.addWidget(self.info)
-		top = QHBoxLayout()
-		self.importbtn = QToolButton()
-		self.importbtn.setText("Import…")
-		self.importbtn.setAutoRaise(True)
-		top.addWidget(self.importbtn)
-		self.tfbox = QComboBox()
-		self.tfbox.setToolTip("the time frame of the charts; a lower one than m15 takes data of it "
-			"(File ▸ Import Data… with an m1 CSV)")
-		top.addWidget(self.tfbox)
-		self.capbtn = QToolButton()
-		self.capbtn.setText("Capture")
-		self.capbtn.setAutoRaise(True)
-		self.capbtn.setToolTip("add this chart, in its time frame and with its drawings, to the captures (⇧⌘K)")
-		top.addWidget(self.capbtn)
-		self.backbtn = QToolButton()
-		self.backbtn.setText("Captures")
-		self.backbtn.setAutoRaise(True)
-		self.backbtn.setToolTip("back to the captures, on this day or week")
-		top.addStretch()
-		top.addWidget(self.backbtn)
-		from util.drawbar import glyph
-		fg = self.palette().color(QPalette.ColorRole.ButtonText)
-		for b, kind in ((self.importbtn, "import"), (self.capbtn, "camera"), (self.backbtn, "captures")):
-			b.setIcon(glyph(kind, fg))
-			b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-		lay.addLayout(top)
 		kinds = QHBoxLayout()
 		self.allbtn = QToolButton()
 		self.allbtn.setAutoRaise(True)
@@ -1046,18 +1060,6 @@ class DataPanel(QWidget):
 		self.tree.itemCollapsed.connect(lambda it: self.groupopen(it, False))
 		lay.addWidget(withrail(self.tree), 1)
 		self.updateallbtn()
-
-	def settfs(self, tfs, tf):
-		"""the time frames in the box (None keeps them), tf the one picked"""
-		self.tfbox.blockSignals(True)
-		if tfs is not None:
-			self.tfbox.clear()
-			for t in tfs:
-				self.tfbox.addItem(m15.tfname(t), t)
-		i = self.tfbox.findData(tf)
-		if i >= 0:
-			self.tfbox.setCurrentIndex(i)
-		self.tfbox.blockSignals(False)
 
 	def refill(self):
 		cur = self.tree.currentItem()

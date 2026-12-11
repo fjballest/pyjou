@@ -242,6 +242,86 @@ class PanesMixin:
 		import multitf
 		self.layout_ = lay
 		M.settings().setValue("multilayout", multitf.dumps(lay))
+		self.showlayoutname()
+
+	# ---- layouts saved under a name (named.py, multitf.namedtext) ----
+	def layoutdir(self):
+		return os.path.join(M.libdir(), "layouts")
+
+	def layoutname(self):
+		"""the name of the last layout picked or saved"""
+		import multitf
+		return str(M.settings().value("multilayoutname", multitf.DEFAULTNAME) or multitf.DEFAULTNAME)
+
+	def namedlayout(self, name):
+		"""the layout saved as name, None if there is none"""
+		import multitf
+		import named
+		if name == multitf.DEFAULTNAME:
+			return multitf.default()
+		return multitf.fromnamed(named.read(self.layoutdir(), name))
+
+	def uselayout(self, name):
+		"""the multi-TF view in the layout saved as name"""
+		lay = self.namedlayout(name)
+		if lay is None:
+			QMessageBox.warning(self, "Layouts", f"DayJournal: can't read the layout {name}")
+			return
+		M.settings().setValue("multilayoutname", name)
+		self.relayout(lay)
+
+	def savenamedlayout(self, name):
+		"""the layout shown saved as name, replacing one of that name"""
+		import multitf
+		import named
+		if name == multitf.DEFAULTNAME:
+			QMessageBox.information(self, "Layouts", f"{name} is DayJournal's own layout: give this one another name")
+			return
+		try:
+			name = named.write(self.layoutdir(), name, multitf.namedtext(self.multilayout()))
+		except (OSError, ValueError) as e:
+			QMessageBox.warning(self, "Layouts", f"DayJournal: can't save the layout {name}: {e}")
+			return
+		M.settings().setValue("multilayoutname", name)
+		self.showlayoutname()
+
+	def delnamedlayout(self, name):
+		import named
+		if QMessageBox.question(self, "Layouts", f"Delete the layout {name}?") != QMessageBox.StandardButton.Yes:
+			return
+		try:
+			named.remove(self.layoutdir(), name)
+		except OSError as e:
+			QMessageBox.warning(self, "Layouts", f"DayJournal: can't delete the layout {name}: {e}")
+		self.showlayoutname()
+
+	def filllayouts(self, m):
+		"""fill menu m with the layouts saved, to pick one, and a field to
+		save the one shown under a name"""
+		import multitf
+		import named
+		name = self.layoutname()
+		self.layoutedit = named.fillmenu(m, named.names(self.layoutdir()), self.uselayout, self.delnamedlayout,
+			self.savenamedlayout, name, (multitf.DEFAULTNAME,), name)	# the field, for the tests
+
+	def layoutlabel(self):
+		"""the name of the layout shown, with a * when it was changed after it
+		was picked or saved"""
+		import multitf
+		name = self.layoutname()
+		saved = self.namedlayout(name)
+		changed = saved is None or multitf.shape(saved) != multitf.shape(self.multilayout())
+		return name + " *" if changed else name
+
+	def showlayoutname(self):
+		"""the Layouts button shown in the multi-TF view, with its name"""
+		act = getattr(self, "layoutsact", None)
+		if act is None or self.host is not None:
+			return
+		on = self.datamode and self.multion()
+		act.setVisible(on)
+		if on:
+			self.layoutsbtn.setText(self.layoutlabel())
 
 	def relayout(self, lay):
 		"""the multi-TF view in layout lay, kept: the panes that stay are
@@ -336,8 +416,12 @@ class PanesMixin:
 		a.setToolTip("keeps the first chart selected, in the room of all of them (shift-click charts to select them)")
 		a.setEnabled(len(sel) > 1)
 		a.triggered.connect(self.joinpanes)
-		a = m.addAction("Reset Layout")
-		a.triggered.connect(lambda: self.relayout(multitf.default()))
+		m.addSeparator()
+		sub = m.addMenu("Layouts")
+		sub.setToolTip("the layouts saved under a name: pick one, or save this one")
+		sub.aboutToShow.connect(lambda: self.filllayouts(sub))
+		a = m.addAction(f"Reset Layout ({multitf.DEFAULTNAME})")
+		a.triggered.connect(lambda: self.uselayout(multitf.DEFAULTNAME))
 		return m
 
 	def panemenu(self, w, pos):
@@ -398,6 +482,7 @@ class PanesMixin:
 				self.settfs(None, tf)
 			if self.datamode and self.datakey is not None:
 				self.showdata(self.datakey, force=True)
+		self.showlayoutname()
 
 	def droppanes(self):
 		"""the multi-TF view gone, its panes too (another journal, new data)"""

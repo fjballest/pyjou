@@ -1,3 +1,17 @@
+	- Multi-TF layouts: the layout of the multi-TF view is called multiTF6,
+	  and a Layouts menu on the toolbar (also in View ▸ Multi-TF Layout and
+	  the panes' menu) lists the layouts saved under a name, to pick one,
+	  with a Save as field to save the one shown (replacing one of that
+	  name) and a Delete submenu; the button says the name, with a * when
+	  the layout was changed since. They are plain text files in
+	  ~/lib/dayjournal/layouts.
+	- Candles: green up and grey down bodies edged in black, black wicks.
+	- The prices of the candle under the crosshair, in the title, take just
+	  the room of their text, above the grip at the top of the chart, which
+	  they no longer hide; the grips (the indicators' cut and the margin)
+	  show brighter under the mouse, to tell they can be dragged.
+	- Import is on the toolbar; the list of the data view has no Import,
+	  Capture or Captures buttons, like the list of the captures.
 	- New Window (and New Window in a time frame) opens the view of the
 	  window it is made from: from the multi-TF view, one chart in the
 	  time frame asked for, no longer the multi-TF view again when that

@@ -5,7 +5,8 @@
 # m3 on the right. The layout can be changed (its panes' menu, or View ▸
 # Multi-TF Layout): columns (or rows) of charts added and removed, charts
 # added to them in other time frames, removed or moved; it is kept as
-# Layout says. Each pane is a data chart of its own (a MainWindow embedded in
+# Layout says, and saved under a name (the default one is multiTF6) to be
+# picked again from the Layouts menu. Each pane is a data chart of its own (a MainWindow embedded in
 # the one with the list, see MainWindow.mkpanes), put to end at the same
 # time (the "now" of the view: the exit of a trade shown, the cut of the
 # indicators, or the last candle of the day) and to show as much before it
@@ -147,6 +148,29 @@ def loads(text, picked=None):
 
 def dumps(l):
 	return json.dumps(l, separators=(",", ":"))
+
+# Layouts saved under a name (named.py): the default one is DEFAULTNAME,
+# always there; the others are text files, a comment and the JSON of it.
+DEFAULTNAME = "multiTF6"
+NAMEDHEAD = "# DayJournal multi-TF layout (JSON)"
+
+def namedtext(l):
+	"""layout l as saved under a name"""
+	return NAMEDHEAD + "\n" + json.dumps(l, indent=1) + "\n"
+
+def fromnamed(text):
+	"""the layout saved as text (see namedtext), None if it is not one"""
+	body = "\n".join(x for x in (text or "").splitlines() if not x.lstrip().startswith("#"))
+	try:
+		return valid(json.loads(body))
+	except ValueError:
+		return None
+
+def shape(l):
+	"""layout l without the sizes: what it has and where"""
+	def walk(n):
+		return list(n) if isleaf(n) else {"dir": n["dir"], "kids": [walk(k) for k in n["kids"]]}
+	return walk(l["tree"])
 
 def leaves(l):
 	"""the panes ([slot, tf], the lists in l) in order"""

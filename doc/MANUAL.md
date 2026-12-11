@@ -612,7 +612,7 @@ Save keeps it, and sending the same trade again replaces it.
 
 Besides the captures, a journal can keep the 15 minute candles of its
 market, exported from TradingView as a CSV (`time,open,high,low,close`, the
-time in seconds, as TradingView writes it). **File ▸ Import Data…**, or
+time in seconds, as TradingView writes it). **File ▸ Import Data…** (**Import** in the toolbar), or
 dropping the `.csv` (or a `.zip` with it) on the window, adds them to
 compressed files in the journal directory named after the day of their first
 candle, `MNQ-260102.m15.csv.gz`. A file is not made larger than about 512 KB
@@ -651,7 +651,7 @@ on D, W or M) saves an HTF capture named after the first day in view. The
 multi-TF grid is left while on the HTF row, and comes back after it.
 
 Switching the data view on goes to the day or week of the capture shown;
-switching it off (or **Captures** over the list) goes back to the capture of
+switching it off (**Captures** in the toolbar) goes back to the capture of
 the day or week the data view was on, or the nearest one.
 
 You can draw on the charts of the data view as on a capture. **Save** keeps
@@ -865,8 +865,18 @@ This Chart**, **Add Column Left** and **Right** (with one chart, in the
 time frame picked) and **Remove This Column**. **Arrange These Charts in a
 Row** puts the charts of that column side by side (only those), and
 **Arrange These Charts in a Column** puts them back one over the other.
-**Reset Layout** goes back to the six panes. The chart of the window
-itself (the middle m15 one at first) can be moved, not removed.
+**Reset Layout** goes back to the six panes, the layout called
+**multiTF6**. The chart of the window itself (the middle m15 one at first)
+can be moved, not removed.
+
+Layouts can be saved under a name. In the multi-TF view the toolbar has a
+button with the name of the layout shown (with a * when it was changed
+after it was picked or saved); its menu, also **Layouts** in **View ▸
+Multi-TF Layout**, lists **multiTF6** and the layouts saved: pick one to
+lay the panes out as it says. The **Save as** field at its bottom saves the
+layout shown under the name typed (Return or **Save**), replacing one of
+that name, and **Delete** removes one. Each is a text file in
+`~/lib/dayjournal/layouts`.
 
 Each chart has a little square box at its top left: drag it to move the
 chart, and a blue rectangle shows where it would go as you move it. On
@@ -1030,7 +1040,8 @@ candles after it are still shown, with a dashed orange line where they
 start, and what the indicators draw past their last candle (bar_index + n,
 or a time to come) goes in the room right of the candles shown, as usual,
 not over the candles after the triangle. Each day and week of a window keeps its
-own; a double click on it puts it back at the last candle.
+own; a double click on it puts it back at the last candle. Both
+triangles show brighter under the mouse, as things you can drag.
 
 **Indicators ▸ Settings** shows the inputs of an indicator as TradingView
 does, in their groups and rows, with their tooltips: numbers, choices,

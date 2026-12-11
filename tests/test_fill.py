@@ -194,6 +194,30 @@ for x, k in zip(xs, ks):
 	more = v.moretags(QPointF(x, gc.T + gc.ph / 2))
 	check(more and more[-1][1].strip() == dataview.ohlctext(*gc.ohlc(k)), "the prices of candle %d in the title" % k)
 check(v.moretags(QPointF(gc.L - 5, gc.T + 5)) == [], "none off the candles: the last one's")
+r, inchart = gc.ohlcbox
+cut = dataview.cutpath(gc).boundingRect()
+for x in xs:
+	for tr, *_ in v.moretags(QPointF(x, gc.T + gc.ph / 2)):
+		check(inchart or tr.bottom() < cut.top(), "the prices of a candle in the title stay above the grip of the cut")
+		check(tr.right() < gc.L + gc.pw and tr.width() < gc.pw / 2, "and take the room of their text: %.0f" % tr.width())
+# the grips show when the mouse is over them
+it = w.view.pixitem
+check(isinstance(it, dataview.ChartItem) and it.hot is None, "no grip under the mouse")
+def hover(q):
+	ev = QMouseEvent(QEvent.Type.MouseMove, QPointF(q), QPointF(vp.mapToGlobal(q)), _Qt.MouseButton.NoButton,
+		_Qt.MouseButton.NoButton, _Qt.KeyboardModifier.NoModifier)
+	app.sendEvent(vp, ev)
+	settle(w)
+hover(at(gc.cutx(), gc.T - 6))
+check(w.view.pixitem.hot == "cut", "the grip of the cut under the mouse")
+hover(at(dataview.gripx(gc), gc.T + gc.ph + 6))
+check(w.view.pixitem.hot == "margin", "the grip of the margin under the mouse")
+hover(at(gc.L + gc.pw / 2, gc.T + gc.ph / 2))
+check(w.view.pixitem.hot is None, "and none off them")
+# the candles: green up and grey down, edged in black, black wicks
+img = w.view.pixitem.pixmap().toImage()
+cols = {img.pixelColor(x, y).name() for x in range(int(gc.L), int(gc.L + gc.pw), 2) for y in range(int(gc.T), int(gc.T + gc.ph), 2)}
+check({dataview.UP.name(), dataview.DOWN.name(), "#000000"} <= cols, "the candles' colors")
 QTest.mouseDClick(vp, _Qt.MouseButton.LeftButton, _Qt.KeyboardModifier.NoModifier, at(g2.cutx(), g2.T - 6))
 settle(w)
 check(("d", d) not in w.indcuts and w.datageom.cut is None, "a double click: the last candle again")

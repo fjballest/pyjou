@@ -1154,10 +1154,6 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		cl.addWidget(withrail(self.list), 1)
 		self.datapanel = DataPanel(self)
 		self.datapanel.picked.connect(lambda kind, d: self.showdata((kind, d)))
-		self.datapanel.importbtn.clicked.connect(self.choosedata)
-		self.datapanel.backbtn.clicked.connect(lambda: self.setdatamode(False))
-		self.datapanel.tfbox.setVisible(False)	# it is on the toolbar, and in View ▸ Time Frame
-		self.datapanel.capbtn.clicked.connect(self.addchart)
 		self.leftstack = QStackedWidget()
 		self.leftstack.addWidget(caps)
 		self.leftstack.addWidget(self.datapanel)
@@ -1266,6 +1262,8 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 			t = ev.type()
 			if t in (QEvent.Type.MouseMove, QEvent.Type.Leave, QEvent.Type.HoverMove) and self.datamode:
 				QTimer.singleShot(0, self.sendcross)	# once the view has moved its own
+			if t == QEvent.Type.Leave and self.datamode:
+				self.showhot(None)
 			if t == QEvent.Type.MouseButtonDblClick and self.datamode and self.margindrag(ev):
 				return True
 			if t == QEvent.Type.MouseButtonDblClick:

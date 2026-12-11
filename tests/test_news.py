@@ -255,7 +255,12 @@ check(len({big.pixel(x, y) for x in range(0, 800, 7) for y in range(0, 600, 7)})
 w2.close()
 
 # the time frame on the toolbar and in the View menu
-check(w.tfcomboact.isVisible() and w.tfmenu.isEnabled() and not w.datapanel.tfbox.isVisibleTo(w.datapanel), "the time frame on the toolbar, in the data view")
+check(w.tfcomboact.isVisible() and w.tfmenu.isEnabled(), "the time frame on the toolbar, in the data view")
+check(w.importdataact in w.journaltb.actions() and w.importdataact.iconText() == "Import",
+	"Import Data on the toolbar")
+from PySide6.QtWidgets import QToolButton
+check(all(b.text() not in ("Import…", "Capture", "Captures") for b in w.datapanel.findChildren(QToolButton)),
+	"and no Import, Capture or Captures buttons in the list of the data")
 next(a for a in w.tfmenu.actions() if a.text() == "h1").trigger()
 check(w.datatf == 60 and w.tfcombo.currentText() == "h1" and w.datashowntf == 60, "picked in the menu")
 w.tfcombo.activated.emit(w.tfcombo.findData(15))

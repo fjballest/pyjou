@@ -165,6 +165,28 @@ class DataNavMixin:
 		y0 = g.T + g.ph
 		return abs(q.x() - dataview.gripx(g)) <= dataview.GRIP + 3 and y0 - 2 <= q.y() <= y0 + dataview.GRIP * 1.4 + 6
 
+	def gripunder(self, ev):
+		"""the grip of the data chart under the mouse of ev (see
+		dataview.GRIPLOOKS), None when none is"""
+		if self.oncut(ev):
+			return "cut"
+		if self.ongrip(ev):
+			return "margin"
+		return None
+
+	def showhot(self, name):
+		"""grip name shown under the mouse, a cursor to drag it, or none"""
+		it = self.view.pixitem
+		if isinstance(it, dataview.ChartItem):
+			it.sethot(name)
+		over = name is not None
+		if over != getattr(self, "gripcursor", False):
+			self.gripcursor = over
+			if over:
+				self.view.viewport().setCursor(Qt.CursorShape.SizeHorCursor)
+			else:
+				self.view.viewport().unsetCursor()
+
 	def oncut(self, ev):
 		"""whether the mouse of ev is on the grip at the top of the data
 		chart that sets the indicators' last candle"""
@@ -286,13 +308,7 @@ class DataNavMixin:
 			return False
 		if t == QEvent.Type.MouseMove:
 			if m is None:
-				over = not ev.buttons() and (self.ongrip(ev) or self.oncut(ev))
-				if over != getattr(self, "gripcursor", False):
-					self.gripcursor = over
-					if over:
-						self.view.viewport().setCursor(Qt.CursorShape.SizeHorCursor)
-					else:
-						self.view.viewport().unsetCursor()
+				self.showhot(self.gripunder(ev) if not ev.buttons() else None)
 				return False
 			g = m["g"]
 			x = self.view.mapToScene(ev.position().toPoint()).x()
