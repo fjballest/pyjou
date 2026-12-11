@@ -30,6 +30,7 @@ FLAG = "--bg"
 SERVER = "dayjournal3bg"	# the helper's socket
 NAME = "DayJournal Helper"	# what macOS calls the helper (Activity Monitor, Force Quit)
 EVERY = 3600				# seconds between m1 downloads
+KEEP = 5					# seconds between checks that it is still out of the Dock
 NEWSAHEAD = 7				# days before the news dates known end
 NEWSOLD = 30				# days after which they are read again anyway
 NEWSRETRY = 86400			# seconds between tries of the news calendars
@@ -164,15 +165,19 @@ def uielement():
 	except Exception as e:
 		print("dj: the helper keeps DayJournal's name:", e, file=sys.stderr)
 
+ACCESSORY = 1	# NSApplicationActivationPolicyAccessory
+
 def nodock():
-	"""on macOS, no icon in the Dock nor menu bar of its own: an accessory
-	app (NSApplicationActivationPolicyAccessory), with ctypes"""
+	"""on macOS, no icon in the Dock nor the app switcher, nor a menu bar
+	of its own: an accessory app, with ctypes; again when something made
+	it a regular one (it happens hours later, see Helper.keep)"""
 	if sys.platform != "darwin":
 		return
 	try:
 		send, cls = objc()
 		app = send(cls(b"NSApplication"), b"sharedApplication")
-		send(app, b"setActivationPolicy:", 1)
+		if send(app, b"activationPolicy") != ACCESSORY:
+			send(app, b"setActivationPolicy:", ACCESSORY)
 	except Exception as e:
 		print("dj: the helper stays in the Dock:", e, file=sys.stderr)
 
@@ -313,9 +318,19 @@ class Helper:
 		self.timer = QTimer()
 		self.timer.setInterval(EVERY * 1000)
 		self.timer.timeout.connect(self.tick)
+		# macOS (or Qt) turns the helper into a regular app at times, in the
+		# Dock and the app switcher (seen hours after it started, with
+		# nothing logged): it is put back as soon as it is seen, and when
+		# it is made active
+		self.keep = QTimer()
+		self.keep.setInterval(KEEP * 1000)
+		self.keep.timeout.connect(nodock)
+		app.applicationStateChanged.connect(lambda _: nodock())
 
 	def start(self):
 		self.timer.start()
+		if sys.platform == "darwin":
+			self.keep.start()
 		self.tick()
 
 	def tick(self):

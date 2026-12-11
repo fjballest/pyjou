@@ -1,3 +1,7 @@
+	- The background helper turned back into a regular app hours after it
+	  started (in Cmd-Tab and the Dock as a second DayJournal): it checks
+	  every few seconds, and when made active, that it is still out of
+	  them, and puts itself back (bgfeed.nodock, Helper.keep).
 	- bin/mkprj: the app's tiles among the Dock's recent apps are removed
 	  on install; they piled up, one per install, and looked like a second
 	  copy running.
