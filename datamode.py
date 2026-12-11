@@ -464,6 +464,7 @@ class DataModeMixin:
 			self.datamode = False
 			self.view.datalike = True
 			self.view.pricefn = None
+			self.view.setsnap(None)
 			self.leftstack.setCurrentIndex(0)
 			self.markcalendar()
 			e = self.capturefor(self.datakey)
@@ -605,10 +606,10 @@ class DataModeMixin:
 		g.cut = cut
 		self.dataoverlay = None
 		self.datapending = False
-		if g.ok and self.windowind():
+		if g.ok and self.shownind():
 			moving = getattr(self, "datamoving", False) and not wait
 			self.dataoverlay, self.datapending, bad = indicators.overlay(self.data, self.getlow, g, tf, wait=wait, run=not moving,
-				names=self.windowind())
+				names=self.shownind())
 			if bad and not self.datapending:
 				self.statusBar().showMessage("; ".join(bad), 10000)
 		tr = getattr(self, "tradeshown", None)
@@ -653,6 +654,7 @@ class DataModeMixin:
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		self.view.axesfn = self.chartaxes
 		self.view.crossfn = self.crossohlc
+		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
 		return img
 
@@ -698,6 +700,15 @@ class DataModeMixin:
 		import dataview
 		return dataview.ohlctag(g, p.x())
 
+	def snapohlc(self, p):
+		"""the open, high, low or close of the candle nearest to p, for the
+		magnet of the drawings (see ImageView.setsnap)"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return None
+		q = g.snap(p.x(), p.y())
+		return QPointF(*q) if q is not None else None
+
 	def overgrips(self, p):
 		"""the grips of the data chart over the crosshair's tags, so they
 		are always seen (see ImageView.overfn)"""
@@ -732,6 +743,12 @@ class DataModeMixin:
 		m.clear()
 		on = set(self.windowind())
 		have = indicators.scripts()
+		if have:
+			a = m.addAction("&Show Indicators")
+			a.setCheckable(True)
+			a.setChecked(self.isindshown())
+			a.toggled.connect(self.setindshown)
+			m.addSeparator()
 		for name, _ in have:
 			a = m.addAction(name)
 			a.setCheckable(True)
@@ -863,11 +880,32 @@ class DataModeMixin:
 
 	def setindicator(self, name, on):
 		"""turn indicator name on or off in this window (and so for the
-		windows opened next)"""
+		windows opened next); the indicators are shown again if hidden"""
 		self.indon = [n for n in self.indon if n != name] + ([name] if on else [])
 		indicators.setenabled(self.indon)
-		if self.datamode and self.datakey is not None:
+		if not self.isindshown():
+			self.setindshown(True)
+		elif self.datamode and self.datakey is not None:
 			self.showdata(self.datakey, force=True)
+
+	def isindshown(self):
+		return not (self.host or self).indhidden
+
+	def shownind(self):
+		"""the indicators drawn in this window: those on, none while they
+		are all hidden (Show Indicators off) in it and its multi-TF panes"""
+		return self.windowind() if self.isindshown() else []
+
+	def setindshown(self, on):
+		"""show or hide all the indicators of this window and of the panes
+		of its multi-TF view, keeping which ones are on"""
+		w = self.host or self
+		if w.indhidden == (not on):
+			return
+		w.indhidden = not on
+		for x in [w] + list(w.panes.values()):
+			if x.datamode and x.datakey is not None:
+				x.showdata(x.datakey, force=True)
 
 	def indicatorschanged(self):
 		"""draw the data charts again with the indicators on now (and their

@@ -1,7 +1,8 @@
 #
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_indmenu.py
 # the Ind menu of the drawing bar: indicators on or off in each window,
-# the menu open while clicking, settings on a right click; the bar's icons.
+# the menu open while clicking, settings on a right click; Show Indicators
+# at its top hides them all and shows them again; the bar's icons.
 #
 import os
 import sys
@@ -79,6 +80,9 @@ m = w.indpopup
 m.popup(w.indbtn.mapToGlobal(QPoint(0, w.indbtn.height())))
 app.processEvents()
 acts = {a.data(): a for a in m.actions() if a.isCheckable()}
+check(m.actions()[0].data() == mainwin.SHOWALL and m.actions()[0].text() == "Show Indicators"
+	and m.actions()[0].isChecked(), "Show Indicators, on, at the top")
+showall = acts.pop(mainwin.SHOWALL)
 check(set(acts) == {"Aind", "Bind"} and acts["Aind"].isChecked() and not acts["Bind"].isChecked(), "the menu lists them, checked when on")
 def click(a, button=Qt.MouseButton.LeftButton):
 	r = m.actionGeometry(a)
@@ -94,6 +98,20 @@ check(m.isVisible() and acts["Bind"].isChecked() and w.windowind() == ["Aind", "
 click(acts["Aind"])
 settle()
 check(m.isVisible() and w.windowind() == ["Bind"] and drawn() == ["Bind"], "another turns one off, still open")
+click(showall)
+settle()
+check(m.isVisible() and not showall.isChecked() and w.windowind() == ["Bind"] and w.shownind() == []
+	and w.dataoverlay is None, "Show Indicators off hides them all, keeping which are on")
+click(showall)
+settle()
+check(showall.isChecked() and w.shownind() == ["Bind"] and w.dataoverlay is not None, "and on shows them again")
+w.setindshown(False)
+click(acts["Aind"])
+settle()
+check(w.isindshown() and w.shownind() == ["Bind", "Aind"] and showall.isChecked(),
+	"turning one on while hidden shows them again")
+click(acts["Aind"])
+settle()
 w2 = w.newwindow()
 app.processEvents()
 check(w2.windowind() == ["Bind"], "a new window starts with this one's")
@@ -107,7 +125,11 @@ while not asked and time.time() < end:
 	app.processEvents()
 check(asked == ["Bind"] and not m.isVisible() and w.windowind() == ["Bind"], "a right click opens its settings, without turning it off")
 w.fillindicators()
-check([a.text() for a in w.indmenu.actions() if a.isCheckable() and a.isChecked()] == ["Bind"], "View ▸ Indicators shows this window's")
+check([a.text() for a in w.indmenu.actions() if a.isCheckable() and a.isChecked()] == ["&Show Indicators", "Bind"],
+	"View ▸ Indicators shows this window's, under Show Indicators")
+w.indmenu.actions()[0].setChecked(False)
+check(not w.isindshown() and w.shownind() == [], "which hides them too")
+w.indmenu.actions()[0].setChecked(True)
 w2.close()
 print("ALL OK")
 os._exit(0)

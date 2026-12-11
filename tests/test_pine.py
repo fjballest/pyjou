@@ -299,7 +299,7 @@ def hasfuchsia(img):
 	return False
 check(not hasfuchsia(before) and hasfuchsia(after), "the line is drawn in the chart's image, the one captures take")
 w.fillindicators()
-acts = [a for a in w.indmenu.actions() if a.isCheckable()]
+acts = [a for a in w.indmenu.actions() if a.isCheckable()][1:]	# under Show Indicators
 check([a.text() for a in acts] == ["Highs"] and acts[0].isChecked(), "the Indicators menu lists it, checked")
 acts[0].setChecked(False)
 check(indicators.enabled() == [] and w.dataoverlay is None and not hasfuchsia(QImage(w.datapath)), "unchecked, it goes away")

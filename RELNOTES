@@ -1,3 +1,14 @@
+	- Magnet on the drawing bar of the data charts (M with the chart
+	  focused): the points of what is drawn, and the handles dragged, go
+	  to the open, high, low or close of the candle nearest. Kept on or off
+	  for every chart; not shown on captures (util/viewer.py setsnap,
+	  util/drawbar.py, dataview.Geom.snap).
+	- Show Indicators at the top of the Ind menu and of View ▸ Indicators
+	  hides all the indicators of the window and its multi-TF panes, and
+	  shows them again, keeping which ones are on.
+	- The background downloads helper is named DayJournal Helper and is a
+	  menu-bar-only app from the moment it starts, so it no longer shows
+	  as a second DayJournal in the Dock or the app switcher.
 	- The crosshair's price and time tags are not shown while the mouse is
 	  over the price or time axis, so the grips there stay in sight.
 	- The grip on the time axis is yellow like the one at the top, and both

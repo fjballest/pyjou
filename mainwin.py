@@ -913,6 +913,8 @@ class DropOverlay(QWidget):
 		p.drawRect(r.adjusted(1, 1, -2, -2))
 		p.end()
 
+SHOWALL = "\0showall"	# the data of Show Indicators in IndMenu, not an indicator's name
+
 class IndMenu(QMenu):
 	"""the Ind menu of the drawing bar: the indicators, checked when shown in
 	the window; clicking one shows or hides it there and the menu stays
@@ -926,6 +928,12 @@ class IndMenu(QMenu):
 		self.clear()
 		on = set(self.win.windowind())
 		have = indicators.scripts()
+		if have:
+			a = self.addAction("Show Indicators")
+			a.setCheckable(True)
+			a.setChecked(self.win.isindshown())
+			a.setData(SHOWALL)
+			self.addSeparator()
 		for name, _ in have:
 			a = self.addAction(name)
 			a.setCheckable(True)
@@ -939,9 +947,8 @@ class IndMenu(QMenu):
 		a = self.actionAt(ev.position().toPoint())
 		if a is not None and a.isCheckable() and a.isEnabled():
 			if ev.button() == Qt.MouseButton.LeftButton:
-				a.setChecked(not a.isChecked())
-				self.win.setindicator(a.data(), a.isChecked())
-			elif ev.button() == Qt.MouseButton.RightButton:
+				self.toggle(a)
+			elif ev.button() == Qt.MouseButton.RightButton and a.data() != SHOWALL:
 				self.settings(a.data())
 			return	# open still
 		super().mouseReleaseEvent(ev)
@@ -949,14 +956,25 @@ class IndMenu(QMenu):
 	def keyPressEvent(self, ev):
 		a = self.activeAction()
 		if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and a is not None and a.isCheckable():
-			a.setChecked(not a.isChecked())
-			self.win.setindicator(a.data(), a.isChecked())
+			self.toggle(a)
 			return
 		super().keyPressEvent(ev)
 
+	def toggle(self, a):
+		"""a clicked: Show Indicators, or one indicator, which shows them
+		again if they were hidden"""
+		a.setChecked(not a.isChecked())
+		if a.data() == SHOWALL:
+			self.win.setindshown(a.isChecked())
+			return
+		self.win.setindicator(a.data(), a.isChecked())
+		for b in self.actions():
+			if b.data() == SHOWALL:
+				b.setChecked(self.win.isindshown())
+
 	def contextMenuEvent(self, ev):
 		a = self.actionAt(ev.pos())
-		if a is not None and a.isCheckable():
+		if a is not None and a.isCheckable() and a.data() != SHOWALL:
 			self.settings(a.data())
 			return
 		super().contextMenuEvent(ev)
@@ -1010,6 +1028,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 			indicators.setup(os.path.join(libdir(), "indicators"), settings)
 		self.dataoverlay = None	# what the indicators draw on the data chart
 		self.indon = list(indicators.enabled())	# the indicators on in this window (a new one starts with the last chosen)
+		self.indhidden = False	# all hidden (Show Indicators off), those on kept (see shownind)
 		self.indknown = {n for n, _ in indicators.scripts()}	# the indicators there were when it was last looked
 		self.datapending = False	# and whether runs for it are still to come
 		indicators.runner().done.connect(self.indicatorsdone)

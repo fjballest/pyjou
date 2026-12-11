@@ -42,7 +42,7 @@ class DataNavMixin:
 
 	def dataquiet(self):
 		self.datamoving = False
-		if self.datamode and self.datakey is not None and self.windowind():
+		if self.datamode and self.datakey is not None and self.shownind():
 			self.redrawdata()
 
 	def setdataview(self, v):

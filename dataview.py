@@ -320,6 +320,21 @@ class Geom:
 			return k
 		return None
 
+	def snap(self, x, y):
+		"""(x, y) of the open, high, low or close nearest to y of the candle
+		drawn nearest to x, for the magnet of the drawings; None with no
+		candle within a candle's width of x, or x out of the plot"""
+		n = self.shownbars()
+		if not n or not self.ok or not self.L <= x <= self.L + self.pw:
+			return None
+		mid = (self.bars[0][:n] - self.bars[5]) / self.unit + self.cw / 2
+		t = self.t(x)
+		k = int(np.argmin(np.abs(mid - t)))
+		if abs(mid[k] - t) > self.cw:
+			return None
+		price = min(self.ohlc(k), key=lambda p: abs(self.Y(p) - y))
+		return (self.X(float(mid[k])), self.Y(price))
+
 	def lastbar(self):
 		"""the index of the last candle drawn in view, or None"""
 		n = self.shownbars()

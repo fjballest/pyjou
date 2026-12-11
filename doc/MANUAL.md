@@ -431,6 +431,14 @@ in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
 
+On a chart drawn from the data, **Magnet** (the magnet next to the tools,
+or M with the chart focused) makes the points of what is drawn, and of
+the handles dragged, go to the open, high, low or close of the candle
+nearest: that of the candle under the mouse (or next to it) nearest in
+price. Points away from the candles, out in the margin or over the axes,
+stay where clicked. The magnet stays on or off for every chart until
+pressed again; it is not shown on the captures.
+
 Undo and Redo go back through everything drawn on an image since the app
 was opened: going to another image and back, or zooming a data chart,
 keeps them.
@@ -733,7 +741,8 @@ DayJournal starts the helper when it opens with the setting on, and does
 not download by itself then; the helper keeps running after DayJournal
 quits, until **Quit** in its menu (DayJournal starts it again the next
 time) or the setting is turned off. It is the same program, started as
-`dj --bg`; on macOS a click on DayJournal's Dock icon, or a file opened
+`dj --bg`, named **DayJournal Helper** (in Activity Monitor and Force
+Quit, say) and kept out of the Dock and the app switcher; on macOS a click on DayJournal's Dock icon, or a file opened
 with it, may go to the helper, which hands it to DayJournal (started
 when it is not running) and brings its window to the front. Only one download writes at a time, of DayJournal or the
 helper: a lock file, `~/lib/dayjournal/download.lock`, is held while one
@@ -995,7 +1004,10 @@ Each window shows its own indicators: the **Ind** menu at the end of the
 drawing bar, in the data view, lists them, checked when shown in the
 window. Clicking one shows or hides it there, and the menu stays open to
 click more; a click outside closes it. A right click on one opens its
-settings. A new window starts with the indicators of the one it was opened
+settings. **Show Indicators**, at the top of this menu and of **View ▸
+Indicators**, hides all the indicators of the window and of the panes of
+its multi-TF view, to see the candles alone, and shows them again;
+which ones are on is kept, and turning one on shows them again. A new window starts with the indicators of the one it was opened
 from. **Remove** forgets one, and **Show Indicators Folder**
 opens where they are kept. **Indicator Folders…** adds other folders to
 look for indicators in (a folder of Pine scripts kept elsewhere, say):

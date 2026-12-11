@@ -1,7 +1,8 @@
 #
 # The downloads in the background: with Settings ▸ Download in the
 # background on, DayJournal starts itself again as a helper with no
-# window (dj.py --bg), an icon in the menu bar (the system tray out of
+# window (dj.py --bg), named DayJournal Helper and kept out of the Dock
+# (see uielement), an icon in the menu bar (the system tray out of
 # macOS) whose menu opens DayJournal or RoadBook, downloads the m1 or
 # updates the news dates now, and quits. The helper keeps running when
 # DayJournal quits; DayJournal starts it when it opens with the setting
@@ -27,6 +28,7 @@ from datetime import date, timedelta
 
 FLAG = "--bg"
 SERVER = "dayjournal3bg"	# the helper's socket
+NAME = "DayJournal Helper"	# what macOS calls the helper (Activity Monitor, Force Quit)
 EVERY = 3600				# seconds between m1 downloads
 NEWSAHEAD = 7				# days before the news dates known end
 NEWSOLD = 30				# days after which they are read again anyway
@@ -133,6 +135,34 @@ def objc():
 	def cls(name):
 		return lib.objc_getClass(name)
 	return send, cls
+
+def uielement():
+	"""on macOS, before Qt starts: the helper is a UI element (LSUIElement)
+	named NAME in the information of the bundle it runs from, in memory
+	only (the app on disk is DayJournal's), so it is never in the Dock or
+	the app switcher, not even as it starts, and is told apart from
+	DayJournal, with CoreFoundation through ctypes"""
+	if sys.platform != "darwin":
+		return
+	try:
+		import ctypes
+		import ctypes.util
+		cf = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
+		cf.CFBundleGetMainBundle.restype = ctypes.c_void_p
+		cf.CFBundleGetInfoDictionary.restype = ctypes.c_void_p
+		cf.CFBundleGetInfoDictionary.argtypes = [ctypes.c_void_p]
+		cf.CFStringCreateWithCString.restype = ctypes.c_void_p
+		cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
+		cf.CFDictionarySetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+		info = cf.CFBundleGetInfoDictionary(cf.CFBundleGetMainBundle())
+		if not info:
+			return
+		utf8 = 0x08000100	# kCFStringEncodingUTF8
+		for k, v in (("LSUIElement", "1"), ("CFBundleName", NAME), ("CFBundleDisplayName", NAME)):
+			cf.CFDictionarySetValue(info, cf.CFStringCreateWithCString(None, k.encode(), utf8),
+				cf.CFStringCreateWithCString(None, v.encode(), utf8))
+	except Exception as e:
+		print("dj: the helper keeps DayJournal's name:", e, file=sys.stderr)
 
 def nodock():
 	"""on macOS, no icon in the Dock nor menu bar of its own: an accessory
@@ -428,11 +458,12 @@ def main(argv):
 	"""dj.py --bg: the helper, unless one is running"""
 	from PySide6.QtWidgets import QApplication
 	from util import applink
+	uielement()
 	app = QApplication(argv)
 	app.setApplicationName("DayJournal")
 	app.setOrganizationName("pyjou")
 	app.setQuitOnLastWindowClosed(False)
-	nodock()
+	nodock()	# in case the bundle's information could not say so
 	h = Helper(app)
 	srv = applink.serve(SERVER, app, h.answer)
 	if srv is None:	# another one runs
