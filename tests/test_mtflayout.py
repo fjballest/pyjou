@@ -192,13 +192,26 @@ m = w.layoutmenu(QMenu(w), w.panes[3])
 act(m, "Arrange These Charts in a Column").trigger()
 app.processEvents()
 
-# New Window from it: one chart, in the time frame of the pane selected
+# New Window from it: one chart, in the time frame of the pane selected,
+# also when the view saved at quit is this multi-TF one (a new window
+# shows its maker's view, not the saved one)
 w.selectpane(w.panes[5])
+w.saveday()
+saved = mainwin.settings().value("lastday")
 nw = w.newwindow()
 app.processEvents()
 check(not nw.multion() and nw.datamode and nw.datatf == 2 and mainwin.settings().value("datamultitf") in (True, "true"),
 	"New Window: a chart of its own in m2, the pane's; the view stays for this one")
+check(nw.datakey == w.datakey, "on the same day")
+nw.showdata(nw.datapanel.keys()[0], force=True)
 nw.close()
+app.processEvents()
+check(mainwin.settings().value("lastday") == saved, "closing it doesn't change the view saved for the next start")
+tw = w.tfwindow(2)
+app.processEvents()
+check(not tw.multion() and tw.datatf == 2 and tw.datashowntf == 2, "New Window in m2: one chart in m2, not the multi-TF view")
+tw.close()
+app.processEvents()
 
 # a chart dragged by its handle: where it would go (droptarget), shown by the overlay, and dropped
 check(set(w.handles) == set(x for _, x in w.multiwins()) and all(h.isVisible() for h in w.handles.values())

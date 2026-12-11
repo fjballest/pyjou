@@ -17,6 +17,7 @@
 # (import mainwin as M), so a test that sets mainwin.name changes them all.
 #
 from types import SimpleNamespace
+from typing import NamedTuple, Optional
 from datetime import date, timedelta
 import os
 
@@ -274,6 +275,34 @@ def gotorequest(r, first=None):
 		w.openjournal(d)
 	return w.gototrade(r)
 LASTDAY = "@last"	# saveday: the newest day was shown, show the newest one
+
+class View(NamedTuple):
+	"""what a window shows when it is made, set only by showview: the
+	journal it is for, its view ("captures" or "data"), the capture shown
+	(a name) and the data row (repr of its key), either LASTDAY for the
+	newest, the time frame of its charts (None: its own), whether the data
+	view is the multi-TF one, and the drawings and notes not saved yet.
+	The first window gets the one saved at quit (savedview); New Window
+	gets one from the window it is made from (childview), so nothing
+	saved for another window leaks into it"""
+	dir: str
+	mode: str = "captures"
+	capture: str = LASTDAY
+	datakey: str = LASTDAY
+	tf: Optional[int] = None
+	multi: bool = False
+	pending: Optional[dict] = None
+
+def savedview():
+	"""the View saved when DayJournal quit (saveday), for the first window"""
+	parts = str(settings().value("lastday", "") or "").split("\n")
+	multi = settings().value("datamultitf", False) in (True, "true", "1")
+	if len(parts) != 3:
+		return View("", multi=multi)
+	d, mode, what = parts
+	if mode == "data":
+		return View(d, mode, capture="", datakey=what, multi=multi)
+	return View(d, mode, capture=what, datakey="", multi=multi)
 following = False	# synced windows are being moved: they don't move others
 
 DRAGMIME = "application/x-pyjou-drag"	# a capture dragged from the list
@@ -970,8 +999,9 @@ def verbof(why):
 
 class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, QMainWindow):
-	def __init__(self, path=None, host=None):
-		"""a window on journal path (the last one used without it); with
+	def __init__(self, path=None, host=None, view=None):
+		"""a window on journal path (the last one used without it),
+		showing view (a View; without it the one saved at quit); with
 		host, a pane of host's multi-TF view (see mkpane) instead"""
 		super().__init__()
 		if news.FETCHED is None:	# the news dates fetched, for every journal
@@ -1018,7 +1048,9 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		self.datadir = tempfile.mkdtemp(prefix="dj-data-")	# where its charts are drawn
 		self.datageom = None	# the Geom of the chart shown
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
-		self.multitf = settings().value("datamultitf", False) in (True, "true", "1")	# the multi time frame view (multitf.py)
+		if view is None and host is None:
+			view = savedview()
+		self.multitf = view.multi if view else False	# the data view is the multi time frame one (multitf.py)
 		self.multiend = None	# the UTC time the panes of the multi-TF view end at
 		self.panes = {}			# the multi-TF view: time frame -> the MainWindow of its pane (this one is the m15 one)
 		self.host = host		# for a pane, the window it is in
@@ -1050,7 +1082,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 			path = self.startjournal()
 		if path:
 			self.openjournal(path)
-			self.restoreday()
+			self.showview(view)
 
 	def mkwidgets(self):
 		# left: search, list, calendar
@@ -1300,8 +1332,9 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 
 	# ---- journals ----
 	def saveday(self):
-		"""remember the journal, view and day (or week) shown, for restoreday"""
-		if self.host is not None or self.journal is None:
+		"""remember the journal, view and day (or week) shown by the main
+		window, for savedview"""
+		if self.host is not None or self.child or self.journal is None:
 			return
 		if self.datamode:
 			keys = self.datapanel.keys()
@@ -1315,30 +1348,44 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		mode = "data" if self.datamode else "captures"
 		settings().setValue("lastday", "\n".join((self.journal.dir, mode, what)))
 
-	def restoreday(self):
-		"""show the day (or week) shown when DayJournal quit, in its view,
-		when it is the same journal (the newest one, if that was the newest
-		then); else the newest day stays"""
-		v = settings().value("lastday", "")
-		parts = str(v or "").split("\n")
-		if len(parts) != 3 or self.journal is None or not samepath(parts[0], self.journal.dir):
+	def showview(self, v):
+		"""show View v, if it is for this journal (else the newest day
+		stays): the one place a window's view is set when it is made"""
+		if self.journal is None or not v.dir or not samepath(v.dir, self.journal.dir):
 			return
-		_, mode, what = parts
-		if mode == "data":
-			self.setdatamode(True)
-			if what == LASTDAY:
-				self.jump(True)
-				return
-			for k in self.datapanel.keys():
-				if repr(k) == what:
-					self.showdata(k)
-					break
-		elif what == LASTDAY:
+		if v.pending is not None:
+			self.pending = dict(v.pending)
+		if v.tf is not None:
+			self.datatf = v.tf
+			self.settfs(None, v.tf)
+		if v.capture == LASTDAY:
 			self.jump(True)
-		elif what:
-			e = self.journal.find(what)
-			if e is not None:
-				self.show_(e)
+		elif v.capture:
+			self.reveal(self.journal.find(v.capture), force=True)
+		if v.mode != "data":
+			return
+		self.setdatamode(True)
+		if v.datakey == LASTDAY:
+			self.jump(True)
+			return
+		for k in self.datapanel.keys():
+			if repr(k) == v.datakey:
+				self.showdata(k, force=True)
+				break
+
+	def childview(self, tf=None):
+		"""the View of a New Window made from this one: its journal, view
+		and day, in time frame tf (or this one's), never the multi-TF view
+		again (one chart), with the drawings not saved yet"""
+		multi = self.multion()
+		if multi and tf is None:	# the time frame of the pane last used there
+			sel = getattr(self, "selected", self)
+			tf = (sel if isValid(sel) else self).datatf
+		datakey = repr(self.datakey) if self.datamode and self.datakey is not None else ""
+		return View(self.journal.dir, "data" if self.datamode else "captures",
+			self.current.name if self.current else "", datakey,
+			(tf or self.datatf) if self.datamode else None,
+			self.multitf and not multi, dict(self.pending))
 
 	def startjournal(self):
 		"""the last journal used, or the first one found"""
@@ -1465,17 +1512,11 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		the right; it can browse it or open another journal. In the data
 		view, on the same chart, in time frame tf (or this one's); from the
 		multi-TF view, a chart of its own, in the time frame of the pane
-		last used there (the one selected)"""
+		last used there (the one selected). What it shows is childview's"""
 		self.savenotes()
 		self.view.commitedit()
-		multi = self.multion()
-		if multi and tf is None:
-			sel = getattr(self, "selected", self)
-			tf = (sel if isValid(sel) else self).datatf
-		w = MainWindow(self.journal.dir if self.journal else None)
-		if multi:	# not the multi-TF view again: one chart (the setting stays for this window)
-			w.multitf = False
-			w.multitfact.setChecked(False)
+		w = MainWindow(self.journal.dir if self.journal else None,
+			view=self.childview(tf) if self.journal else View(""))
 		w.indon = list(self.indon)	# the indicators of this window
 		w.child = True
 		w.syncact.setVisible(True)
@@ -1486,17 +1527,8 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		w.destroyed.connect(lambda _=None, w=w: windows.remove(w) if w in windows else None)
 		w.resize(self.size())
 		w.move(self.pos() + QPoint(40, 40))
-		if self.journal is not None and w.journal is not None:
-			w.pending = dict(self.pending)	# the drawings as they are now
-			w.updatetitle()
-			if self.current is not None:
-				w.reveal(w.journal.find(self.current.name), force=True)
-			if self.datamode:	# on the same chart, to look at it in another time frame
-				w.datatf = tf or self.datatf
-				w.settfs(None, w.datatf)
-				w.setdatamode(True)
-				w.showdata(self.datakey, force=True)
-				w.syncact.setChecked(True)	# on the data, synced; on a capture, not
+		w.updatetitle()
+		w.syncact.setChecked(w.datamode)	# on the data, synced; on a capture, not
 		w.show()
 		return w
 

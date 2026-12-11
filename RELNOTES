@@ -1,3 +1,9 @@
+	- New Window (and New Window in a time frame) opens the view of the
+	  window it is made from: from the multi-TF view, one chart in the
+	  time frame asked for, no longer the multi-TF view again when that
+	  was the view saved at quit. Each new window gets its view from its
+	  maker (mainwin.View), and closing one no longer changes the view
+	  the next start shows.
 	- doc/coderules.md: coding rules after The Practice of Programming,
 	  read by Claude through CLAUDE.md.
 v4.0 2026-12-10
