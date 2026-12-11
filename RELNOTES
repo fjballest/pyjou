@@ -1,3 +1,5 @@
+	- The crosshair's price and time tags are not shown while the mouse is
+	  over the price or time axis, so the grips there stay in sight.
 	- The grip on the time axis is yellow like the one at the top, and both
 	  are more opaque, to be seen over the crosshair's time tag.
 	- The grips of a data chart (the blue one on the time axis, the orange

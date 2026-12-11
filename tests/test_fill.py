@@ -228,6 +228,8 @@ v.overfn(qp)
 qp.end()
 c = img.pixelColor(int(gx), int(gc.T + gc.ph + 8))
 check(c.red() > c.blue() + 60, "and the grip is drawn over it: " + c.name())
+check(v.crosstags(QPointF(gx, gc.T + gc.ph + 6)) == [] and v.crosstags(QPointF(gc.L + gc.pw + 20, gc.T + 50)) == [],
+	"no price or time tags with the crosshair on an axis")
 # the candles: green up and grey down, edged in black, black wicks
 img = w.view.pixitem.pixmap().toImage()
 cols = {img.pixelColor(x, y).name() for x in range(int(gc.L), int(gc.L + gc.pw), 2) for y in range(int(gc.T), int(gc.T + gc.ph), 2)}
