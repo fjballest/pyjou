@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from util.drawbar import STYLES, applystyle, glyph
 from util.winlayout import windowmenu
 from util.helpwin import addtopics, showguide
+from util import keyhelp
 import dataview
 
 import mainwin as M
@@ -430,6 +431,7 @@ class ActionsMixin:
 		guide.setShortcut(QKeySequence.StandardKey.HelpContents)
 		guide.triggered.connect(lambda: showguide("DayJournal", self))
 		addtopics(h, "DayJournal")
+		keyhelp.install(self, self.view, h)
 		about = h.addAction("&About DayJournal")
 		about.setMenuRole(QAction.MenuRole.AboutRole)
 		about.triggered.connect(self.about)

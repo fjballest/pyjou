@@ -1,3 +1,7 @@
+	- ? in a window (or Help ▸ Keyboard Shortcuts) shows a popup with its
+	  keys: the drawing tools, the image's keys, moving through days and
+	  captures, and those of the menus (util/keyhelp.py, shared with
+	  RoadBook). Any key or click closes it; a ? typed in a field is typed.
 	- Magnet on the drawing bar of the data charts (M with the chart
 	  focused): the points of what is drawn, and the handles dragged, go
 	  to the open, high, low or close of the candle nearest. Kept on or off

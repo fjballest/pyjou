@@ -913,6 +913,14 @@ class DropOverlay(QWidget):
 		p.drawRect(r.adjusted(1, 1, -2, -2))
 		p.end()
 
+KEYHELP = (	# the keys of the view of its own (navkeys, enterkey), for the ? popup (util/keyhelp.py)
+	("←  ↑", "the previous day or capture"),
+	("→  ↓", "the next one"),
+	("Home  End", "the first or the last"),
+	("W", "the week of the day shown, and back"),
+	("Return", "multi-TF: the other panes to the crosshair"),
+)
+
 SHOWALL = "\0showall"	# the data of Show Indicators in IndMenu, not an indicator's name
 
 class IndMenu(QMenu):
@@ -1189,6 +1197,7 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		self.view = ImageView()
 		self.view.delkey = lambda: self.delpressed(True)
 		self.view.enterkey = lambda: self.syncpanes(self.view.cross)
+		self.view.keyhelp = KEYHELP
 		self.view.dclickzoom = False	# a double tap zooms; double clicks are for the drawings
 		self.view.navigate.connect(self.navigate)
 		self.view.hint.connect(lambda t: self.statusBar().showMessage(t) if t else self.statusBar().clearMessage())

@@ -431,6 +431,12 @@ in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
 
+Press **?** in a window (or **Help ▸ Keyboard Shortcuts**) for a popup
+with its keys: those of the drawing tools and the image, the ones that
+move through the days and captures, and those of the menus. Any key or
+click closes it. A ? typed in the notes, a search or a text box is just
+typed.
+
 On a chart drawn from the data, **Magnet** (the magnet next to the tools,
 or M with the chart focused) makes the points of what is drawn, and of
 the handles dragged, go to the open, high, low or close of the candle
