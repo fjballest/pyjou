@@ -839,7 +839,7 @@ layout of six panes in TradingView: m15 and m1 large in the middle, one over
 the other, h4 and h1 on the left and m5 and m3 on the right. The
 splitters between them can be dragged. Each pane is a data chart like the
 single one: the wheel zooms and scales its axes, dragging pans it, the
-orange grip sets where its indicators end, and you draw on it with the
+yellow grip sets where its indicators end, and you draw on it with the
 tools, its drawings kept with its own chart (the day in that time frame)
 and saved with **File ▸ Save**. The crosshair of one shows in the others at
 the same time and price. The low time frames need m1 data (see Lower time
@@ -898,7 +898,7 @@ The panes start at the same "now", each showing before it as much as suits
 its time frame (ten days in h4, three in h1, thirty hours in m15, seven
 hours in m5 and three and a half in m3 and m1), and their indicators run
 up to it. The room after it is the margin: the same share of every pane,
-the "now" (the last candle) at the blue grip on the time axis. Dragging
+the "now" (the last candle) at the yellow grip on the time axis. Dragging
 that grip, in any pane, sets the share for all of them; a double click on
 it gives it back (about a tenth, or more for what the indicators draw
 there). The "now" is the time set with **View ▸
@@ -909,7 +909,7 @@ candles and an hour (m1, m3 and m5 an hour, m15 three, h1 about seven, h4 a
 day), less for a long trade so its entry stays in the pane; drawn as its
 position in every pane. Else the end of the day. No
 candles are drawn after it, so the view shows only what was known then.
-Each pane has its own orange grip at the top, for that pane only (the
+Each pane has its own yellow grip at the top, for that pane only (the
 others stay where they are): dragged to the left it sets the last candle
 its indicators run on, and its candles stay as they were; dragged to the
 right, past its "now" (into the margin), it shows more candles, up to
@@ -1027,13 +1027,13 @@ its last candle, the "now", at the same scale as a whole day, so that room
 (the margin) is right after it, as in the panes of the multi-TF view; a
 view moved or zoomed past the now is moved back to end at it.
 
-The small blue triangle on the time axis marks where the candles' times
+The small yellow triangle on the time axis marks where the candles' times
 end. Drag it left to keep more room right of the last candle, or right to
 keep less: the room stays that share of the chart's width, zoomed or not,
 in every window, and with or without indicators. A double click on it goes
 back to the room the indicators need.
 
-The small orange triangle at the top of the chart marks the last candle
+The small yellow triangle at the top of the chart marks the last candle
 the indicators are given, at first the last one shown. Drag it left to
 run them only up to the candle under it, to see what they drew then: the
 candles after it are still shown, with a dashed orange line where they

@@ -1,3 +1,5 @@
+	- The grip on the time axis is yellow like the one at the top, and both
+	  are more opaque, to be seen over the crosshair's time tag.
 	- The grips of a data chart (the blue one on the time axis, the orange
 	  one at the top) are drawn over the crosshair's time tag and the title
 	  prices, so they are always seen (ImageView.overfn in util/viewer.py).

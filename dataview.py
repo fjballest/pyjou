@@ -844,11 +844,12 @@ def gripath(x, y, dir):
 	path.closeSubpath()
 	return path
 
+GRIPCOLOR = QColor(255, 152, 0)	# the grips' yellow, seen over the crosshair's tags
 GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mouse
-	"cut": (cutpath, QColor(255, 152, 0)),	# the indicators' last candle
-	"margin": (marginpath, QColor(37, 125, 224)),
+	"cut": (cutpath, GRIPCOLOR),	# the indicators' last candle
+	"margin": (marginpath, GRIPCOLOR),	# the room right of the last candle
 }
-GRIPALPHA, HOTALPHA = 90, 200	# the fill of a grip, and of one under the mouse
+GRIPALPHA, HOTALPHA = 150, 230	# the fill of a grip, and of one under the mouse
 
 def paintgrip(p, g, name, hot=False):
 	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse"""
