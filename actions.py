@@ -150,7 +150,7 @@ class ActionsMixin:
 		self.settingsact = self.mkaction("Se&ttings…", lambda: settingswin.show(self), None, QKeySequence.StandardKey.Preferences,
 			"the settings of DayJournal for every window: candle wicks, toolbar, captures, roadbook, indicator folders")
 		self.settingsact.setMenuRole(QAction.MenuRole.PreferencesRole)
-		self.quitact = self.mkaction("&Quit", QApplication.closeAllWindows, None, QKeySequence.StandardKey.Quit)
+		self.quitact = self.mkaction("&Quit", lambda: M.quitall(), None, QKeySequence.StandardKey.Quit)
 		self.quitact.setMenuRole(QAction.MenuRole.QuitRole)
 		# cut, copy and paste captures in the list, between journals too
 		self.cutact = self.mkaction("Cu&t", lambda: self.clipcapture(True), None,

@@ -8,8 +8,9 @@
 # sends the last three or four trading days of m1, so an hourly run keeps
 # the data complete while the program is open.
 #
-# With Settings ▸ Download in the background on, the helper in the menu
-# bar does it instead (bgfeed.py), and these do nothing but start it. A
+# With Settings ▸ Download in the background on, the timer of the icon
+# in the menu bar does it instead (bgfeed.py), for every recent journal,
+# and these do nothing. A
 # lock file (LOCKFILE, in ~/lib/dayjournal) lets only one download, of
 # any process, write at a time.
 #
@@ -56,9 +57,7 @@ class Feed(QObject):
 		now if it is to be, and every hour after"""
 		if not ENABLED or not dir:
 			return
-		if background():
-			import bgfeed
-			bgfeed.ensure()
+		if background():	# bgfeed.py downloads it
 			return
 		if not self.timer.isActive():
 			self.timer.start()
@@ -126,7 +125,7 @@ def get(dir, tvsym, symbol=None):
 			pass
 
 def background():
-	"""whether the downloads are made by the helper in the menu bar (bgfeed.py)"""
+	"""whether the downloads are made in the background (bgfeed.py)"""
 	if not ENABLED:
 		return False
 	if SETTINGS is not None:

@@ -1,24 +1,18 @@
 #
 # The downloads in the background: with Settings ▸ Download in the
-# background on, DayJournal starts itself again as a helper with no
-# window (dj.py --bg), named DayJournal Helper and kept out of the Dock
-# (see uielement), an icon in the menu bar (the system tray out of
-# macOS) whose menu opens DayJournal or RoadBook, downloads the m1 or
-# updates the news dates now, and quits. The helper keeps running when
-# DayJournal quits; DayJournal starts it when it opens with the setting
-# on, and asks it to quit when the setting is turned off.
+# background on, DayJournal keeps running when its last window is closed,
+# with an icon in the menu bar (the system tray out of macOS) whose menu
+# opens a DayJournal window or RoadBook, downloads the m1 or updates the
+# news dates now, and quits DayJournal (as File ▸ Quit). It is all one
+# program: there is no other process to keep out of the Dock.
 #
 # Every hour it downloads the m1 of the recent journals set to download
-# by themselves (jconf.py), as autofeed.py does in DayJournal, which then
-# does not. It reads the news calendars again (news.fetch) when the dates
-# known for a report run out within NEWSAHEAD days, or when they were last
-# read more than NEWSOLD days ago, trying at most once a day. Only one
-# download writes at a time (autofeed.locked). The DayJournal running is
-# told when they are done, to read the data or news again
-# (util/applink.py: data and news; it answers show by coming to the front).
-#
-# It listens on its own socket (SERVER) for feed, news and quit, so there
-# is only one helper and DayJournal can ask it.
+# by themselves (jconf.py), as autofeed.py does for the journals open
+# when the setting is off. It reads the news calendars again (news.fetch)
+# when the dates known for a report run out within NEWSAHEAD days, or
+# when they were last read more than NEWSOLD days ago, trying at most once
+# a day. Only one download writes at a time (autofeed.locked). The windows
+# are told when they are done, to read the data or news again (tell).
 #
 import os
 import sys
@@ -26,42 +20,37 @@ import threading
 import time
 from datetime import date, timedelta
 
-FLAG = "--bg"
-SERVER = "dayjournal3bg"	# the helper's socket
-NAME = "DayJournal Helper"	# what macOS calls the helper (Activity Monitor, Force Quit)
 EVERY = 3600				# seconds between m1 downloads
-KEEP = 5					# seconds between checks that it is still out of the Dock
 NEWSAHEAD = 7				# days before the news dates known end
 NEWSOLD = 30				# days after which they are read again anyway
 NEWSRETRY = 86400			# seconds between tries of the news calendars
+OLDSERVER = "dayjournal3bg"	# the socket of the helper of DayJournal 4.3 and before, a process of its own
 
-def command():
-	"""how to start the helper: this program with FLAG"""
-	if getattr(sys, "frozen", False):
-		return [sys.executable, FLAG]
-	return [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dj.py"), FLAG]
+_helper = None	# the Helper while the setting is on
 
-def running():
+def start(app, tell, quit):
+	"""the downloads in the background on: the icon in the menu bar and
+	the hourly timer; DayJournal stays when its windows are closed. tell
+	(verb, args) tells the windows ("show", "data", "news", see
+	mainwin.bgrequest); quit quits DayJournal"""
+	global _helper
 	from util import applink
-	return applink.up(SERVER)
+	if applink.up(OLDSERVER):	# the helper of an older DayJournal: it would download too
+		applink.ask(OLDSERVER, "quit", None, 3000)
+	app.setQuitOnLastWindowClosed(False)
+	if _helper is None:
+		_helper = Helper(app, tell, quit)
+		_helper.start()
+	return _helper
 
-def ensure():
-	"""start the helper unless it is running: whether it was started"""
-	import subprocess
-	if running():
-		return False
-	try:
-		subprocess.Popen(command(), close_fds=True, start_new_session=True,
-			stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-	except OSError as e:
-		print("dj: can't start the background helper:", e, file=sys.stderr)
-		return False
-	return True
-
-def stop():
-	"""ask the helper running to quit"""
-	from util import applink
-	return applink.ask(SERVER, "quit", None, 3000)
+def stop(app):
+	"""the downloads in the background off: no icon nor timer, and
+	DayJournal quits again with its last window"""
+	global _helper
+	if _helper is not None:
+		_helper.close()
+		_helper = None
+	app.setQuitOnLastWindowClosed(True)
 
 def settings():
 	"""DayJournal's settings, as written last (DayJournal writes them)"""
@@ -115,87 +104,6 @@ def newsdue(today=None, n=None, fetched=None):
 		return True
 	return age > NEWSOLD * 86400
 
-def objc():
-	"""send(obj, selector, *ints): objc_msgSend with ctypes (macOS), for
-	the few calls to AppKit made here; class(name)"""
-	import ctypes
-	import ctypes.util
-	lib = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
-	lib.objc_getClass.restype = ctypes.c_void_p
-	lib.objc_getClass.argtypes = [ctypes.c_char_p]
-	lib.sel_registerName.restype = ctypes.c_void_p
-	lib.sel_registerName.argtypes = [ctypes.c_char_p]
-	addr = ctypes.cast(lib.objc_msgSend, ctypes.c_void_p).value
-	fns = {}
-	def send(obj, sel, *args):
-		n = len(args)
-		if n not in fns:
-			fns[n] = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
-				*[ctypes.c_long] * n)(addr)
-		return fns[n](obj, lib.sel_registerName(sel), *args)
-	def cls(name):
-		return lib.objc_getClass(name)
-	return send, cls
-
-def uielement():
-	"""on macOS, before Qt starts: the helper is a UI element (LSUIElement)
-	named NAME in the information of the bundle it runs from, in memory
-	only (the app on disk is DayJournal's), so it is never in the Dock or
-	the app switcher, not even as it starts, and is told apart from
-	DayJournal, with CoreFoundation through ctypes"""
-	if sys.platform != "darwin":
-		return
-	try:
-		import ctypes
-		import ctypes.util
-		cf = ctypes.cdll.LoadLibrary(ctypes.util.find_library("CoreFoundation"))
-		cf.CFBundleGetMainBundle.restype = ctypes.c_void_p
-		cf.CFBundleGetInfoDictionary.restype = ctypes.c_void_p
-		cf.CFBundleGetInfoDictionary.argtypes = [ctypes.c_void_p]
-		cf.CFStringCreateWithCString.restype = ctypes.c_void_p
-		cf.CFStringCreateWithCString.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_uint32]
-		cf.CFDictionarySetValue.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
-		info = cf.CFBundleGetInfoDictionary(cf.CFBundleGetMainBundle())
-		if not info:
-			return
-		utf8 = 0x08000100	# kCFStringEncodingUTF8
-		for k, v in (("LSUIElement", "1"), ("CFBundleName", NAME), ("CFBundleDisplayName", NAME)):
-			cf.CFDictionarySetValue(info, cf.CFStringCreateWithCString(None, k.encode(), utf8),
-				cf.CFStringCreateWithCString(None, v.encode(), utf8))
-	except Exception as e:
-		print("dj: the helper keeps DayJournal's name:", e, file=sys.stderr)
-
-ACCESSORY = 1	# NSApplicationActivationPolicyAccessory
-
-def nodock():
-	"""on macOS, no icon in the Dock nor the app switcher, nor a menu bar
-	of its own: an accessory app, with ctypes; again when something made
-	it a regular one (it happens hours later, see Helper.keep)"""
-	if sys.platform != "darwin":
-		return
-	try:
-		send, cls = objc()
-		app = send(cls(b"NSApplication"), b"sharedApplication")
-		if send(app, b"activationPolicy") != ACCESSORY:
-			send(app, b"setActivationPolicy:", ACCESSORY)
-	except Exception as e:
-		print("dj: the helper stays in the Dock:", e, file=sys.stderr)
-
-def activate(pid):
-	"""on macOS, make the app of process pid the active one, its windows
-	in front: an app in the background can't bring itself to the front
-	(macOS 14), but the active one (the helper, when the Dock was clicked)
-	can hand it over"""
-	if sys.platform != "darwin" or not isinstance(pid, int):
-		return
-	try:
-		send, cls = objc()
-		app = send(cls(b"NSRunningApplication"), b"runningApplicationWithProcessIdentifier:", pid)
-		if app:
-			send(app, b"activateWithOptions:", 3)	# all windows, ignoring other apps
-	except Exception as e:
-		print("dj: can't bring DayJournal to the front:", e, file=sys.stderr)
-
 def trayicon():
 	"""the icon of the menu bar: a calendar with an arrow down, drawn in
 	black as a mask (macOS draws it in the menu bar's color)"""
@@ -224,29 +132,6 @@ def trayicon():
 	icon.setIsMask(True)
 	return icon
 
-def opendj():
-	"""DayJournal to the front, started when not running (a new instance:
-	on macOS the helper is the same app)"""
-	import subprocess
-	from util import applink
-	got = applink.ask(applink.DJ, "show", None, 3000)
-	if got is not None:
-		if isinstance(got, dict):
-			activate(got.get("pid"))
-		return True
-	if getattr(sys, "frozen", False) and sys.platform == "darwin":
-		app = sys.executable.split(".app/")[0] + ".app"
-		cmd = ["open", "-n", app]
-	elif getattr(sys, "frozen", False):
-		cmd = [sys.executable]
-	else:
-		cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dj.py")]
-	try:
-		subprocess.Popen(cmd, close_fds=True, start_new_session=True)
-	except OSError as e:
-		return str(e)
-	return True
-
 def openrb():
 	"""RoadBook to the front, started when not running"""
 	import subprocess
@@ -265,31 +150,25 @@ def openrb():
 		return str(e)
 	return True
 
-def tell(verb, args=None):
-	"""tell the DayJournal running, if any"""
-	from util import applink
-	applink.ask(applink.DJ, verb, args, 5000)
-
 def hhmm(t):
 	return time.strftime("%H:%M", time.localtime(t))
 
 class Helper:
-	"""the helper: its icon in the menu bar, the timer and the downloads"""
-	def __init__(self, app, tray=True):
+	"""the icon in the menu bar, the timer and the downloads"""
+	def __init__(self, app, tell, quit, tray=True):
 		from PySide6.QtCore import QObject, QTimer, Signal
 		from PySide6.QtWidgets import QMenu, QSystemTrayIcon
-		import autofeed
 		import news
 		from util import appconf
 
 		class Relay(QObject):
 			done = Signal(str, str)		# what ("m1" or "news"), the text for its menu line
+			told = Signal(str, object)	# what to tell the windows: verb, args (from the threads)
 		self.app = app
-		self.started = time.time()
 		self.relay = Relay()
 		self.relay.done.connect(self.finished)
+		self.relay.told.connect(tell)
 		news.FETCHED = news.FETCHED or os.path.join(appconf.datadir("dayjournal"), "news.txt")
-		autofeed.APART = True
 		self.busy = set()	# "m1", "news" going on
 		self.bad = {}		# what -> the last failure told
 		self.newstried = 0
@@ -299,7 +178,7 @@ class Helper:
 		for a in (self.m1line, self.newsline):
 			a.setEnabled(False)
 		self.menu.addSeparator()
-		self.menu.addAction("Open DayJournal", lambda: self.opened(opendj()))
+		self.menu.addAction("Open DayJournal", lambda: tell("show", {}))
 		self.menu.addAction("Open RoadBook", lambda: self.opened(openrb()))
 		self.menu.addSeparator()
 		self.menu.addAction("Download m1 Data", self.feed)
@@ -308,7 +187,7 @@ class Helper:
 		if sys.platform == "darwin":
 			self.menu.addAction("Add Share Menu Shortcuts", self.addshare)
 			self.menu.addSeparator()
-		self.menu.addAction("Quit", self.quit)
+		self.menu.addAction("Quit DayJournal", quit)
 		self.tray = None
 		if tray and QSystemTrayIcon.isSystemTrayAvailable():
 			self.tray = QSystemTrayIcon(trayicon())
@@ -318,50 +197,25 @@ class Helper:
 		self.timer = QTimer()
 		self.timer.setInterval(EVERY * 1000)
 		self.timer.timeout.connect(self.tick)
-		# macOS (or Qt) turns the helper into a regular app at times, in the
-		# Dock and the app switcher (seen hours after it started, with
-		# nothing logged): it is put back as soon as it is seen, and when
-		# it is made active
-		self.keep = QTimer()
-		self.keep.setInterval(KEEP * 1000)
-		self.keep.timeout.connect(nodock)
-		app.applicationStateChanged.connect(lambda _: nodock())
 
 	def start(self):
 		self.timer.start()
-		if sys.platform == "darwin":
-			self.keep.start()
 		self.tick()
 
 	def tick(self):
-		"""every hour: quit if the setting was turned off, else download"""
-		import autofeed
-		if settings().value(autofeed.BGKEY, False) not in (True, "true", "1"):
-			return self.quit()
+		"""every hour: the downloads due"""
 		self.feed()
 		self.news(False)
 
-	def dockclick(self):
-		"""the helper made active: on macOS it is the same app as
-		DayJournal, so a click on DayJournal's Dock icon, or one made
-		while only the helper runs, may come here: DayJournal to the
-		front (started when not running)"""
-		if time.time() - self.started < 3:	# not as it starts
-			return
-		self.opened(opendj())
+	def close(self):
+		self.timer.stop()
+		if self.tray is not None:
+			self.tray.hide()
+			self.tray = None
 
-	def openfiles(self, paths):
-		"""files macOS asked the app to open (Open With, the Share menu)
-		that came to the helper: to DayJournal, started if needed"""
-		from util import applink
-		got = opendj()
-		if got is not True:
-			return self.opened(got)
-		for _ in range(40):	# a DayJournal just started takes a while to listen
-			if applink.ask(applink.DJ, "files", {"paths": paths}, 3000) is not None:
-				return
-			time.sleep(0.5)
-		self.notify("DayJournal did not take the files.")
+	def tell(self, verb, args=None):
+		"""tell the windows, from any thread"""
+		self.relay.told.emit(verb, args or {})
 
 	def opened(self, got):
 		if got is not True:
@@ -384,7 +238,7 @@ class Helper:
 			from PySide6.QtWidgets import QSystemTrayIcon
 			self.tray.showMessage("DayJournal", text, QSystemTrayIcon.MessageIcon.Warning, 8000)
 		else:
-			print("dj --bg:", text, file=sys.stderr)
+			print("dj:", text, file=sys.stderr)
 
 	def newsstate(self):
 		end = newsend()
@@ -415,7 +269,7 @@ class Helper:
 				continue
 			added = sum(a for _, a, _ in done)
 			said.append(f"{name} +{added}" if added else f"{name} up to date")
-			tell("data", {"dir": d, "done": [list(x) for x in done], "tvsymbol": c["tvsymbol"]})
+			self.tell("data", {"dir": d, "done": [list(x) for x in done], "tvsymbol": c["tvsymbol"]})
 		text = f"m1 {hhmm(time.time())}: " + ", ".join(said + bad)
 		self.relay.done.emit("m1", text + ("\n" + "; ".join(bad) if bad else ""))
 
@@ -440,7 +294,7 @@ class Helper:
 		except Exception as x:
 			res = {"news": str(x) or type(x).__name__}
 		bad = [f"{n}: {r}" for n, r in res.items() if not isinstance(r, int)]
-		tell("news")
+		self.tell("news")
 		self.relay.done.emit("news", "News: " + self.newsstate() + ("\n" + "; ".join(bad) if bad else ""))
 
 	def finished(self, what, text):
@@ -450,41 +304,3 @@ class Helper:
 		told, self.bad[what] = self.bad.get(what), bad
 		if bad and bad != told:	# once, not every hour
 			self.notify(f"Can't read {'the news calendars' if what == 'news' else 'the m1'}: {bad}")
-
-	def answer(self, verb, args):
-		from PySide6.QtCore import QTimer
-		if verb == "feed":
-			QTimer.singleShot(0, self.feed)
-			return None
-		if verb == "news":
-			QTimer.singleShot(0, lambda: self.news(True))
-			return None
-		if verb == "quit":
-			QTimer.singleShot(0, self.quit)
-			return None
-		return "failed"
-
-	def quit(self):
-		if self.tray is not None:
-			self.tray.hide()
-		self.app.quit()
-
-def main(argv):
-	"""dj.py --bg: the helper, unless one is running"""
-	from PySide6.QtWidgets import QApplication
-	from util import applink
-	uielement()
-	app = QApplication(argv)
-	app.setApplicationName("DayJournal")
-	app.setOrganizationName("pyjou")
-	app.setQuitOnLastWindowClosed(False)
-	nodock()	# in case the bundle's information could not say so
-	h = Helper(app)
-	srv = applink.serve(SERVER, app, h.answer)
-	if srv is None:	# another one runs
-		return 0
-	from util.fileopen import Opener
-	app.opener = Opener(app, h.openfiles, h.dockclick)	# what went to DayJournal's Dock icon
-	from PySide6.QtCore import QTimer
-	QTimer.singleShot(0, h.start)	# its quit needs the loop running
-	return app.exec()

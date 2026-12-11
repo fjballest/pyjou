@@ -1,3 +1,10 @@
+	- The downloads in the background are DayJournal itself, not a helper
+	  process: with the setting on it stays running with its windows
+	  closed, with the icon in the menu bar (bgfeed.py), so there is one
+	  dayjournal3 in the Dock and Cmd-Tab. File ▸ Quit (and Quit
+	  DayJournal in the icon's menu) quits it and stops the downloads. The
+	  helper of older versions is asked to quit. No more forwarding of
+	  Dock clicks and opened files between the two.
 	- The background helper turned back into a regular app hours after it
 	  started (in Cmd-Tab and the Dock as a second DayJournal): it checks
 	  every few seconds, and when made active, that it is still out of

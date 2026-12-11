@@ -82,25 +82,6 @@ mainwin.reopened()
 check(len([x for x in app.topLevelWidgets() if isinstance(x, mainwin.MainWindow)]) == others,
 	"and nothing changes when one is shown")
 del app.applicationState
-# files that went to the helper (the same app on macOS) reach DayJournal
-import link
-srv = link.serve(app, lambda r: None)
-from util import applink
-import threading
-def ask(verb, args):
-	out = []
-	t = threading.Thread(target=lambda: out.append(applink.ask(link.SERVER, verb, args, 3000)))
-	t.start()
-	while t.is_alive():
-		wait(20)
-	return out[0]
-got2 = ask("show", None)
-check(isinstance(got2, dict) and got2.get("pid") == os.getpid(), "show answers with the process, to activate it")
-added.clear()
-check(ask("files", {"paths": shots}) == "ok", "the helper hands over the files")
-wait(100)
-check(added == [shots], "and they become captures")
-
 # the Share menu's shortcut, as bin/mkshare makes it
 import plistlib
 from util import sharemenu

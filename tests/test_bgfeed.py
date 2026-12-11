@@ -2,8 +2,8 @@
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_bgfeed.py
 # the downloads in the background (bgfeed.py): one download at a time
 # among processes (autofeed.locked), when the news are due, the journals
-# downloaded, the helper's menu, and DayJournal not downloading by itself
-# with the setting on.
+# downloaded, the menu bar's menu, DayJournal not downloading by itself
+# with the setting on, staying with no windows, and quitting.
 #
 import os
 import subprocess
@@ -79,14 +79,13 @@ mainwin.settings().setValue("recent", [J1, J2, J3, J1 + "-gone"])
 got = bgfeed.journals()
 check([d for d, _ in got] == [J1, J3], "the recent journals set to download by themselves, that exist")
 
-# ---- the helper
-fetched, told = [], []
+# ---- the icon in the menu bar
+fetched, told, quits = [], [], []
 autofeed.fetch = lambda d, sym, symbol=None, wait=True: fetched.append((d, sym)) or [(1, 5 if d == J1 else 0, 0), (15, 1, 0)]
-bgfeed.tell = lambda verb, args=None: told.append((verb, args))
 news.fetch = lambda path=None: {"FOMC": 8, "CPI": 12}
-h = bgfeed.Helper(app, tray=False)
+h = bgfeed.Helper(app, lambda verb, args: told.append((verb, args)), lambda: quits.append(1), tray=False)
 texts = [a.text() for a in h.menu.actions() if a.text()]
-for t in ("Open DayJournal", "Open RoadBook", "Download m1 Data", "Update News", "Quit"):
+for t in ("Open DayJournal", "Open RoadBook", "Download m1 Data", "Update News", "Quit DayJournal"):
 	check(t in texts, f"its menu has {t}")
 check(h.feed(), "Download m1 Data starts")
 
@@ -104,40 +103,51 @@ check(h.news(True), "Update News starts")
 wait(lambda: "news" not in h.busy)
 check(told[-1][0] == "news" and h.newsline.text().startswith("News: dates known up to"), "it reads them and tells DayJournal")
 check(not h.news(False), "not again by itself within a day")
-check(h.answer("bogus", {}) == "failed" and h.answer("feed", {}) is None, "it answers feed, news and quit")
+acts = {a.text(): a for a in h.menu.actions()}
+told.clear()
+acts["Open DayJournal"].trigger()
+app.processEvents()
+check(told == [("show", {})], "Open DayJournal: a window to the front")
+acts["Quit DayJournal"].trigger()
+check(quits == [1], "Quit DayJournal quits it")
+h.close()
 
 # ---- DayJournal with the setting on
 autofeed.ENABLED = True
-started = []
-bgfeed.ensure = lambda: started.append(1)
 mainwin.settings().setValue(autofeed.BGKEY, True)
 check(autofeed.background(), "the setting is read")
 f = autofeed.Feed()
 f.watch(J1)
-check(started and not f.busy and not f.timer.isActive(), "DayJournal starts the helper and doesn't download by itself")
+check(not f.busy and not f.timer.isActive(), "DayJournal doesn't download the journals open by itself")
 check(not f.run(J1), "nor on its hourly tick")
 mainwin.settings().setValue(autofeed.BGKEY, False)
 check(not autofeed.background(), "the setting off")
 autofeed.ENABLED = False
 
-# ---- what the helper tells DayJournal
+# ---- what the downloads tell the windows
 w = mainwin.MainWindow(None)
 calls = []
 w.newsread = lambda: calls.append("news")
 mainwin.bgrequest("news", {})
 check(calls == ["news"], "news: the windows read the news dates again")
 w.close()
-# a click on DayJournal's Dock icon that went to the helper (the same app on macOS)
-calls = []
-was = bgfeed.opendj
-bgfeed.opendj = lambda: calls.append(1) or True
-h.started = __import__("time").time()
-h.dockclick()
-check(calls == [], "not as the helper starts")
-h.started -= 10
-h.dockclick()
-check(calls == [1], "then DayJournal to the front")
-bgfeed.opendj = was
-bgfeed.activate(None)	# nothing, out of macOS or without a process
+
+# ---- on and off: DayJournal stays with no windows while on
+fetched.clear()
+b = bgfeed.start(app, lambda verb, args: None, lambda: None)
+check(not app.quitOnLastWindowClosed() and bgfeed.start(app, None, None) is b, "on: it stays with no windows, one timer")
+wait(lambda: "m1" not in b.busy)
+check(b.timer.isActive() and [d for d, _ in fetched] == [J1, J3], "and downloads now and every hour")
+bgfeed.stop(app)
+check(app.quitOnLastWindowClosed() and not b.timer.isActive(), "off: it quits with the last window again")
+w = mainwin.MainWindow(None)
+w.show()
+app.setQuitOnLastWindowClosed(False)
+ended = []
+was = QApplication.quit
+QApplication.quit = lambda: ended.append(1)
+mainwin.quitall()
+check(ended == [1] and not w.isVisible(), "File ▸ Quit closes the windows and ends it")
+QApplication.quit = was
 
 print("ALL OK")

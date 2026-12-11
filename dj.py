@@ -4,8 +4,9 @@
 #	python3 dj.py [journaldir]
 #
 # With --ocr it is the OCR process the window starts (see util/ocrworker.py);
-# with --feed, a download from TradingView (autofeed.py); with --bg, the
-# helper in the menu bar that downloads in the background (bgfeed.py). Other programs
+# with --feed, a download from TradingView (autofeed.py). With the
+# downloads in the background on it stays with no windows, an icon in
+# the menu bar (bgfeed.py). Other programs
 # ask it to show a trade on its socket (link.py, util/applink.py).
 #
 import os
@@ -20,12 +21,6 @@ def main():
 		import autofeed
 		autofeed.serve(sys.argv)
 		return
-	if "--bg" in sys.argv:	# the downloads in the background, an icon in the menu bar
-		import bgfeed
-		code = bgfeed.main(sys.argv)
-		sys.stdout.flush()
-		sys.stderr.flush()
-		os._exit(code)
 	if OCRFLAG in sys.argv:
 		# before importing Qt, so torch loads without PySide's import hook
 		from util import ocr
@@ -46,6 +41,10 @@ def main():
 	app.gotoserver = link.serve(app, lambda r: mainwin.gotorequest(r, w))
 	from util.fileopen import Opener
 	app.opener = Opener(app, mainwin.openedfiles, mainwin.reopened)	# Open With, the Dock, the Share menu
+	import autofeed
+	if autofeed.background():
+		import bgfeed
+		bgfeed.start(app, mainwin.bgrequest, mainwin.quitall)
 	code = app.exec()
 	finish()
 	os._exit(code)
