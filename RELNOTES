@@ -1,3 +1,6 @@
+	- bin/mkprj: the app's tiles among the Dock's recent apps are removed
+	  on install; they piled up, one per install, and looked like a second
+	  copy running.
 	- ? in a window (or Help ▸ Keyboard Shortcuts) shows a popup with its
 	  keys: the drawing tools, the image's keys, moving through days and
 	  captures, and those of the menus (util/keyhelp.py, shared with
