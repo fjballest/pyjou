@@ -1,3 +1,6 @@
+	- The grips of a data chart (the blue one on the time axis, the orange
+	  one at the top) are drawn over the crosshair's time tag and the title
+	  prices, so they are always seen (ImageView.overfn in util/viewer.py).
 	- Multi-TF layouts: the layout of the multi-TF view is called multiTF6,
 	  and a Layouts menu on the toolbar (also in View ▸ Multi-TF Layout and
 	  the panes' menu) lists the layouts saved under a name, to pick one,

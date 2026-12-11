@@ -214,6 +214,20 @@ hover(at(dataview.gripx(gc), gc.T + gc.ph + 6))
 check(w.view.pixitem.hot == "margin", "the grip of the margin under the mouse")
 hover(at(gc.L + gc.pw / 2, gc.T + gc.ph / 2))
 check(w.view.pixitem.hot is None, "and none off them")
+# the grips over the crosshair's time tag
+from PySide6.QtGui import QImage, QPainter
+gx = dataview.gripx(gc) - dataview.GRIP / 2
+v.setcross(QPointF(gx, gc.T + gc.ph / 2))
+tag = v.crosstags(v.cross)[-1][0]
+check(tag.contains(QPointF(gx, gc.T + gc.ph + 6)), "the time tag is where the grip of the margin is")
+img = QImage(gc.W, gc.H, QImage.Format.Format_RGB32)
+img.fill(0xffffff)
+qp = QPainter(img)
+v.drawcrosstags(qp, v.cross)
+v.overfn(qp)
+qp.end()
+c = img.pixelColor(int(gx), int(gc.T + gc.ph + 8))
+check(c.blue() > c.red() + 20, "and the grip is drawn over it: " + c.name())
 # the candles: green up and grey down, edged in black, black wicks
 img = w.view.pixitem.pixmap().toImage()
 cols = {img.pixelColor(x, y).name() for x in range(int(gc.L), int(gc.L + gc.pw), 2) for y in range(int(gc.T), int(gc.T + gc.ph), 2)}

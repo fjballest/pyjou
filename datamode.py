@@ -9,7 +9,7 @@ import os
 import sys
 from PySide6.QtCore import QDate, QPointF, Qt, QUrl
 from PySide6.QtGui import (
-	QDesktopServices, QPalette, QPixmap
+	QDesktopServices, QPainter, QPalette, QPixmap
 )
 from PySide6.QtWidgets import (
 	QApplication, QFileDialog, QLineEdit, QMessageBox, QInputDialog
@@ -653,6 +653,7 @@ class DataModeMixin:
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		self.view.axesfn = self.chartaxes
 		self.view.crossfn = self.crossohlc
+		self.view.overfn = self.overgrips
 		return img
 
 	def liveview(self, g, kind, d):
@@ -696,6 +697,18 @@ class DataModeMixin:
 			return []
 		import dataview
 		return dataview.ohlctag(g, p.x())
+
+	def overgrips(self, p):
+		"""the grips of the data chart over the crosshair's tags, so they
+		are always seen (see ImageView.overfn)"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return
+		import dataview
+		hot = getattr(self.view.pixitem, "hot", None)
+		p.setRenderHint(QPainter.RenderHint.Antialiasing)
+		for name in dataview.GRIPLOOKS:
+			dataview.paintgrip(p, g, name, name == hot)
 
 	def chartaxes(self):
 		"""the price and time axes of the data chart shown, for the tags of
