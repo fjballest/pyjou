@@ -196,7 +196,9 @@ class ActionsMixin:
 			"read the FOMC, CPI, PPI and NFP dates scheduled from the Federal Reserve's and the BLS's calendars")
 		self.importdataact = self.mkaction("Import &Data…", self.choosedata, None, None,
 			"add the candles of a CSV exported from TradingView (or a zip with it), in m15 or a lower time frame "
-			"(m1 also makes m15), to the journal's data; only those after the last one kept or before the first are added")
+			"(m1 also makes m15), to the journal's data; only those after the last one kept or before the first are added, "
+			"and gaps filled.\nShift-click (or shift while dropping a file): the file's candles also update "
+			"those kept, from its first candle on")
 		self.importdataact.setIconText("Import")
 		self.importdataact.setIcon(glyph("import", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.tvdataact = self.mkaction("Download m&1 from TradingView…", self.downloaddata, None, None,

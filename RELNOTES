@@ -1,3 +1,12 @@
+	- Import Data with shift held (shift-click on Import or File ▸
+	  Import Data…, or shift while dropping a file) updates the data
+	  kept with the file's candles, from its first candle on, not only
+	  the gaps: to correct data with a CSV exported from TradingView.
+	  The tooltip says so.
+	- Dates in the titles of the charts and of the data and multi-TF
+	  views read 26-12-30 (Wed 26-12-30 for a day, Week 26-12-07 –
+	  26-12-11); the crosshair's tag on the time axis shows the date
+	  as well as the time (Wed 26-12-09 07:37), and the candle popup too.
 	- Gaps in the m1 chart that TradingView doesn't have: each download
 	  kept the candle still going at that moment as if it were whole (Wed
 	  9 Dec 07:37 is a flat candle, then a jump), and the m15 one made

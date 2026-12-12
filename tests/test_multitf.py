@@ -115,7 +115,7 @@ w.sendcross()
 check(all(p.view.cross is not None for p in w.panes.values() if p.datageom.t0 <= p.datageom.tx(e - 1800) <= p.datageom.t1),
 	"the crosshair of one pane shows in the others, at the same time and price")
 ny = datetime.fromtimestamp(e - 1800, ZoneInfo("America/New_York"))
-check(f"cursor at {ny:%a %d %b} " in w.titlelabel.text(), "the title says the time at the cursor: " + w.titlelabel.text())
+check(f"cursor at {dataview.datetext(ny)} " in w.titlelabel.text(), "the title says the time at the cursor: " + w.titlelabel.text())
 # a day of the list moves them all
 w.showdata(("d", m15.Data.daydate(days[-3])))
 app.processEvents()
@@ -153,7 +153,7 @@ check(now == m5.datageom.lastend() and now > was and m5.indcuts.get(m5.datakey) 
 w.selectpane(m5)
 app.processEvents()
 ny = datetime.fromtimestamp(now, ZoneInfo("America/New_York"))
-check(f"up to {ny:%a %d %b %H:%M}" in w.titlelabel.text(), "the title says the now of the pane selected: " + w.titlelabel.text())
+check(f"up to {dataview.datetext(ny)} {ny:%H:%M}" in w.titlelabel.text(), "the title says the now of the pane selected: " + w.titlelabel.text())
 g = m5.datageom
 pt = m5.view.mapFromScene(QPointF(g.cutx(), g.T - 4))
 QTest.mousePress(vp, QtC.MouseButton.LeftButton, pos=pt)

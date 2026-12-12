@@ -44,6 +44,12 @@ PROFCOLOR = QColor("#26c6da")
 NEWSCOLOR = QColor("#ff9800")	# the lines of the news releases
 DAYLINE = QColor(41, 100, 249)	# the days' and the week's lines, as in the week captures
 
+DATEFMT = "%y-%m-%d"	# the dates of titles and of the crosshair: 26-12-30
+
+def datetext(d, weekday=True):
+	"""date d as titles and the crosshair say it: Wed 26-12-30"""
+	return f"{d:%a} {d:{DATEFMT}}" if weekday else f"{d:{DATEFMT}}"
+
 def trange(kind):
 	"""the times a chart or profile of kind spans: hours of a day, days of a week"""
 	return (m15.DAYSTART, m15.DAYEND) if kind == "d" else (-0.25, 4 + 17/24)
@@ -77,7 +83,7 @@ def gripx(g):
 
 def perioddate(g, t):
 	"""the date of the candle at t of chart g of days, weeks or months, as
-	the crosshair says it: Mon 14 Oct 24, Week 14 Oct 24, Oct 2024"""
+	the crosshair says it: Mon 24-10-14, Wk 24-10-14, 24-10"""
 	n = len(g.starts)
 	if not n:
 		return ""
@@ -85,10 +91,10 @@ def perioddate(g, t):
 	s = int(g.starts[k]) + 7 * 3600	# into its first trading day, New York's
 	d = datetime.fromtimestamp(s, ZoneInfo("America/New_York")).date()
 	if g.tf == m15.MONTHLY:
-		return f"{d:%b %Y}"
+		return f"{d:%y-%m}"
 	if g.tf == m15.WEEKLY:
-		return f"Wk {d - timedelta(days=d.weekday()):%d %b %y}"
-	return f"{d:%a %d %b %y}"
+		return "Wk " + datetext(d - timedelta(days=d.weekday()), False)
+	return datetext(d)
 
 def firstday(g):
 	"""the first trading day of the candles shown in chart g of days, weeks
@@ -104,13 +110,19 @@ def title(data, kind, d, tf=15):
 	if kind == "h":
 		first, last = data.first(), data.last()
 		tf = tf if tf in m15.PERIODS else m15.WEEKLY
-		return f"{data.symbol} {m15.tfname(tf)} · all the data, {first:%b %Y} – {last:%b %Y}" if first else data.symbol
+		if not first:
+			return data.symbol
+		return f"{data.symbol} {m15.tfname(tf)} · all the data, {datetext(first, False)} – {datetext(last, False)}"
 	if tf in m15.PERIODS:
 		end = d + timedelta(days=4) if kind == "w" else d
-		return f"{data.symbol} {m15.tfname(tf)} · to {end:%a %d %b %Y}"
+		return f"{data.symbol} {m15.tfname(tf)} · to {datetext(end)}"
 	if kind == "w":
-		return f"{data.symbol} {m15.tfname(tf)} · Week {d:%d %b} – {d + timedelta(days=4):%d %b %Y}"
-	return f"{data.symbol} {m15.tfname(tf)} · {d:%a %d %b %Y}"
+		return f"{data.symbol} {m15.tfname(tf)} · Week {weektext(d)}"
+	return f"{data.symbol} {m15.tfname(tf)} · {datetext(d)}"
+
+def weektext(d):
+	"""the days of the week of Monday d: 26-12-07 – 26-12-11"""
+	return f"{datetext(d, False)} – {datetext(d + timedelta(days=4), False)}"
 
 def source(data, low, tf):
 	"""the data a chart in tf is made from: the lower time frame low when tf is under m15"""
@@ -800,7 +812,7 @@ def candletext(g, k):
 	prices, and its ranges high to low and open to close (absolute)"""
 	o, h, l, c = g.ohlc(k)
 	ny = datetime.fromtimestamp(g.barutc(k), ZoneInfo("America/New_York"))
-	when = f"{ny:%a %d %b %Y}" if g.periods else f"{ny:%a %d %b %H:%M}"
+	when = datetext(ny) if g.periods else f"{datetext(ny)} {ny:%H:%M}"
 	rows = [("O", o), ("H", h), ("L", l), ("C", c), ("H−L", h - l), ("O−C", abs(o - c))]
 	cells = "".join(f"<tr><td><b>{n}</b></td><td align=right>&nbsp;{m15.price(v)}</td></tr>"
 		+ ("<tr><td colspan=2><hr></td></tr>" if n == "C" else "") for n, v in rows)

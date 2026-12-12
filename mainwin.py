@@ -190,6 +190,10 @@ def tileorder(at, cells):
 		out.append(cells[k])
 	return out
 
+def shiftheld():
+	"""whether shift is held now (Import Data updates the data with it)"""
+	return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
+
 def istemp(path):
 	"""whether path is in a temporary directory, as the tests make"""
 	import tempfile
@@ -1352,7 +1356,8 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		data = self.droppeddata(ev) if self.owndrag(ev.mimeData()) is None else []
 		if data:
 			ev.acceptProposedAction()
-			QTimer.singleShot(0, lambda: self.importdata(data))
+			replace = shiftheld()
+			QTimer.singleShot(0, lambda: self.importdata(data, replace))
 			return
 		paths = self.droppedimages(ev) if self.owndrag(ev.mimeData()) is None else []
 		if not paths:

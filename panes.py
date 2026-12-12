@@ -534,14 +534,14 @@ class PanesMixin:
 			return
 		w = getattr(self, "selected", self)
 		now = w.multinow() if isValid(w) else self.multiend	# the selected pane's, each has its own
-		at = (datetime.fromtimestamp(now, ZoneInfo("America/New_York")).strftime(" up to %a %d %b %H:%M New York")
-			if now else "")
+		ny = datetime.fromtimestamp(now, ZoneInfo("America/New_York")) if now else None
+		at = f" up to {dataview.datetext(ny)} {ny:%H:%M} New York" if ny else ""
 		h = getattr(self, "crossat", None)
 		cur = ""
 		if h is not None:
 			d = date.fromordinal(int(h // 24))
 			m = int(round((h - d.toordinal() * 24) * 60))
-			cur = f" · cursor at {d:%a %d %b} {m // 60:02d}:{m % 60:02d}"
+			cur = f" · cursor at {dataview.datetext(d)} {m // 60:02d}:{m % 60:02d}"
 		self.titlelabel.setText(f"Multi-TF{at}{cur} · {m15.tfname(w.datashowntf)} selected")
 		if w is not self:
 			self.tagslabel.setText(w.tagslabel.text())

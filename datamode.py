@@ -4,7 +4,7 @@
 # of MainWindow, mainwin.py).
 #
 import html
-from datetime import timedelta
+from datetime import date, timedelta
 import os
 import sys
 from PySide6.QtCore import QDate, QPointF, Qt, QUrl
@@ -266,12 +266,16 @@ class DataModeMixin:
 		return name
 
 	def choosedata(self):
+		"""File ▸ Import Data…: with shift held, the file's candles replace
+		those kept from its first one on (see importdata)"""
 		if self.journal is None:
 			return
-		path, _ = QFileDialog.getOpenFileName(self, "Import Data", os.path.expanduser("~"),
+		replace = M.shiftheld()
+		what = "Import Data, Updating the Data Kept" if replace else "Import Data"
+		path, _ = QFileDialog.getOpenFileName(self, what, os.path.expanduser("~"),
 			"CSV or zip (*.csv *.zip);;All files (*)")
 		if path:
-			self.importdata([path])
+			self.importdata([path], replace)
 
 	def downloaddata(self):
 		"""File ▸ Download m1 from TradingView…: the last m1 candles of the
@@ -343,8 +347,10 @@ class DataModeMixin:
 			return None
 		return opswin.importoperations(self, path)
 
-	def importdata(self, paths):
-		"""add the candles of the files at paths to the journal's data"""
+	def importdata(self, paths, replace=False):
+		"""add the candles of the files at paths to the journal's data; with
+		replace, those kept already are updated with the files' too, from
+		the first candle of each file on, not only the gaps filled"""
 		if self.journal is None:
 			return
 		from util import tvops
@@ -368,13 +374,14 @@ class DataModeMixin:
 			QApplication.processEvents()
 			try:
 				offs = []
-				done = m15.importfile(self.journal.dir, p, self.data, offs)
+				done = m15.importfile(self.journal.dir, p, self.data, offs, replace)
 			except (OSError, ValueError) as x:
 				QApplication.restoreOverrideCursor()
 				QMessageBox.warning(self, "Import Data", f"Can't import {os.path.basename(p)}: {x}")
 				continue
 			QApplication.restoreOverrideCursor()
-			msgs.append(f"{os.path.basename(p)}: " + ", ".join(f"{added} {m15.tfname(tf)} candles added"
+			what = "added or updated" if replace else "added"
+			msgs.append(f"{os.path.basename(p)}: " + ", ".join(f"{added} {m15.tfname(tf)} candles {what}"
 				+ (f" ({skipped} already there)" if skipped else "") for tf, added, skipped in done)
 				+ ("; prices moved " + ", ".join(f"{o:+g} from {d:%-d %b %Y}" for d, o in offs) + " to match the data there" if offs else ""))
 		self.loaddata()
@@ -517,9 +524,9 @@ class DataModeMixin:
 			drawing = widened(drawing, g.unzoomed(), tf)
 		self.view.setimage(path, mapdrawing(drawing, g.unzoomed(), g) if g is not None and g.mapped() else drawing)
 		self.sharpchart()
-		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week " + f"{d:%d %b} – {d + timedelta(days=4):%d %b %Y}") if kind == "w"
+		self.titlelabel.setText(f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
-			else f"Data {m15.tfname(tf)}: {d:%a %d %b %Y}")
+			else f"Data {m15.tfname(tf)}: {dataview.datetext(d)}")
 		self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
 			f"journal's {m15.DRAWDIR} folder")
 		news = self.journal.news if self.journal else None
@@ -724,7 +731,7 @@ class DataModeMixin:
 	def chartaxes(self):
 		"""the price and time axes of the data chart shown, for the tags of
 		its positions on them: (x where the price axis starts, y where the
-		time axis starts, fn(x) the time there, as HH:MM), or None"""
+		time axis starts, fn(x) the date and time there: Wed 26-12-09 07:37), or None"""
 		g = self.datageom
 		if g is None or not self.datamode or not g.ok:
 			return None
@@ -733,8 +740,9 @@ class DataModeMixin:
 				return ""
 			if g.periods:	# the date of the day, week or month there
 				return dataview.perioddate(g, g.t(x))
-			m = int(round(g.when(x, g.T)[0] * 60)) % 1440
-			return f"{m // 60:02d}:{m % 60:02d}"
+			m = int(round(g.when(x, g.T)[0] * 60))	# minutes since day 1, New York's clock
+			d, m = date.fromordinal(m // 1440), m % 1440
+			return f"{dataview.datetext(d)} {m // 60:02d}:{m % 60:02d}"
 		return g.L + g.pw, g.T + g.ph, timeat
 
 	def fillindicators(self):
