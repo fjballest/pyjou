@@ -583,6 +583,8 @@ b = bar.widgetForAction(bar.toolacts["rect"])
 wheel(b, -S)
 m = wp().menu
 check(m.isVisible() and lit() is look("Plain"), "the rect looks, the one in use lit")
+check(bool(m.windowFlags() & Qt.WindowType.WindowTransparentForInput),
+	"its window takes no mouse from macOS (it would stop a Magic Mouse's scroll); Qt gives it the mouse")
 c = b.mapToGlobal(b.rect().center())
 r = m.actionGeometry(m.activeAction())
 h = r.height()
