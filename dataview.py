@@ -30,9 +30,16 @@ UP, DOWN = QColor("#2b9a4d"), QColor("#636363")	# the bodies: green up, grey dow
 EDGECOLOR, WICKCOLOR = QColor("black"), QColor("black")	# the bodies' edges and the wicks
 EDGE = 1.0	# the width of the bodies' edges (pixels of the chart), 0 for none
 WICK = 3.0	# the width of the candles' wicks
-FRAME = True	# a thin line around the plot, so its edges are seen
+FRAME = True	# a thin line where the bands by the plot's edges start (see edgebands), so they are seen
 MINEDGED = 4.0	# bodies narrower than this (pixels) have no edge, all fill
 FRAMECOLOR = QColor("black")
+EDGEBAND = 70	# pixels of the window by the edges of the plot where a scroll scales its axes
+
+def edgebands(g, s):
+	"""the widths (bx, by), in the chart's pixels, of the bands by the left
+	and right, and top and bottom, edges of the plot of g where a scroll
+	scales the prices or the times, when the window shows it at scale s"""
+	return min(EDGEBAND / s, g.pw / 5), min(EDGEBAND / s, g.ph / 5)
 PROFCOLOR = QColor("#26c6da")
 NEWSCOLOR = QColor("#ff9800")	# the lines of the news releases
 DAYLINE = QColor(41, 100, 249)	# the days' and the week's lines, as in the week captures
@@ -768,13 +775,6 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.restore()
 	if overlay is not None:
 		overlay(p, g)
-	if FRAME:	# the edges of the plot, sharp
-		p.save()
-		p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-		p.setPen(QPen(FRAMECOLOR, 1))
-		p.setBrush(Qt.BrushStyle.NoBrush)
-		p.drawRect(QRectF(L, T, pw, ph))
-		p.restore()
 	# the title
 	f.setPixelSize(20)
 	f.setBold(True)
@@ -939,6 +939,17 @@ class ChartItem(QGraphicsPixmapItem):
 			painter.setClipRect(r)
 			painter.fillRect(r, QColor("white"))
 			paintchart(painter, *self.args, clip=r, overlay=self.overlay)
+			painter.restore()
+		if FRAME and self.args is not None:	# where the edges' bands start, at the window's scale
+			g = self.args[0]
+			s = painter.worldTransform().m11() or 1
+			bx, by = edgebands(g, s)
+			painter.save()
+			painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+			pen = QPen(FRAMECOLOR, 0)	# a pixel of the window, whatever the scale
+			painter.setPen(pen)
+			painter.setBrush(Qt.BrushStyle.NoBrush)
+			painter.drawRect(QRectF(g.L + bx, g.T + by, g.pw - 2 * bx, g.ph - 2 * by))
 			painter.restore()
 		if self.hot is not None and self.args is not None:
 			painter.save()

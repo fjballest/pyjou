@@ -107,14 +107,35 @@ check(g.contn > n0 and leftgap(g) is not None and leftgap(g) < 1, "the h4 pane t
 w.setmultitf(False)
 w.close()
 
-# the frame around the plot, and the candles' borders, sharp
-def frameat(img, g):
-	return QColor(img.pixel(int(g.L), int(g.T + g.ph / 2))) == QColor("black")
-g = dataview.Geom(m15.Data(j), "w", wk, 15)
-img = dataview.render(m15.Data(j), "w", wk, tf=15)
-check(frameat(img, g), "a black frame around the plot")
+# the line where the edges' scroll bands start, at the window's scale; not in the images saved
+from PySide6.QtGui import QImage, QPainter, QPixmap, QTransform
+from PySide6.QtWidgets import QStyleOptionGraphicsItem
+def column(img, x, y0, y1):
+	"""whether column x of img is black from y0 to y1, a line"""
+	return all(QColor(img.pixel(x, y)) == QColor("black") for y in range(y0, y1))
+def row(img, y, x0, x1):
+	return all(QColor(img.pixel(x, y)) == QColor("black") for x in range(x0, x1))
+d = m15.Data(j)
+g = dataview.Geom(d, "w", wk, 15)
+img = dataview.render(d, "w", wk, tf=15)
+check(not column(img, int(g.L + dataview.EDGEBAND), int(g.T + dataview.EDGEBAND), int(g.T + g.ph - dataview.EDGEBAND)),
+	"not in the chart's image")
+it = dataview.ChartItem(QPixmap.fromImage(img), (g, d, "w", wk, 15, False, None))
+def painted(scale):
+	out = QImage(int(g.W * scale) + 1, int(g.H * scale) + 1, QImage.Format.Format_RGB32)
+	out.fill(QColor("white"))
+	p = QPainter(out)
+	p.setWorldTransform(QTransform.fromScale(scale, scale))
+	it.paint(p, QStyleOptionGraphicsItem())
+	p.end()
+	return out
+s = 0.5
+out = painted(s)
+bx, by = dataview.edgebands(g, s)
+x, y0, y1 = int((g.L + bx) * s), int((g.T + by) * s) + 1, int((g.T + g.ph - by) * s) - 1
+check(bx == dataview.EDGEBAND / s and column(out, x, y0, y1), "a line where the left band starts, at the window's scale")
+check(row(out, int((g.T + by) * s), x + 1, int((g.L + g.pw - bx) * s) - 1), "and the top one")
 dataview.FRAME = False
-img = dataview.render(m15.Data(j), "w", wk, tf=15)
-check(not frameat(img, g), "none when set off")
+check(not column(painted(s), x, y0, y1), "none when set off")
 dataview.FRAME = True
 print("ALL OK")

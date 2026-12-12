@@ -28,7 +28,8 @@ CANDLELOOK = (
 	("wickcolor", "WICKCOLOR", "Wicks:", "color", "the color of the candles' wicks"),
 	("edgewidth", "EDGE", "Border width:", (0, 4), "the width of the borders of the bodies, 0 for none (1 by default)"),
 	("wickwidth", "WICK", "Wick width:", (1, 8), "the width of the wicks of the candles (3 by default)"),
-	("chartframe", "FRAME", "Frame around the chart", "check", "a thin black line around the area of the candles"),
+	("chartframe", "FRAME", "Line at the edges' scroll bands", "check", "a thin black line where the bands by the edges "
+		"of the chart start: a scroll between it and the left or right edge scales the prices, by the top or bottom the times"),
 )
 LOOKDEFAULTS = {attr: getattr(dataview, attr) for _, attr, *_ in CANDLELOOK}
 WICKKEY = "wickwidth"
@@ -72,6 +73,11 @@ class SettingsDialog(QDialog):
 		self.win = win
 		self.setWindowTitle("DayJournal Settings")
 		top = QVBoxLayout(self)
+		cols = QHBoxLayout()	# two columns: the charts' look, the rest; short enough for a laptop's screen
+		left, right = QVBoxLayout(), QVBoxLayout()
+		cols.addLayout(left)
+		cols.addLayout(right)
+		top.addLayout(cols)
 
 		charts = QGroupBox("Charts")
 		f = QFormLayout(charts)
@@ -105,7 +111,7 @@ class SettingsDialog(QDialog):
 		reset.setToolTip("the candles and the frame as they come")
 		reset.clicked.connect(self.resetlook)
 		f.addRow(reset)
-		top.addWidget(charts)
+		left.addWidget(charts)
 
 		look = QGroupBox("Toolbar")
 		f = QFormLayout(look)
@@ -115,7 +121,7 @@ class SettingsDialog(QDialog):
 		self.style.setCurrentIndex(max(0, self.style.findData(win.buttonstyle())))
 		self.style.currentIndexChanged.connect(lambda _: win.setbuttonstyle(self.style.currentData(), save=True))
 		f.addRow("Buttons:", self.style)
-		top.addWidget(look)
+		left.addWidget(look)
 
 		caps = QGroupBox("Captures")
 		f = QVBoxLayout(caps)
@@ -128,7 +134,7 @@ class SettingsDialog(QDialog):
 		self.ask.setChecked(settings().value("askdelete", True) not in (False, "false"))
 		self.ask.toggled.connect(lambda on: settings().setValue("askdelete", on))
 		f.addWidget(self.ask)
-		top.addWidget(caps)
+		left.addWidget(caps)
 
 		ops = QGroupBox("Import Operations")
 		f = QFormLayout(ops)
@@ -142,7 +148,7 @@ class SettingsDialog(QDialog):
 		w.setLayout(row)
 		f.addRow("Roadbook:", w)
 		self.showroadbook()
-		top.addWidget(ops)
+		right.addWidget(ops)
 
 		ind = QGroupBox("Indicators")
 		f = QHBoxLayout(ind)
@@ -150,7 +156,7 @@ class SettingsDialog(QDialog):
 		folders = QPushButton("Indicator Folders…")
 		folders.clicked.connect(self.indicatorfolders)
 		f.addWidget(folders)
-		top.addWidget(ind)
+		right.addWidget(ind)
 
 		dl = QGroupBox("Downloads")
 		f = QVBoxLayout(dl)
@@ -163,7 +169,7 @@ class SettingsDialog(QDialog):
 		self.bg.setChecked(autofeed.background())
 		self.bg.toggled.connect(self.setbackground)
 		f.addWidget(self.bg)
-		top.addWidget(dl)
+		right.addWidget(dl)
 
 		self.jgroup = QGroupBox("Journal")
 		f = QFormLayout(self.jgroup)
@@ -179,9 +185,11 @@ class SettingsDialog(QDialog):
 		for w, k in ((self.jname, "name"), (self.jsymbol, "symbol"), (self.jtv, "tvsymbol")):
 			w.editingFinished.connect(lambda w=w, k=k: self.setjournal(k, w.text().strip() if k == "name" else w.text().strip().upper()))
 		self.jauto.toggled.connect(lambda on: self.setjournal("auto", on))
-		top.addWidget(self.jgroup)
+		right.addWidget(self.jgroup)
 		self.showjournal()
 
+		left.addStretch()
+		right.addStretch()
 		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
 		bb.rejected.connect(self.close)
 		top.addWidget(bb)

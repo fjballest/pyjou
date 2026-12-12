@@ -982,8 +982,6 @@ class DataModeMixin:
 		sc.addItem(it)
 		self.view.pixitem = it
 
-	BORDER = 70	# pixels of the window by the edges of a data chart where a scroll scales its axes
-
 	def wheelzone(self, g, q):
 		"""what a scroll at scene point q of the chart of g does: "p" scale
 		the prices (on the price axis, or by the left or right edge), "t"
@@ -992,8 +990,7 @@ class DataModeMixin:
 		where = g.inplot(q.x(), q.y())
 		if where != "c":
 			return where
-		s = self.view.transform().m11() or 1
-		bx, by = min(self.BORDER / s, g.pw / 5), min(self.BORDER / s, g.ph / 5)
+		bx, by = dataview.edgebands(g, self.view.transform().m11() or 1)
 		dl, dr = q.x() - g.L, g.L + g.pw - q.x()
 		dt, db = q.y() - g.T, g.T + g.ph - q.y()
 		side, edge = min(dl, dr) / bx, min(dt, db) / by
