@@ -437,6 +437,12 @@ and the file itself when nothing is drawn.
   `drawing.RECTSETS`, picked in the Rect menu of `DrawBar` and kept in
   `ImageView.rectpreset` for the next rectangles). Commands made after the fact (the shape is
   already drawn) skip their first `redo`.
+- Text boxes have a `style` (normal, bold, slant, boldslant), a `border`
+  and a `bg` color ("" for none); old files without them stay framed on
+  white. `drawing.TEXTSETS` holds the built-in looks (note, plain,
+  bigblue), shown in the Text menu of `DrawBar` (`BUILTINLOOKS`); new
+  text boxes take `presets["text"]`. `TextDialog` edits one (Look… in
+  its right click menu) and saves it by name like the other looks.
 - An extended line (`LineShape.extend`, lines only) keeps its two points;
   `drawn()` is the line clipped to the image (in item coordinates), used to
   paint it, pick it and bound it, and it sends geometry changes so a move

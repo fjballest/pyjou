@@ -767,6 +767,44 @@ wheel(bar.widgetForAction(bar.toolacts["select"]), -S)
 check(wp() is None and QApplication.activePopupWidget() is None, "no list for a tool without looks")
 v.settool("select")
 
+# text boxes: their looks in the Text menu, built-in note, plain and
+# bigblue; a look's form (Look… on its menu) saves one by name
+check(menu("text")[1:4] == ["note", "plain", "bigblue"], "the built-in text looks")
+bar.setshape("text", "bigblue")
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(300, 500))
+app.processEvents()
+t = [i for i in v.shapes() if isinstance(i, drawing.TextShape)][-1]
+check((t.color, t.size, t.border, t.bg) == ("#1e63d6", 22, True, "#ffffff"), "a text drawn with bigblue")
+t.clearFocus()
+app.processEvents()
+d = t.todict()
+u = drawing.fromdict(d)
+check((u.style, u.border, u.bg, u.size) == (t.style, t.border, t.bg, t.size), "its look saved and read back")
+old = drawing.fromdict({"kind": "text", "pos": [0, 0], "text": "x", "color": "#000000", "size": 18})
+check(old.border and old.bg == drawing.TEXTBG and old.style == "normal", "old text boxes as they were")
+def textform(dl):
+	dl.style.setCurrentIndex(dl.style.findData("boldslant"))
+	dl.border.setChecked(False)
+	dl.hasbg.setChecked(False)
+	dl.namebox.setText("Loud")
+	dl.accept()
+later(textform)
+v.editshape(t)
+check(t.style == "boldslant" and not t.border and t.bg == "" and t.font().bold() and t.font().italic(),
+	"the text form changes it")
+check(drawbar.savedshapes("text")["Loud"] == {"color": "#1e63d6", "size": 22.0, "style": "boldslant", "border": False, "bg": ""},
+	"and keeps its look under a name")
+check("Loud" in menu("text"), "in the Text menu")
+v.undo.undo()
+check(t.style == "normal" and t.border and t.bg == "#ffffff", "undo puts it back")
+pm = drawbar.QMenu()
+bar.presetmenu(pm, "text", [t])
+names = [a.text() for a in pm.actions() if a.text()]
+check(names[0] == "Look…" and "plain" in names and "Loud" in names, "its right click menu: Look… and the looks")
+next(a for a in pm.actions() if a.text() == "plain").trigger()
+check(not t.border and t.bg == "", "picking one there changes it")
+v.scene().removeItem(t)
+
 w.pending = {}
 w.close()
 print("ALL OK")

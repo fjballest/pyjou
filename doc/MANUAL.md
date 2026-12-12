@@ -423,7 +423,7 @@ horizontal or vertical.
   circle).
 - **Rect**: a corner, then the opposite one.
 - **Text**: click where the box goes and type; click elsewhere or press Esc
-  when done.
+  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Right click a text box ▸ **Look…** to set its color, size, Normal/Bold/Slant, **Frame** and **Background** (a color, or none to see through it), and type a name in **Save as** to keep it.
 
 After each drawing the tool is **Select** again, so the next clicks don't
 draw another one: press **Tab** to take the tool you drew with again (Tab
