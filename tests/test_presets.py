@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["HOME"] = tempfile.mkdtemp()
 
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QCursor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
@@ -603,6 +603,19 @@ wheel(b, -120)
 scroll(b, -120)
 scroll(b, -120)
 check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["MB"], "the scroll goes on from the button")
+from PySide6.QtGui import QMouseEvent
+def move(w, p):
+	from PySide6.QtCore import QPointF
+	ev = QMouseEvent(QEvent.Type.MouseMove, QPointF(w.mapFromGlobal(p)), QPointF(p), Qt.MouseButton.NoButton,
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+	app.sendEvent(w, ev)
+	app.processEvents()
+for _ in range(10):
+	move(m, QCursor.pos())
+check(m.activeAction() is bar.shapeacts["rect"]["MB"], "moves of a mouse standing still leave the one lit")
+plain = m.mapToGlobal(m.actionGeometry(bar.shapeacts["rect"]["Plain"]).center())
+move(m, plain)
+check(m.activeAction() is bar.shapeacts["rect"]["Plain"], "a real move lights the one under it")
 m.close()
 app.processEvents()
 # the tools at the mouse (space): the wheel on them too
