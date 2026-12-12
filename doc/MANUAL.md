@@ -1746,9 +1746,10 @@ settings of every window and journal, each applied at once:
   the up and down candles, of their borders and of their wicks, the width
   of the borders (1 pixel by default, 0 for none) and of the wicks (3
   pixels by default, never wider than the body of a thin candle), and
-  **Line at the edges' scroll bands**, a thin black line where the bands by
-  the edges of the chart start (on by default): a scroll between it and
-  the left or right edge scales the prices, by the top or bottom the times. **Default Look** puts them all back.
+  **Frame around the chart**, a thin black line at the edges of the area
+  of the candles (on by default), so they are found: a scroll near the
+  left or right edge (70 pixels of the window) scales the prices, near the
+  top or bottom the times. **Default Look** puts them all back.
 - **Toolbar**: icons and text, icons only or text only (as View ▸
   Toolbar).
 - **Captures**: moving the files of the captures dropped to the Trash once

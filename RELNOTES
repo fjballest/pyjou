@@ -1,3 +1,8 @@
+	- The frame of Settings ▸ Charts is at the edges of the area of the
+	  candles again (under the title, by the axes), a pixel of the window
+	  at any scale, so the scroll bands by them are found: scrolling near
+	  the left or right edge scales the prices, near the top or bottom the
+	  times. Not in the images saved.
 	- The line of Settings ▸ Charts (on by default) is now where the
 	  scroll bands by the edges of the chart start, at the window's scale
 	  (70 pixels in): scrolling between it and the left or right edge

@@ -118,8 +118,7 @@ def row(img, y, x0, x1):
 d = m15.Data(j)
 g = dataview.Geom(d, "w", wk, 15)
 img = dataview.render(d, "w", wk, tf=15)
-check(not column(img, int(g.L + dataview.EDGEBAND), int(g.T + dataview.EDGEBAND), int(g.T + g.ph - dataview.EDGEBAND)),
-	"not in the chart's image")
+check(not column(img, int(g.L), int(g.T) + 1, int(g.T + g.ph) - 1), "not in the chart's image")
 it = dataview.ChartItem(QPixmap.fromImage(img), (g, d, "w", wk, 15, False, None))
 def painted(scale):
 	out = QImage(int(g.W * scale) + 1, int(g.H * scale) + 1, QImage.Format.Format_RGB32)
@@ -132,9 +131,10 @@ def painted(scale):
 s = 0.5
 out = painted(s)
 bx, by = dataview.edgebands(g, s)
-x, y0, y1 = int((g.L + bx) * s), int((g.T + by) * s) + 1, int((g.T + g.ph - by) * s) - 1
-check(bx == dataview.EDGEBAND / s and column(out, x, y0, y1), "a line where the left band starts, at the window's scale")
-check(row(out, int((g.T + by) * s), x + 1, int((g.L + g.pw - bx) * s) - 1), "and the top one")
+x, y0, y1 = int(g.L * s), int(g.T * s) + 1, int((g.T + g.ph) * s) - 1
+check(bx == dataview.EDGEBAND / s and column(out, x, y0, y1), "a line at the left edge of the plot, a pixel of the window")
+check(row(out, int(g.T * s), x + 1, int((g.L + g.pw) * s) - 1), "and at the top one, under the title")
+check(not column(out, int((g.L + bx) * s), y0, y1), "none where the band ends")
 dataview.FRAME = False
 check(not column(painted(s), x, y0, y1), "none when set off")
 dataview.FRAME = True
