@@ -627,9 +627,11 @@ app.processEvents()
 bar.setshape("rect", "Plain")
 wheel(b, -120)
 check(onbutton(m, bar.shapeacts["rect"]["Plain"]), "on the one in use, on the button")
-other = [t for t in ("line", "arrow", "circle", "fib")
-	if not m.geometry().contains(bar.widgetForAction(bar.toolacts[t]).mapToGlobal(bar.widgetForAction(bar.toolacts[t]).rect().center()))]
-check(other, "a tool with looks outside the menu")
+def center(t):
+	w = bar.widgetForAction(bar.toolacts[t])
+	return w.mapToGlobal(w.rect().center())
+covered = [t for t in ("arrow", "circle", "fib", "line") if m.geometry().contains(center(t))]
+other = covered or ["line"]	# one under the menu, if it covers any
 ob = bar.widgetForAction(bar.toolacts[other[0]])
 def wheelover(w, p, dy):
 	"""the wheel at global point p, given to w (where macOS sends it)"""
@@ -641,7 +643,7 @@ def wheelover(w, p, dy):
 	app.processEvents()
 wheelover(m, ob.mapToGlobal(ob.rect().center()), -120)
 om = bar.toolacts[other[0]].menu()
-check(not m.isVisible() and om.isVisible(), "the wheel on another tool: its menu instead")
+check(not m.isVisible() and om.isVisible(), f"the wheel on another tool ({other[0]}, covered: {bool(covered)}): its menu instead")
 wheel(om, -120)
 check(bar.shapenames["rect"] == "Plain" and om.activeAction() is not None, "the first one picked nothing")
 om.close()
