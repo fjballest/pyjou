@@ -7,3 +7,6 @@ dist
 build
 .idea
 guide
+GPATH
+GTAGS
+GRTAGS
