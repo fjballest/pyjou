@@ -422,6 +422,51 @@ check(seen["live"] == (5.0, "dot", "#ff0000") and (fib.width, fib.dash, fib.colo
 	and fib.levels == [0, 0.5, 1], "the fib form sets its width, style and color")
 v.undo.undo()
 check((fib.width, fib.dash, fib.color) == (2, "solid", "#000000"), "undo puts them back")
+
+# Extend right in the form of a fib drawn, shown while open, one undo step
+def fibextend(dl):
+	check(dl.extendbox is not None and not dl.extendbox.isChecked(), "the fib form has Extend right, off")
+	dl.extendbox.setChecked(True)
+	seen["live"] = fib.extend
+	dl.accept()
+later(fibextend)
+right = fib.xs()[1]
+v.editfib(fib)
+check(seen["live"] and fib.extend and fib.xs()[1] > right + 1, "Extend right takes the lines to the right edge")
+check(fromdict(fib.todict()).extend, "and it is saved with the drawing")
+def fibunextend(dl):
+	check(dl.extendbox.isChecked(), "on, when the fib is extended")
+	dl.extendbox.setChecked(False)
+	dl.accept()
+later(fibunextend)
+v.editfib(fib)
+check(not fib.extend and abs(fib.xs()[1] - max(fib.p1.x(), fib.p2.x())) < 0.01, "off, they end at its rightmost point")
+v.undo.undo()
+v.undo.undo()
+check(not fib.extend and abs(fib.xs()[1] - right) < 0.01, "undo puts it back")
+
+# the levels at the left, and their size, from the form; kept with the drawing
+def fiblabels(dl):
+	check(dl.labelat.currentData() == "right" and dl.size.currentData() == float(fib.size), "the form shows the labels' side and size")
+	dl.labelat.setCurrentIndex(dl.labelat.findData("left"))
+	dl.size.setCurrentIndex(dl.size.findData(22.0))
+	seen["live"] = (fib.labelat, fib.size)
+	dl.accept()
+later(fiblabels)
+v.editfib(fib)
+left, right = fib.xs()
+h = 30
+check(seen["live"] == ("left", 22.0) and fib.labelat == "left" and fib.size == 22.0, "the form puts the levels at the left, bigger")
+check(fib.labelrect(left, right, 0, h).right() < left and fib.boundingRect().left() < left - fib.labelwidth(),
+	"before the left end of the lines")
+g = fromdict(fib.todict())
+check(g.labelat == "left" and g.size == 22.0 and "labelat" not in FibShape(fib.p1, fib.p2, [0, 1], "#000", 1).todict(),
+	"saved with the drawing, only when at the left")
+v.undo.undo()
+check(fib.labelat == "right" and fib.labelrect(left, right, 0, h).left() > right, "undo puts them at the right again")
+from util.drawbar import fibpreset, fibstyle
+check(fibstyle(fibpreset({"levels": [0, 1], "labelat": "left", "size": 20})) == {"labelat": "left", "size": 20.0},
+	"a fib set keeps the side and size of its levels")
 rs = RectShape(QRectF(v.mapToScene(QPoint(200, 200)), v.mapToScene(QPoint(400, 300))), "#ff0000", 2)
 v.additem(rs)
 def rectstyle(dl):

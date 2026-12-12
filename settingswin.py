@@ -1,7 +1,7 @@
 #
 # DayJournal ▸ Settings… (File ▸ Settings… out of macOS): the settings that
 # apply to every window and journal, in one place: how the candles are
-# drawn, the toolbar, the captures, the roadbook of Import Operations and
+# drawn (colors, borders, wicks) and the frame around them, the toolbar, the captures, the roadbook of Import Operations and
 # the folders of the indicators; and those of the journal of the window,
 # kept in it (jconf.py): its name, symbols and whether its m1 candles are
 # downloaded from TradingView by themselves, and whether those downloads
@@ -10,29 +10,61 @@
 #
 import os
 
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
 	QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget
 )
 
+import dataview
+
+# the look of the candles of the data charts, and the frame around them:
+# (setting, value of dataview, label, kind, tooltip); their defaults are
+# dataview's values, as it starts
+CANDLELOOK = (
+	("upcolor", "UP", "Up candles:", "color", "the color of the bodies of the candles going up"),
+	("downcolor", "DOWN", "Down candles:", "color", "the color of the bodies of the candles going down"),
+	("edgecolor", "EDGECOLOR", "Borders:", "color", "the color of the borders of the candles' bodies"),
+	("wickcolor", "WICKCOLOR", "Wicks:", "color", "the color of the candles' wicks"),
+	("edgewidth", "EDGE", "Border width:", (0, 4), "the width of the borders of the bodies, 0 for none (1 by default)"),
+	("wickwidth", "WICK", "Wick width:", (1, 8), "the width of the wicks of the candles (3 by default)"),
+	("chartframe", "FRAME", "Frame around the chart", "check", "a thin black line around the area of the candles"),
+)
+LOOKDEFAULTS = {attr: getattr(dataview, attr) for _, attr, *_ in CANDLELOOK}
 WICKKEY = "wickwidth"
-WICKDEFAULT = 3
 
 def settings():
 	from mainwin import settings
 	return settings()
 
+def lookvalue(key):
+	"""the value of setting key of CANDLELOOK, as set or its default: a
+	color name, a width in pixels or a bool"""
+	_, attr, _, kind, _ = next(r for r in CANDLELOOK if r[0] == key)
+	default = LOOKDEFAULTS[attr]
+	v = settings().value(key, None)
+	if kind == "color":
+		return v if v is not None and QColor(v).isValid() else QColor(default).name()
+	if kind == "check":
+		return default if v is None else v not in (False, "false", "0", 0)
+	try:
+		return max(kind[0], min(kind[1], int(v if v is not None else default)))
+	except (TypeError, ValueError):
+		return int(default)
+
 def wickwidth():
 	"""the width of the wicks of the candles set, 3 pixels by default"""
-	try:
-		return max(1, min(8, int(settings().value(WICKKEY, WICKDEFAULT))))
-	except (TypeError, ValueError):
-		return WICKDEFAULT
+	return lookvalue(WICKKEY)
 
 def apply():
 	"""the settings that are module values, as they are set"""
-	import dataview
-	dataview.WICK = float(wickwidth())
+	for key, attr, _, kind, _ in CANDLELOOK:
+		v = lookvalue(key)
+		if kind == "color":
+			v = QColor(v)
+		elif kind != "check":
+			v = float(v)
+		setattr(dataview, attr, v)
 
 class SettingsDialog(QDialog):
 	def __init__(self, win):
@@ -43,13 +75,36 @@ class SettingsDialog(QDialog):
 
 		charts = QGroupBox("Charts")
 		f = QFormLayout(charts)
-		self.wick = QSpinBox()
-		self.wick.setRange(1, 8)
-		self.wick.setSuffix(" px")
-		self.wick.setValue(wickwidth())
-		self.wick.setToolTip("the width of the wicks of the candles of the data charts (3 by default)")
-		self.wick.valueChanged.connect(self.setwick)
-		f.addRow("Candle wicks:", self.wick)
+		from util.viewer import ColorButton
+		self.look = {}	# the widget of each setting of CANDLELOOK
+		for key, _, label, kind, tip in CANDLELOOK:
+			v = lookvalue(key)
+			if kind == "color":
+				w = ColorButton(v, label.rstrip(":"), self)
+				w.setAutoDefault(False)
+				w.picked.connect(lambda key=key, w=w: self.setlook(key, QColor(w.color).name()))
+			elif kind == "check":
+				w = QCheckBox(label)
+				w.setChecked(v)
+				w.toggled.connect(lambda on, key=key: self.setlook(key, bool(on)))
+			else:
+				w = QSpinBox()
+				w.setRange(*kind)
+				w.setSuffix(" px")
+				w.setValue(v)
+				w.valueChanged.connect(lambda n, key=key: self.setlook(key, int(n)))
+			w.setToolTip(tip)
+			if kind == "check":
+				f.addRow(w)
+			else:
+				f.addRow(label, w)
+			self.look[key] = w
+		self.wick = self.look[WICKKEY]
+		reset = QPushButton("Default Look")
+		reset.setAutoDefault(False)
+		reset.setToolTip("the candles and the frame as they come")
+		reset.clicked.connect(self.resetlook)
+		f.addRow(reset)
 		top.addWidget(charts)
 
 		look = QGroupBox("Toolbar")
@@ -188,9 +243,27 @@ class SettingsDialog(QDialog):
 			if isinstance(w, MainWindow) and w.host is None and w.journal is not None:
 				autofeed.feed().watch(w.journal.dir, force=True)
 
-	def setwick(self, v):
-		settings().setValue(WICKKEY, int(v))
+	def setlook(self, key, v):
+		"""setting key of CANDLELOOK to v, the charts drawn again with it"""
+		settings().setValue(key, v)
 		apply()
+		self.win.redrawall()
+
+	def resetlook(self):
+		"""the look of the candles back to its defaults"""
+		for key, *_ in CANDLELOOK:
+			settings().remove(key)
+		apply()
+		for key, _, _, kind, _ in CANDLELOOK:
+			w, v = self.look[key], lookvalue(key)
+			w.blockSignals(True)
+			if kind == "color":
+				w.setcolor(v)
+			elif kind == "check":
+				w.setChecked(v)
+			else:
+				w.setValue(v)
+			w.blockSignals(False)
 		self.win.redrawall()
 
 	def showroadbook(self):

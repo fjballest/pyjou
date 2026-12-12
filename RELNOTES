@@ -1,3 +1,19 @@
+	- Moving left in a continuous (not paged) chart, the candles go on:
+	  the weeks of a week chart follow one another with no weekend gap
+	  (Friday's close, then Sunday evening's open; it showed two days
+	  empty at the left), and a pane of the multi-TF view takes twice the
+	  days it has as it reaches the first of them, instead of stopping.
+	- The fib form of a fib drawn (double click on it) has Extend right
+	  (its lines to the right edge), Labels at the Right or Left of the
+	  lines and their Size; the side and size are kept with fib sets too
+	  (util/, shared with RoadBook).
+	- DayJournal ▸ Settings ▸ Charts: the colors of the up and down
+	  candles, of their borders and wicks, the widths of borders and
+	  wicks, and Frame around the chart, a thin black line around the
+	  area of the candles (on by default); Default Look puts them back.
+	- The up candles are a darker green (#2b9a4d) and the candles are
+	  drawn without antialiasing, so their black borders and wicks are
+	  sharp, not grey.
 	- The downloads in the background are DayJournal itself, not a helper
 	  process: with the setting on it stays running with its windows
 	  closed, with the icon in the menu bar (bgfeed.py), so there is one

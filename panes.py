@@ -811,6 +811,24 @@ class PanesMixin:
 		self.showdata(to)
 		return True
 
+	MAXCONTN = 120	# the trading days each way a pane's continuous chart can grow to (see widenpane)
+
+	def widenpane(self, v):
+		"""in a pane of the multi-TF view, which doesn't reanchor, view v
+		of its chart near the start of the days it has: twice as many of
+		them, the chart drawn again, so the candles go on to the left; True
+		when it did"""
+		g = self.datageom
+		if not (self.host is not None or self.multion()) or v is None or g is None or not g.segs or self.datakey is None:
+			return False
+		if v[2] > g.lim[0] + (v[3] - v[2]) / 2 or g.contn >= self.MAXCONTN:
+			return False
+		if min(k for k, _, _ in g.segs) > -g.contn:	# no days before those it has
+			return False
+		self.contn = min(self.MAXCONTN, g.contn * 2)
+		self.showdata(self.datakey, force=True)
+		return True
+
 	EDGEPUSH = 150	# pixels of scrolling past the start or end of a chart that go to the one before or after
 
 	def edgepush(self, dx, cur):

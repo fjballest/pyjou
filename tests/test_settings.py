@@ -44,6 +44,33 @@ mainwin.settings().setValue(opswin.RBKEY, rb)
 dlg.showroadbook()
 check(dlg.rblabel.text() == rb and opswin.roadbook() == rb, "the roadbook of Import Operations")
 dlg.wick.setValue(3)
+
+# the look of the candles and the frame around the plot
+from PySide6.QtGui import QColor
+check(dataview.FRAME and dataview.EDGE == 1 and dataview.UP == QColor("#2b9a4d") and dataview.EDGECOLOR == QColor("black"),
+	"by default: a frame, 1 pixel black borders, the up candles green")
+def look(key, v):
+	w = dlg.look[key]
+	if hasattr(w, "setcolor"):
+		w.setcolor(v)
+		w.picked.emit()
+	elif hasattr(w, "setChecked"):
+		w.setChecked(v)
+	else:
+		w.setValue(v)
+look("upcolor", "#0000ff")
+look("downcolor", "#ff0000")
+look("wickcolor", "#00ff00")
+look("edgewidth", 0)
+look("chartframe", False)
+check(dataview.UP == QColor("#0000ff") and dataview.DOWN == QColor("#ff0000") and dataview.WICKCOLOR == QColor("#00ff00")
+	and dataview.EDGE == 0 and not dataview.FRAME, "set, they apply at once")
+check(settingswin.lookvalue("upcolor") == "#0000ff" and settingswin.lookvalue("chartframe") is False, "and are kept")
+mainwin.settings().setValue("edgewidth", "junk")
+check(settingswin.lookvalue("edgewidth") == 1, "a bad value is the default")
+dlg.resetlook()
+check(dataview.UP == QColor("#2b9a4d") and dataview.FRAME and dataview.EDGE == 1 and dlg.look["edgewidth"].value() == 1
+	and dlg.look["upcolor"].color == "#2b9a4d", "Default Look puts them back")
 dlg.close()
 w.close()
 print("ALL OK")

@@ -25,10 +25,14 @@ EPOCH1 = date(1970, 1, 1).toordinal()
 
 KEYROLE = Qt.ItemDataRole.UserRole + 10	# ("w" or "d", date) of a row
 
-UP, DOWN = QColor("#33af58"), QColor("#636363")	# the bodies: green up, grey down
-CANDLEPEN = QColor("black")	# the wicks and the bodies' edges
+# the look of the candles, as DayJournal ▸ Settings sets it (settingswin.CANDLELOOK); these are its defaults
+UP, DOWN = QColor("#2b9a4d"), QColor("#636363")	# the bodies: green up, grey down
+EDGECOLOR, WICKCOLOR = QColor("black"), QColor("black")	# the bodies' edges and the wicks
+EDGE = 1.0	# the width of the bodies' edges (pixels of the chart), 0 for none
+WICK = 3.0	# the width of the candles' wicks
+FRAME = True	# a thin line around the plot, so its edges are seen
 MINEDGED = 4.0	# bodies narrower than this (pixels) have no edge, all fill
-WICK = 3.0	# the width of the candles' wicks (pixels of the chart), DayJournal ▸ Settings
+FRAMECOLOR = QColor("black")
 PROFCOLOR = QColor("#26c6da")
 NEWSCOLOR = QColor("#ff9800")	# the lines of the news releases
 DAYLINE = QColor(41, 100, 249)	# the days' and the week's lines, as in the week captures
@@ -51,6 +55,7 @@ SHOWPROFILE = True	# the profile lines are drawn, with the drawings (View ▸ Pr
 MINW, MAXW = 1000, 4000	# the widths a chart can take to fill its window
 MAXMARGIN = 0.25	# of the times shown, at most, kept right of the last candle for what indicators draw there
 CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has around its own
+WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
@@ -183,8 +188,9 @@ class Geom:
 
 	def per(self):
 		"""the t from one day or week to the next in the continuous view: a
-		day, with no gaps for nights or weekends, or a week"""
-		return 24 if self.kind == "d" else 7
+		day, or the five days of a week, with no gaps for nights or
+		weekends (the next one's Sunday evening right after a Friday)"""
+		return 24 if self.kind == "d" else WEEKPER
 
 	def addsegs(self, data, src, own):
 		"""put the candles of the days or weeks around d next to its own"""
@@ -223,6 +229,14 @@ class Geom:
 		k = int((t - r0) // self.per())
 		best = min(self.segs, key=lambda sg: abs(sg[0] - k))
 		return best
+
+	def dayat(self, t):
+		"""the date of time t of a week's chart, in the week around it of a
+		continuous view"""
+		d, k = self.d, 0
+		if self.segs:
+			k, d, _ = self.segof(t)
+		return d + timedelta(days=int((t - k * self.per()) // 1))
 
 	def view(self):
 		"""the prices and times shown: None for the whole day or week"""
@@ -646,7 +660,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 					sd = next((sd for sk, sd, _ in g.segs if sk == int(h // 24)), None)
 					label = f"{sd:%a %d}" if sd is not None else ""
 				if kind == "w" and hh == 0:
-					label = f"{d + timedelta(days=int(h // 24)):%a %d}"
+					label = f"{g.dayat(h / 24):%a %d}"
 				p.drawText(QRectF(x - 40, T + ph + 6, 80, 20), Qt.AlignmentFlag.AlignCenter, label)
 			h += step
 	if g.periods:
@@ -661,8 +675,8 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 				p.setPen(axis)
 				p.drawText(QRectF(x0 + 4, T + 2, 120, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop, f"{sd:%a %d %b}")
 	else:
-		for sk in [k for k, _, _ in g.segs] or [0]:
-			o = sk * 7
+		for sk, sd, _ in g.segs or [(0, d, 0)]:
+			o = sk * g.per()
 			p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DashLine))
 			p.drawLine(QPointF(X(o - 0.25), T), QPointF(X(o - 0.25), T + ph))
 			for k in range(5):
@@ -672,7 +686,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 					a, b = max(X(o + k), L), min(X(o + k + 0.7), L + pw)
 					if b - a > 30:
 						p.setPen(axis)
-						day = d + timedelta(days=o + k)
+						day = sd + timedelta(days=k)
 						p.drawText(QRectF(a, T + ph + 6, b - a, 20), Qt.AlignmentFlag.AlignCenter, f"{day:%a %d}")
 	p.restore()
 
@@ -698,9 +712,10 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 			p.drawText(QRectF(r.left() + 4, r.top() - 20, 200, 18), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom, name)
 		p.setBrush(Qt.BrushStyle.NoBrush)
 
-	# the candles
+	# the candles, not antialiased: sharp edges
+	p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 	bw = max(1.0, slot * 0.7)
-	edge = QPen(CANDLEPEN, 1)
+	edge = QPen(EDGECOLOR, EDGE)
 	edge.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
 	xlo, xhi = (clip.left() - slot, clip.right() + slot) if clip is not None else (-1e9, 1e9)
 	upto = getattr(g, "upto", None)
@@ -711,14 +726,15 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		x = X(x) + slot / 2
 		if not xlo <= x <= xhi:
 			continue
-		p.setPen(QPen(CANDLEPEN, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
+		p.setPen(QPen(WICKCOLOR, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
 		p.drawLine(QPointF(x, Y(h)), QPointF(x, Y(l)))
 		y0, y1 = Y(max(o, c)), Y(min(o, c))
 		body = QRectF(x - bw / 2, y0, bw, max(1.0, y1 - y0))
 		p.fillRect(body, UP if c >= o else DOWN)
-		if bw >= MINEDGED:
+		if bw >= MINEDGED and EDGE > 0:
 			p.setPen(edge)
 			p.drawRect(body)
+	p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
 	# the news: a line at the time of each release
 	if news is not None and not g.periods:
@@ -752,6 +768,13 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.restore()
 	if overlay is not None:
 		overlay(p, g)
+	if FRAME:	# the edges of the plot, sharp
+		p.save()
+		p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+		p.setPen(QPen(FRAMECOLOR, 1))
+		p.setBrush(Qt.BrushStyle.NoBrush)
+		p.drawRect(QRectF(L, T, pw, ph))
+		p.restore()
 	# the title
 	f.setPixelSize(20)
 	f.setBold(True)

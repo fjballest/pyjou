@@ -41,7 +41,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `indicators.py` | the Pine scripts imported and found in other folders, which are on, their inputs, the background `Runner` and its cache of runs, `overlay` (what they draw on a chart), the settings dialog |
 | `indworker.py` | the processes the runs of the indicators are made in: `run` reads the journal's data once per process and runs a chart's scripts; no Qt |
 | `util/tvops.py` | the trades of TradingView's CSVs: `read` (a list of trades, or a history of orders, `fromorders`, with their stops and targets), `kind`, `guesszone`, `todict` and `fromdict`; the same file is in RoadBook, where `totrade` makes its trades |
-| `settingswin.py` | `SettingsDialog`, DayJournal ▸ Settings: the global settings (wick width `wickwidth`, applied as `dataview.WICK` by `apply`; toolbar, captures, roadbook, indicator folders), each applied when changed |
+| `settingswin.py` | `SettingsDialog`, DayJournal ▸ Settings: the global settings (the candles' look and the plot's frame, `CANDLELOOK`, applied as `dataview` values by `apply`; toolbar, captures, roadbook, indicator folders), each applied when changed |
 | `tradeedit.py` | `Editing`: a trade of RoadBook's import window edited here (goto with `edit`) on one m1 chart, its notes in the notes form; leaving it for another sends it as it is (`edited`) and keeps its drawings; answers RoadBook's `notes` and `finish`; the drawings and view put back as they were |
 | `opswin.py` | `OpsWindow`, File ▸ Import Operations: the trades of a CSV, shown in the multi-TF view as they are gone to, with a form for setup (the roadbook's `setups.csv`) and notes; the one selected sent to RoadBook with its capture (`link.torb`), to the roadbook of the setting `roadbook` (`opswin.roadbook`) |
 | `pine/` | the Pine interpreter: `parse.py`, `compile.py` (to Python), `runtime.py` (series, built-ins, drawing objects), `feed.py` (bars of every time frame from the journal's data), `draw.py` (a run painted on a chart), `strategy.py` (the broker of strategies) |
@@ -477,7 +477,9 @@ and the file itself when nothing is drawn.
   `from2` (the **From 2** box) starts its lines at `p2` (`FibShape.start`);
   it goes with its levels and diagonal everywhere (`LevelsCmd`, the custom
   rows, the sets saved). The form of a fib drawn (`fibform`'s `style`)
-  also asks for its width and dash, a `PropsCmd` in the same undo step;
+  also asks for its look (`FibShape.LOOK`: width, dash, color, label size
+  and `labelat`, left or right), a `PropsCmd` in the same undo step, and
+  for a fib drawn its `extend` (a `GeomCmd`);
   `RectDialog` asks for the border's width and dash too.
 - Every shape but the text boxes has a `dash` (solid, dash, dot); lines,
   arrows, circles and rectangles a `label` with its `size` and

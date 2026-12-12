@@ -56,7 +56,7 @@ class DataNavMixin:
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
-		if self.reanchor(v):
+		if self.reanchor(v) or self.widenpane(v):
 			return
 		if getattr(self, "dataviewsoon", False):	# drawn when the last one is a moment old
 			self.dataviewdirty = True
@@ -471,7 +471,7 @@ class DataNavMixin:
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
-		if self.reanchor(v):	# on into the day or week around: the drag goes on from there
+		if self.reanchor(v) or self.widenpane(v):	# on into the day or week around, or more days: the drag goes on from there
 			p.update(g=self.datageom, key=(*self.datakey, self.datashowntf), at=p.get("last", p["at"]), view=None,
 				prev=p.get("last", p["at"]), acc=QPointF(0, 0))
 			return

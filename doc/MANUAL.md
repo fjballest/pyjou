@@ -523,7 +523,11 @@ they go from the second point to where you clicked the third; while you
 draw it they still start at the first point, so you see the levels. Picking a
 set with fibs selected changes their levels instead. Double click a fib
 (on one of its lines) to open its levels, checked, and change them, or
-draw its diagonal, or set the **Width**, **Style** and **Color** of its lines; a name there keeps them in the menu too. The fib shows
+draw its diagonal, or set the **Width**, **Style** and **Color** of its lines,
+whether its levels go at the **Right** of the lines or at their **Left**
+(**Labels**) and their **Size**, and whether its lines go on to the right
+edge (**Extend right**, as a double click on its last point does); a name
+there keeps them in the menu too (all but Extend right). The fib shows
 the levels as you check or type them, and so do the fibs selected while the
 custom form is open; **OK** keeps them, **Cancel** puts them back, and
 **Undo** puts the old ones back. A color picked from the bar's **Color…**
@@ -829,7 +833,7 @@ time frame, at its end, with as many hours and prices shown, around its
 candles there; past its end, to the one after, at its start. Click it to
 make it **Continuous** (a strip): the chart then shows the candles of the
 days or weeks around it too, right after one another (with no gaps for
-nights or weekends between days), and scrolling or dragging moves on over
+nights or weekends, between days or between weeks), and scrolling or dragging moves on over
 them as a window on all the data; once the middle of the chart is in
 another day or week, that one is the one shown, in the list and in the
 title, with its notes and drawings. Every window follows the choice.
@@ -852,7 +856,9 @@ the data view) splits the chart into six panes of the same moment, as a
 layout of six panes in TradingView: m15 and m1 large in the middle, one over
 the other, h4 and h1 on the left and m5 and m3 on the right. The
 splitters between them can be dragged. Each pane is a data chart like the
-single one: the wheel zooms and scales its axes, dragging pans it, the
+single one: the wheel zooms and scales its axes, dragging pans it (on
+to the left as far as the data goes: it takes more days as it reaches the
+first it has), the
 yellow grip sets where its indicators end, and you draw on it with the
 tools, its drawings kept with its own chart (the day in that time frame)
 and saved with **File ▸ Save**. The crosshair of one shows in the others at
@@ -1736,9 +1742,12 @@ their notes show in its tooltip.
 **DayJournal ▸ Settings…** (⌘,; File ▸ Settings… elsewhere) has the
 settings of every window and journal, each applied at once:
 
-- **Candle wicks**: the width of the wicks of the candles of the data
-  charts, 3 pixels by default (never wider than the body of a thin
-  candle).
+- **Charts**: the look of the candles of the data charts: the colors of
+  the up and down candles, of their borders and of their wicks, the width
+  of the borders (1 pixel by default, 0 for none) and of the wicks (3
+  pixels by default, never wider than the body of a thin candle), and
+  **Frame around the chart**, a thin black line around the area of the
+  candles (on by default). **Default Look** puts them all back.
 - **Toolbar**: icons and text, icons only or text only (as View ▸
   Toolbar).
 - **Captures**: moving the files of the captures dropped to the Trash once
