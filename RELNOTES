@@ -1,3 +1,10 @@
+	- util/ (shared with RoadBook): the looks and fib sets saved in the
+	  drawing menus are kept sorted by name (case and punctuation
+	  ignored); Edit Saved has no Up and Down now. The Name / Save as
+	  field of the forms has a pull-down list of the names in the menu,
+	  to pick one to replace. The wheel on a tool's button on the drawing
+	  bar shows the tools as a list, with the mouse on the one in use:
+	  the wheel moves up and down, a click, Enter or space takes one.
 	- Import Data with shift held (shift-click on Import or File ▸
 	  Import Data…, or shift while dropping a file) updates the data
 	  kept with the file's candles, from its first candle on, not only

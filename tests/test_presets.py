@@ -2,6 +2,7 @@
 # headless tests of the fib levels, rectangles, lines and circles saved by
 # name in the drawing menus: QT_QPA_PLATFORM=offscreen python3 tests/test_presets.py
 #
+import json
 import os
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
 from util import drawbar
 from util import drawing
+from util import viewer
 import mainwin
 from util import ocrworker
 import sandbox
@@ -240,20 +242,22 @@ later(circleform)
 v.editshape(c)
 check("Zone" in menu("circle") and "Zone" not in menu("line"), "circles have their own")
 
-# editing the saved ones: rename, reorder and remove
+# editing the saved ones: rename and remove; they are kept sorted by name
 drawbar.saveshape("line", "EQH", {"color": "#000000", "width": 1.0, "dash": "dot"})
 bar.remakemenu("line")
-check(menu("line").index("PDH") < menu("line").index("EQH"), "in the order saved")
+check(menu("line").index("EQH") < menu("line").index("PDH"), "sorted by name, not in the order saved")
 def edit(dl):
-	check(dl.names() == ["PDH", "EQH"], "the saved ones listed")
-	dl.list.setCurrentRow(0)
-	dl.list.item(0).setText("PDL")	# renamed in place
-	dl.list.setCurrentRow(1)
-	dl.move(-1)
-	check(dl.names() == ["EQH", "PDL"], "moved up")
-	dl.list.item(0).setText("PDL")
+	check(dl.names() == ["EQH", "PDH"], "the saved ones listed, sorted")
+	check(not any(b.text() in ("Up", "Down") for b in dl.findChildren(drawbar.QPushButton)), "no Up and Down")
+	dl.select("PDH")
+	dl.list.currentItem().setText("ABC")	# renamed in place, to its place by name
+	check(dl.names() == ["ABC", "EQH"], "renamed, and sorted again")
+	dl.list.item(dl.nbuiltin).setText("PDL")
+	check(dl.names() == ["EQH", "PDL"], "renamed again")
+	dl.select("EQH")
+	dl.list.currentItem().setText("PDL")
 	check(dl.names() == ["EQH", "PDL"] and "PDL" in asked[-1], "a name already there asks; No keeps both")
-	dl.list.setCurrentRow(0)
+	dl.select("EQH")
 	dl.remove()
 	dl.accept()
 later(edit)
@@ -517,6 +521,67 @@ rightclick(rect, rect.rect().topLeft() + QPointF(1, 30))
 check(("FVG", True) in seen["menu"], "the one it has is checked")
 v.scene().removeItem(rect)
 v.scene().removeItem(fib)
+
+# names sorted by their letters, case and punctuation ignored; the
+# Save as box lists those in the menu, to pick one to replace
+for n in ("b-two", "A one", "_c", "B.One"):
+	drawbar.saveshape("arrow", n, {"color": "#000000", "width": 1.0})
+check(list(drawbar.savedshapes("arrow")) == ["A one", "B.One", "b-two", "_c"], "sorted, case and punctuation ignored")
+check(list(json.loads(drawbar.fibsettings().value("savedarrows"))) == ["A one", "B.One", "b-two", "_c"], "and saved so")
+drawbar.savefib("zz", [0, 1], False)
+drawbar.savefib("Aa", [0, 1], False)
+check(list(drawbar.savedfibs())[:2] == ["Aa", "zz"], "fib sets sorted too")
+def namelist(dl):
+	check(dl.namebox.names() == sorted(dl.namebox.names(), key=viewer.namekey) and "B.One" in dl.namebox.names()
+		and dl.namebox.text() == "", "the Save as list has the names in the menu, sorted, and starts empty")
+	dl.namebox.setCurrentIndex(dl.namebox.names().index("B.One"))
+	check(dl.name() == "B.One", "picking one gives its name")
+	dl.reject()
+arr = LineShape(v.mapToScene(QPoint(100, 100)), v.mapToScene(QPoint(300, 100)), "#ff0000", 2, True)
+v.additem(arr)
+later(namelist)
+v.editshape(arr)
+v.scene().removeItem(arr)
+def fibnames(dl):
+	check("Aa" in dl.namebox.names() and "OTE" in dl.namebox.names(), "the fib form lists the sets")
+	dl.reject()
+later(fibnames)
+bar.setfib("Custom")
+
+# the wheel on a tool's button: the tools as a list, the mouse on the
+# one in use; the wheel moves, and Enter or space picks
+def wheel(w, dy):
+	from PySide6.QtCore import QPointF
+	from PySide6.QtGui import QWheelEvent
+	at = QPointF(w.rect().center())
+	ev = QWheelEvent(at, QPointF(w.mapToGlobal(w.rect().center())), QPoint(), QPoint(0, dy),
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+	app.sendEvent(w, ev)
+	app.processEvents()
+v.settool("line")
+b = bar.widgetForAction(bar.toolacts["rect"])
+wheel(b, -120)
+m = bar.wheelmenu
+check(m is not None and m.isVisible() and m.activeAction().text() == "Line", "the list, on the tool in use")
+wheel(m, -120)
+check(m.activeAction().text() == "Arrow", "the wheel down moves down")
+wheel(m, 60)
+wheel(m, 60)
+wheel(m, 120)
+check(m.activeAction().text() == "Pencil", "and up, a notch at a time")
+QTest.keyClick(m, Qt.Key.Key_Space)
+app.processEvents()
+check(v.tool == "pencil" and bar.toolacts["pencil"].isChecked(), "space picks it")
+app.processEvents()
+check(bar.wheelmenu is None, "and the list goes")
+wheel(b, 120)
+m = bar.wheelmenu
+check(m.activeAction().text() == "Pencil", "on the one in use again")
+wheel(m, -120)
+QTest.keyClick(m, Qt.Key.Key_Return)
+app.processEvents()
+check(v.tool == "line", "Enter picks it")
+v.settool("select")
 
 w.pending = {}
 w.close()
