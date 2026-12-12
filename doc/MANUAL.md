@@ -433,9 +433,10 @@ picking one takes it and hides them, and the bar itself stays as it was.
 The wheel on a tool's button pops up its menu of looks (fib sets,
 rectangles, lines saved...) centered on the button, with the one in use
 on it: the wheel moves the menu up and down, keeping the one lit on the
-button, and a click, Enter or space takes it; the wheel on another tool
-opens that one's. The same goes for the tools Space shows at the mouse,
-and a click elsewhere just closes them and the menu.
+button, and a click or Enter takes it; Space, or the mouse leaving it,
+closes it. The same goes for the tools Space shows at the mouse: Space on
+the menu goes back to them, and Space again closes them. A click
+elsewhere just closes them and the menu.
 
 Press **?** in a window (or **Help ▸ Keyboard Shortcuts**) for a popup
 with its keys: those of the drawing tools and the image, the ones that

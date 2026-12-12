@@ -549,7 +549,8 @@ later(fibnames)
 bar.setfib("Custom")
 
 # the wheel on a tool's button: the menu of its looks, the mouse on the
-# one in use; the wheel moves, and Enter or space picks
+# one in use; the wheel moves, Enter or a click picks, and space or the
+# mouse leaving it closes it
 S = drawbar.WHEELSTEP	# the wheel for one look
 def wheel(w, dy):
 	from PySide6.QtCore import QPointF
@@ -579,7 +580,13 @@ check(m.activeAction() is bar.shapeacts["rect"]["BRK"], "and up, a notch at a ti
 wheel(m, -S)
 QTest.keyClick(m, Qt.Key.Key_Space)
 app.processEvents()
-check(not m.isVisible() and bar.shapenames["rect"] == "MB" and v.tool == "rect", "space picks it, and its tool")
+check(not m.isVisible() and bar.shapenames["rect"] == "Plain" and v.tool == "select", "space closes it, picking nothing")
+wheel(b, -S)
+wheel(m, -S)
+wheel(m, -S)
+QTest.keyClick(m, Qt.Key.Key_Return)
+app.processEvents()
+check(not m.isVisible() and bar.shapenames["rect"] == "MB" and v.tool == "rect", "Enter picks it, and its tool")
 bar.setshape("rect", "Plain")
 v.settool("select")
 pos = QCursor.pos()
@@ -616,51 +623,18 @@ def move(w, p):
 		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
 	app.sendEvent(w, ev)
 	app.processEvents()
+plain = m.mapToGlobal(m.actionGeometry(bar.shapeacts["rect"]["Plain"]).center())
+move(m, plain)
+check(m.activeAction() is bar.shapeacts["rect"]["MB"], "moves while the wheel turns leave the one lit (a Magic Mouse drifts)")
+quiet, drawbar.QUIET = drawbar.QUIET, 0
 for _ in range(10):
 	move(m, QCursor.pos())
 check(m.activeAction() is bar.shapeacts["rect"]["MB"], "moves of a mouse standing still leave the one lit")
-plain = m.mapToGlobal(m.actionGeometry(bar.shapeacts["rect"]["Plain"]).center())
-move(m, plain)
+move(m, m.mapToGlobal(m.actionGeometry(bar.shapeacts["rect"]["Plain"]).center()))
 check(m.activeAction() is bar.shapeacts["rect"]["Plain"], "a real move lights the one under it")
-m.close()
-app.processEvents()
-# the wheel on another tool closes the menu and opens that one's
-bar.setshape("rect", "Plain")
-wheel(b, -S)
-check(onbutton(m, bar.shapeacts["rect"]["Plain"]), "on the one in use, on the button")
-def center(t):
-	w = bar.widgetForAction(bar.toolacts[t])
-	return w.mapToGlobal(w.rect().center())
-covered = [t for t in ("arrow", "circle", "fib", "line") if m.geometry().contains(center(t))]
-other = covered or ["line"]	# one under the menu, if it covers any
-ob = bar.widgetForAction(bar.toolacts[other[0]])
-def wheelover(w, p, dy, phase=Qt.ScrollPhase.NoScrollPhase):
-	"""the wheel at global point p, given to w (where macOS sends it)"""
-	from PySide6.QtCore import QPointF
-	from PySide6.QtGui import QWheelEvent
-	ev = QWheelEvent(QPointF(w.mapFromGlobal(p)), QPointF(p), QPoint(), QPoint(0, dy),
-		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, phase, False)
-	app.sendEvent(w, ev)
-	app.processEvents()
-for ph in (Qt.ScrollPhase.ScrollUpdate, Qt.ScrollPhase.ScrollMomentum, Qt.ScrollPhase.ScrollEnd):
-	wheelover(m, ob.mapToGlobal(ob.rect().center()), -S if ph != Qt.ScrollPhase.ScrollEnd else 0, ph)
-check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["MB"],
-	"the rest of a scroll stays with the menu, wherever the mouse drifts")
-wheelover(m, ob.mapToGlobal(ob.rect().center()), 0, Qt.ScrollPhase.ScrollBegin)
-om = bar.toolacts[other[0]].menu()
-check(not m.isVisible() and om.isVisible(), "a scroll that starts on another tool: its menu instead")
-om.close()
-app.processEvents()
-bar.setshape("rect", "Plain")
-wheel(b, -S)
-wheelover(m, ob.mapToGlobal(ob.rect().center()), -S)
-om = bar.toolacts[other[0]].menu()
-check(not m.isVisible() and om.isVisible(), f"the wheel on another tool ({other[0]}, covered: {bool(covered)}): its menu instead")
-wheel(om, -S)
-check(bar.shapenames["rect"] == "Plain" and om.activeAction() is not None, "the first one picked nothing")
-om.close()
-app.processEvents()
-
+move(m, m.geometry().bottomRight() + QPoint(20, 20))
+check(not m.isVisible() and bar.shapenames["rect"] == "Plain", "the mouse leaving it closes it, picking nothing")
+drawbar.QUIET = quiet
 # a Magic Mouse or trackpad gives pixels: a row of the menu a look
 def pixels(w, dy):
 	from PySide6.QtCore import QPointF
@@ -688,10 +662,20 @@ q = bar.quickbar
 qb = q.tools.widgetForAction(bar.toolacts["rect"])
 wheel(qb, -S)
 check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["Plain"], "the wheel on the tools at the mouse")
-wheel(m, -S)
 QTest.keyClick(m, Qt.Key.Key_Space)
 app.processEvents()
-check(bar.shapenames["rect"] == "BRK" and v.tool == "rect" and bar.quickbar is None, "picks there too, and they go")
+check(not m.isVisible() and bar.quickbar is q and q.isVisible(), "space closes it, back to the tools at the mouse")
+QTest.keyClick(q, Qt.Key.Key_Space)
+app.processEvents()
+check(bar.quickbar is None, "and space again closes those")
+bar.quick(QPoint(400, 400))
+app.processEvents()
+q = bar.quickbar
+wheel(q.tools.widgetForAction(bar.toolacts["rect"]), -S)
+wheel(m, -S)
+QTest.keyClick(m, Qt.Key.Key_Return)
+app.processEvents()
+check(bar.shapenames["rect"] == "BRK" and v.tool == "rect" and bar.quickbar is None, "Enter picks there too, and they go")
 # a click elsewhere closes the menu, and the tools at the mouse, and does nothing else
 v.settool("select")
 n = len(v.shapes())
