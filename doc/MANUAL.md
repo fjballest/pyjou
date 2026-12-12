@@ -432,8 +432,8 @@ their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
 The wheel on a tool's button pops up its menu of looks (fib sets,
 rectangles, lines saved...) centered on the button, with the one in use
-on it: the wheel moves the menu up and down, keeping the one lit on the
-button, and a click or Enter takes it; Space, or the mouse leaving it,
+on it: the wheel moves up and down it, one look at a time, and a click
+or Enter takes it; Space, or the mouse leaving it,
 closes it. The same goes for the tools Space shows at the mouse: Space on
 the menu goes back to them, and Space again closes them. A click
 elsewhere just closes them and the menu.
