@@ -655,6 +655,33 @@ check(m.activeAction() is bar.shapeacts["rect"]["MB"], "half rows add up")
 m.close()
 app.processEvents()
 
+# the coasting of a Magic Mouse (momentum) moves nothing, and the rest
+# of a scroll on a button, after its menu closed, opens nothing
+def phased(w, dy, ph):
+	from PySide6.QtCore import QPointF
+	from PySide6.QtGui import QWheelEvent
+	at = QPointF(w.rect().center())
+	ev = QWheelEvent(at, QPointF(w.mapToGlobal(w.rect().center())), QPoint(0, dy), QPoint(0, dy),
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, ph, False)
+	app.sendEvent(w, ev)
+	app.processEvents()
+bar.setshape("rect", "Plain")
+phased(b, -2, Qt.ScrollPhase.ScrollBegin)
+check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["Plain"], "a scroll that begins on the button opens it")
+for _ in range(5):
+	phased(m, -row * 2, Qt.ScrollPhase.ScrollMomentum)
+check(m.activeAction() is bar.shapeacts["rect"]["Plain"], "its coasting moves nothing")
+QTest.keyClick(m, Qt.Key.Key_Space)
+app.processEvents()
+for ph in (Qt.ScrollPhase.ScrollUpdate, Qt.ScrollPhase.ScrollMomentum, Qt.ScrollPhase.ScrollEnd):
+	phased(b, -row, ph)
+check(not m.isVisible() and QApplication.activePopupWidget() is None, "the rest of the scroll, once it closed, opens nothing")
+phased(b, 0, Qt.ScrollPhase.ScrollBegin)
+phased(b, -row, Qt.ScrollPhase.ScrollUpdate)
+check(m.isVisible(), "a new scroll opens it again")
+m.close()
+app.processEvents()
+
 # the tools at the mouse (space): the wheel on them too
 bar.quick(QPoint(400, 400))
 app.processEvents()
