@@ -91,7 +91,7 @@ check(len(low) == 40 and row(low, rows[37][0]) == whole, "a download fixes the h
 import dataview
 from datetime import date
 check(dataview.datetext(date(2026, 12, 30)) == "Wed 26-12-30", "a day as titles say it")
-check(dataview.weektext(date(2026, 12, 7)) == "26-12-07 – 26-12-11", "a week as titles say it")
+check(dataview.weektext(date(2026, 12, 7)) == "26-12-07", "a week as titles say it")
 check(dataview.title(m15.Data(d), "d", date(2026, 12, 9)).endswith("· Wed 26-12-09"), "the chart's title")
 shutil.rmtree(tmp)
 print("ALL OK")

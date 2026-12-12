@@ -121,8 +121,8 @@ def title(data, kind, d, tf=15):
 	return f"{data.symbol} {m15.tfname(tf)} · {datetext(d)}"
 
 def weektext(d):
-	"""the days of the week of Monday d: 26-12-07 – 26-12-11"""
-	return f"{datetext(d, False)} – {datetext(d + timedelta(days=4), False)}"
+	"""the week of Monday d as titles say it: by its first day, 26-12-07"""
+	return datetext(d, False)
 
 def source(data, low, tf):
 	"""the data a chart in tf is made from: the lower time frame low when tf is under m15"""
