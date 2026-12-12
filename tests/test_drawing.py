@@ -17,6 +17,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from util import drawbar
+from util.drawing import DRAWCOLOR
 import journal
 import mainwin
 from util import viewer
@@ -44,6 +45,8 @@ QTest.qWaitForWindowExposed(w)
 v = w.view
 vp = v.viewport()
 check(w.current.name == "day261013.png" and v.hasimage(), "image shown")
+check((v.color, v.width, v.textsize) == ("#000000", 2.0, 14), "the tools start black, 2 px, text 14")
+check(w.drawbar.widthbox.currentData() == 2.0 and w.drawbar.sizebox.currentData() == 14.0, "and the bar says so")
 mark = lambda: w.items["day261013.png"].text(0).endswith("✎")
 check(not mark(), "no mark without notes or drawings")
 
@@ -112,7 +115,7 @@ QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, 
 w.setcolor("#2e7d32")
 check(line.color == "#2e7d32", "recolor the selection")
 v.undo.undo()
-check(line.color == "#e53935", "undo the color")
+check(line.color == DRAWCOLOR, "undo the color")
 v.setwidth(8.0)
 check(line.width == 8.0, "new width for the selection")
 # delete

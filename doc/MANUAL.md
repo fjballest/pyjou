@@ -596,8 +596,8 @@ target zone, moves only that level, up or down. Drag from elsewhere inside
 it (by its exit area) to move all of it. **Undo** puts it back. Double click a text box to change its text; emptying it
 removes it. Dragging the image itself moves around it, as before.
 
-The color button, the width list, the line style list (solid, dashed,
-dotted) and the text size list (**Aa 16** by default, for text boxes, labels
+The color button (black at first), the width list (2 px at first), the line style list (solid, dashed,
+dotted) and the text size list (**Aa 14** by default, for text boxes, labels
 and fib numbers) set how new drawings look, and change the ones selected.
 **Clear** deletes every drawing on the image; **Undo** brings them back. **Undo** and **Redo** (⌘Z, ⇧⌘Z) undo and redo the
 drawing changes of the image shown. On the bar, Undo, Redo and Delete are

@@ -774,7 +774,7 @@ bar.setshape("text", "bigblue")
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(300, 500))
 app.processEvents()
 t = [i for i in v.shapes() if isinstance(i, drawing.TextShape)][-1]
-check((t.color, t.size, t.border, t.bg) == ("#1e63d6", 22, True, "#ffffff"), "a text drawn with bigblue")
+check((t.color, t.size, t.border, t.bg) == ("#1e63d6", 18, True, "#ffffff"), "a text drawn with bigblue")
 t.clearFocus()
 app.processEvents()
 d = t.todict()
@@ -792,7 +792,7 @@ later(textform)
 v.editshape(t)
 check(t.style == "boldslant" and not t.border and t.bg == "" and t.font().bold() and t.font().italic(),
 	"the text form changes it")
-check(drawbar.savedshapes("text")["Loud"] == {"color": "#1e63d6", "size": 22.0, "style": "boldslant", "border": False, "bg": ""},
+check(drawbar.savedshapes("text")["Loud"] == {"color": "#1e63d6", "size": 18.0, "style": "boldslant", "border": False, "bg": ""},
 	"and keeps its look under a name")
 check("Loud" in menu("text"), "in the Text menu")
 v.undo.undo()
