@@ -633,14 +633,25 @@ def center(t):
 covered = [t for t in ("arrow", "circle", "fib", "line") if m.geometry().contains(center(t))]
 other = covered or ["line"]	# one under the menu, if it covers any
 ob = bar.widgetForAction(bar.toolacts[other[0]])
-def wheelover(w, p, dy):
+def wheelover(w, p, dy, phase=Qt.ScrollPhase.NoScrollPhase):
 	"""the wheel at global point p, given to w (where macOS sends it)"""
 	from PySide6.QtCore import QPointF
 	from PySide6.QtGui import QWheelEvent
 	ev = QWheelEvent(QPointF(w.mapFromGlobal(p)), QPointF(p), QPoint(), QPoint(0, dy),
-		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, phase, False)
 	app.sendEvent(w, ev)
 	app.processEvents()
+for ph in (Qt.ScrollPhase.ScrollUpdate, Qt.ScrollPhase.ScrollMomentum, Qt.ScrollPhase.ScrollEnd):
+	wheelover(m, ob.mapToGlobal(ob.rect().center()), -120 if ph != Qt.ScrollPhase.ScrollEnd else 0, ph)
+check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["MB"],
+	"the rest of a scroll stays with the menu, wherever the mouse drifts")
+wheelover(m, ob.mapToGlobal(ob.rect().center()), 0, Qt.ScrollPhase.ScrollBegin)
+om = bar.toolacts[other[0]].menu()
+check(not m.isVisible() and om.isVisible(), "a scroll that starts on another tool: its menu instead")
+om.close()
+app.processEvents()
+bar.setshape("rect", "Plain")
+wheel(b, -120)
 wheelover(m, ob.mapToGlobal(ob.rect().center()), -120)
 om = bar.toolacts[other[0]].menu()
 check(not m.isVisible() and om.isVisible(), f"the wheel on another tool ({other[0]}, covered: {bool(covered)}): its menu instead")
