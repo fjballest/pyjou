@@ -670,6 +670,14 @@ wheelev(b, -h, Qt.ScrollPhase.ScrollUpdate, px=True)
 check(wp() is not None, "a new scroll opens it again")
 wp().menu.close()
 app.processEvents()
+# a new scroll that macOS sends to the button of the last one opens the
+# looks of the tool under the mouse
+fb = bar.widgetForAction(bar.toolacts["fib"])
+wheelev(fb, 0, Qt.ScrollPhase.ScrollBegin, px=True, p=c)
+wheelev(fb, -h, Qt.ScrollPhase.ScrollUpdate, px=True, p=c)
+check(wp() is not None and lit() in bar.shapeacts["rect"].values(), "the looks of the tool under the mouse")
+wp().menu.close()
+app.processEvents()
 # the tools at the mouse (space): the wheel on them too
 bar.quick(QPoint(400, 400))
 app.processEvents()
