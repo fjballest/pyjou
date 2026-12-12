@@ -3,7 +3,8 @@
 # open with auto-download set (jconf.py, on by default), when it is opened
 # and then every hour, in a process of its own (dj.py --feed, so the window
 # does not wait on its Python), as File ▸ Download m1 from TradingView… does
-# (tvfeed.py): the candles missing are added to its data
+# (tvfeed.py): the candles missing are added to its data, and those that
+# were still going at the last download are replaced by the whole ones,
 # and the windows on it read it again (MainWindow.feeddone). TradingView
 # sends the last three or four trading days of m1, so an hourly run keeps
 # the data complete while the program is open.
@@ -107,7 +108,7 @@ def get(dir, tvsym, symbol=None):
 	"""fetch, in this process, with the lock already held"""
 	import m15
 	import tvfeed
-	rows = tvfeed.bars(tvsym, 1)
+	rows = tvfeed.closed(tvfeed.bars(tvsym, 1), 1, time.time())
 	if not rows:
 		raise OSError(f"TradingView sent no candles of {tvsym}")
 	tmp = tempfile.mkdtemp(prefix="djtv")
@@ -116,7 +117,7 @@ def get(dir, tvsym, symbol=None):
 	path = os.path.join(tmp, f"{name}.m1.csv")
 	try:
 		tvfeed.writecsv(path, rows)
-		return m15.importfile(dir, path, data)
+		return m15.importfile(dir, path, data, replace=True)	# TradingView's are right
 	finally:
 		try:
 			os.remove(path)

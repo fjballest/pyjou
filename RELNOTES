@@ -1,3 +1,9 @@
+	- Gaps in the m1 chart that TradingView doesn't have: each download
+	  kept the candle still going at that moment as if it were whole (Wed
+	  9 Dec 07:37 is a flat candle, then a jump), and the m15 one made
+	  from it too. Downloads now leave out the candle going on, replace
+	  the candles they bring that were stored half made, and keep the
+	  prices' quarter ticks (26508.25 was written 26508.2).
 v4.5.2 2026-12-12
 	- The line of Settings ▸ Charts (Frame around the chart, on by
 	  default) is around the area of the candles, on screen only, one

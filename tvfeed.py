@@ -192,12 +192,17 @@ def bars(symbol, minutes=1, n=MAXBARS, extended=False):
 	finally:
 		ws.close()
 
+def closed(rows, minutes, now):
+	"""rows from bars without the candle still going at time now (s, UTC):
+	its prices aren't its last ones yet"""
+	return [r for r in rows if r[0] + minutes * 60 <= now]
+
 def writecsv(path, rows):
 	"""rows as a CSV TradingView would export: time,open,high,low,close,Volume"""
 	with open(path, "w", encoding="utf-8") as f:
 		f.write("time,open,high,low,close,Volume\n")
 		for r in rows:
-			f.write(f"{r[0]},{r[1]:g},{r[2]:g},{r[3]:g},{r[4]:g},{r[5]:g}\n")
+			f.write(f"{r[0]},{r[1]:.10g},{r[2]:.10g},{r[3]:.10g},{r[4]:.10g},{r[5]:.10g}\n")
 
 GUESSES = {	# the continuous future on TradingView of a symbol of the journal
 	"NQ": "CME_MINI:NQ1!", "MNQ": "CME_MINI:MNQ1!", "ES": "CME_MINI:ES1!", "MES": "CME_MINI:MES1!",

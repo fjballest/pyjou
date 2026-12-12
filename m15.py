@@ -342,10 +342,13 @@ class Data:
 	def rows(self):
 		return np.column_stack([self.t.astype(float), self.o, self.h, self.l, self.c])
 
-	def add(self, path, new=None, symbol=None):
+	def add(self, path, new=None, symbol=None, replace=False):
 		"""add the candles of the file at path (or new) that are not here
 		yet: after the last one, before the first, or in a hole between
-		them (an import that started late, filled by a later one): (added, skipped)"""
+		them (an import that started late, filled by a later one). With
+		replace, those here already that new has with other prices are
+		replaced by new's (a candle that was still going when it was
+		downloaded): (added or replaced, skipped)"""
 		if new is None:
 			new = readrows(path)
 		new = np.asarray(new, dtype=float).reshape(-1, 5)
@@ -355,19 +358,18 @@ class Data:
 		if len(self):
 			first, last = self.t[0], self.t[-1]
 			after, before = new[new[:, 0] > last], new[new[:, 0] < first]
-			mid = new[(new[:, 0] > first) & (new[:, 0] < last)]
-			inside = mid[~np.isin(mid[:, 0], self.t)]	# in a hole
+			mid = new[(new[:, 0] >= first) & (new[:, 0] <= last)]
+			here = np.isin(mid[:, 0], self.t)
+			inside = mid[~here]	# in a hole
+			if replace:
+				inside = np.concatenate([inside, self.changed(mid[here])])
 		else:
 			after, before, inside = new, new[:0], new[:0]
 		added = len(after) + len(before) + len(inside)
 		if added:
 			sym = self.symbol or symbol or symbolof(path)
-			if len(inside):	# each into the file whose times it falls in
-				k = np.searchsorted(np.array(self.starts), inside[:, 0], "right") - 1
-				for i in np.unique(k):
-					f = self.files[int(i)]
-					rows = np.concatenate([readrows(f), inside[k == i]])
-					writerows(f, rows[np.argsort(rows[:, 0], kind="stable")])
+			if len(inside):
+				self.put(inside)
 				self.load()
 			if len(before):	# files of their own, with the first one's candles (it may have the same name)
 				first = self.files[0]
@@ -381,6 +383,24 @@ class Data:
 				self.write(sym, after, last)
 			self.load()
 		return added, len(new) - added
+
+	def changed(self, rows):
+		"""those of rows, all of times here, whose prices aren't the ones here"""
+		i = np.searchsorted(self.t, rows[:, 0].astype(np.int64))
+		have = self.rows()[i]
+		return rows[~np.all(np.isclose(rows[:, 1:], have[:, 1:], rtol=0, atol=1e-6), axis=1)]
+
+	def put(self, rows):
+		"""put rows, inside the times here, each into the file whose times
+		it falls in, in place of the candle of its time there if any"""
+		k = np.searchsorted(np.array(self.starts), rows[:, 0], "right") - 1
+		for i in np.unique(k):
+			f = self.files[int(i)]
+			mine = rows[k == i]
+			old = readrows(f)
+			old = old[~np.isin(old[:, 0], mine[:, 0])]
+			both = np.concatenate([old, mine])
+			writerows(f, both[np.argsort(both[:, 0], kind="stable")])
 
 	def write(self, sym, rows, path=None):
 		"""write rows after the candles in the file at path (or in new
@@ -710,12 +730,13 @@ def shift(rows, offs):
 	a[:, 1:] += np.array([o for _, o in offs])[k][:, None]
 	return a
 
-def importfile(dir, path, data=None, offsets=None):
+def importfile(dir, path, data=None, offsets=None, replace=False):
 	"""import the candles of the file at path into journal dir: kept in
 	their own time frame, and, under m15, made m15 candles too that the m15
 	data takes. Their prices are first moved to match the m15 data already
 	there, contract by contract (see rolls); offsets, if given, gets the
-	(first day, offset) used. [(tf, added, skipped)]"""
+	(first day, offset) used. With replace, the candles there already
+	are replaced by those of the file (see Data.add). [(tf, added, skipped)]"""
 	rows = readrows(path)
 	if not len(rows):
 		raise ValueError(f"no candles in {os.path.basename(path)}")
@@ -730,10 +751,10 @@ def importfile(dir, path, data=None, offsets=None):
 				offsets.extend((EPOCH + timedelta(days=d), o) for d, o in offs)
 	out = []
 	if tf == data.tf:
-		return [(tf, *data.add(path, rows, sym))]
+		return [(tf, *data.add(path, rows, sym, replace))]
 	if tf < 15 and 15 % tf == 0:
 		low = Data(dir, tf)
-		out.append((tf, *low.add(path, rows, sym)))
-		out.append((15, *data.add(path, resample(rows, 15), sym)))
+		out.append((tf, *low.add(path, rows, sym, replace)))
+		out.append((15, *data.add(path, resample(rows, 15), sym, replace)))
 		return out
 	raise ValueError(f"{os.path.basename(path)} has candles of {tfname(tf)}: only m15 and lower time frames that make it (m1, m3, m5) are taken")
