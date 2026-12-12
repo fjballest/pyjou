@@ -28,8 +28,8 @@ CANDLELOOK = (
 	("wickcolor", "WICKCOLOR", "Wicks:", "color", "the color of the candles' wicks"),
 	("edgewidth", "EDGE", "Border width:", (0, 4), "the width of the borders of the bodies, 0 for none (1 by default)"),
 	("wickwidth", "WICK", "Wick width:", (1, 8), "the width of the wicks of the candles (3 by default)"),
-	("chartframe", "FRAME", "Line at the edges' scroll bands", "check", "a thin black line where the bands by the edges "
-		"of the chart start: a scroll between it and the left or right edge scales the prices, by the top or bottom the times"),
+	("chartframe", "FRAME", "Frame around the chart", "check", "a thin black line around the area of the candles, "
+		"to see where its edges are: a scroll near the left or right one scales the prices, near the top or bottom the times"),
 )
 LOOKDEFAULTS = {attr: getattr(dataview, attr) for _, attr, *_ in CANDLELOOK}
 WICKKEY = "wickwidth"

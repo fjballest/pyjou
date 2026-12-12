@@ -107,7 +107,7 @@ check(g.contn > n0 and leftgap(g) is not None and leftgap(g) < 1, "the h4 pane t
 w.setmultitf(False)
 w.close()
 
-# the line where the edges' scroll bands start, at the window's scale; not in the images saved
+# the frame around the plot, on screen; not in the images saved
 from PySide6.QtGui import QImage, QPainter, QPixmap, QTransform
 from PySide6.QtWidgets import QStyleOptionGraphicsItem
 def column(img, x, y0, y1):
@@ -118,7 +118,7 @@ def row(img, y, x0, x1):
 d = m15.Data(j)
 g = dataview.Geom(d, "w", wk, 15)
 img = dataview.render(d, "w", wk, tf=15)
-check(not column(img, int(g.L + dataview.EDGEBAND), int(g.T + dataview.EDGEBAND), int(g.T + g.ph - dataview.EDGEBAND)),
+check(not column(img, int(g.L), int(g.T + 10), int(g.T + g.ph - 10)),
 	"not in the chart's image")
 it = dataview.ChartItem(QPixmap.fromImage(img), (g, d, "w", wk, 15, False, None))
 def painted(scale):
@@ -131,10 +131,9 @@ def painted(scale):
 	return out
 s = 0.5
 out = painted(s)
-bx, by = dataview.edgebands(g, s)
-x, y0, y1 = int((g.L + bx) * s), int((g.T + by) * s) + 1, int((g.T + g.ph - by) * s) - 1
-check(bx == dataview.EDGEBAND / s and column(out, x, y0, y1), "a line where the left band starts, at the window's scale")
-check(row(out, int((g.T + by) * s), x + 1, int((g.L + g.pw - bx) * s) - 1), "and the top one")
+x, y0, y1 = int(g.L * s), int(g.T * s) + 2, int((g.T + g.ph) * s) - 2
+check(column(out, x, y0, y1), "a line at the left edge of the plot")
+check(row(out, int(g.T * s), x + 2, int((g.L + g.pw) * s) - 2), "and at its top")
 dataview.FRAME = False
 check(not column(painted(s), x, y0, y1), "none when set off")
 dataview.FRAME = True

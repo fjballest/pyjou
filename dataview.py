@@ -30,7 +30,7 @@ UP, DOWN = QColor("#2b9a4d"), QColor("#636363")	# the bodies: green up, grey dow
 EDGECOLOR, WICKCOLOR = QColor("black"), QColor("black")	# the bodies' edges and the wicks
 EDGE = 1.0	# the width of the bodies' edges (pixels of the chart), 0 for none
 WICK = 3.0	# the width of the candles' wicks
-FRAME = True	# a thin line where the bands by the plot's edges start (see edgebands), so they are seen
+FRAME = True	# a thin line around the plot, drawn by ChartItem, so its edges are seen
 MINEDGED = 4.0	# bodies narrower than this (pixels) have no edge, all fill
 FRAMECOLOR = QColor("black")
 EDGEBAND = 70	# pixels of the window by the edges of the plot where a scroll scales its axes
@@ -940,16 +940,14 @@ class ChartItem(QGraphicsPixmapItem):
 			painter.fillRect(r, QColor("white"))
 			paintchart(painter, *self.args, clip=r, overlay=self.overlay)
 			painter.restore()
-		if FRAME and self.args is not None:	# where the edges' bands start, at the window's scale
+		if FRAME and self.args is not None:	# the edges of the plot
 			g = self.args[0]
-			s = painter.worldTransform().m11() or 1
-			bx, by = edgebands(g, s)
 			painter.save()
 			painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
 			pen = QPen(FRAMECOLOR, 0)	# a pixel of the window, whatever the scale
 			painter.setPen(pen)
 			painter.setBrush(Qt.BrushStyle.NoBrush)
-			painter.drawRect(QRectF(g.L + bx, g.T + by, g.pw - 2 * bx, g.ph - 2 * by))
+			painter.drawRect(QRectF(g.L, g.T, g.pw, g.ph))
 			painter.restore()
 		if self.hot is not None and self.args is not None:
 			painter.save()

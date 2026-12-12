@@ -1,8 +1,7 @@
-	- The line of Settings ▸ Charts (on by default) is now where the
-	  scroll bands by the edges of the chart start, at the window's scale
-	  (70 pixels in): scrolling between it and the left or right edge
-	  scales the prices, by the top or bottom the times. It is not in the
-	  images saved. Settings has two columns, so it fits on a laptop.
+	- The line of Settings ▸ Charts (Frame around the chart, on by
+	  default) is around the area of the candles, on screen only, one
+	  pixel of the window at any scale; it is not in the images saved.
+	  Settings has two columns.
 	- Moving left in a continuous (not paged) chart, the candles go on:
 	  the weeks of a week chart follow one another with no weekend gap
 	  (Friday's close, then Sunday evening's open; it showed two days
