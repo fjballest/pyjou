@@ -585,8 +585,8 @@ m = wp().menu
 check(m.isVisible() and lit() is look("Plain"), "the rect looks, the one in use lit")
 c = b.mapToGlobal(b.rect().center())
 r = m.actionGeometry(m.activeAction())
-check(abs(m.geometry().center().x() - c.x()) <= 1 and m.mapToGlobal(r.center()).y() == c.y(),
-	"centered on the button, the one lit on it")
+h = r.height()
+check(abs(m.mapToGlobal(r.center()).y() - c.y()) <= h // 2 + 1, "the one lit on the button (or nearest, by the screen's edge)")
 at, row = m.pos(), m.activeAction()
 wheel(m, -S)
 check(lit() is look(looks[1]) and m.activeAction() is row and m.pos() == at,
@@ -670,6 +670,30 @@ wheelev(b, -h, Qt.ScrollPhase.ScrollUpdate, px=True)
 check(wp() is not None, "a new scroll opens it again")
 wp().menu.close()
 app.processEvents()
+# by the top of the screen the list is lower: never moved after it shows
+# (that stops a Magic Mouse's scroll), the row on the button is lit, with
+# the one in use in it
+bar.setshape("rect", "MB")
+real = drawbar.QMenu.popup
+moves = []
+def popup(self, p, *a):
+	real(self, p + QPoint(0, 2 * h), *a)	# as popup keeping it on the screen
+	moves.append(self.pos())
+drawbar.QMenu.popup = popup
+wheel(b, -S)
+drawbar.QMenu.popup = real
+m = wp().menu
+r = m.actionGeometry(m.activeAction())
+check(m.pos() == moves[-1] and lit() is look("MB") and abs(m.mapToGlobal(r.center()).y() - c.y()) <= h // 2 + 1,
+	"lower by the screen's top: not moved, the row on the button lit with the one in use")
+row = m.activeAction()
+wheel(m, -S)
+check(lit() is look(looks[looks.index("MB") + 1]) and m.activeAction() is row and m.pos() == moves[-1],
+	"and turns from there, not moved")
+m.close()
+app.processEvents()
+bar.setshape("rect", "Plain")
+v.settool("select")
 # a new scroll that macOS sends to the button of the last one opens the
 # looks of the tool under the mouse
 fb = bar.widgetForAction(bar.toolacts["fib"])
