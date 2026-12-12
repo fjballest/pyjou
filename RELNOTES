@@ -5,7 +5,8 @@
 	  to pick one to replace. The wheel on a tool's button on the drawing
 	  bar pops up that tool's menu of looks (fib sets, rectangles...),
 	  with the mouse on the one in use: the wheel moves up and down, a
-	  click, Enter or space takes one.
+	  click, Enter or space takes one; also on the tools space shows at
+	  the mouse, and with a Magic Mouse or trackpad.
 	- Import Data with shift held (shift-click on Import or File ▸
 	  Import Data…, or shift while dropping a file) updates the data
 	  kept with the file's candles, from its first candle on, not only

@@ -432,7 +432,8 @@ their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
 The wheel on a tool's button pops up its menu of looks (fib sets,
 rectangles, lines saved...) with the mouse on the one in use: the wheel
-moves up and down it, and a click, Enter or space takes one.
+moves up and down it, and a click, Enter or space takes one. The same
+goes for the tools Space shows at the mouse.
 
 Press **?** in a window (or **Help ▸ Keyboard Shortcuts**) for a popup
 with its keys: those of the drawing tools and the image, the ones that

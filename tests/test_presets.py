@@ -585,6 +585,37 @@ check(QCursor.pos() == pos, "the mouse is not moved (it would need Accessibility
 QTest.mouseClick(m, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, m.actionGeometry(bar.shapeacts["rect"]["Plain"]).center())
 app.processEvents()
 check(not m.isVisible() and bar.shapenames["rect"] == "MB", "a click picks the one lit")
+# a Magic Mouse or trackpad: the rest of its scroll goes to the button
+bar.setshape("rect", "Plain")
+v.settool("select")
+b = bar.widgetForAction(bar.toolacts["rect"])
+def scroll(w, dy):
+	"""the wheel as the system gives it, to the window of w, in a scroll
+	that goes on (a Magic Mouse's or trackpad's)"""
+	from PySide6.QtCore import QPointF
+	from PySide6.QtGui import QWheelEvent
+	at = QPointF(w.mapTo(w.window(), w.rect().center()))
+	ev = QWheelEvent(at, QPointF(w.mapToGlobal(w.rect().center())), QPoint(), QPoint(0, dy),
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.ScrollUpdate, False)
+	app.sendEvent(w.window().windowHandle(), ev)
+	app.processEvents()
+wheel(b, -120)
+scroll(b, -120)
+scroll(b, -120)
+check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["MB"], "the scroll goes on from the button")
+m.close()
+app.processEvents()
+# the tools at the mouse (space): the wheel on them too
+bar.quick(QPoint(400, 400))
+app.processEvents()
+q = bar.quickbar
+qb = q.tools.widgetForAction(bar.toolacts["rect"])
+wheel(qb, -120)
+check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["Plain"], "the wheel on the tools at the mouse")
+wheel(m, -120)
+QTest.keyClick(m, Qt.Key.Key_Space)
+app.processEvents()
+check(bar.shapenames["rect"] == "BRK" and v.tool == "rect" and bar.quickbar is None, "picks there too, and they go")
 bar.setfib("OTE")
 v.settool("select")
 b = bar.widgetForAction(bar.toolacts["fib"])
