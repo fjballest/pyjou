@@ -548,7 +548,7 @@ def fibnames(dl):
 later(fibnames)
 bar.setfib("Custom")
 
-# the wheel on a tool's button: the tools as a list, the mouse on the
+# the wheel on a tool's button: the menu of its looks, the mouse on the
 # one in use; the wheel moves, and Enter or space picks
 def wheel(w, dy):
 	from PySide6.QtCore import QPointF
@@ -558,29 +558,34 @@ def wheel(w, dy):
 		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
 	app.sendEvent(w, ev)
 	app.processEvents()
-v.settool("line")
+bar.setshape("rect", "Plain")
+v.settool("select")
 b = bar.widgetForAction(bar.toolacts["rect"])
+m = bar.toolacts["rect"].menu()
 wheel(b, -120)
-m = bar.wheelmenu
-check(m is not None and m.isVisible() and m.activeAction().text() == "Line", "the list, on the tool in use")
+check(m.isVisible() and m.activeAction() is bar.shapeacts["rect"]["Plain"], "the rect looks, on the one in use")
 wheel(m, -120)
-check(m.activeAction().text() == "Arrow", "the wheel down moves down")
-wheel(m, 60)
-wheel(m, 60)
+check(m.activeAction() is bar.shapeacts["rect"]["BRK"], "the wheel down moves down")
+wheel(m, -60)
+wheel(m, -60)
 wheel(m, 120)
-check(m.activeAction().text() == "Pencil", "and up, a notch at a time")
+check(m.activeAction() is bar.shapeacts["rect"]["BRK"], "and up, a notch at a time")
+wheel(m, -120)
 QTest.keyClick(m, Qt.Key.Key_Space)
 app.processEvents()
-check(v.tool == "pencil" and bar.toolacts["pencil"].isChecked(), "space picks it")
-app.processEvents()
-check(bar.wheelmenu is None, "and the list goes")
-wheel(b, 120)
-m = bar.wheelmenu
-check(m.activeAction().text() == "Pencil", "on the one in use again")
+check(not m.isVisible() and bar.shapenames["rect"] == "MB" and v.tool == "rect", "space picks it, and its tool")
+bar.setfib("OTE")
+v.settool("select")
+b = bar.widgetForAction(bar.toolacts["fib"])
+m = bar.toolacts["fib"].menu()
+wheel(b, -120)
+check(m.activeAction() is bar.fibacts["OTE"], "the fib sets, on the one in use")
 wheel(m, -120)
 QTest.keyClick(m, Qt.Key.Key_Return)
 app.processEvents()
-check(v.tool == "line", "Enter picks it")
+check(bar.fibname == "Quadrants" and v.tool == "fib", "Enter picks it")
+wheel(bar.widgetForAction(bar.toolacts["select"]), -120)
+check(QApplication.activePopupWidget() is None, "no menu for a tool without looks")
 v.settool("select")
 
 w.pending = {}
