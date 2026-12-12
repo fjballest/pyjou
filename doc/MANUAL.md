@@ -431,9 +431,11 @@ in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
 The wheel on a tool's button pops up its menu of looks (fib sets,
-rectangles, lines saved...) with the mouse on the one in use: the wheel
-moves up and down it, and a click, Enter or space takes one. The same
-goes for the tools Space shows at the mouse.
+rectangles, lines saved...) centered on the button, with the one in use
+on it: the wheel moves the menu up and down, keeping the one lit on the
+button, and a click, Enter or space takes it; the wheel on another tool
+opens that one's. The same goes for the tools Space shows at the mouse,
+and a click elsewhere just closes them and the menu.
 
 Press **?** in a window (or **Help ▸ Keyboard Shortcuts**) for a popup
 with its keys: those of the drawing tools and the image, the ones that
