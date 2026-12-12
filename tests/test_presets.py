@@ -13,7 +13,7 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["HOME"] = tempfile.mkdtemp()
 
 from PySide6.QtCore import QPoint, Qt, QTimer
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtGui import QColor, QCursor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
@@ -574,6 +574,17 @@ wheel(m, -120)
 QTest.keyClick(m, Qt.Key.Key_Space)
 app.processEvents()
 check(not m.isVisible() and bar.shapenames["rect"] == "MB" and v.tool == "rect", "space picks it, and its tool")
+bar.setshape("rect", "Plain")
+v.settool("select")
+pos = QCursor.pos()
+b = bar.widgetForAction(bar.toolacts["rect"])
+wheel(b, -120)
+wheel(m, -120)
+wheel(m, -120)
+check(QCursor.pos() == pos, "the mouse is not moved (it would need Accessibility on macOS)")
+QTest.mouseClick(m, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, m.actionGeometry(bar.shapeacts["rect"]["Plain"]).center())
+app.processEvents()
+check(not m.isVisible() and bar.shapenames["rect"] == "MB", "a click picks the one lit")
 bar.setfib("OTE")
 v.settool("select")
 b = bar.widgetForAction(bar.toolacts["fib"])
