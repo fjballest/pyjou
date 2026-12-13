@@ -1,3 +1,6 @@
+	- The crosshair of a window shows also in the panes of the multi-TF
+	  view of a synced window (it went only from the panes to the other
+	  windows, not back).
 	- A change of time frame keeps the candles as wide as they were, the
 	  chart ending where it ended (m15 to m1 shows 15 times less time),
 	  paged or continuous, and in a pane of the multi-TF view. Settings ▸

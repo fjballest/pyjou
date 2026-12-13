@@ -1791,8 +1791,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			self.reveal(e)
 
 	def sendcross(self):
-		"""the crosshair of this data chart on those of the synced windows,
-		at the same time and price"""
+		"""the crosshair of this data chart on those of the synced windows
+		(and of the panes of their multi-TF views), at the same time and price"""
 		g = self.datageom
 		p = self.view.cross if self.datamode and g is not None else None
 		at = g.when(p.x(), p.y()) if p is not None else None
@@ -1800,7 +1800,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		if host.multion():	# its time in the title
 			host.crossat = at[0] if at is not None else None
 			host.multititles()
-		group = [w for w in self.syncgroup() + self.peers() if w.datamode and w.datageom is not None and w.view.hasimage()]
+		synced = self.syncgroup()
+		wins = synced + [p for w in synced for p in w.peers()] + self.peers()	# with the panes of their multi-TF views
+		group = [w for w in dict.fromkeys(wins) if w is not self and w.datamode and w.datageom is not None and w.view.hasimage()]
 		if not group:
 			return
 		for w in group:

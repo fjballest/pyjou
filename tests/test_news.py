@@ -238,6 +238,21 @@ check(c is not None and abs(c.x() - g2.X(4 + 9.5 / 24)) < 0.5, "on its week, at 
 w.view.cross = None
 w.sendcross()
 check(w2.view.cross is None, "and gone with the mouse")
+# the other window in the multi-TF view: the crosshair in its panes too
+w2.showdata(("d", date(2026, 11, 13)))
+w2.setmultitf(True)
+for _ in range(20):
+	app.processEvents()
+g = w.datageom
+w.view.cross = QPointF(g.X(9.5), g.Y(1015))
+w.sendcross()
+panes = [p for p in w2.panes.values() if p.datageom is not None and p.view.hasimage()]
+check(panes and all(p.view.cross is not None for p in panes), "and in the panes of its multi-TF view")
+w.view.cross = None
+w.sendcross()
+w2.setmultitf(False)
+for _ in range(20):
+	app.processEvents()
 
 # the chart drawn again when zoomed in
 it = w.view.pixitem
