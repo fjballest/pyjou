@@ -236,6 +236,27 @@ settle()
 check(w.datashowntf == 60 and bar.quickbar is None, "picking one shows the chart in it, and the tools go")
 w.datatf = 15
 
+# ---- space with the mouse on the chart and the focus elsewhere ----
+from PySide6.QtGui import QCursor
+bar.quickbar is None or bar.quickbar.close()
+settle()
+w.activateWindow()
+QTest.qWaitForWindowActive(w)
+w.datapanel.tree.setFocus()
+settle()
+QCursor.setPos(vp.mapToGlobal(QPoint(500, 300)))
+settle()
+QTest.keyClick(w.datapanel.tree, Qt.Key.Key_Space)
+settle()
+check(bar.quickbar is not None and v.hasFocus(), "space with the mouse on the chart shows the tools there, the chart takes the focus")
+bar.quickbar.close()
+settle()
+w.notes.setFocus()
+QTest.keyClick(w.notes, Qt.Key.Key_Space)
+settle()
+check(bar.quickbar is None and w.notes.hasFocus(), "but not while writing notes")
+w.pending = {}
+
 # ---- hide portion ----
 g = shown(("d", day), 15)
 n0 = len(g.bars[0])

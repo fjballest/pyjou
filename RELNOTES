@@ -1,3 +1,7 @@
+	- util/: space with the mouse on a chart or image shows the tools
+	  there even when the focus is elsewhere (the list, another pane): the
+	  chart takes the focus, as if clicked first. Not while typing (notes,
+	  search, a text box), nor with a menu or dialog up (SpaceAtMouse).
 	- util/: lines extended on a data chart go across its plot only, where
 	  the candles end, not over the title, its prices or the axes
 	  (ImageView.plotfn). Extended, a vertical line's label goes by the top
