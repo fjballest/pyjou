@@ -1029,6 +1029,20 @@ toolbar opens a new window in another time frame, on the same chart: this
 window and those it opened so are then laid out together, this one on the
 left half and the others on the right, when the screen has room.
 
+**Window ▸ Window Configurations** saves the windows open under a name
+(the **Save as** field), and goes back to one picked there: the other
+windows are closed and those saved opened again, each on its screen (by
+name; the main one when that screen isn't there) where it was, maximized
+or full screen if it was, showing what it showed: captures or data, the
+day or week, its time frame, the multi-TF view and its layout (time frames
+of the panes included), its indicators, list and notes, and whether it was
+synced; Pages or Continuous too. **Rename** and **Delete** there change
+those saved. **Plain** is one window as DayJournal opens: the others
+closed, no multi-TF view, list and notes shown, its first size in the
+middle of its screen, on the day it shows. They are kept as text files
+(JSON) in `~/lib/dayjournal/winsets`. A window with drawings not saved
+asks first, and stays open if told to.
+
 **View ▸ Session Rectangles**, on by default, draws the Asia, London, NY AM and NY
 PM sessions of the days as rectangles; turned off, the charts show the
 candles alone (or the sessions the indicators draw).

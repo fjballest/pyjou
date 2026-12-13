@@ -19,6 +19,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
 | `chartdraw.py` | `ChartDrawMixin`: the drawings of the data charts, as kept whatever the zoom, and shared with the lower time frames |
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
+| `winsets.py` | `WinSetsMixin`: window configurations, the windows open saved under a name and gone back to |
 | `panes.py` | `PanesMixin`: the multi-TF view, its panes made, laid out, kept in sync and captured |
 | `trades.py` | `TradesMixin`: a trade gone to (from RoadBook or Import Operations), its position drawn, edited and moved |
 | `captures.py` | `CapturesMixin`: the captures' drawings, dragging, adding, cut and paste, export, delete and rename |
@@ -363,6 +364,16 @@ alone. `place` sets a window's frame on its rectangle and moves it back on
 the screen when its minimum size is larger. `narrow` lets push buttons
 shrink to their text, so the windows fit those rectangles.
 `MainWindow.mkmenus` adds it, and `dupicon` paints the New Window icon.
+`spotof` and `putspot` keep and restore where a window is: its screen
+(by name), its frame relative to that screen, maximized or full screen.
+
+`winsets.py` (`WinSetsMixin`) saves the windows open as a window
+configuration (`winconf`: each window's `winstate`, the main one first,
+plus Pages/Continuous and the multi-TF layout) with `named.py`, and goes
+back to one (`usewinset`): New Window ones closed (`closechildren`), the
+main one set with `applystate` (through `showview`), the others made with
+`mkchild` (as New Window does) and set the same way. `PLAIN` is built in
+(`plainwindow`). `named.fillmenu` takes a `rename` for a Rename submenu.
 
 ## Drawing
 

@@ -49,10 +49,23 @@ def remove(d, name):
 	if os.path.exists(path):
 		os.remove(path)
 
-def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None):
+def rename(d, old, new):
+	"""the one saved as old in folder d saved as new instead, replacing one
+	of that name: the name it was saved as; OSError or ValueError (no
+	name, or none saved as old) when it can't be"""
+	text = read(d, old)
+	if text is None:
+		raise ValueError(f"there is no {old}")
+	new = write(d, new, text)
+	if new != safename(old):
+		remove(d, old)
+	return new
+
+def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, rename=None):
 	"""fill menu with the names in have (and first, those in fixed, that
 	can't be deleted): picking one calls use(name); a Delete submenu calls
-	delete(name); a Save as field calls save(name) with the name typed.
+	delete(name), and a Rename one, with rename given, rename(name); a
+	Save as field calls save(name) with the name typed.
 	current is the name the field starts with, checked the one in use.
 	The field (a QLineEdit), for the tests"""
 	from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget, QWidgetAction
@@ -63,6 +76,10 @@ def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None):
 		a.setChecked(n == checked)
 	gone = [n for n in have if n not in fixed]
 	if gone:
+		if rename is not None:
+			rm = menu.addMenu("Rename")
+			for n in gone:
+				rm.addAction(n, lambda n=n: rename(n))
 		dm = menu.addMenu("Delete")
 		for n in gone:
 			dm.addAction(n, lambda n=n: delete(n))

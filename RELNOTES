@@ -1,3 +1,7 @@
+	- Window ▸ Window Configurations: save the windows open under a name,
+	  each with its screen and place and what it shows (day, time frame,
+	  multi-TF view and layout, indicators, panels, sync), and go back to
+	  one; Rename, Delete; Plain is one window as DayJournal opens.
 	- A second yellow button under the price axis (↕) moves the chart up
 	  or down, at the same scale, to the candles shown (the last close
 	  in the middle when they don't fit).

@@ -21,7 +21,7 @@ from typing import NamedTuple, Optional
 from datetime import date, timedelta
 import os
 
-from PySide6.QtCore import QDate, QEvent, QObject, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QStandardPaths, Qt, QTimer
+from PySide6.QtCore import QDate, QEvent, QObject, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (
 	QColor, QDrag, QPainter, QPalette, QPen, QPolygonF
 )
@@ -58,6 +58,7 @@ from hides import HidesMixin
 from captures import CapturesMixin
 from trades import TradesMixin
 from capturelist import CaptureListMixin
+from winsets import WinSetsMixin
 
 RECENTMAX = 10
 CLIPMIME = "application/x-pyjou-capture"	# {"dir", "name", "cut"} of a capture cut or copied
@@ -288,6 +289,7 @@ def gotorequest(r, first=None):
 	else:
 		w.openjournal(d)
 	return w.gototrade(r)
+WINSIZE = QSize(1500, 950)	# a window as DayJournal opens
 LASTDAY = "@last"	# saveday: the newest day was shown, show the newest one
 
 class View(NamedTuple):
@@ -1090,8 +1092,24 @@ def verbof(why):
 	return {"quitting": "Quit", "opening": "Open", "closing": "Close", "copying": "Copy", "creating": "Create",
 		"backing": "Back Up"}.get(w, "Continue")
 
+def mkchild(path, view, indon):
+	"""a window made with New Window (or for a window set, see winsets.py)
+	on journal path showing View view, with indicators indon on, not shown
+	yet: its image almost all the window, kept in windows while open"""
+	w = MainWindow(path, view=view)
+	w.indon = list(indon)
+	w.child = True
+	w.syncact.setVisible(True)
+	for panel, a in ((w.left, w.listact), (w.bottom, w.notespanelact)):	# the image almost all the window
+		w.showpanel(panel, a, False, keep=False)
+	w.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+	windows.append(w)
+	w.destroyed.connect(lambda _=None, w=w: windows.remove(w) if w in windows else None)
+	w.updatetitle()
+	return w
+
 class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
-		CaptureListMixin, QMainWindow):
+		CaptureListMixin, WinSetsMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
 		"""a window on journal path (the last one used without it),
 		showing view (a View; without it the one saved at quit); with
@@ -1159,7 +1177,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		self.mkwidgets()
 		self.mktoolbar()
 		self.mkmenus()
-		self.resize(1500, 950)
+		self.resize(WINSIZE)
 		self.updatetitle()
 		for w, a, key in ((self.left, self.listact, "showlist"), (self.bottom, self.notespanelact, "shownotes")):
 			if settings().value(key, True) in (False, "false"):
@@ -1615,19 +1633,10 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		last used there (the one selected). What it shows is childview's"""
 		self.savenotes()
 		self.view.commitedit()
-		w = MainWindow(self.journal.dir if self.journal else None,
-			view=self.childview(tf) if self.journal else View(""))
-		w.indon = list(self.indon)	# the indicators of this window
-		w.child = True
-		w.syncact.setVisible(True)
-		for panel, a in ((w.left, w.listact), (w.bottom, w.notespanelact)):	# the image almost all the window
-			w.showpanel(panel, a, False, keep=False)
-		w.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-		windows.append(w)
-		w.destroyed.connect(lambda _=None, w=w: windows.remove(w) if w in windows else None)
+		w = mkchild(self.journal.dir if self.journal else None, self.childview(tf) if self.journal else View(""),
+			self.indon)
 		w.resize(self.size())
 		w.move(self.pos() + QPoint(40, 40))
-		w.updatetitle()
 		w.syncact.setChecked(w.datamode)	# on the data, synced; on a capture, not
 		w.show()
 		return w
