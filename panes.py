@@ -642,19 +642,23 @@ class PanesMixin:
 		return True
 
 	def paneto(self, w, hours):
-		"""pane w of the multi-TF view to the chart of the trading day of
-		time hours (see Geom.when), up to its end, at the scale it has,
-		when its chart doesn't reach that time (the m1 pane of a week
-		shown, synced to its Monday): whether it does now"""
-		import multitf
+		"""pane w of the multi-TF view grown, about its own now, to the
+		trading day of time hours (see Geom.when), when its chart doesn't
+		reach it (the m1 pane of a week shown, synced to its Monday): its
+		candles and indicators still go on to its now; whether it reaches
+		it now"""
 		d = date.fromordinal(int(hours // 24))
 		if hours - d.toordinal() * 24 > m15.DAYEND:
 			d += timedelta(days=1)
-		e = multitf.dayend(self.data, d)
-		g = w.datageom
-		span = g.vt1 - g.t0 if g is not None and g.ok else None
-		if e is None or not self.alignpane(w, e, getattr(self, "tradeshown", None), self.getlow(), None, span):
+		if w.datakey is None or w.datakey[0] != "d":
 			return False
+		import multitf
+		a, b = sorted((d, w.datakey[1]))
+		n = multitf.weekdays(a, b) + 1
+		if n > self.MAXCONTN:
+			return False
+		w.contn = max(w.contn or 0, n)
+		w.showdata(w.datakey, force=True)
 		return w.datageom is not None and w.datageom.ok and w.pendinggeom(w.datageom).tat(hours) is not None
 
 	def syncdouble(self, ev):

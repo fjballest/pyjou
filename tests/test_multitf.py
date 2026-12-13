@@ -261,11 +261,22 @@ sp = QPointF(g5.L + g5.pw * 0.6, g5.T + g5.ph * 0.5)
 hours, price = g5.when(sp.x(), sp.y())
 m5.view.cross = sp
 m5.view.setFocus()
+cuts = {tf: (p.indcuts.get(p.datakey), p.candleends.get(p.datakey)) for tf, p in w.multiwins()}
 QTest.keyClick(m5.view, QtC.Key.Key_Return)
 app.processEvents()
 g = w.datageom
 at = g.where(hours, price)
 check(at is not None and abs(at[0] - (g.L + g.pw * 0.6)) < 3, "Return syncs them at the crosshair")
+check(all((p.indcuts.get(p.datakey), p.candleends.get(p.datakey)) == cuts[tf] for tf, p in w.multiwins()),
+	"their indicators and candles still go on to the now")
+g = m5.datageom
+back = g.vt1 - g.tx(g.cut) + 1
+m5.datazooms[(*m5.datakey, m5.datashowntf)] = (g.top, g.bot, g.t0 - back, g.vt1 - back)
+m5.showdata(m5.datakey, force=True)
+app.processEvents()
+g = m5.datageom
+check(g.tx(g.cut) > g.vt1 and g.cutx() is None and dataview.cutpath(g).isEmpty(),
+	"m5 moved back from its now: no grip of the indicators' end at its right edge, as if cut there")
 # a week: the whole of it in m15 and h4, the others at their scales, up to its end
 d0 = m15.Data.daydate(days[-1])
 monday = d0 - timedelta(days=d0.weekday())
@@ -289,6 +300,7 @@ first = int(np.searchsorted(m15.daynos(gm.utcs), m15.Data.dayn(monday), "left"))
 sp = QPointF(gm.L + (tt[first] + 2 - gm.t0) / (gm.t1 - gm.t0) * gm.pw, gm.T + gm.ph * 0.5)
 hours, price = gm.when(sp.x(), sp.y())
 early = [tf for tf, p in w.multiwins() if tf < 15 and p.datageom.tat(hours) is None]
+nows = {tf: (p.datakey, p.indcuts.get(p.datakey), p.candleends.get(p.datakey), p.datageom.upto) for tf, p in w.multiwins()}
 QTest.mouseDClick(w.view.viewport(), QtC.MouseButton.LeftButton, pos=w.view.mapFromScene(sp))
 app.processEvents()
 check(early, "a week: the lowest panes don't reach its Monday")
@@ -297,6 +309,9 @@ for tf in early:
 	at = g.where(hours, price)
 	check(at is not None and g.L <= at[0] <= g.L + g.pw and abs(g.vt1 - g.t0 - spans[tf]) < 1e-6,
 		f"{m15.tfname(tf)}: to the Monday clicked in m15, at its scale")
+	p = w.panes[tf]
+	check((p.datakey, p.indcuts.get(p.datakey), p.candleends.get(p.datakey), p.datageom.upto) == nows[tf],
+		f"{m15.tfname(tf)}: its candles and indicators still up to the now, not cut at the Monday's end")
 w.showdata(("w", monday))
 app.processEvents()
 w.multistep(-1)

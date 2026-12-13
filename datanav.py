@@ -219,7 +219,8 @@ class DataNavMixin:
 		if not self.datamode or g is None or not self.view.hasimage():
 			return False
 		q = self.view.mapToScene(ev.position().toPoint())
-		return abs(q.x() - g.cutx()) <= dataview.GRIP + 3 and g.T - dataview.GRIP * 1.4 - 6 <= q.y() <= g.T + 2
+		x = g.cutx()
+		return x is not None and abs(q.x() - x) <= dataview.GRIP + 3 and g.T - dataview.GRIP * 1.4 - 6 <= q.y() <= g.T + 2
 
 	def cutdrag(self, ev):
 		"""dragging the grip at the top of the chart sets the last candle the

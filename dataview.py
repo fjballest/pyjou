@@ -540,10 +540,15 @@ class Geom:
 		return (dt < 0 and self.t0 <= w0 + 1e-6) or (dt > 0 and self.vt1 >= w1 - 1e-6)
 
 	def cutx(self):
-		"""where the grip of the indicators' last candle is"""
+		"""where the grip of the indicators' last candle is: None when it is
+		past the right edge of the view (moved back from the now), where
+		drawn it would look like the candles and indicators end there"""
 		if self.cut is None:
 			return self.X(self.vt1)
-		return min(self.X(self.tx(self.cut)), self.X(self.vt1))
+		t = self.tx(self.cut)
+		if t > self.vt1 + 1e-6:
+			return None
+		return self.X(t)
 
 	def cutat(self, x):
 		"""the UTC time (s) where the candle at x ends, for the indicators
@@ -972,6 +977,8 @@ def ohlctag(g, x):
 def cutpath(g):
 	"""the grip at the top of chart g that sets the indicators' last candle"""
 	x, y = g.cutx(), g.T
+	if x is None:
+		return QPainterPath()
 	return gripath(x, y - 2, -1)
 
 def marginpath(g):
@@ -1022,8 +1029,8 @@ def paintgrip(p, g, name, hot=False):
 def paintcut(p, g):
 	"""a line down the chart at the indicators' last candle when it is not
 	the last one"""
-	if g.cut is not None:
-		x = g.cutx()
+	x = g.cutx() if g.cut is not None else None
+	if x is not None:
 		p.setPen(QPen(QColor(255, 152, 0, 170), 1, Qt.PenStyle.DashLine))
 		p.drawLine(QPointF(x, g.T), QPointF(x, g.T + g.ph))
 

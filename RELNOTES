@@ -1,3 +1,8 @@
+	- Multi-TF view: Return (or a double click) at a time of an earlier
+	  day no longer cuts the other panes' candles and indicators at that
+	  day's end; they grow back to it, still going on to the now. A pane
+	  moved back from its now shows no grip of the indicators' end at its
+	  right edge (it looked as if cut there).
 	- A yellow button under the price axis of a data chart moves it, at
 	  the same scale, to its last candle, up or down to the last candles
 	  that fit.
