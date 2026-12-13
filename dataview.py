@@ -561,15 +561,19 @@ class Geom:
 		return (dt < 0 and self.t0 <= w0 + 1e-6) or (dt > 0 and self.vt1 >= w1 - 1e-6)
 
 	def cutx(self):
-		"""where the grip of the indicators' last candle is: None when it is
-		past the right edge of the view (moved back from the now), where
-		drawn it would look like the candles and indicators end there"""
+		"""where the grip of the indicators' last candle is, at the right
+		edge when it is past it; None when there are candles before it past
+		that edge (the view moved back from the now), where drawn it would
+		look like the candles and indicators end there"""
 		if self.cut is None:
 			return self.X(self.vt1)
 		t = self.tx(self.cut)
-		if t > self.vt1 + 1e-6:
+		if t <= self.vt1:
+			return self.X(t)
+		tt = (self.bars[0][:self.shownbars()] - self.bars[5]) / self.unit
+		if np.any((tt >= self.vt1 + 1e-6) & (tt + 1e-6 < t)):
 			return None
-		return self.X(t)
+		return self.X(self.vt1)
 
 	def cutat(self, x):
 		"""the UTC time (s) where the candle at x ends, for the indicators

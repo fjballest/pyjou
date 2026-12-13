@@ -85,6 +85,12 @@ check(all(not p.left.isVisible() and not p.bottom.isVisible() and not p.menuBar(
 	and w.left.isVisible(), "one list and one notes panel, this window's")
 e = multitf.dayend(data, m15.Data.daydate(n))
 check(w.multiend == e and all(p.indcuts.get(p.datakey) == e for p in wins.values()), "all up to the end of the day, the indicators too")
+check(all(p.datageom.cutx() is not None and not dataview.cutpath(p.datageom).isEmpty() for p in wins.values()),
+	"each with the grip of its indicators' end at the top")
+import copy
+g = copy.copy(w.panes[5].datageom)
+g.cut = int(g.lastend()) + 3600	# a now past the candles there are (a day going on)
+check(g.cutx() is not None and abs(g.cutx() - g.X(g.vt1)) < 1e-6, "a now past the last candle: the grip at the right edge")
 for tf, p in wins.items():
 	g = p.datageom
 	check(g.t0 < g.tx(e) and abs(g.X(g.tx(e)) - dataview.gripx(g)) < 1 and g.margin > 0,

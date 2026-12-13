@@ -1,3 +1,7 @@
+	- The grip of the indicators' end at the top of a chart was gone when
+	  their end (the now) was past the last candle, a day going on: it is
+	  at the right edge again, hidden only when candles past that edge
+	  come before it.
 	- Window ▸ Window Configurations: save the windows open under a name,
 	  each with its screen and place and what it shows (day, time frame,
 	  multi-TF view and layout, indicators, panels, sync), and go back to
