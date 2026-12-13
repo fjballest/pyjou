@@ -95,8 +95,14 @@ check(b["spot"]["screen"] == app.primaryScreen().name() and (b["spot"]["w"], b["
 	"with its screen and frame")
 
 # plain
-w.usewinset(winsets.PLAIN)
-settle()
+cm = QMenu()
+c.fillwinsets(cm)
+cm.actions()[0].trigger()	# Plain, from the other window's menu: done once that menu is gone
+check(isValid(c) and c.isVisible(), "picked in the other window: not while its menu is up")
+for _ in range(20):
+	settle()
+from PySide6.QtTest import QTest
+check(not alive() and QTest.qWaitForWindowActive(w), "then it is closed, and the main window is the active one (macOS: its menu bar)")
 check(not alive() and not w.multion() and w.left.isVisible() and w.size() == mainwin.WINSIZE and w.datakey == k1,
 	"Plain: one window as DayJournal opens, on the day it showed")
 

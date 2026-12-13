@@ -8,6 +8,7 @@
 import json
 import os
 
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from shiboken6 import isValid
 
@@ -125,6 +126,8 @@ class WinSetsMixin:
 		M.settings().setValue("winsetname", name)
 		if conf is None:
 			main.plainwindow()
+			main.raise_()
+			main.activateWindow()	# macOS: the menu bar was the closed window's
 			return
 		import multitf
 		if conf.get("continuous") is not None and bool(conf["continuous"]) != main.continuous():
@@ -197,5 +200,7 @@ class WinSetsMixin:
 		"""fill menu m with the configurations saved, to go to one, rename
 		or delete it, and a field to save the windows open as one"""
 		name = self.winsetname()
-		named.fillmenu(m, named.names(self.winsetdir()), self.usewinset, self.delwinset,
+		def use(n):	# once the menu is gone: the window of this menu may be closed
+			QTimer.singleShot(0, lambda: self.mainof().usewinset(n))
+		named.fillmenu(m, named.names(self.winsetdir()), use, self.delwinset,
 			self.savewinset, "" if name == PLAIN else name, (PLAIN,), name, self.renamewinset, field=False)

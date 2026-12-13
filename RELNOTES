@@ -1,3 +1,7 @@
+	- Window configurations: one picked from another window's menu left
+	  the macOS menu bar empty (that window closed while its menu was in
+	  use): it is done once the menu is gone, and the main window made
+	  the active one.
 	- Window ▸ Window Configurations closed when the mouse went into it
 	  (the Save as field, in a menu of the macOS menu bar): it has a Save
 	  As… item that asks for the name instead, as View ▸ Multi-TF Layout ▸
