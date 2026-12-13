@@ -6,7 +6,8 @@
 # changed there it changes on its own chart; parts of a chart hidden
 # (Hide Portion) are cut out of its drawing, and their handle shows them
 # again or forgets them; rows with changes not saved are dark blue;
-# the button under the price axis moves the chart to its last candle
+# the buttons under the price axis move the chart to its last candle,
+# or up or down to the candles shown
 #
 import os
 import sys
@@ -262,12 +263,34 @@ for tf in (m15.DAILY,):
 	g = shown(("d", day), tf)
 	w.datazooms[("d", day, tf)] = (g.whole[0] + 500, g.whole[1] + 500, g.t0, g.t0 + 2)
 	g = shown(("d", day), tf)
-	w.tolast()
+	w.pressbutton("last")
 	settle()
 	g2 = w.datageom
 	k = g2.ownlast
 	check(abs(g2.vt1 - (k + 1)) < 1e-6 and g2.bot < g2.bars[3][k] and g2.bars[2][k] < g2.top,
 		"and on a chart of days, the day's candle: " + str((g2.t0, g2.vt1, k)))
+# the one left of it: up or down to the candles shown, times kept
+g = shown(("d", day), 15)
+w.datazooms[("d", day, 15)] = (g.whole[0] + 300, g.whole[1] + 300, g.lim[0] + 1, g.lim[0] + 3)
+g = shown(("d", day), 15)
+c = dataview.fitpath(g).boundingRect().center()
+QTest.mouseClick(vp, L, NO, vpat(c.x(), c.y()))
+settle()
+g2 = w.datageom
+wall, o, h, l, cl, zero = g2.bars
+tt = (wall - zero) / g2.unit
+on = (tt + g2.cw > g2.t0) & (tt < g2.vt1)
+check((g2.t0, g2.vt1) == (g.t0, g.vt1) and abs((g2.top - g2.bot) - (g.top - g.bot)) < 1e-6
+	and g2.bot < l[on].min() and h[on].max() < g2.top, "a click on the one left: those candles in view, at the same scale and times")
+check(g2.fitview() is None, "there already: a click does nothing")
+k = int(np.flatnonzero(on)[-1])
+w.datazooms[("d", day, 15)] = (cl[k] + 3, cl[k] - 1, g2.t0, g2.vt1)	# too tall for them
+g = shown(("d", day), 15)
+w.pressbutton("fit")
+settle()
+g2 = w.datageom
+check(abs((g2.top + g2.bot) / 2 - cl[k]) < 1e-6 and abs(g2.top - g2.bot - 4) < 1e-6,
+	"when they don't fit, the last one's close in the middle: " + str((g2.top, g2.bot, cl[k])))
 w.datatf = 15
 w.datazooms.clear()
 

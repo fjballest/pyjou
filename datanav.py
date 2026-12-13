@@ -165,22 +165,25 @@ class DataNavMixin:
 		y0 = g.T + g.ph
 		return abs(q.x() - dataview.gripx(g)) <= dataview.GRIP + 3 and y0 - 2 <= q.y() <= y0 + dataview.GRIP * 1.4 + 6
 
-	def onlast(self, ev):
-		"""whether the mouse of ev is on the button to the last candle (see
-		dataview.lastpath)"""
+	def buttonunder(self, ev):
+		"""the button of the data chart under the mouse of ev (see
+		dataview.BUTTONS), or None"""
 		g = self.datageom
 		if not self.datamode or g is None or not self.view.hasimage():
-			return False
+			return None
 		q = self.view.mapToScene(ev.position().toPoint())
-		return dataview.lastpath(g).boundingRect().adjusted(-3, -3, 3, 3).contains(q)
+		for name in dataview.BUTTONS:
+			if dataview.GRIPLOOKS[name][0](g).boundingRect().adjusted(-3, -3, 3, 3).contains(q):
+				return name
+		return None
 
-	def tolast(self):
-		"""move the chart, at the same scale, to show its last candles (see
-		dataview.Geom.lastview)"""
+	def pressbutton(self, name):
+		"""move the chart, at the same scale, as button name does (see
+		dataview.BUTTONS): to its last candles, or up or down to those shown"""
 		g = self.datageom
 		if g is None or self.datakey is None:
 			return
-		v = g.lastview()
+		v = getattr(g, dataview.BUTTONS[name])()
 		if v is None:
 			return
 		self.datazooms[(*self.datakey, self.datashowntf)] = v
@@ -194,9 +197,7 @@ class DataNavMixin:
 			return "cut"
 		if self.ongrip(ev):
 			return "margin"
-		if self.onlast(ev):
-			return "last"
-		return None
+		return self.buttonunder(ev)
 
 	def showhot(self, name):
 		"""grip name shown under the mouse, a cursor to drag it, or none"""
@@ -207,7 +208,7 @@ class DataNavMixin:
 		if over != getattr(self, "gripcursor", False):
 			self.gripcursor = over
 			if over:
-				shape = Qt.CursorShape.PointingHandCursor if name == "last" else Qt.CursorShape.SizeHorCursor
+				shape = Qt.CursorShape.PointingHandCursor if name in dataview.BUTTONS else Qt.CursorShape.SizeHorCursor
 				self.view.viewport().setCursor(shape)
 			else:
 				self.view.viewport().unsetCursor()
@@ -327,14 +328,15 @@ class DataNavMixin:
 			self.setmarginshare(None)
 			self.redrawall()
 			return True
-		if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and self.onlast(ev):
+		b = self.buttonunder(ev) if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) else None
+		if b is not None:
 			if ev.button() == Qt.MouseButton.LeftButton:
-				self.lastheld = True
-				self.tolast()
+				self.buttonheld = True
+				self.pressbutton(b)
 			return True
-		if getattr(self, "lastheld", False):	# the click taken: its moves and release too
+		if getattr(self, "buttonheld", False):	# the click taken: its moves and release too
 			if t == QEvent.Type.MouseButtonRelease:
-				self.lastheld = False
+				self.buttonheld = False
 			return True
 		if t == QEvent.Type.MouseButtonPress:
 			if ev.button() == Qt.MouseButton.LeftButton and self.view.tool == "select" and self.ongrip(ev):

@@ -878,6 +878,9 @@ The yellow button under the price axis (an arrow to a bar) moves the chart,
 at the same scale, to end at the last candle of its day or week (of the
 period, in D, W or M; of the now, in a pane of the multi-TF view), up or
 down to show the last candles that fit.
+The one left of it (two arrows, up and down) only moves the chart up or
+down, at the same scale, to show the candles of the times shown; when they
+don't fit, the close of the last one is put in the middle.
 
 The **Page** button of the toolbar (a sheet; in the data view only) picks
 how charts go on past their day or week. As pages, scrolling or dragging

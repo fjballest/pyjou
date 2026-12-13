@@ -1,3 +1,6 @@
+	- A second yellow button under the price axis (↕) moves the chart up
+	  or down, at the same scale, to the candles shown (the last close
+	  in the middle when they don't fit).
 	- Multi-TF view: Return (or a double click) at a time of an earlier
 	  day no longer cuts the other panes' candles and indicators at that
 	  day's end; they grow back to it, still going on to the now. A pane

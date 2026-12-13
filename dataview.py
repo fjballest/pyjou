@@ -70,7 +70,7 @@ MAXMARGIN = 0.25	# of the times shown, at most, kept right of the last candle fo
 CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has around its own
 WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
-LASTPAD = 0.04	# the share of the chart's height kept above and below the last candles (see lastview)
+LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
 def marginof(share, t0, vt1):
@@ -522,6 +522,27 @@ class Geom:
 		if all(abs(a - b) < 1e-9 for a, b in zip(v, (self.top, self.bot, self.t0, self.vt1))):
 			return None
 		return v
+
+	def fitview(self):
+		"""the view moved up or down, at the same scale, to show the candles
+		in it, or with the last of them in the middle when they don't fit;
+		None with none, or when it shows them so already"""
+		n = self.shownbars()
+		if not n:
+			return None
+		wall, o, h, l, c, zero = self.bars
+		tt = (wall[:n] - zero) / self.unit
+		on = np.flatnonzero((tt + self.cw > self.t0) & (tt < self.vt1))
+		if not len(on):
+			return None
+		hi, lo = float(h[on].max()), float(l[on].min())
+		mid = (hi + lo) / 2
+		if hi - lo > (self.top - self.bot) * (1 - 2 * LASTPAD):
+			mid = float(c[on[-1]])
+		dp = mid - (self.top + self.bot) / 2
+		if abs(dp) < 1e-9:
+			return None
+		return (self.top + dp, self.bot + dp, self.t0, self.vt1)
 
 	def panned(self, dt, dp):
 		"""the view moved dt in time and dp in price: the times stay in
@@ -986,10 +1007,15 @@ def marginpath(g):
 	last candle"""
 	return gripath(gripx(g), g.T + g.ph + 2, 1)
 
+def buttonat(g, share):
+	"""the middle of a button under the price axis of chart g, share of
+	the axis' width from its left"""
+	return g.L + g.pw + g.R * share, g.T + g.ph + GRIP + 4
+
 def lastpath(g):
 	"""the button under the price axis of chart g that moves the view to
 	its last candle (see Geom.lastview): an arrow to a bar"""
-	x, y = g.L + g.pw + g.R * 0.6, g.T + g.ph + GRIP + 4
+	x, y = buttonat(g, 0.6)
 	r = GRIP * 0.75
 	path = QPainterPath()
 	path.moveTo(x - r, y - r)
@@ -997,6 +1023,20 @@ def lastpath(g):
 	path.lineTo(x - r, y + r)
 	path.closeSubpath()
 	path.addRect(QRectF(x + r * 0.55, y - r, r * 0.45, 2 * r))
+	return path
+
+def fitpath(g):
+	"""the button under the price axis of chart g that moves the view up
+	or down to the candles shown (see Geom.fitview): an arrow up and one
+	down"""
+	x, y = buttonat(g, 0.3)
+	r = GRIP * 0.75
+	path = QPainterPath()
+	for d in (-1, 1):
+		path.moveTo(x, y + d * r)
+		path.lineTo(x - r * 0.8, y + d * r * 0.15)
+		path.lineTo(x + r * 0.8, y + d * r * 0.15)
+		path.closeSubpath()
 	return path
 
 def gripath(x, y, dir):
@@ -1013,7 +1053,9 @@ GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mo
 	"cut": (cutpath, GRIPCOLOR),	# the indicators' last candle
 	"margin": (marginpath, GRIPCOLOR),	# the room right of the last candle
 	"last": (lastpath, GRIPCOLOR),	# to the last candle (a click)
+	"fit": (fitpath, GRIPCOLOR),	# up or down to the candles shown (a click)
 }
+BUTTONS = {"last": "lastview", "fit": "fitview"}	# the grips that are buttons: the Geom method of the view they go to
 GRIPALPHA, HOTALPHA = 150, 230	# the fill of a grip, and of one under the mouse
 
 def paintgrip(p, g, name, hot=False):
