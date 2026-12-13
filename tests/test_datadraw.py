@@ -1,0 +1,243 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_datadraw.py
+# drawings on the data charts: a handle of a box dragged on a zoomed
+# chart reshapes it till let go (the chart doesn't pan); what is drawn in
+# a time frame shows in those below it, on the day and its week, and
+# changed there it changes on its own chart; parts of a chart hidden
+# (Hide Portion) are cut out of its drawing, and their handle shows them
+# again or forgets them; rows with changes not saved are dark blue
+#
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+import time
+from datetime import date
+
+import numpy as np
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QContextMenuEvent, QPalette
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QStyleOptionViewItem
+app = QApplication.instance() or QApplication([])
+import m15
+import mainwin
+import sandbox
+import dataview
+from util import ocrworker
+from util.drawing import AddCmd, LineShape, MoveCmd, RectShape
+ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])
+
+# m15 of two weeks, whole days
+j = tempfile.mkdtemp()
+src = tempfile.mkdtemp()
+rng = np.random.default_rng(5)
+rows = []
+p = 1000.0
+mon = date(2026, 11, 30)
+for day in range(12):
+	if day % 7 in (5, 6):
+		continue
+	for k in range(92):
+		t = int(m15.daystart([m15.Data.dayn(mon) + day])[0]) + k * 900
+		o = p
+		p = round(p + rng.normal(0, 2), 2)
+		rows.append((t, o, max(o, p) + 1, min(o, p) - 1, p))
+with open(os.path.join(src, "MNQ.m15.csv"), "w") as f:
+	f.write("time,open,high,low,close\n")
+	for r in rows:
+		f.write("%d,%g,%g,%g,%g\n" % r)
+m15.importfile(j, os.path.join(src, "MNQ.m15.csv"))
+day = date(2026, 12, 2)	# a Wednesday
+
+def settle():
+	for _ in range(30):
+		app.processEvents()
+		time.sleep(0.02)
+
+w = mainwin.MainWindow(j)
+w.resize(1500, 850)
+w.show()
+w.setdatamode(True)
+v = w.view
+vp = v.viewport()
+L, R, NO = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.KeyboardModifier.NoModifier
+
+def shown(key, tf):
+	w.datatf = tf
+	w.showdata(key, force=True)
+	settle()
+	return w.datageom
+
+def vpat(x, y):
+	"""the viewport point of scene point x, y"""
+	return v.mapFromScene(QPointF(x, y))
+
+# ---- a box's handle dragged on a zoomed chart ----
+g = shown(("d", day), 15)
+lo, hi = g.price(g.T + g.ph * 0.7), g.price(g.T + g.ph * 0.3)
+w.datazoom(1.5)
+settle()
+g = w.datageom
+check(g.view() is not None, "the chart zoomed: a drag on it pans it")
+box = RectShape(QRectF(QPointF(g.X(4), g.Y(hi)), QPointF(g.X(8), g.Y(lo))), "#e53935", 2)
+v.additem(box)
+v.undo.push(AddCmd(v.scene(), box))
+settle()
+corner = box.mapToScene(box.rect().bottomRight())
+start = vpat(corner.x() + 3, corner.y() + 3)	# by the corner, off the box: on the chart
+view0 = w.datazooms.get((*w.datakey, 15))
+QTest.mousePress(vp, L, NO, start)
+for k in range(1, 11):
+	QTest.mouseMove(vp, start + QPoint(12 * k, 6 * k))
+QTest.mouseRelease(vp, L, NO, start + QPoint(120, 60))
+settle()
+r = box.mapRectToScene(box.rect())
+check(r.right() > corner.x() + 60 and r.bottom() > corner.y() + 25,
+	"the corner went where the mouse was let go: " + str((corner, r.bottomRight())))
+check(w.datazooms.get((*w.datakey, 15)) == view0, "and the chart didn't move")
+v.undo.undo()
+v.undo.undo()
+w.pending = {}
+w.datazoom(None)
+settle()
+
+# ---- drawings shared with the time frames below ----
+g = shown(("d", day), 60)
+y = g.T + g.ph / 2
+price = g.price(y)
+t0, t1 = 3.0, 9.0
+line = LineShape(QPointF(g.X(t0), y), QPointF(g.X(t1), y), "#e53935", 2)
+v.additem(line)
+v.undo.push(AddCmd(v.scene(), line))
+settle()
+h1 = w.drawkey(("d", day), 60)
+check(h1 in w.pending, "a line drawn on h1")
+
+def lines():
+	g = w.datageom
+	return [(round(g.t(it.mapToScene(it.line().p1()).x()), 2), round(g.price(it.mapToScene(it.line().p1()).y()), 1),
+		getattr(it, "owner", None)) for it in v.shapes() if isinstance(it, LineShape)]
+
+g = shown(("d", day), 5)
+got = lines()
+check(len(got) == 1 and abs(got[0][0] - t0) < 0.05 and abs(got[0][1] - price) < 1 and got[0][2] == h1,
+	"it shows on m5, at its time and price: " + str(got))
+check(w.drawkey(("d", day), 5) not in w.pending, "the m5 chart has nothing of its own")
+g = shown(("w", mon), 15)
+got = lines()
+wt = 2 + t0 / 24	# Wednesday, in days from Monday
+check(len(got) == 1 and abs(got[0][0] - wt) < 0.01, "and on the week's m15: " + str(got))
+g = shown(("d", day), 240)
+check(not lines(), "not on h4, above it")
+g = shown(("d", day), 5)
+it = [x for x in v.shapes() if isinstance(x, LineShape)][0]
+it.setPos(it.pos() + QPointF(0, -40))	# moved up on m5
+v.undo.push(MoveCmd([(it, QPointF(0, 0), it.pos())]))
+settle()
+moved = w.datageom.price(it.mapToScene(it.line().p1()).y())
+check(w.drawkey(("d", day), 5) not in w.pending and h1 in w.pending, "moved on m5, it is still h1's")
+g = shown(("d", day), 60)
+got = lines()
+check(len(got) == 1 and abs(got[0][1] - moved) < 1 and got[0][2] is None, "on h1 it moved too: " + str((got, moved)))
+g = shown(("d", day), 5)
+v.clearall()
+settle()
+check(len(lines()) == 1, "Clear on m5 leaves h1's")
+v.scene().clearSelection()
+[x for x in v.shapes() if isinstance(x, LineShape)][0].setSelected(True)
+v.deleteselected()
+settle()
+g = shown(("d", day), 60)
+check(not lines(), "deleted on m5, it is gone from h1")
+w.pending = {}
+
+# ---- labels of rows not saved ----
+opt = QStyleOptionViewItem()
+row = next(it for it in (w.datapanel.rows.items()) if it[0] == ("d", day))[1]
+idx = w.datapanel.tree.indexFromItem(row)
+dl = w.datapanel.tree.itemDelegate()
+dl.initStyleOption(opt, idx)
+check(opt.palette.color(QPalette.ColorRole.Text) != mainwin.UNSAVEDCOLOR, "a row saved: as always")
+w.pending[w.drawkey(("d", day), 5)] = {"version": 1, "shapes": []}
+opt = QStyleOptionViewItem()
+dl.initStyleOption(opt, idx)
+check(opt.palette.color(QPalette.ColorRole.Text) == mainwin.UNSAVEDCOLOR, "drawn on and not saved: dark blue")
+w.pending = {}
+
+# ---- hide portion ----
+g = shown(("d", day), 15)
+n0 = len(g.bars[0])
+xa, xb = g.X(4.0) + 2, g.X(7.0) + 2
+ya = g.T + g.ph / 2
+
+def menu(x, y, pick):
+	"""a right click at scene x, y; pick, the menu's first item or not"""
+	at = vpat(x, y)
+	def go():
+		m = w.hidectx
+		if m is not None:
+			if pick:
+				m.setActiveAction(m.actions()[0])
+				QTest.keyClick(m, Qt.Key.Key_Return)
+			else:
+				m.close()
+	QTimer.singleShot(100, go)
+	app.sendEvent(vp, QContextMenuEvent(QContextMenuEvent.Reason.Mouse, at, vp.mapToGlobal(at)))
+	settle()
+
+from PySide6.QtWidgets import QMenu
+pm = QMenu(w)
+pm.addAction("Layout")
+check(w.addhideitem(pm, vpat(xa, ya)) and pm.actions()[0].text() == "Hide Portion",
+	"a pane's menu (of the layout) gets Hide Portion first")
+check(not w.addhideitem(QMenu(w), vpat(xa, g.T + g.ph + 20)), "not off the plot")
+w.hiding = None
+menu(xa, ya, True)
+check(w.hiding is not None, "Hide Portion: then a click picks where it ends")
+QTest.mouseMove(vp, vpat(xb, ya))
+settle()
+check(v.pixitem.pick is not None and abs(v.pixitem.pick[1] - xb) < 2, "the part to hide is shaded as the mouse goes")
+QTest.mouseClick(vp, L, NO, vpat(xb, ya))
+settle()
+g = w.datageom
+check(w.hiding is None and len(g.hides) == 1, "hidden: " + str(g.hides))
+a, b = g.hides[0]
+check(abs(a - 4.0) < 1e-6 and abs(b - 7.25) < 1e-6, "from the candle at the first click to the end of the one at the second")
+check(abs(g.X(a) - g.X(b)) < 1e-6 and abs((g.X(10) - g.X(3)) / (g.X(12) - g.X(10)) - (10 - 3 - (b - a)) / 2) < 1e-6,
+	"what is after it is drawn right after what is before it")
+check(abs(g.t(g.X(2.0)) - 2.0) < 1e-6 and abs(g.t(g.X(9.0)) - 9.0) < 1e-6, "times and places still map both ways")
+check(g.ishidden(5.0) and not g.ishidden(7.25), "inside it is hidden, its end isn't")
+check(len(g.bars[0]) == n0, "the indicators still see every candle")
+hx = g.X(a)
+hy = dataview.hidehandle(g, hx).center().y()
+QTest.mouseClick(vp, L, NO, vpat(hx, hy))
+settle()
+g = w.datageom
+check(not g.hides and w.datahides[w.hideskey()][0][2] is False, "a click on its handle shows it again")
+check(w.chartcuts() and v.pixitem.cuts, "with its handle still there")
+QTest.mouseClick(vp, L, NO, vpat(g.X(w.chartcuts()[0][0]), hy))
+settle()
+check(len(w.datageom.hides) == 1, "and again hides it")
+menu(w.datageom.X(a), hy, False)
+check(w.hideskey() not in w.datahides and not w.datageom.hides, "a right click on its handle forgets it")
+menu(xa, ya, True)
+QTest.mouseClick(vp, R, NO, vpat(xb, ya))
+settle()
+check(w.hiding is None and not w.datageom.hides and w.hidectx is None, "a right click while picking hides nothing")
+shown(("d", day), 5)
+check(not w.datageom.hides, "each chart has its own")
+w.pending = {}
+w.close()
+print("ALL OK")

@@ -23,7 +23,8 @@ import autofeed
 import jconf
 import indicators
 import dataview
-from dataview import ChartItem, Geom, mapdrawing, render, widened
+import hides
+from dataview import ChartItem, Geom, render
 import tempfile
 
 import mainwin as M
@@ -31,20 +32,6 @@ import mainwin as M
 class DataModeMixin:
 	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
 	# ---- the data view ----
-	def tocanon(self, data):
-		"""a data chart's drawing data as kept for undo: as on the whole
-		chart, whatever the zoom (see ImageView.canon)"""
-		g = self.datageom
-		if not self.datamode or g is None or not g.mapped():
-			return data
-		return mapdrawing(data, g, g.unzoomed())
-
-	def fromcanon(self, data):
-		g = self.datageom
-		if not self.datamode or g is None or not g.mapped():
-			return data
-		return mapdrawing(data, g.unzoomed(), g)
-
 	def loaddata(self):
 		"""read the m15 data of the journal, if it has any"""
 		grid = self.multion()
@@ -191,7 +178,9 @@ class DataModeMixin:
 			return
 		try:
 			savecapture(self.journal, self.datapath, name)
-			drawing = self.view.drawingdata()
+			drawing = self.view.drawingdata()	# with those of the charts it shares, as its own
+			if drawing:
+				drawing = {**drawing, "shapes": [{k: v for k, v in sh.items() if k != "owner"} for sh in drawing["shapes"]]}
 			if drawing and drawing.get("shapes"):
 				self.journal.savedrawing(self.journal.find(name), drawing)
 		except OSError as x:
@@ -517,12 +506,12 @@ class DataModeMixin:
 			self.renderdata(kind, d, path, tf, None)
 		self.datapath = path
 		self.datashowntf = tf
-		name = self.drawkey(key, tf)
-		drawing = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
 		g = self.datageom
 		if g is not None:
-			drawing = widened(drawing, g.unzoomed(), tf)
-		self.view.setimage(path, mapdrawing(drawing, g.unzoomed(), g) if g is not None and g.mapped() else drawing)
+			drawing = self.chartdrawing(kind, d, tf, g.unzoomed())
+		else:
+			drawing, self.datashared = self.data.readdrawing(kind, d, tf), {}
+		self.view.setimage(path, self.fromcanon(drawing))
 		self.sharpchart()
 		self.titlelabel.setText(f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
@@ -650,6 +639,7 @@ class DataModeMixin:
 		if margin:
 			g = Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
 			g.cut = cut
+		g.hides = hides.hiddentimes(self.datahides.get((kind, d, tf), []), g)
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
 			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
@@ -980,10 +970,12 @@ class DataModeMixin:
 		if isinstance(old, ChartItem):
 			old.args = args
 			old.overlay = self.dataoverlay
+			old.cuts = self.chartcuts()
 			old.update()
 			return
 		it = ChartItem(old.pixmap(), args)
 		it.overlay = self.dataoverlay
+		it.cuts = self.chartcuts()
 		it.setZValue(old.zValue())
 		sc = self.view.scene()
 		sc.removeItem(old)

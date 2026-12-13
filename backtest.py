@@ -1083,7 +1083,7 @@ def tradepainter(info):
 		d = info["dir"]
 		xs = g.X(g.tx(info["at"] / 1000))
 		xe = g.X(g.tx(info["exitat"] / 1000)) if info["exitat"] else g.X(g.vt1)
-		slot = g.cw / (g.t1 - g.t0) * g.pw
+		slot = g.slot()
 		xe = max(xe, xs + 3 * slot)
 		ye = g.Y(info["price"])
 		p.save()

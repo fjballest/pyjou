@@ -97,7 +97,7 @@ def paint(p, g, res, tf):
 	p.setClipRect(plot)
 	p.setRenderHint(p.RenderHint.Antialiasing)
 	big = 4 * (g.W + g.H)
-	slot = g.cw / (g.t1 - g.t0) * g.pw
+	slot = g.slot()
 	bgcolors(p, g, m, res, slot)
 	for b in res.boxes:
 		box(p, g, m, b, big)

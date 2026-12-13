@@ -17,7 +17,7 @@ from capture import IMAGEEXTS, CaptureDialog, injournal, isimage, safecopy, save
 from journal import Journal, setdrawing
 from util.viewer import renderfile
 from util.upath import samepath
-from dataview import mapdrawing, widened
+from dataview import widened
 
 import mainwin as M
 
@@ -31,19 +31,20 @@ class CapturesMixin:
 				return
 			tf = getattr(self, "datashowntf", self.datatf)
 			name = self.drawkey(k, tf)
-			data = self.view.drawingdata()
 			g = self.datageom
-			if g is not None and g.mapped():	# kept as on the whole chart
-				data = mapdrawing(data, g, g.unzoomed())
+			data, changed = self.keepshared(self.tocanon(self.view.drawingdata()))	# kept as on the whole chart
 			saved = self.data.readdrawing(*k, tf)
 			if data and g is not None and (tf < 15 or self.host is not None or self.multion()):	# so it isn't taken for one of the wider charts of before (a pane is never one)
 				data = {**data, "width": g.W0}
 				if saved and "width" not in saved:
 					saved = {**widened(saved, g.unzoomed(), tf), "width": g.W0}
 			if M.samedrawing(data, saved):
-				self.pending.pop(name, None)
-			else:
+				if self.pending.pop(name, None) is not None:
+					changed.append(name)
+			elif not M.samedrawing(data, self.pending.get(name, saved)):
 				self.pending[name] = data
+				changed.append(name)
+			self.sharedchanged(changed)
 			self.updatetitle()
 			if getattr(self.host or self, "tradeedit", None):
 				self.positionmoved(self)
@@ -537,6 +538,10 @@ class CapturesMixin:
 		when the focus or the mouse is on the image. Whether it took it."""
 		if self.mouseon(self.list):
 			self.deletecapture()
+			return True
+		i = self.hideunder() if onimage else None
+		if i is not None:	# on the handle of a time hidden: forgotten
+			self.hideend(i)
 			return True
 		if onimage:
 			return False	# the image deletes its drawings selected

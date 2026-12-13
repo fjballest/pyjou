@@ -201,6 +201,7 @@ class Geom:
 		self.margin = 0
 		self.vt1 = self.t1
 		self.cut = None	# the UTC time (s) the indicators run up to, set by hand (None: the last candle shown)
+		self.hides = []	# the times not drawn, as cut out of the chart: [(t0, t1)], sorted and apart (see shown)
 		if margin > 0:
 			self.margin = min(float(margin), marginof(MAXSHARE, self.t0, self.t1))
 			self.t1 = self.vt1 + self.margin
@@ -264,7 +265,8 @@ class Geom:
 
 	def mapped(self):
 		"""whether its points aren't those of the whole day or week"""
-		return self.view() is not None or self.margin > 0 or self.W != self.W0 or self.H != self.H0
+		return (self.view() is not None or self.margin > 0 or self.W != self.W0 or self.H != self.H0
+			or bool(self.hides))
 
 	def when(self, x, y):
 		"""the time (hours since day 1, New York clock) and price at point x, y"""
@@ -277,6 +279,14 @@ class Geom:
 			k, d, _ = self.segof(t)
 			t -= k * self.per()
 		return d.toordinal() * 24 + (t if self.kind == "d" else t * 24), self.price(y)
+
+	def utcat(self, t):
+		"""the UTC time (s) at t: the inverse of tx"""
+		if self.periods:
+			return self.utc(t)
+		shift = self.segof(t)[2] if self.segs else 0
+		wall = self.bars[5] + t * self.unit - shift
+		return int(round(wall - m15.nyoffset(wall + 5 * 3600)))
 
 	def utc(self, t):
 		"""the UTC time (s) at t of a chart of periods"""
@@ -432,6 +442,7 @@ class Geom:
 		g.top, g.bot, g.t0, g.t1 = self.whole
 		g.vt1, g.margin = g.t1, 0
 		g.W, g.H = g.W0, g.H0
+		g.hides = []
 		g.pw, g.ph = g.W - g.L - g.R, g.H - g.T - g.B
 		return g
 
@@ -519,13 +530,44 @@ class Geom:
 			return "c"
 		return None
 
+	def shown(self, t):
+		"""t less the hidden times before it (see hides): where it is drawn,
+		as if they were cut out and the times after them put right after
+		those before; a number or an array"""
+		v = t
+		for a, b in self.hides:
+			v = v - (np.clip(t, a, b) - a)
+		return v
+
+	def unshown(self, v):
+		"""the t drawn at v (see shown): the end of a time hidden there"""
+		for a, b in self.hides:
+			if v < a:
+				break
+			v += b - a
+		return v
+
+	def ishidden(self, t):
+		"""whether time t is not drawn (see hides)"""
+		return any(a <= t < b for a, b in self.hides)
+
+	def slot(self):
+		"""the pixels a candle takes"""
+		return self.cw / (self.shown(self.t1) - self.shown(self.t0)) * self.pw
+
 	def X(self, t):
+		if self.hides:
+			v0 = self.shown(self.t0)
+			return self.L + (self.shown(t) - v0) / (self.shown(self.t1) - v0) * self.pw
 		return self.L + (t - self.t0) / (self.t1 - self.t0) * self.pw
 
 	def Y(self, p):
 		return self.T + (self.top - p) / (self.top - self.bot) * self.ph
 
 	def t(self, x):
+		if self.hides:
+			v0 = self.shown(self.t0)
+			return self.unshown(v0 + (x - self.L) / self.pw * (self.shown(self.t1) - v0))
 		return self.t0 + (x - self.L) / self.pw * (self.t1 - self.t0)
 
 	def price(self, y):
@@ -570,12 +612,14 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	sessions whether the session boxes are drawn (as SHOWSESSIONS says),
 	upto a UTC time (s) the candles starting at or after it are left out at
 	(the "now" of the multi-TF view), geom the caller's Geom of the same
-	chart, told where the title has the prices (ohlcbox, see ohlctag)"""
+	chart, told where the title has the prices (ohlcbox, see ohlctag),
+	whose times hidden are not drawn (see Geom.hides)"""
 	g = Geom(data, kind, d, tf, low, view, margin, width, cont, contn, height)
 	if not g.ok:
 		return None
 	if geom is not None:
 		geom.ohlcbox = None
+		g.hides = geom.hides	# its times hidden
 	g.cut = cut
 	g.sessions = sessions
 	g.upto = upto
@@ -600,7 +644,7 @@ def periodaxis(p, g, grid, axis):
 	days = m15.daynos(g.starts + 7 * 3600)	# the trading day each starts
 	dd = days.astype("datetime64[D]")
 	months = dd.astype("datetime64[M]").astype(np.int64)
-	px = g.pw / (g.t1 - g.t0)	# pixels a candle
+	px = g.slot()	# pixels a candle
 	every = next((k for k in (1, 3, 6, 12, 24, 60) if 30 / (g.tf / 1440) * k * px >= 70 or k == 60), 12)
 	if g.tf == m15.DAILY and 7 * px >= 70:	# weeks, when there is room
 		marks = [(k, f"{dd[k].astype(object):%d}" if months[k] == months[k - 1] else MONTHS[months[k] % 12])
@@ -637,7 +681,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	t0, t1, top, bot = g.t0, g.t1, g.top, g.bot
 	X, Y = g.X, g.Y
 	unit = g.unit
-	slot = g.cw / (t1 - t0) * pw	# pixels per candle
+	slot = g.slot()	# pixels per candle
 
 	f = QFont()
 	f.setPixelSize(15)
@@ -669,7 +713,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		h = (t0 / perh // step) * step
 		while h * perh <= t1:
 			x = X(h * perh)
-			if x >= L + 20:	# a label cut by the left edge isn't drawn
+			if x >= L + 20 and not g.ishidden(h * perh):	# a label cut by the left edge, or hidden, isn't drawn
 				p.setPen(QPen(grid, 1))
 				p.drawLine(QPointF(x, T), QPointF(x, T + ph))
 				p.setPen(axis)
@@ -741,8 +785,10 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	n = len(wall)
 	if upto is not None and g.utcs is not None:	# none after the now of the multi-TF view
 		n = int(np.searchsorted(g.utcs, upto, "left"))
-	for x, o, h, l, c in zip(((wall[:n] - zero) / unit).tolist(), bo[:n].tolist(), bh[:n].tolist(), bl[:n].tolist(), bc[:n].tolist()):
-		x = X(x) + slot / 2
+	for t, o, h, l, c in zip(((wall[:n] - zero) / unit).tolist(), bo[:n].tolist(), bh[:n].tolist(), bl[:n].tolist(), bc[:n].tolist()):
+		if g.hides and g.ishidden(t):
+			continue
+		x = X(t) + slot / 2
 		if not xlo <= x <= xhi:
 			continue
 		p.setPen(QPen(WICKCOLOR, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
@@ -800,6 +846,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	paintitle(p, g, title(data, kind, d, tf), "   (New York time)" + hol)
 	paintmargin(p, g)
 	paintcut(p, g)
+	painthidden(p, g)
 	for name in GRIPLOOKS:
 		paintgrip(p, g, name)
 
@@ -926,6 +973,42 @@ def paintmargin(p, g):
 		p.setPen(QPen(QColor(120, 130, 145, 150), 1, Qt.PenStyle.DotLine))
 		p.drawLine(QPointF(x, g.T), QPointF(x, g.T + g.ph))
 
+HIDECOLOR = QColor(84, 110, 122)	# the lines and handles of the times hidden
+HIDESHADE = QColor(84, 110, 122, 40)	# over the times that can be hidden, or are being picked
+
+def painthidden(p, g):
+	"""a dashed line down chart g where each of its hidden times was cut out"""
+	p.setPen(QPen(HIDECOLOR, 1.5, Qt.PenStyle.DashLine))
+	for a, _ in g.hides:
+		x = g.X(a)
+		p.drawLine(QPointF(x, g.T), QPointF(x, g.T + g.ph))
+
+def hidehandle(g, x):
+	"""the handle, on the time axis, of the time hidden at x of chart g"""
+	r = GRIP * 0.8
+	return QRectF(x - r, g.T + g.ph + 3, 2 * r, 2 * r)
+
+def painthides(p, g, cuts, pick):
+	"""the handles of the times of chart g that are hidden or can be,
+	cuts [(t0, t1, hidden)]: those shown are shaded, with lines at their
+	ends; pick, (x0, x1) or None, the part shaded while the end of one is
+	picked"""
+	p.setRenderHint(QPainter.RenderHint.Antialiasing)
+	for a, b, hidden in cuts:
+		x = g.X(a)
+		if not hidden:
+			p.fillRect(QRectF(QPointF(x, g.T), QPointF(g.X(b), g.T + g.ph)), HIDESHADE)
+			p.setPen(QPen(HIDECOLOR, 1, Qt.PenStyle.DashLine))
+			for xx in (x, g.X(b)):
+				p.drawLine(QPointF(xx, g.T), QPointF(xx, g.T + g.ph))
+		p.setPen(QPen(HIDECOLOR, 1.5))
+		p.setBrush(HIDECOLOR if hidden else QColor("white"))
+		p.drawEllipse(hidehandle(g, x))
+		p.setBrush(Qt.BrushStyle.NoBrush)
+	if pick is not None:
+		x0, x1 = sorted(pick)
+		p.fillRect(QRectF(QPointF(max(x0, g.L), g.T), QPointF(min(x1, g.L + g.pw), g.T + g.ph)), HIDESHADE)
+
 class ChartItem(QGraphicsPixmapItem):
 	"""the image of a data chart in the view, that paints the chart again,
 	sharp, instead of its image when the view zooms in on it"""
@@ -934,6 +1017,8 @@ class ChartItem(QGraphicsPixmapItem):
 		self.args = args	# for paintchart: (geom, data, kind, d, tf, profile, news)
 		self.overlay = None	# and its overlay
 		self.hot = None	# the grip under the mouse (see GRIPLOOKS), shown so
+		self.cuts = []	# the times hidden, or that can be, and the part being picked (see painthides)
+		self.pick = None
 		self.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
 
 	def sethot(self, name):
@@ -961,6 +1046,10 @@ class ChartItem(QGraphicsPixmapItem):
 			painter.setBrush(Qt.BrushStyle.NoBrush)
 			painter.drawRect(QRectF(g.L, g.T, g.pw, g.ph))
 			painter.restore()
+		if (self.cuts or self.pick) and self.args is not None:
+			painter.save()
+			painthides(painter, self.args[0], self.cuts, self.pick)
+			painter.restore()
 		if self.hot is not None and self.args is not None:
 			painter.save()
 			painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -986,13 +1075,11 @@ def widened(data, g, tf):
 	old.W, old.pw = W, W - g.L - g.R
 	return mapdrawing(data, old, g)
 
-def mapdrawing(data, g1, g2):
-	"""drawing data (see viewer.drawingdata) on the chart of geometry g1
-	moved to the same prices and times on that of g2"""
+def movedrawing(data, mp):
+	"""drawing data (see viewer.drawingdata) with each point [x, y] moved
+	to mp([x, y])"""
 	if not data or not data.get("shapes"):
 		return data
-	def mp(q):
-		return [round(g2.X(g1.t(q[0])), 1), round(g2.Y(g1.price(q[1])), 1)]
 	shapes = []
 	for sh in data["shapes"]:
 		sh = dict(sh)
@@ -1006,9 +1093,19 @@ def mapdrawing(data, g1, g2):
 			a, b = mp((x, y)), mp((x + w, y + h))
 			sh["rect"] = [min(a[0], b[0]), min(a[1], b[1]), round(abs(b[0] - a[0]), 1), round(abs(b[1] - a[1]), 1)]
 		if "right" in sh:
-			sh["right"] = round(g2.X(g1.t(sh["right"])), 1)
+			sh["right"] = mp((sh["right"], 0))[0]
 		shapes.append(sh)
 	return {**data, "shapes": shapes}
+
+def mapdrawing(data, g1, g2):
+	"""drawing data (see viewer.drawingdata) on the chart of geometry g1
+	moved to the same prices and times on that of g2"""
+	return movedrawing(data, lambda q: [round(g2.X(g1.t(q[0])), 1), round(g2.Y(g1.price(q[1])), 1)])
+
+def sharedrawing(data, g1, g2):
+	"""drawing data on chart g1 moved to the same prices and moments on
+	chart g2, of another day, week or time frame"""
+	return movedrawing(data, lambda q: [round(g2.X(g2.tx(g1.utcat(g1.t(q[0])))), 1), round(g2.Y(g1.price(q[1])), 1)])
 
 def drawpts(painter, box, kind, pts, pal, selected=False, upto=None):
 	"""draw profile pts of kind in box: the midnights faint behind it, and
@@ -1050,6 +1147,14 @@ class DataDelegate(QStyledItemDelegate):
 		s = super().sizeHint(option, index)
 		s.setHeight(max(s.height(), 2 * option.fontMetrics.height() + 4))
 		return s
+
+	def initStyleOption(self, opt, index):
+		super().initStyleOption(opt, index)
+		key = index.data(KEYROLE)
+		win = self.panel.win
+		if key and hasattr(win, "isdataunsaved"):
+			import mainwin
+			mainwin.unsavedlabel(opt, win.isdataunsaved(*key))
 
 	def paint(self, painter, option, index):
 		super().paint(painter, option, index)

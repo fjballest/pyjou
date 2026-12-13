@@ -684,9 +684,32 @@ the day or week the data view was on, or the nearest one.
 You can draw on the charts of the data view as on a capture. **Save** keeps
 the drawing of each day or week in a file of its own, in the journal's
 `m15draw` folder (`d261117.drw`, `w261116.drw`), and the list marks those
-rows with ✎. The chart of a week or day still going on changes its price
+rows with ✎ (rows with drawings or notes not saved yet are written in
+dark blue, in the data list and in the list of captures). The chart of a week or day still going on changes its price
 scale as candles are added, so what is drawn on it may no longer sit on the
 same prices.
+
+What is drawn on a chart in a time frame shows also on the charts of the
+same moment in that time frame and in those below it (under D): a level
+drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
+those of its week; one drawn on a week's m15 chart is on the m15 charts of
+its days and below. It stays the drawing of the chart it was made on:
+moved, changed or deleted on a lower one, it changes there, and **Save**
+saves it there. **Clear** clears only the chart's own drawings. The marks
+of trades (positions, IN and OUT lines) are not shared.
+
+To hide a part of a data chart, right click on it where the part starts
+and pick **Hide Portion** (in the multi-TF view it is the first item of the
+pane's menu), then click where it ends, left or right of there: the part
+to hide is shaded as the mouse moves, and a right click hides nothing. The
+candles in it (from the one at the first click to the one at the second)
+are cut out of the drawing: what comes after is drawn right after what
+comes before, with a dashed line where the cut is. The indicators still
+run on all the candles; only the drawing leaves them out. A round handle
+on the time axis, at the cut, shows the part again (a click: it is
+shaded, with dashed lines at its ends) or hides it again; a right click
+on it, or Del with the mouse on it, forgets it. Each chart, in each time
+frame, has its own hidden parts, for as long as the window is open.
 
 **Edit ▸ Adjust Profile…** (⇧⌘R) on the chart of a day or week of the data
 adjusts its profile as on a week capture: drag its points, click a segment

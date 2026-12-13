@@ -360,7 +360,8 @@ class DataNavMixin:
 				return
 			at = ev.position().toPoint()
 			q = self.view.mapToScene(at)
-			if g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem):
+			if (g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem)
+					or self.view.handleat(at, grab=True) is not None):	# a drawing's point: it is reshaped
 				return
 			h = self.holding = {"at": QPointF(ev.position()), "g": g, "x": q.x(), "shown": False}
 			timer = QTimer(self)
@@ -410,7 +411,8 @@ class DataNavMixin:
 				return False
 			at = ev.position().toPoint()
 			q = self.view.mapToScene(at)
-			if g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem):
+			if (g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem)
+					or self.view.handleat(at, grab=True) is not None):	# a drawing's point: the drag reshapes it till let go
 				return False
 			self.panning = {"at": QPointF(at), "g": g, "key": (*self.datakey, self.datashowntf), "on": False, "view": None}
 			return False	# the view sees the press, and the release
@@ -444,7 +446,7 @@ class DataNavMixin:
 			return False
 		if (inc.x() and not stuck(h, inc.x())) or (inc.y() and not stuck(v, inc.y())):
 			return False	# the image scrolls first, as far as it goes
-		dt = -dx / g.pw * (g.t1 - g.t0)
+		dt = -dx / g.slot() * g.cw
 		dp = dy / g.ph * (g.top - g.bot)
 		w0, w1 = g.whole[2], g.whole[3]
 		past = max(w0 - (g.t0 + dt), (g.vt1 + dt) - w1, 0) / (g.t1 - g.t0) * g.pw * s	# pixels dragged past its start or end

@@ -1,3 +1,23 @@
+	- Hide Portion, on the right button menu of a data chart (first in a
+	  pane's menu in the multi-TF view): a click left or right of there
+	  picks the end of the part to hide, shaded as the mouse moves (a
+	  right click hides nothing). Its candles are cut out of the drawing,
+	  what is after drawn right after what is before, with a dashed line at
+	  the cut; the indicators still see them all. A handle on the time axis
+	  shows the part again or hides it (a click); a right click on it, or
+	  Del with the mouse on it, forgets it. Each chart and time frame has
+	  its own, while the window is open (hides.py, Geom.hides).
+	- What is drawn on a data chart shows also on the charts of the same
+	  day, its week or the days of its week, in its time frame and those
+	  below (under D). It stays its chart's: changed or deleted on a lower
+	  one, it changes on its own (and other panes show it so). Clear on a
+	  chart clears only its own (chartdraw.py; util/viewer keeps an owner
+	  on the shapes).
+	- Dragging a handle of a drawing (a box's corner) on a zoomed data
+	  chart reshapes it until the button is let go: the chart no longer
+	  takes the drag to pan once it moves a few pixels.
+	- Rows of the data list and of the list of captures with drawings or
+	  notes not saved are written in dark blue.
 v4.6 2026-12-12
 	- util/: the drawing tools start black, with lines 2 px wide and text
 	  14 (were red, 3 and 16): drawing.DRAWCOLOR, DRAWWIDTH and

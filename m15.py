@@ -619,23 +619,41 @@ class Data:
 		except (OSError, ValueError):
 			return None
 
-	def drawn(self, kind, d):
-		"""whether something is drawn on the chart of day or week d, in any
-		time frame (by a listing of DRAWDIR, read again when it changes)"""
+	def drawnames(self):
+		"""the names of the drawing files, without .drw (d261117,
+		d261117-m5), by a listing of DRAWDIR, read again when it changes"""
 		dd = os.path.join(self.dir, DRAWDIR)
 		try:
 			st = os.stat(dd)
 			key = (st.st_mtime_ns, st.st_ino)
 		except OSError:
-			return False
+			return set()
 		got = getattr(self, "_drawn", None)
 		if got is None or got[0] != key:
 			try:
 				names = os.listdir(dd)
 			except OSError:
 				names = []
-			got = self._drawn = (key, {n.split("-")[0].removesuffix(".drw") for n in names if n.endswith(".drw")})
-		return f"{kind}{d:%y%m%d}" in got[1]
+			got = self._drawn = (key, {n.removesuffix(".drw") for n in names if n.endswith(".drw")})
+		return got[1]
+
+	def drawn(self, kind, d):
+		"""whether something is drawn on the chart of day or week d, in any
+		time frame"""
+		stem = f"{kind}{d:%y%m%d}"
+		return any(n.split("-")[0] == stem for n in self.drawnames())
+
+	def drawntfs(self, kind, d):
+		"""the time frames with something drawn on the chart of day or week d"""
+		stem = f"{kind}{d:%y%m%d}"
+		tfs = []
+		for n in self.drawnames():
+			a, _, b = n.partition("-")
+			if a == stem:
+				tf = parsetf(b) if b else 15
+				if tf is not None:
+					tfs.append(tf)
+		return sorted(tfs)
 
 	def savedrawing(self, kind, d, data, tf=15):
 		"""keep what is drawn on the chart of day or week d; nothing removes it"""

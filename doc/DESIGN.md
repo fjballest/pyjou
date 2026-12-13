@@ -17,6 +17,8 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `actions.py` | `ActionsMixin`, a part of `MainWindow`: its actions, toolbar and menus |
 | `datamode.py` | `DataModeMixin`: the data view, data loaded and imported, the charts drawn, indicators, the strategy tester, queries and swing times |
 | `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
+| `chartdraw.py` | `ChartDrawMixin`: the drawings of the data charts, as kept whatever the zoom, and shared with the lower time frames |
+| `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
 | `panes.py` | `PanesMixin`: the multi-TF view, its panes made, laid out, kept in sync and captured |
 | `trades.py` | `TradesMixin`: a trade gone to (from RoadBook or Import Operations), its position drawn, edited and moved |
 | `captures.py` | `CapturesMixin`: the captures' drawings, dragging, adding, cut and paste, export, delete and rename |
@@ -736,7 +738,33 @@ chart at its own width (`W0`): `g.mapped()` says the chart shown is not that
 (zoomed, a margin, another width), and `mapdrawing` moves the points to it
 when showing and back when saving (`drawchanged`). Drawings of the lower
 time frames say their `width`, since those charts were once wider
-(`oldwidth`, `widened`).
+(`oldwidth`, `widened`). `chartdraw.py` does it: `fromcanon` keeps each
+shape as kept next to it as shown, so `tocanon` gives back the one kept
+for a shape not changed (one with points in hidden times would move).
+
+Charts share their drawings downwards (`sharedcharts`): the chart of a day
+or week in a time frame under D shows those of the same day, of its week
+(or of the days of the week) in that time frame and above.
+`chartdrawing` moves them onto it by UTC time and price
+(`dataview.sharedrawing`, `Geom.utcat`, the inverse of `tx`), each shape
+saying its `owner` (the `pending` name of its chart; `ImageView` keeps it
+on the item: `ownedshape`, `owneddict`, and `clearall` leaves those).
+`keepshared`, from `drawchanged`, gives each owner back its shapes when
+they changed, moved back onto its chart, pending there; `sharedchanged`
+redraws the other panes of the multi-TF view that show them
+(`reloaddrawing`). Trade marks (`isshared`) are not shared.
+
+Hidden parts (`hides.py`): `datahides[(kind, d, tf)]` holds
+`[from, to, hidden]` in UTC seconds, per window, for the session.
+`renderdata` sets `Geom.hides`, the hidden ones in `t`; `Geom.X` and `t`
+then go through `shown`/`unshown`, which take out the hidden times before
+`t`, so everything drawn with them (candles, indicators, drawings) is cut
+there; `paintchart` skips the candles hidden and draws the dashed line
+(`painthidden`), and `ChartItem` the handles, shades and the part being
+picked (`cuts`, `pick`, `painthides`). `hidemouse`, first in the view's
+event filter, takes the second click, the clicks on a handle and the
+right button (`hidemenu`; a pane adds `addhideitem` to its layout menu).
+`Geom.slot()` is the pixels of a candle, with the hidden times out.
 
 The wheel on a chart (`wheelzone`) scales the prices near the left and
 right edges and the times near the top and bottom, zooms both at the

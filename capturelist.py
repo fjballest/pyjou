@@ -34,6 +34,17 @@ class CaptureListMixin:
 		unsaved = " (unsaved)" if self.pending else ""
 		self.setWindowTitle(f"DayJournal — {os.path.basename(self.journal.dir)} ({n} images){unsaved}")
 		self.saveact.setEnabled(bool(self.pending))
+		self.list.viewport().update()	# their labels (see isunsaved)
+		self.datapanel.tree.viewport().update()
+
+	def isunsaved(self, name):
+		"""whether capture name has drawings or notes not saved"""
+		return name in self.pending or M.NOTESPFX + name in self.pending
+
+	def isdataunsaved(self, kind, d):
+		"""whether data row kind, d has drawings (in any time frame) or notes not saved"""
+		k = f"{kind}:{d.isoformat()}"
+		return M.NOTESPFX + "m15:" + k in self.pending or any(n.startswith(M.DRAWPFX + k + ":") for n in self.pending)
 
 	# ---- search and list ----
 	def searchchanged(self, text):

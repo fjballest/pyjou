@@ -428,6 +428,7 @@ class PanesMixin:
 		"""the right button on pane w of the multi-TF view, off its drawings"""
 		self.selectpane(w)
 		m = self.layoutmenu(QMenu(self), w)
+		w.addhideitem(m, w.view.viewport().mapFromGlobal(pos))
 		self.panectx = m	# for the tests
 		m.exec(pos)
 		self.panectx = None

@@ -53,6 +53,8 @@ from actions import ActionsMixin
 from datamode import DataModeMixin
 from panes import PanesMixin
 from datanav import DataNavMixin
+from chartdraw import ChartDrawMixin
+from hides import HidesMixin
 from captures import CapturesMixin
 from trades import TradesMixin
 from capturelist import CaptureListMixin
@@ -324,6 +326,14 @@ MATCHCOLOR = QColor("#e53935")
 DATAPFX = "m15:"	# a week of the m15 data in Match Week: m15:2026-11-16
 NOTESPFX = "notes:"	# notes not saved yet in pending: notes:day221010.png, notes:m15:w:2026-11-16 (a data row)
 DRAWPFX = "m15draw:"	# the drawing of a data chart in pending: m15draw:w:2026-11-16:15 (its time frame)
+UNSAVEDCOLOR = QColor(Qt.GlobalColor.darkBlue)	# the labels of the rows with changes not saved
+
+def unsavedlabel(opt, unsaved):
+	"""item view option opt with its text in UNSAVEDCOLOR when unsaved,
+	unless its row is selected"""
+	if unsaved and not opt.state & QStyle.StateFlag.State_Selected:
+		opt.palette.setColor(QPalette.ColorRole.Text, UNSAVEDCOLOR)
+		opt.palette.setColor(QPalette.ColorRole.WindowText, UNSAVEDCOLOR)
 
 def drawprofile(painter, box, pts, pal, selected=False, upto=None):
 	"""draw week profile pts in box, with the midnights faint behind it; the
@@ -513,6 +523,12 @@ class RowDelegate(QStyledItemDelegate):
 		super().__init__(lst)
 		self.lst = lst
 
+	def initStyleOption(self, opt, index):
+		super().initStyleOption(opt, index)
+		names = index.data(NAMESROLE) or []
+		if len(names) == 1 and index.data(Qt.ItemDataRole.ForegroundRole) is None:	# not the one cut
+			unsavedlabel(opt, self.lst.win.isunsaved(names[0]))
+
 	def paint(self, painter, option, index):
 		names = index.data(NAMESROLE) or []
 		if len(names) < 2:
@@ -541,6 +557,8 @@ class RowDelegate(QStyledItemDelegate):
 			painter.drawRoundedRect(QRectF(r).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
 			if name == win.cutname:
 				painter.setPen(QColor("gray"))
+			elif win.isunsaved(name) and not cur:
+				painter.setPen(UNSAVEDCOLOR)
 			else:
 				painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if cur else QPalette.ColorRole.Text))
 			painter.drawText(r, Qt.AlignmentFlag.AlignCenter, win.chiplabel(e) if e else "?")
@@ -1035,7 +1053,7 @@ def verbof(why):
 	return {"quitting": "Quit", "opening": "Open", "closing": "Close", "copying": "Copy", "creating": "Create",
 		"backing": "Back Up"}.get(w, "Continue")
 
-class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
+class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
 		"""a window on journal path (the last one used without it),
@@ -1087,6 +1105,8 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 		self.datadir = tempfile.mkdtemp(prefix="dj-data-")	# where its charts are drawn
 		self.datageom = None	# the Geom of the chart shown
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
+		self.datahides = {}		# (kind, date, tf) -> [[UTC from, to, hidden]], its times cut out (hides.py)
+		self.hiding = None		# while the end of a part to hide is picked (see hidemouse)
 		if view is None and host is None:
 			view = savedview()
 		self.multitf = view.multi if view else False	# the data view is the multi time frame one (multitf.py)
@@ -1304,6 +1324,9 @@ class MainWindow(ActionsMixin, DataModeMixin, PanesMixin, DataNavMixin, Captures
 				QTimer.singleShot(0, self.sendcross)	# once the view has moved its own
 			if t == QEvent.Type.Leave and self.datamode:
 				self.showhot(None)
+			if (self.datamode and t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
+					QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu) and self.hidemouse(ev)):
+				return True
 			if t == QEvent.Type.MouseButtonDblClick and self.datamode and self.margindrag(ev):
 				return True
 			if t == QEvent.Type.MouseButtonDblClick:

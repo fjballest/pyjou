@@ -539,7 +539,7 @@ def lines(p):
 	return sorted(it.label + ("|" if it.line().dx() == 0 else "-") for it in p.view.shapes()
 		if isinstance(it, LineShape) and it.label in mainwin.MainWindow.TRADELINES)
 check(lines(m1) == ["IN-", "OUT-"] and all(lines(p) == ["IN-", "IN|", "OUT-", "OUT|"] for _, p in w.multiwins() if p is not m1),
-	"lines at its entry and exit, across in every pane, up and down where its position isn't: " + str(lines(others)))
+	"lines at its entry and exit, across in every pane, up and down where its position isn't: " + str([(p.datashowntf, lines(p)) for _, p in w.multiwins()]))
 ax = sh.axistags()
 check(len(ax) >= 2 and any(t == f"{p3:.2f}" or abs(float(t) - p3) < 0.05 for _, t, _ in ax if ":" not in t)
 	and any(":" in t for _, t, _ in ax), "its entry's price and time on the axes: " + str([t for _, t, _ in ax]))
