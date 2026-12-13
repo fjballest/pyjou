@@ -1,3 +1,4 @@
+v4.7 2026-12-13
 	- Window configurations: one picked from another window's menu left
 	  the macOS menu bar empty (that window closed while its menu was in
 	  use): it is done once the menu is gone, and the main window made
