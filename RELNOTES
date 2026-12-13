@@ -1,3 +1,11 @@
+	- util/: lines extended on a data chart go across its plot only, where
+	  the candles end, not over the title, its prices or the axes
+	  (ImageView.plotfn). Extended, a vertical line's label goes by the top
+	  or bottom of the chart (Above/Below, shown as Top/Bottom), left of,
+	  across or right of it; a horizontal one's by the left or right edge.
+	  The line form has Mark its price or time on the axis: a horizontal
+	  line extended shows its price on the price axis, a vertical one its
+	  time on the time axis (kept in looks too).
 	- Rows with changes not saved also get a blue dot right of their
 	  label, and so do the weeks, months and years holding them, in the
 	  data list and in the list of captures.

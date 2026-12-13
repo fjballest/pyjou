@@ -468,11 +468,16 @@ around the label) or **Below**, and **Left** (at its left end), **Center**
 past the right end of the line, kept inside the image.
 A line (not an arrow) also has **Extend across the image**: a horizontal
 line then goes from the left edge to the right one, a vertical one from top
-to bottom, and any other to where it meets the edges. Its ends stay where
-they were, for its handles. Extended, **Left** and **Right** put the label
-at that end of the line, across it, and the line stops before it (for a
-vertical line the form says **Top** and **Bottom**); **Center** keeps it in
-the middle of its two points.
+to bottom, and any other to where it meets the edges; on a data chart, the
+edges of its plot, where the candles end (not over the title or the axes).
+Its ends stay where they were, for its handles. Extended, a horizontal
+line's label goes by the left or right edge (**Left**, **Right**), above,
+across or below the line; a vertical line's by the top or the bottom
+(**Above**, **Below**: the form says **Top** and **Bottom**), left of it,
+across it or right of it; **Center** keeps it in the middle of its two
+points. **Mark its price or time on the axis**, on a data chart, shows the
+price of a horizontal line extended on the price axis, or the time of a
+vertical one on the time axis, in the line's color.
 
 To copy drawings, select them and press ⌘C (Ctrl+C elsewhere). ⌘V pastes
 them under the mouse, selected, on this image or on another one (in

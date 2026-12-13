@@ -163,6 +163,33 @@ g = shown(("d", day), 60)
 check(not lines(), "deleted on m5, it is gone from h1")
 w.pending = {}
 
+# ---- lines extended: in the plot, labels by its edges, marked on the axes ----
+g = shown(("d", day), 15)
+y = g.T + g.ph * 0.4
+hl = LineShape(QPointF(g.X(5), y), QPointF(g.X(8), y), "#2962ff", 2, label="PDH", valign="above", align="right",
+	extend=True, mark=True)
+v.additem(hl)
+d = hl.drawn()
+check(abs(d.x1() - g.L) < 0.5 and abs(d.x2() - (g.L + g.pw)) < 0.5, "extended across the plot only, not the axes: " + str(d))
+lr = hl.labelrect()
+check(lr.right() <= g.L + g.pw and lr.right() > g.L + g.pw - 10 and lr.bottom() <= y, "its label by the right edge, above it")
+tag = hl.axistag()
+check(tag is not None and tag[1] == f"{g.price(y):.2f}" and tag[0].left() >= g.L + g.pw, "its price on the price axis: " + str(tag))
+vl = LineShape(QPointF(g.X(9), g.T + 100), QPointF(g.X(9), g.T + 300), "#ff6d00", 2, label="open", valign="below",
+	align="right", extend=True, mark=True)
+v.additem(vl)
+d = vl.drawn()
+check(min(d.y1(), d.y2()) >= g.T - 0.5 and max(d.y1(), d.y2()) <= g.T + g.ph + 0.5, "a vertical one, from the top of the plot to its bottom")
+lr = vl.labelrect()
+check(lr.bottom() <= g.T + g.ph and lr.bottom() > g.T + g.ph - 10 and lr.left() > g.X(9), "its label by the bottom (Below), right of it")
+tag = vl.axistag()
+check(tag is not None and tag[1] == w.chartaxes()[2](g.X(9)) and tag[0].top() >= g.T + g.ph, "its time on the time axis: " + str(tag))
+vl.setprops({"mark": False})
+check(vl.axistag() is None and "mark" not in vl.todict() and hl.todict().get("mark"), "only when asked: kept with it")
+v.scene().removeItem(hl)
+v.scene().removeItem(vl)
+w.pending = {}
+
 # ---- labels of rows not saved ----
 opt = QStyleOptionViewItem()
 row = next(it for it in (w.datapanel.rows.items()) if it[0] == ("d", day))[1]

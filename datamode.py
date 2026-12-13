@@ -7,7 +7,7 @@ import html
 from datetime import date, timedelta
 import os
 import sys
-from PySide6.QtCore import QDate, QPointF, Qt, QUrl
+from PySide6.QtCore import QDate, QPointF, QRectF, Qt, QUrl
 from PySide6.QtGui import (
 	QAction, QDesktopServices, QPainter, QPalette, QPixmap
 )
@@ -677,6 +677,7 @@ class DataModeMixin:
 		self.datageom = g if img is not None else None
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		self.view.axesfn = self.chartaxes
+		self.view.plotfn = self.chartplot
 		self.view.crossfn = self.crossohlc
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
@@ -744,6 +745,14 @@ class DataModeMixin:
 		p.setRenderHint(QPainter.RenderHint.Antialiasing)
 		for name in dataview.GRIPLOOKS:
 			dataview.paintgrip(p, g, name, name == hot)
+
+	def chartplot(self):
+		"""the plot of the data chart shown, where the candles are drawn
+		(and lines extended end), or None"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return None
+		return QRectF(g.L, g.T, g.pw, g.ph)
 
 	def chartaxes(self):
 		"""the price and time axes of the data chart shown, for the tags of

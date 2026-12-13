@@ -211,28 +211,30 @@ QTest.qWaitForWindowActive(w)	# the form took it
 check(not hl.extend and hl.drawn() == hl.line(), "the line form turns it off")
 v.undo.undo()
 check(hl.extend, "undo turns it on again")
-# a label at an end of a line extended: the line stops before it
-hl.setprops({"label": "PDH", "align": "left"})
+# a label by an edge of a line extended
+hl.setprops({"label": "PDH", "align": "left", "valign": "center"})
 lr = hl.mapRectToScene(hl.labelrect())
 e = hl.drawn()
-check(abs(lr.left() - sr.left()) < 0.1 and abs(lr.center().y() - 200) < 0.1, "Left: the label at the left edge, across the line")
-check(min(hl.mapToScene(e.p1()).x(), hl.mapToScene(e.p2()).x()) > lr.right()
-	and abs(max(hl.mapToScene(e.p1()).x(), hl.mapToScene(e.p2()).x()) - sr.right()) < 0.1, "the line starts after it")
-hl.setprops({"align": "right"})
+check(abs(lr.left() - sr.left() - 3) < 0.1 and abs(lr.center().y() - 200) < 0.1, "Left: by the left edge, across the line")
+check(abs(min(hl.mapToScene(e.p1()).x(), hl.mapToScene(e.p2()).x()) - sr.left()) < 0.1
+	and abs(max(hl.mapToScene(e.p1()).x(), hl.mapToScene(e.p2()).x()) - sr.right()) < 0.1, "the line edge to edge (not painted under it)")
+hl.setprops({"align": "right", "valign": "above"})
 lr = hl.mapRectToScene(hl.labelrect())
-check(abs(lr.right() - sr.right()) < 0.1 and max(hl.mapToScene(hl.drawn().p1()).x(), hl.mapToScene(hl.drawn().p2()).x()) < lr.left(),
-	"Right: at the right edge, the line stopping before it")
-vl.setprops({"label": "open", "align": "right"})
+check(abs(lr.right() - sr.right() + 3) < 0.1 and lr.bottom() < 200, "Right, Above: by the right edge, above the line")
+vl.setprops({"label": "open", "valign": "below", "align": "center"})
 lr = vl.mapRectToScene(vl.labelrect())
-check(abs(lr.bottom() - sr.bottom()) < 0.1 and max(vl.mapToScene(vl.drawn().p1()).y(), vl.mapToScene(vl.drawn().p2()).y()) < lr.top(),
-	"a vertical line: Right puts it at the bottom")
+check(abs(lr.bottom() - sr.bottom() + 3) < 0.1, "a vertical line: Below puts it by the bottom")
+vl.setprops({"valign": "above", "align": "right"})
+lr = vl.mapRectToScene(vl.labelrect())
+x = vl.mapToScene(vl.line().p1()).x()
+check(abs(lr.top() - sr.top() - 3) < 0.1 and lr.left() > x, "Above, Right: by the top, right of it")
 vl.edit = v.editshape
 names = []
-QTimer.singleShot(100, lambda: (names.extend(v.shapedlg.align.itemText(i) for i in range(3)), v.shapedlg.reject()))
+QTimer.singleShot(100, lambda: (names.extend(v.shapedlg.valign.itemText(i) for i in range(3)), v.shapedlg.reject()))
 v.editshape(vl)
 w.activateWindow()
 QTest.qWaitForWindowActive(w)
-check(names == ["Center", "Top", "Bottom"], "its form says Top and Bottom")
+check(names == ["Top", "Center", "Bottom"], "its form says Top and Bottom")
 hl.setprops({"align": "center"})
 check(hl.mapRectToScene(hl.labelrect()).center().x() == 500, "Center: in the middle of its points, as before")
 # drawings selected are copied with the copy key and pasted under the mouse
