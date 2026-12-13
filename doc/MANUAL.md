@@ -1798,6 +1798,12 @@ settings of every window and journal, each applied at once:
   **Frame around the chart**, a thin black line around the area of the
   candles (on by default), to see where its edges are: a scroll near the
   left or right one scales the prices, near the top or bottom the times. **Default Look** puts them all back.
+  **Keep the candles' width when the time frame changes** (on by
+  default): going from m15 to m1, say, shows the candles as wide as they
+  were, ending where the chart ended, so 15 times less time (from m1 to
+  m15, 15 times more, at most all the day or week); paged or continuous,
+  and in the panes of the multi-TF view. Off, the chart shows the same
+  times as before, the candles narrower or wider.
 - **Toolbar**: icons and text, icons only or text only (as View ▸
   Toolbar).
 - **Captures**: moving the files of the captures dropped to the Trash once

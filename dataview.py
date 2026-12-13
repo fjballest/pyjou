@@ -378,6 +378,18 @@ class Geom:
 		price = min(self.ohlc(k), key=lambda p: abs(self.Y(p) - y))
 		return (self.X(float(mid[k])), self.Y(price))
 
+	def pricesin(self, t0, t1):
+		"""(top, bottom) that show the candles between times t0 and t1, with
+		some room; None with none there"""
+		wall, o, h, l, c, zero = self.bars
+		tt = (wall - zero) / self.unit
+		on = (tt + self.cw > t0) & (tt < t1)
+		if not on.any():
+			return None
+		hi, lo = float(h[on].max()), float(l[on].min())
+		pad = (hi - lo) * 0.04 or 1
+		return hi + pad, lo - pad
+
 	def lastbar(self):
 		"""the index of the last candle drawn in view, or None"""
 		n = self.shownbars()

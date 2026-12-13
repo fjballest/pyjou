@@ -1,3 +1,8 @@
+	- A change of time frame keeps the candles as wide as they were, the
+	  chart ending where it ended (m15 to m1 shows 15 times less time),
+	  paged or continuous, and in a pane of the multi-TF view. Settings ▸
+	  Charts ▸ Keep the candles' width when the time frame changes (on by
+	  default); off, the times shown stay as before.
 	- The right button menu of a data chart (and of a pane) also has Mark
 	  Time and Mark Price: a vertical or horizontal line there across the
 	  chart, marked on the axis, with the look of the line saved as t-mark

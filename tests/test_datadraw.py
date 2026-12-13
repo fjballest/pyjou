@@ -214,6 +214,29 @@ check(dots() > 5, "with a blue dot by it, and by the week and month holding it")
 w.pending = {}
 check(dots() == 0, "saved: no dots")
 
+# ---- a change of time frame keeps the candles' width ----
+import settingswin
+g = shown(("d", day), 15)
+w.datazooms[("d", day, 15)] = (g.whole[0], g.whole[1], 8.0, 12.0)
+g = shown(("d", day), 15)
+slot = g.slot()
+w.setdatatf(60)
+settle()
+g2 = w.datageom
+check(abs(g2.slot() - slot) < 0.5 and abs(g2.vt1 - 12.0) < 1e-6 and abs((g2.vt1 - g2.t0) - 16.0) < 1e-6,
+	"m15 to h1: candles as wide, four times the hours, ending where it ended: " + str((slot, g2.slot(), g2.t0, g2.vt1)))
+w.setdatatf(15)
+settle()
+check(abs(w.datageom.slot() - slot) < 0.5 and abs(w.datageom.vt1 - w.datageom.t0 - 4.0) < 1e-6, "and back")
+settingswin.settings().setValue(settingswin.KEEPCANDLES, False)
+w.datazooms.pop(("d", day, 60), None)
+w.setdatatf(60)
+settle()
+check(w.datageom.view() is None, "with the setting off, the chart as always (all the day)")
+settingswin.settings().setValue(settingswin.KEEPCANDLES, True)
+w.datatf = 15
+w.datazooms.clear()
+
 # ---- the time frame first in the tools at the mouse ----
 g = shown(("d", day), 15)
 w.settfs([1, 5, 15, 60, 240], 15)

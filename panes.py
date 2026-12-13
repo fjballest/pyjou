@@ -594,11 +594,12 @@ class PanesMixin:
 			end = min(last, end + multitf.after(at, ex, tf))
 		return end
 
-	def alignpanes(self, key, end, follow=False):
+	def alignpanes(self, key, end, follow=False, spans=None):
 		"""every pane of the multi-TF view to the chart of its time frame up
 		to UTC time end, the day of key; its indicators run up to it. With
 		follow, and a trade shown that day with no cut set, each pane
-		goes on after its exit as long as fits its time frame (tradeend)"""
+		goes on after its exit as long as fits its time frame (tradeend).
+		spans, {pane: hours}, the hours some show (see alignpane)"""
 		follow = follow and self.indcuts.get(key) is None
 		if end is None or not self.multion():
 			return
@@ -609,7 +610,7 @@ class PanesMixin:
 		week = getattr(self, "multiweek", None)
 		for _, w in self.multiwins():
 			e = (self.tradeend(key, w.datatf) if follow else None) or end
-			self.alignpane(w, e, tr, low, week)
+			self.alignpane(w, e, tr, low, week, (spans or {}).get(w))
 		self.multititles()
 
 	def alignpane(self, w, e, tr, low, week, hours=None):
@@ -732,12 +733,13 @@ class PanesMixin:
 		if w.adjuster is not None:
 			w.adjuster.finish(False)
 		w.view.commitedit()
+		span = w.keptspan(tf)	# its candles as wide as now
 		w.datatf = tf
 		w.contn = multitf.spec(tf)[1]
 		self.settfs(None, tf)
 		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
 		if key is not None:
-			self.alignpanes(key, self.multiend or self.multiendof(key))
+			self.alignpanes(key, self.multiend or self.multiendof(key), spans={w: span} if span else None)
 
 	def savemulti(self, path, pane=None):
 		"""save the multi-TF view as it is, the indicators run for it, at

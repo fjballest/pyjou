@@ -53,6 +53,14 @@ def lookvalue(key):
 	except (TypeError, ValueError):
 		return int(default)
 
+KEEPCANDLES = "keepcandles"
+
+def keepcandles():
+	"""whether a change of time frame keeps the candles as wide as they
+	were (the times shown change), else the times shown (the candles get
+	narrower or wider); on by default"""
+	return settings().value(KEEPCANDLES, True) not in (False, "false", "0", 0)
+
 def wickwidth():
 	"""the width of the wicks of the candles set, 3 pixels by default"""
 	return lookvalue(WICKKEY)
@@ -111,6 +119,13 @@ class SettingsDialog(QDialog):
 		reset.setToolTip("the candles and the frame as they come")
 		reset.clicked.connect(self.resetlook)
 		f.addRow(reset)
+		self.keep = QCheckBox("Keep the candles' width when the time frame changes")
+		self.keep.setToolTip("on a chart under D (and the panes of the multi-TF view), a change of time frame "
+			"shows its candles as wide as they were, ending where the chart ended (m15 to m1 shows 15 times less "
+			"time); off, it shows the same times, the candles narrower or wider")
+		self.keep.setChecked(keepcandles())
+		self.keep.toggled.connect(lambda on: settings().setValue(KEEPCANDLES, bool(on)))
+		f.addRow(self.keep)
 		left.addWidget(charts)
 
 		look = QGroupBox("Toolbar")

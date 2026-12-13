@@ -153,10 +153,33 @@ class DataModeMixin:
 			return
 		if self.adjuster is not None:
 			self.adjuster.finish(False)
+		span = self.keptspan(tf)
+		was = self.datageom
 		self.datatf = tf
 		self.settfs(None, tf)
+		if self.datamode and span is not None:	# as wide candles, ending where it ended
+			kind, d = self.datakey
+			width, height = self.datasize(kind, tf)
+			g = Geom(self.data, kind, d, tf, self.getlow() if m15.needslow(tf) else None, None, 0, width, self.continuous(), self.contn, height)
+			t1 = min(was.vt1, g.lim[1])
+			t0 = max(g.lim[0], t1 - span)
+			p = g.pricesin(t0, t1) if g.ok else None
+			if p is not None and t1 - t0 < g.lim[1] - g.lim[0] - 1e-9:	# else all of it, as always
+				self.datazooms[(kind, d, tf)] = (*p, t0, t1)
 		if self.datamode:
 			self.showdata(self.datakey, force=True)
+
+	def keptspan(self, tf):
+		"""the times the chart shown shows in time frame tf with candles as
+		wide as now, as Settings ▸ Charts keeps them on a change of time
+		frame (paged or continuous, under a day); None to show it as always"""
+		import settingswin
+		g = self.datageom
+		old = getattr(self, "datashowntf", None)
+		if (not settingswin.keepcandles() or not self.datamode or self.datakey is None or g is None or not g.ok
+				or g.periods or not old or tf >= m15.DAILY):
+			return None
+		return (g.vt1 - g.t0) * tf / old
 
 	def asktf(self, title="Time Frame"):
 		"""a time frame typed as TradingView writes them (5, 45, 2H, D), with
@@ -706,15 +729,8 @@ class DataModeMixin:
 			return None
 		if g.view() is not None:	# zoomed or moved: its prices kept
 			return (g.top, g.bot, t0, now)
-		import numpy as np
-		wall, o, h, l, c, zero = g.bars
-		tt = (wall - zero) / g.unit
-		on = (tt + g.cw > t0) & (tt < now)
-		if not on.any():
-			return None
-		hi, lo = float(h[on].max()), float(l[on].min())
-		pad = (hi - lo) * 0.04 or 1
-		return (hi + pad, lo - pad, t0, now)
+		p = g.pricesin(t0, now)
+		return None if p is None else (*p, t0, now)
 
 	def crossohlc(self, p):
 		"""the prices of the candle under the crosshair at p, in the title

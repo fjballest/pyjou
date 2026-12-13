@@ -99,7 +99,10 @@ check(dataview.gripx(g) < x <= g.L + g.pw, "what the indicators draw past their 
 check(w.dataoverlay is not None and getattr(w.dataoverlay, "reach", None) is not None, "the indicator drew past its last bar")
 check(g.t0 == g.lim[0], "from the start of the day, at the scale of the whole day")
 
-# the same in m5 (from m15 here: no m1) and continuous
+# the same in m5 (from m15 here: no m1) and continuous, as always (not
+# keeping the candles' width, see test_datadraw)
+import settingswin
+settingswin.settings().setValue(settingswin.KEEPCANDLES, False)
 w.setdatatf(5)
 g = shown(("d", today))
 check(abs(g.vt1 - g.tx(g.lastend())) < 1e-9 and g.margin > 0, "in another time frame too")
@@ -115,6 +118,7 @@ w.contact.setChecked(False)
 w.togglecont()
 settle()
 w.setdatatf(15)
+settingswin.settings().setValue(settingswin.KEEPCANDLES, True)
 
 # a day that is over is shown whole, as it was
 g = shown(("d", older))
