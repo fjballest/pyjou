@@ -5,7 +5,8 @@
 # a time frame shows in those below it, on the day and its week, and
 # changed there it changes on its own chart; parts of a chart hidden
 # (Hide Portion) are cut out of its drawing, and their handle shows them
-# again or forgets them; rows with changes not saved are dark blue
+# again or forgets them; rows with changes not saved are dark blue;
+# the button under the price axis moves the chart to its last candle
 #
 import os
 import sys
@@ -234,6 +235,39 @@ w.setdatatf(60)
 settle()
 check(w.datageom.view() is None, "with the setting off, the chart as always (all the day)")
 settingswin.settings().setValue(settingswin.KEEPCANDLES, True)
+w.datatf = 15
+w.datazooms.clear()
+
+# ---- the button to the last candle ----
+g = shown(("d", day), 15)
+top, bot = g.whole[0] + 300, g.whole[1] + 300
+w.datazooms[("d", day, 15)] = (top, bot, g.lim[0] + 1, g.lim[0] + 5)
+g = shown(("d", day), 15)
+c = dataview.lastpath(g).boundingRect().center()
+QTest.mouseMove(vp, vpat(c.x(), c.y()))
+settle()
+check(v.pixitem.hot == "last", "the button under the price axis lights up under the mouse")
+QTest.mouseClick(vp, L, NO, vpat(c.x(), c.y()))
+settle()
+g2 = w.datageom
+wall, o, h, l, cl, zero = g2.bars
+k = g2.ownlast
+end = (wall[k] - zero) / g2.unit + g2.cw
+check(abs(g2.vt1 - end) < 1e-6 and abs(g2.vt1 - g2.t0 - 4) < 1e-6,
+	"a click on it: the chart ends at the day's last candle, as many hours shown: " + str((g2.t0, g2.vt1, end)))
+check(abs((g2.top - g2.bot) - (top - bot)) < 1e-6 and g2.bot < l[k] and h[k] < g2.top,
+	"at the same price scale, the last candle in view: " + str((g2.top, g2.bot, h[k], l[k])))
+check(w.datageom.lastview() is None, "there already: a click does nothing")
+for tf in (m15.DAILY,):
+	g = shown(("d", day), tf)
+	w.datazooms[("d", day, tf)] = (g.whole[0] + 500, g.whole[1] + 500, g.t0, g.t0 + 2)
+	g = shown(("d", day), tf)
+	w.tolast()
+	settle()
+	g2 = w.datageom
+	k = g2.ownlast
+	check(abs(g2.vt1 - (k + 1)) < 1e-6 and g2.bot < g2.bars[3][k] and g2.bars[2][k] < g2.top,
+		"and on a chart of days, the day's candle: " + str((g2.t0, g2.vt1, k)))
 w.datatf = 15
 w.datazooms.clear()
 

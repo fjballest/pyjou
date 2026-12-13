@@ -165,6 +165,28 @@ class DataNavMixin:
 		y0 = g.T + g.ph
 		return abs(q.x() - dataview.gripx(g)) <= dataview.GRIP + 3 and y0 - 2 <= q.y() <= y0 + dataview.GRIP * 1.4 + 6
 
+	def onlast(self, ev):
+		"""whether the mouse of ev is on the button to the last candle (see
+		dataview.lastpath)"""
+		g = self.datageom
+		if not self.datamode or g is None or not self.view.hasimage():
+			return False
+		q = self.view.mapToScene(ev.position().toPoint())
+		return dataview.lastpath(g).boundingRect().adjusted(-3, -3, 3, 3).contains(q)
+
+	def tolast(self):
+		"""move the chart, at the same scale, to show its last candles (see
+		dataview.Geom.lastview)"""
+		g = self.datageom
+		if g is None or self.datakey is None:
+			return
+		v = g.lastview()
+		if v is None:
+			return
+		self.datazooms[(*self.datakey, self.datashowntf)] = v
+		self.datamoved()
+		self.showdata(self.datakey, force=True)
+
 	def gripunder(self, ev):
 		"""the grip of the data chart under the mouse of ev (see
 		dataview.GRIPLOOKS), None when none is"""
@@ -172,6 +194,8 @@ class DataNavMixin:
 			return "cut"
 		if self.ongrip(ev):
 			return "margin"
+		if self.onlast(ev):
+			return "last"
 		return None
 
 	def showhot(self, name):
@@ -183,7 +207,8 @@ class DataNavMixin:
 		if over != getattr(self, "gripcursor", False):
 			self.gripcursor = over
 			if over:
-				self.view.viewport().setCursor(Qt.CursorShape.SizeHorCursor)
+				shape = Qt.CursorShape.PointingHandCursor if name == "last" else Qt.CursorShape.SizeHorCursor
+				self.view.viewport().setCursor(shape)
 			else:
 				self.view.viewport().unsetCursor()
 
@@ -300,6 +325,15 @@ class DataNavMixin:
 			self.gripping = None
 			self.setmarginshare(None)
 			self.redrawall()
+			return True
+		if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and self.onlast(ev):
+			if ev.button() == Qt.MouseButton.LeftButton:
+				self.lastheld = True
+				self.tolast()
+			return True
+		if getattr(self, "lastheld", False):	# the click taken: its moves and release too
+			if t == QEvent.Type.MouseButtonRelease:
+				self.lastheld = False
 			return True
 		if t == QEvent.Type.MouseButtonPress:
 			if ev.button() == Qt.MouseButton.LeftButton and self.view.tool == "select" and self.ongrip(ev):

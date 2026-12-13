@@ -874,6 +874,10 @@ Scrolling around the center of the chart zooms in or out on both, there.
 Scrolling anywhere else moves the chart: up and down over its prices,
 sideways over its times. With ⇧ held, scrolling anywhere zooms in or out on
 both, around the mouse. A double click on an axis shows all of it again.
+The yellow button under the price axis (an arrow to a bar) moves the chart,
+at the same scale, to end at the last candle of its day or week (of the
+period, in D, W or M; of the now, in a pane of the multi-TF view), up or
+down to show the last candles that fit.
 
 The **Page** button of the toolbar (a sheet; in the data view only) picks
 how charts go on past their day or week. As pages, scrolling or dragging

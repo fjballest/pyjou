@@ -70,6 +70,7 @@ MAXMARGIN = 0.25	# of the times shown, at most, kept right of the last candle fo
 CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has around its own
 WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
+LASTPAD = 0.04	# the share of the chart's height kept above and below the last candles (see lastview)
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
 def marginof(share, t0, vt1):
@@ -158,6 +159,7 @@ class Geom:
 					end = m15.dayend(np.array([m15.Data.dayn(d) + (4 if kind == "w" else 0)]))[0]
 					k = int(np.searchsorted(st, end, "left"))	# those starting before d's end
 					window = (max(0, k - m15.PERIODS[tf]), k)
+					self.ownlast = k - 1
 			else:
 				st, o, h, l, c, en = data.periodbars(kind, d, tf)
 			self.starts, self.ends = st, en	# UTC seconds
@@ -169,6 +171,8 @@ class Geom:
 			self.unit = 3600 if kind == "d" else 86400
 			self.cw = tf * 60 / self.unit	# a candle's width in t
 		own = self.bars
+		if not hasattr(self, "ownlast"):	# the last candle of its own day, week or period
+			self.ownlast = len(own[0]) - 1
 		self.utcs = None	# the UTC starts of the candles, when their wall times were moved
 		if cont and not self.periods and len(own[0]):
 			self.addsegs(data, src, own)
@@ -233,6 +237,8 @@ class Geom:
 			b = own if k == 0 else src.bars(self.kind, dd, self.tf)
 			if not len(b[0]):
 				continue
+			if k == 0:
+				self.ownlast = sum(len(bb[0]) for bb, _ in parts) + len(own[0]) - 1
 			shift = k * self.per() * self.unit - (b[5] - zero)
 			self.segs.append((k, dd, int(shift)))
 			parts.append((b, shift))
@@ -487,6 +493,35 @@ class Geom:
 		g = copy.copy(self)
 		g.top, g.bot, g.t0, g.vt1 = v or self.whole
 		return g.zoomed("p", price, factor)
+
+	def lastview(self):
+		"""the view moved, at the same scale, to end at the last candle of
+		its own day, week or period (or of the multi-TF view's now), its
+		prices on the last candles that fit: None with no candles, or when
+		it shows them so already"""
+		k = min(self.ownlast, self.shownbars() - 1)
+		if k < 0:
+			return None
+		wall, o, h, l, c, zero = self.bars
+		tt = (wall - zero) / self.unit
+		span = self.vt1 - self.t0
+		w0, w1 = self.lim
+		t1 = max(float(tt[k]) + self.cw, w0 + span)
+		t0 = min(max(t1 - span, w0), w1 - span)
+		room = (self.top - self.bot) * (1 - 2 * LASTPAD)
+		hi, lo = float(h[k]), float(l[k])
+		for i in range(k - 1, -1, -1):	# back while they fit
+			if tt[i] + self.cw <= t0:
+				break
+			a, b = max(hi, float(h[i])), min(lo, float(l[i]))
+			if a - b > room:
+				break
+			hi, lo = a, b
+		dp = (hi + lo) / 2 - (self.top + self.bot) / 2
+		v = (self.top + dp, self.bot + dp, t0, t0 + span)
+		if all(abs(a - b) < 1e-9 for a, b in zip(v, (self.top, self.bot, self.t0, self.vt1))):
+			return None
+		return v
 
 	def panned(self, dt, dp):
 		"""the view moved dt in time and dp in price: the times stay in
@@ -944,6 +979,19 @@ def marginpath(g):
 	last candle"""
 	return gripath(gripx(g), g.T + g.ph + 2, 1)
 
+def lastpath(g):
+	"""the button under the price axis of chart g that moves the view to
+	its last candle (see Geom.lastview): an arrow to a bar"""
+	x, y = g.L + g.pw + g.R * 0.6, g.T + g.ph + GRIP + 4
+	r = GRIP * 0.75
+	path = QPainterPath()
+	path.moveTo(x - r, y - r)
+	path.lineTo(x + r * 0.4, y)
+	path.lineTo(x - r, y + r)
+	path.closeSubpath()
+	path.addRect(QRectF(x + r * 0.55, y - r, r * 0.45, 2 * r))
+	return path
+
 def gripath(x, y, dir):
 	"""a grip: a triangle pointing at x, y, from below (dir 1) or above (-1)"""
 	path = QPainterPath()
@@ -957,6 +1005,7 @@ GRIPCOLOR = QColor(255, 152, 0)	# the grips' yellow, seen over the crosshair's t
 GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mouse
 	"cut": (cutpath, GRIPCOLOR),	# the indicators' last candle
 	"margin": (marginpath, GRIPCOLOR),	# the room right of the last candle
+	"last": (lastpath, GRIPCOLOR),	# to the last candle (a click)
 }
 GRIPALPHA, HOTALPHA = 150, 230	# the fill of a grip, and of one under the mouse
 

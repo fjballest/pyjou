@@ -1,3 +1,6 @@
+	- A yellow button under the price axis of a data chart moves it, at
+	  the same scale, to its last candle, up or down to the last candles
+	  that fit.
 	- A pane of the multi-TF view can show D, W or M (Time Frame box,
 	  View ▸ Time Frame, its layout menu): the last 60 days, 52 weeks or
 	  36 months up to the candle of the view's moment.
