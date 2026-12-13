@@ -197,5 +197,5 @@ class WinSetsMixin:
 		"""fill menu m with the configurations saved, to go to one, rename
 		or delete it, and a field to save the windows open as one"""
 		name = self.winsetname()
-		self.winsetedit = named.fillmenu(m, named.names(self.winsetdir()), self.usewinset, self.delwinset,
-			self.savewinset, "" if name == PLAIN else name, (PLAIN,), name, self.renamewinset)	# the field, for the tests
+		named.fillmenu(m, named.names(self.winsetdir()), self.usewinset, self.delwinset,
+			self.savewinset, "" if name == PLAIN else name, (PLAIN,), name, self.renamewinset, field=False)

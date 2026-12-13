@@ -61,11 +61,21 @@ def rename(d, old, new):
 		remove(d, old)
 	return new
 
-def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, rename=None):
+def askname(parent, title, have, current=""):
+	"""a name typed or picked from have, in a dialog; None if none"""
+	from PySide6.QtWidgets import QInputDialog
+	items = [current] + [n for n in have if n != current] if current else list(have)
+	n, ok = QInputDialog.getItem(parent, title, "Save as:", items, 0, True)
+	n = n.strip()
+	return n if ok and n else None
+
+def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, rename=None, field=True):
 	"""fill menu with the names in have (and first, those in fixed, that
 	can't be deleted): picking one calls use(name); a Delete submenu calls
 	delete(name), and a Rename one, with rename given, rename(name); a
-	Save as field calls save(name) with the name typed.
+	Save as field calls save(name) with the name typed (without field, a
+	Save As… item that asks for it: a field in a menu of the macOS menu
+	bar closes it).
 	current is the name the field starts with, checked the one in use.
 	The field (a QLineEdit), for the tests"""
 	from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget, QWidgetAction
@@ -86,6 +96,13 @@ def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, 
 	elif not fixed:
 		menu.addAction("None saved").setEnabled(False)
 	menu.addSeparator()
+	if not field:
+		def ask():
+			n = askname(menu.parentWidget(), "Save As", gone, current)
+			if n:
+				save(n)
+		menu.addAction("Save As…", ask)
+		return None
 	box = QWidget()
 	row = QHBoxLayout(box)
 	row.setContentsMargins(8, 4, 8, 4)

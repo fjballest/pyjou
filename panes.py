@@ -295,14 +295,14 @@ class PanesMixin:
 			QMessageBox.warning(self, "Layouts", f"DayJournal: can't delete the layout {name}: {e}")
 		self.showlayoutname()
 
-	def filllayouts(self, m):
+	def filllayouts(self, m, field=True):
 		"""fill menu m with the layouts saved, to pick one, and a field to
-		save the one shown under a name"""
+		save the one shown under a name (without field, a Save As… item)"""
 		import multitf
 		import named
 		name = self.layoutname()
 		self.layoutedit = named.fillmenu(m, named.names(self.layoutdir()), self.uselayout, self.delnamedlayout,
-			self.savenamedlayout, name, (multitf.DEFAULTNAME,), name)	# the field, for the tests
+			self.savenamedlayout, name, (multitf.DEFAULTNAME,), name, field=field)	# the field, for the tests
 
 	def layoutlabel(self):
 		"""the name of the layout shown, with a * when it was changed after it
@@ -419,7 +419,8 @@ class PanesMixin:
 		m.addSeparator()
 		sub = m.addMenu("Layouts")
 		sub.setToolTip("the layouts saved under a name: pick one, or save this one")
-		sub.aboutToShow.connect(lambda: self.filllayouts(sub))
+		inbar = m is getattr(self, "layoutmenu_", None)	# the menu bar's: no field (see named.fillmenu)
+		sub.aboutToShow.connect(lambda: self.filllayouts(sub, not inbar))
 		a = m.addAction(f"Reset Layout ({multitf.DEFAULTNAME})")
 		a.triggered.connect(lambda: self.uselayout(multitf.DEFAULTNAME))
 		return m

@@ -1,3 +1,8 @@
+	- Window ▸ Window Configurations closed when the mouse went into it
+	  (the Save as field, in a menu of the macOS menu bar): it has a Save
+	  As… item that asks for the name instead, as View ▸ Multi-TF Layout ▸
+	  Layouts has now. The Window menu lost two layouts each time it was
+	  shown after the configurations were put in it.
 	- The grip of the indicators' end at the top of a chart was gone when
 	  their end (the now) was past the last candle, a day going on: it is
 	  at the right edge again, hidden only when candles past that edge

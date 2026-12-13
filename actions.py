@@ -432,7 +432,7 @@ class ActionsMixin:
 		self.winsetmenu.setToolTip("go back to windows saved as they were (where, and what each showed), or save those open")
 		self.winsetmenu.aboutToShow.connect(lambda: self.fillwinsets(self.winsetmenu))
 		wm.insertMenu(wm.actions()[2], self.winsetmenu)
-		wm.insertSeparator(wm.actions()[2])
+		wm.insertSeparator(wm.actions()[3])
 		mb.addMenu(wm)
 		h = mb.addMenu("&Help")
 		guide = h.addAction("DayJournal &User Guide")
