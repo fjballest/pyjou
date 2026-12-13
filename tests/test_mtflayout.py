@@ -304,6 +304,23 @@ check(multitf.tfof(w.namedlayout("Five _ charts"), 1) == 2 and w.layoutsbtn.text
 panes.QMessageBox.question = lambda *a: panes.QMessageBox.StandardButton.Yes
 w.delnamedlayout("Five _ charts")
 check(named.names(w.layoutdir()) == [] and w.layoutsbtn.text() == "Five _ charts *", "and deleted")
+# panes of days and weeks
+w.uselayout("multiTF6")
+app.processEvents()
+h4 = w.panes[240]
+w.setpanetf(h4, m15.DAILY)
+app.processEvents()
+g = h4.datageom
+check(h4.datatf == m15.DAILY and h4.datashowntf == m15.DAILY and g is not None and g.periods, "the h4 pane can show days (D)")
+k = int(np.searchsorted(g.starts, w.multiend - 1, "right")) - 1
+check(abs(g.vt1 - (k + 1)) < 1e-9 and g.vt1 - g.t0 <= multitf.PANEPERIODS[m15.DAILY] + 1e-9,
+	"its candles up to that of the view's day: " + str((g.t0, g.vt1, k)))
+w.setpanetf(w.panes[60], m15.WEEKLY)
+app.processEvents()
+check(w.panes[60].datashowntf == m15.WEEKLY and w.panes[60].datageom.periods, "and the h1 one weeks (W)")
+w.setpanetf(h4, 240)
+w.setpanetf(w.panes[60], 60)
+app.processEvents()
 w.setmultitf(False)
 check(not w.layoutsact.isVisible(), "the Layouts button only in the multi-TF view")
 w.close()

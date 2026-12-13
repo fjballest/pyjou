@@ -372,7 +372,7 @@ class PanesMixin:
 		cols = lay["tree"]["dir"] == "h"	# the view in columns (else rows)
 		group, other = ("Column", "Row") if cols else ("Row", "Column")
 		gbefore, gafter = ("Left", "Right") if cols else ("Above", "Below")
-		tfs = [t for t in m15.TFS if t < m15.DAILY and self.hasdatatf(t)]
+		tfs = [t for t in m15.TFS if self.hasdatatf(t)]
 		def othertf(fn):
 			t = self.asktf()
 			if t is not None:
@@ -716,16 +716,12 @@ class PanesMixin:
 		tf = multitf.tfof(self.multilayout(), slot) or slot
 		if not self.hasdatatf(tf):
 			return slot if slot < multitf.NEW and self.hasdatatf(slot) else 15
-		return tf if 0 < tf < m15.DAILY else 15
+		return tf if tf > 0 else 15
 
 	def setpanetf(self, w, tf):
 		"""show pane w (or this window, the middle one) of the multi-TF view
 		in time frame tf, kept for its place in the layout"""
 		import multitf
-		if tf >= m15.DAILY:
-			self.statusBar().showMessage("The multi-TF view shows time frames under a day", 5000)
-			self.settfs(None, w.datatf)
-			return
 		if tf == w.datatf:
 			return
 		slot = getattr(w, "slot", multitf.HOST) if w is not self else multitf.HOST

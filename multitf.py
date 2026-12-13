@@ -402,6 +402,8 @@ def view(data, low, tf, end, trade=None, hours=None, week=None):
 	a trade shown ({at, exitat, price, exitprice, sl, tp}), when it is in
 	view); None without candles. The view ends at end: the room right of
 	it is the chart's margin (see margin), the same share of every pane"""
+	if tf in m15.PERIODS:
+		return periodview(data, tf, end, hours)
 	if m15.needslow(tf) and (low is None or tf % low.tf):
 		return None
 	hours = hours or spec(tf)[0]
@@ -430,6 +432,27 @@ def view(data, low, tf, end, trade=None, hours=None, week=None):
 			hi, lo = max([hi] + ps), min([lo] + ps)
 	pad = (hi - lo) * 0.06 or 1
 	return ("d", d), (hi + pad, lo - pad, t0, t1)
+
+PANEPERIODS = {m15.DAILY: 60, m15.WEEKLY: 52, m15.MONTHLY: 36}	# the candles a pane of days, weeks or months shows
+
+def periodview(data, tf, end, n=None):
+	"""((kind, day), view) of the chart of days, weeks or months (tf) of a
+	pane ending at UTC time end: PANEPERIODS candles (or n) up to the one
+	end is in (whole: that of the day of end has all of that day), at
+	their prices; None without candles"""
+	d = m15.dayof(end - 1)
+	g = Geom(data, "d", d, tf, cont=True)
+	if not g.ok:
+		return None
+	k = int(np.searchsorted(g.starts, end - 1, "right")) - 1	# the candle of the end
+	if k < 0:
+		return None
+	t1 = k + 1.0
+	t0 = max(g.lim[0], t1 - (n or PANEPERIODS[tf]))
+	p = g.pricesin(t0, t1)
+	if p is None:
+		return None
+	return ("d", d), (*p, t0, t1)
 
 WEEKTFS = (15, 240)	# the time frames whose panes show the whole week, when one is picked; the others keep their scale
 

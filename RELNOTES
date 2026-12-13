@@ -1,3 +1,6 @@
+	- A pane of the multi-TF view can show D, W or M (Time Frame box,
+	  View ▸ Time Frame, its layout menu): the last 60 days, 52 weeks or
+	  36 months up to the candle of the view's moment.
 	- The crosshair of a window shows also in the panes of the multi-TF
 	  view of a synced window (it went only from the panes to the other
 	  windows, not back).

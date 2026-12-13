@@ -924,7 +924,9 @@ title also says the day and time under the cursor, in any pane.
 the pane selected, and picking another one there changes that pane only:
 m2 in place of m1, say. The pane keeps it, also the next time the view is
 shown, with about as many candles as the nearest time frame of the layout
-shows. Time frames of a day or longer can't be picked there.
+shows. D, W and M can be picked too: the pane shows the last 60 days (52
+weeks, 36 months) up to the candle of the view's moment; the candle of the
+day going on is the whole day.
 
 The layout can be changed: the right button on a pane (off its drawings),
 or **View ▸ Multi-TF Layout** for the pane selected, has **Add Chart
