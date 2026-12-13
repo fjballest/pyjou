@@ -1,3 +1,9 @@
+	- Rows with changes not saved also get a blue dot right of their
+	  label, and so do the weeks, months and years holding them, in the
+	  data list and in the list of captures.
+	- The tools at the mouse (space) on a data chart start with its time
+	  frame: its menu, or the wheel on it (as on a tool's looks), shows the
+	  chart, or the pane's, in another one (util/drawbar: DrawBar.frontfn).
 	- Hide Portion, on the right button menu of a data chart (first in a
 	  pane's menu in the multi-TF view): a click left or right of there
 	  picks the end of the part to hide, shaded as the mouse moves (a

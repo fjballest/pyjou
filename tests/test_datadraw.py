@@ -174,7 +174,40 @@ w.pending[w.drawkey(("d", day), 5)] = {"version": 1, "shapes": []}
 opt = QStyleOptionViewItem()
 dl.initStyleOption(opt, idx)
 check(opt.palette.color(QPalette.ColorRole.Text) == mainwin.UNSAVEDCOLOR, "drawn on and not saved: dark blue")
+
+def dots():
+	"""the pixels of the dots of rows not saved in the data list"""
+	tree = w.datapanel.tree
+	tree.viewport().repaint()
+	img = tree.viewport().grab().toImage()
+	c = mainwin.UNSAVEDDOTCOLOR.rgb()
+	return sum(1 for y in range(0, img.height(), 2) for x in range(0, img.width(), 2) if img.pixel(x, y) == c)
+
+check(dots() > 5, "with a blue dot by it, and by the week and month holding it")
 w.pending = {}
+check(dots() == 0, "saved: no dots")
+
+# ---- the time frame first in the tools at the mouse ----
+g = shown(("d", day), 15)
+w.settfs([1, 5, 15, 60, 240], 15)
+bar = w.drawbar
+bar.quick(vp.mapToGlobal(QPoint(400, 300)))
+settle()
+q = bar.quickbar
+first = q.tools.actions()[0]
+check(q is not None and first is bar.frontact and first.text() == "m15", "the tools at the mouse start with the time frame")
+from util.drawbar import WheelPick
+bar.looks(q.tools.widgetForAction(first))
+check(isinstance(bar.wheelpick, WheelPick) and bar.wheelpick.current().text() == "m15", "the wheel on it turns the time frames")
+bar.wheelpick.menu.close()
+settle()
+bar.quick(vp.mapToGlobal(QPoint(400, 300)))
+settle()
+first = bar.quickbar.tools.actions()[0]
+next(x for x in first.menu().actions() if x.text() == "h1").trigger()
+settle()
+check(w.datashowntf == 60 and bar.quickbar is None, "picking one shows the chart in it, and the tools go")
+w.datatf = 15
 
 # ---- hide portion ----
 g = shown(("d", day), 15)

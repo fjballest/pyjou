@@ -9,10 +9,10 @@ import os
 import sys
 from PySide6.QtCore import QDate, QPointF, Qt, QUrl
 from PySide6.QtGui import (
-	QDesktopServices, QPainter, QPalette, QPixmap
+	QAction, QDesktopServices, QPainter, QPalette, QPixmap
 )
 from PySide6.QtWidgets import (
-	QApplication, QFileDialog, QLineEdit, QMessageBox, QInputDialog
+	QApplication, QFileDialog, QLineEdit, QMenu, QMessageBox, QInputDialog
 )
 from capture import savecapture, weekname
 from util.drawbar import glyph
@@ -111,6 +111,33 @@ class DataModeMixin:
 		self.tfcombo.blockSignals(False)
 		for a in self.tfmenu.actions():
 			a.setChecked(a.data() == tf)
+
+	def tfaction(self, parent):
+		"""the time frame of the chart shown, as an action whose menu picks
+		another, first in the tools at the mouse (see DrawBar.frontfn); None
+		off the data view"""
+		if not self.datamode or self.datakey is None:
+			return None
+		host = self.host or self
+		cur = self.datashowntf
+		m = QMenu(parent)
+		a = QAction(m15.tfname(cur), parent)
+		a.setToolTip("the time frame of the chart: pick another (or turn the wheel on it)")
+		a.setMenu(m)
+		for t in sorted(set(getattr(host, "tftfs", None) or []) | {cur}):
+			x = m.addAction(m15.tfname(t))
+			x.setCheckable(True)
+			x.setChecked(t == cur)
+			x.triggered.connect(lambda _=False, t=t: self.picktf(t))
+		return a
+
+	def picktf(self, tf):
+		"""the chart shown to time frame tf: a pane's, in the multi-TF view"""
+		host = self.host or self
+		if host.multion():
+			host.setpanetf(self, tf)
+		else:
+			self.setdatatf(tf)
 
 	def setdatatf(self, tf):
 		"""draw the charts of the data view in time frame tf; in the

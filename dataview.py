@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
-	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 )
 
 import numpy as np
@@ -1158,6 +1158,12 @@ class DataDelegate(QStyledItemDelegate):
 
 	def paint(self, painter, option, index):
 		super().paint(painter, option, index)
+		win = self.panel.win
+		import mainwin
+		if hasattr(win, "isdataunsaved") and mainwin.holds(index, lambda i: bool(i.data(KEYROLE)) and win.isdataunsaved(*i.data(KEYROLE))):
+			opt = QStyleOptionViewItem(option)
+			self.initStyleOption(opt, index)
+			mainwin.unsaveddot(painter, opt)
 		key = index.data(KEYROLE)
 		data = self.panel.data
 		if not key or data is None:

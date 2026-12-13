@@ -430,6 +430,9 @@ draw another one: press **Tab** to take the tool you drew with again (Tab
 in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
+On a data chart they start with its time frame (m15, h1...): its menu, or
+the wheel on it as on a tool's looks, shows the chart (the pane's, in the
+multi-TF view) in another one.
 The wheel on a tool's button pops up its menu of looks (fib sets,
 rectangles, lines saved...) centered on the button, with the one in use
 on it: the wheel turns the looks through that row, round and round, one
@@ -685,7 +688,9 @@ You can draw on the charts of the data view as on a capture. **Save** keeps
 the drawing of each day or week in a file of its own, in the journal's
 `m15draw` folder (`d261117.drw`, `w261116.drw`), and the list marks those
 rows with ✎ (rows with drawings or notes not saved yet are written in
-dark blue, in the data list and in the list of captures). The chart of a week or day still going on changes its price
+dark blue, with a blue dot right of their label, in the data list and in
+the list of captures; the weeks, months and years holding them get the
+dot too). The chart of a week or day still going on changes its price
 scale as candles are added, so what is drawn on it may no longer sit on the
 same prices.
 

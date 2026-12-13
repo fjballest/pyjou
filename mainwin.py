@@ -327,6 +327,30 @@ DATAPFX = "m15:"	# a week of the m15 data in Match Week: m15:2026-11-16
 NOTESPFX = "notes:"	# notes not saved yet in pending: notes:day221010.png, notes:m15:w:2026-11-16 (a data row)
 DRAWPFX = "m15draw:"	# the drawing of a data chart in pending: m15draw:w:2026-11-16:15 (its time frame)
 UNSAVEDCOLOR = QColor(Qt.GlobalColor.darkBlue)	# the labels of the rows with changes not saved
+UNSAVEDDOTCOLOR = QColor(30, 100, 230)	# and their dots (see unsaveddot)
+
+UNSAVEDDOT = 4	# the radius of the dot right of the label of a row with changes not saved, or holding one
+
+def holds(index, fn):
+	"""whether fn(index) holds for the row of index or any row under it"""
+	if fn(index):
+		return True
+	m = index.model()
+	return any(holds(m.index(r, 0, index), fn) for r in range(m.rowCount(index)))
+
+def unsaveddot(painter, opt, x=None):
+	"""the dot of a row with changes not saved, right of its label in
+	item view option opt, or at x"""
+	if x is None:
+		st = opt.widget.style() if opt.widget else QApplication.style()
+		r = st.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
+		x = r.left() + min(opt.fontMetrics.horizontalAdvance(opt.text), r.width()) + 3
+	painter.save()
+	painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+	painter.setPen(QPen(QColor("white"), 1.2))	# seen on a row selected too
+	painter.setBrush(UNSAVEDDOTCOLOR)
+	painter.drawEllipse(QPointF(x + 2 + UNSAVEDDOT, opt.rect.center().y() + 0.5), UNSAVEDDOT, UNSAVEDDOT)
+	painter.restore()
 
 def unsavedlabel(opt, unsaved):
 	"""item view option opt with its text in UNSAVEDCOLOR when unsaved,
@@ -529,11 +553,20 @@ class RowDelegate(QStyledItemDelegate):
 		if len(names) == 1 and index.data(Qt.ItemDataRole.ForegroundRole) is None:	# not the one cut
 			unsavedlabel(opt, self.lst.win.isunsaved(names[0]))
 
+	def unsaved(self, index):
+		"""whether the row of index, or one under it, has changes not saved"""
+		win = self.lst.win
+		return holds(index, lambda i: any(win.isunsaved(n) for n in (i.data(NAMESROLE) or [])))
+
 	def paint(self, painter, option, index):
 		names = index.data(NAMESROLE) or []
 		if len(names) < 2:
 			super().paint(painter, option, index)
 			self.paintprofile(painter, option, names)
+			if self.unsaved(index):
+				opt = QStyleOptionViewItem(option)
+				self.initStyleOption(opt, index)
+				unsaveddot(painter, opt)
 			return
 		opt = QStyleOptionViewItem(option)
 		self.initStyleOption(opt, index)
@@ -545,7 +578,9 @@ class RowDelegate(QStyledItemDelegate):
 		pal = option.palette
 		painter.save()
 		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+		right = None
 		for name, r in self.lst.chiprects(option.rect, opt.text, names, fm):
+			right = r.right()
 			e = win.journal.find(name) if win.journal else None
 			cur = win.current is not None and win.current.name == name
 			if cur:
@@ -563,6 +598,8 @@ class RowDelegate(QStyledItemDelegate):
 				painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if cur else QPalette.ColorRole.Text))
 			painter.drawText(r, Qt.AlignmentFlag.AlignCenter, win.chiplabel(e) if e else "?")
 		painter.restore()
+		if right is not None and self.unsaved(index):
+			unsaveddot(painter, opt, right + 2)
 		self.paintprofile(painter, option, names)
 
 	def sizeHint(self, option, index):
@@ -1296,6 +1333,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		"""the tools for drawing on the image"""
 		tb = DrawBar(self.view, self)
 		self.drawbar = tb
+		tb.frontfn = self.tfaction	# the time frame, first in the tools at the mouse
 		self.toolacts = tb.toolacts
 		self.undoact, self.redoact, self.delact = tb.undoact, tb.redoact, tb.delact
 		self.copyimgact = tb.copyimgact
