@@ -10,7 +10,11 @@ from datetime import timedelta
 
 import m15
 from dataview import Geom, mapdrawing, sharedrawing, widened
-from util.drawing import DRAWVERSION
+from PySide6.QtCore import QPointF
+
+from util.drawbar import savedshapes
+from util.drawing import DRAWVERSION, AddCmd, LineShape
+from util.viewer import namekey
 
 import mainwin as M
 
@@ -23,8 +27,36 @@ def unowned(sh):
 	"""shape sh without its owner (see viewer.ownedshape)"""
 	return {k: v for k, v in sh.items() if k != "owner"}
 
+MARKLOOK = "t-mark"	# the saved look of a line that Mark Time and Mark Price draw with, when there is one
+MARKPLAIN = {"color": "#2962ff", "width": 1.0, "dash": "dash"}	# else theirs
+
+def marklook():
+	"""the look of the lines of Mark Time and Mark Price: the line saved as
+	MARKLOOK (case and punctuation ignored), else MARKPLAIN"""
+	key = namekey(MARKLOOK)[0]
+	return next((d for n, d in savedshapes("line").items() if namekey(n)[0] == key), MARKPLAIN)
+
 class ChartDrawMixin:
 	"""the drawings of the data charts: as kept, and shared by the charts of the same moment"""
+	def markat(self, q, what):
+		"""a line across the chart at scene point q (where the magnet takes
+		it), vertical for what "time", horizontal for "price", marked on the
+		axis: one more drawing, that can be undone"""
+		v = self.view
+		g = self.datageom
+		if g is None or not v.hasimage():
+			return
+		q = v.snap(QPointF(q))
+		if what == "time":
+			a, b = QPointF(q.x(), g.T + g.ph * 0.25), QPointF(q.x(), g.T + g.ph * 0.75)
+		else:
+			a, b = QPointF(g.L + g.pw * 0.25, q.y()), QPointF(g.L + g.pw * 0.75, q.y())
+		d = dict(marklook())
+		color, width = d.pop("color", MARKPLAIN["color"]), float(d.pop("width", MARKPLAIN["width"]))
+		d.update(extend=True, mark=True)
+		it = LineShape(a, b, color, width, **d)
+		v.additem(it)
+		v.undo.push(AddCmd(v.scene(), it))
 	def tocanon(self, data):
 		"""a data chart's drawing data as kept: as on the whole chart,
 		whatever the zoom (see ImageView.canon). A shape as it was put

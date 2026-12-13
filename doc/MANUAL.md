@@ -451,8 +451,9 @@ On a chart drawn from the data, **Magnet** (the magnet next to the tools,
 or M with the chart focused) makes the points of what is drawn, and of
 the handles dragged, go to the open, high, low or close of the candle
 nearest: that of the candle under the mouse (or next to it) nearest in
-price. Points away from the candles, out in the margin or over the axes,
-stay where clicked. The magnet stays on or off for every chart until
+price, when it is within a few pixels of the mouse (16 on the screen).
+Points away from the candles, far above or below their prices, out in the
+margin or over the axes, stay where clicked. The magnet stays on or off for every chart until
 pressed again; it is not shown on the captures.
 
 Undo and Redo go back through everything drawn on an image since the app
@@ -707,6 +708,12 @@ its days and below. It stays the drawing of the chart it was made on:
 moved, changed or deleted on a lower one, it changes there, and **Save**
 saves it there. **Clear** clears only the chart's own drawings. The marks
 of trades (positions, IN and OUT lines) are not shared.
+
+The same menu has **Mark Time** and **Mark Price**: a vertical line at
+that time, or a horizontal one at that price, across the chart, with its
+time or price on the axis. They take the look of the line saved as
+**t-mark**, if there is one (else a thin dashed blue line), and are
+drawings like any other (undo, delete, Save).
 
 To hide a part of a data chart, right click on it where the part starts
 and pick **Hide Portion** (in the multi-TF view it is the first item of the

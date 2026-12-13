@@ -1,3 +1,10 @@
+	- The right button menu of a data chart (and of a pane) also has Mark
+	  Time and Mark Price: a vertical or horizontal line there across the
+	  chart, marked on the axis, with the look of the line saved as t-mark
+	  (else thin, dashed, blue).
+	- util/: the magnet takes a point to a candle's open, high, low or close
+	  only when it is within 16 pixels of the screen of the mouse: a price
+	  far above or below is not where the point was meant to go.
 	- util/: space with the mouse on a chart or image shows the tools
 	  there even when the focus is elsewhere (the list, another pane): the
 	  chart takes the focus, as if clicked first. Not while typing (notes,

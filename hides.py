@@ -108,7 +108,7 @@ class HidesMixin:
 
 	def hidemenu(self, ev):
 		"""the right button on the chart: Hide Portion, to pick a part to
-		hide from there (in the menu of a pane of the multi-TF view, see
+		hide from there, Mark Time and Mark Price (in the menu of a pane of the multi-TF view, see
 		panemenu); on a handle, forget its time. True when taken"""
 		v = self.view
 		g = self.datageom
@@ -121,7 +121,7 @@ class HidesMixin:
 		if (self.host or self).multion():
 			return False
 		m = QMenu(self)
-		if not self.addhideitem(m, ev.pos()):
+		if not self.addchartitems(m, ev.pos()):
 			m.deleteLater()
 			return False
 		self.hidectx = m	# for the tests
@@ -130,20 +130,28 @@ class HidesMixin:
 		m.deleteLater()
 		return True
 
-	def addhideitem(self, m, at):
-		"""put Hide Portion first in menu m, when viewport point at is on
-		the chart, off its drawings; whether it was"""
+	def addchartitems(self, m, at):
+		"""put Hide Portion, Mark Time and Mark Price (see markat) first in
+		menu m, when viewport point at is on the chart, off its drawings;
+		whether it was"""
 		v = self.view
 		g = self.datageom
 		q = v.mapToScene(at)
 		if (g is None or self.datakey is None or v.drawing is not None or g.inplot(q.x(), q.y()) != "c"
 				or v.itemAt(at) not in (None, v.pixitem)):
 			return False
-		a = QAction("Hide Portion", m)
-		a.setToolTip("a click left or right of here picks the part of the chart to hide (a right click: none)")
-		a.triggered.connect(lambda: self.hidestart(q.x()))
 		first = m.actions()[0] if m.actions() else None
-		m.insertAction(first, a)
+		for text, tip, fn in (
+				("Hide Portion", "a click left or right of here picks the part of the chart to hide (a right click: none)",
+					lambda: self.hidestart(q.x())),
+				("Mark Time", "a vertical line here, across the chart, its time on the time axis",
+					lambda: self.markat(q, "time")),
+				("Mark Price", "a horizontal line here, across the chart, its price on the price axis",
+					lambda: self.markat(q, "price"))):
+			a = QAction(text, m)
+			a.setToolTip(tip)
+			a.triggered.connect(fn)
+			m.insertAction(first, a)
 		if first is not None:
 			m.insertSeparator(first)
 		return True

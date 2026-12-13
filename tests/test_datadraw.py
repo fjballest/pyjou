@@ -281,9 +281,26 @@ def menu(x, y, pick):
 from PySide6.QtWidgets import QMenu
 pm = QMenu(w)
 pm.addAction("Layout")
-check(w.addhideitem(pm, vpat(xa, ya)) and pm.actions()[0].text() == "Hide Portion",
-	"a pane's menu (of the layout) gets Hide Portion first")
-check(not w.addhideitem(QMenu(w), vpat(xa, g.T + g.ph + 20)), "not off the plot")
+check(w.addchartitems(pm, vpat(xa, ya)) and [a.text() for a in pm.actions()[:3]] == ["Hide Portion", "Mark Time", "Mark Price"],
+	"a pane's menu (of the layout) gets Hide Portion, Mark Time and Mark Price first")
+check(not w.addchartitems(QMenu(w), vpat(xa, g.T + g.ph + 20)), "not off the plot")
+n = len(v.shapes())
+next(a for a in pm.actions() if a.text() == "Mark Price").trigger()
+settle()
+mk = v.shapes()[-1]
+check(len(v.shapes()) == n + 1 and isinstance(mk, LineShape) and mk.extend and mk.mark and mk.axistag()[1] == f"{g.price(ya):.2f}",
+	"Mark Price: a line across at that price, shown on the axis")
+check(w.drawkey(w.datakey, 15) in w.pending, "a drawing of the chart, not saved yet")
+pm2 = QMenu(w)
+w.addchartitems(pm2, vpat(xa, ya + 80))	# off the line
+next(a for a in pm2.actions() if a.text() == "Mark Time").trigger()
+settle()
+mk = v.shapes()[-1]
+check(mk.vertical() and mk.mark and abs(mk.mapToScene(mk.line().p1()).x() - xa) < 2, "Mark Time: up and down at that time (to a pixel of the screen)")
+v.undo.undo()
+v.undo.undo()
+settle()
+check(len(v.shapes()) == n and w.drawkey(w.datakey, 15) not in w.pending, "undone")
 w.hiding = None
 menu(xa, ya, True)
 check(w.hiding is not None, "Hide Portion: then a click picks where it ends")
