@@ -1,3 +1,6 @@
+	- RoadBook's last roadbook is read from its new settings file,
+	  ~/lib/roadbook (one file with [sections]), or from the folder of
+	  older RoadBooks (util/appconf.rbrecent).
 v4.7 2026-12-13
 	- Window configurations: one picked from another window's menu left
 	  the macOS menu bar empty (that window closed while its menu was in

@@ -688,13 +688,13 @@ ow.show()
 rb.kill()
 rb.wait()
 # RoadBook not running: started with the roadbook picked (its last one, or another)
-from PySide6.QtCore import QSettings
 check(not link.rbup(), "RoadBook is not running")
 rbd, scratch = tempfile.mkdtemp(), tempfile.mkdtemp()
 istemp = link.istemp
 check(istemp(scratch) and not istemp("/u/trade/rb"), "temporary folders told from others")
 link.istemp = lambda p: os.path.realpath(p) == os.path.realpath(scratch)	# (all of them are, here)
-link.rbsettings().setValue("recent", ["/no/such/rb", scratch, rbd])
+from util import appconf
+appconf.writesections(appconf.libpath("roadbook"), {"recent": {"1": "/no/such/rb", "2": scratch, "3": rbd}})
 check(link.rbdefault() == rbd, "its last roadbook, from its settings (not a temporary folder)")
 link.istemp = istemp
 LOG2 = os.path.join(tempfile.mkdtemp(), "rb2.log")

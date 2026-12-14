@@ -22,8 +22,6 @@ def ini(name):
 
 mainwin.settings = ini("DayJournal")
 drawbar.fibsettings = ini("drawing")
-import link
-link.rbsettings = ini("RoadBook")	# RoadBook's, read for its last roadbook
 
 class Paths:
 	"""QStandardPaths, with the writable locations in DIR"""
@@ -45,6 +43,7 @@ mainwin.QStandardPaths = Paths
 # test_indworker.py for the processes)
 import indicators
 indicators.PROCESSES = False
+import link
 
 # sockets of their own: a test never takes the ones of the DayJournal and
 # RoadBook running here, nor sends them anything

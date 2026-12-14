@@ -102,7 +102,7 @@ Journal directories are compared with `samepath`.
 
 Settings live in plain text files in `~/lib`, never in Qt's native place
 (a binary plist on macOS) or in dot files. `appconf.py` (the same file in
-RoadBook and DayJournal) gives them: `~/lib/roadbook/settings`,
+RoadBook and DayJournal) gives them: `~/lib/roadbook` (RoadBook's, one file of `[section]`s),
 `~/lib/dayjournal/settings` (QSettings' ini format, a `name = value` line
 each), `~/lib/drawing` for the drawing tools of both, and `~/lib/dayjournal/`
 for DayJournal's own data (news fetched, indicators imported). The first
@@ -920,8 +920,8 @@ setup, notes], "setup", "roadbook"}` on
 RoadBook's socket (`rb3`) and reads its answer (`added`, `known`,
 `saved`); when it isn't running (`link.rbup`) it starts RoadBook, asks it to
 `open` the roadbook picked in
-`pickroadbook` (RoadBook's last one, `link.rbdefault` from its settings
-`~/lib/roadbook/settings` `recent`, or another folder), and then sends it;
+`pickroadbook` (RoadBook's last one, `link.rbdefault` from the `[recent]`
+of its settings `~/lib/roadbook`, `appconf.rbrecent`, or another folder), and then sends it;
 `link.rbknown` asks which ones it has (`known {"items": [...]}`). With `position` in the request (Import
 Operations), `gototrade` gives a trade without stop or target
 `link.defaultstops`, selects the pane of the lowest time frame and
@@ -1130,5 +1130,5 @@ Send to RoadBook asks RoadBook's `{"known"}` first: its answer has the
 open_)`). The item sent has `texts`, `mainwin.drawntexts`: the text and
 labels of the drawings of the panes and the names of the fib sets their
 levels are, for RoadBook's AutoFeatures. The tests read RoadBook's settings
-through `link.rbsettings`, which `tests/sandbox.py` points at a file of
-their own, so they never change RoadBook's last roadbook.
+in the `~/lib` that `tests/sandbox.py` makes for them (`appconf.LIBDIR`),
+so they never change RoadBook's last roadbook.

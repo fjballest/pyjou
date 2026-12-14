@@ -99,11 +99,6 @@ def rbask(verb, args=None, wait=30000):
 	running or it didn't answer"""
 	return applink.ask(RBSERVER, verb, args, wait)
 
-def rbsettings():
-	"""RoadBook's settings (the tests use their own)"""
-	from util import appconf
-	return appconf.rbsettings()
-
 def istemp(p):
 	"""whether folder p is a temporary one (a test's), not a roadbook to use"""
 	import tempfile
@@ -113,9 +108,8 @@ def istemp(p):
 
 def rbdefault():
 	"""the roadbook RoadBook opens when started (the last one it used), or None"""
-	v = rbsettings().value("recent", [])
-	v = [v] if isinstance(v, str) else list(v or [])
-	return next((p for p in v if p and os.path.isdir(p) and not istemp(p)), None)
+	from util import appconf
+	return next((p for p in appconf.rbrecent() if p and os.path.isdir(p) and not istemp(p)), None)
 
 def rbup():
 	"""whether RoadBook is running (and answers)"""
