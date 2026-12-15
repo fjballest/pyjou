@@ -1,3 +1,6 @@
+	- A journal with candles of a weekend only (crypto, or one started on
+	  a Saturday) failed to fill its data list (dataview.lastopen took
+	  the last of no weeks).
 	- A closed week, month or year of the lists shows the ✎ (drawings, or
 	  notes of a capture) and ¶ (notes of a day or week of the data) of
 	  the rows hidden in it, as it does the dot of those not saved.

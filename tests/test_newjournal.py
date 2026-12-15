@@ -73,6 +73,20 @@ for _ in range(100):
 check(w.data is not None and len(w.data) == 8 and w.data.symbol == "MES" and m15.lowtfs(es) == [1],
 	"at the start: its m1 downloaded, and m15 made of it, named after its symbol")
 autofeed.ENABLED = False
+
+# a journal with candles of a weekend only (crypto) has no weeks yet
+sat = tempfile.mkdtemp()
+csv = os.path.join(tempfile.mkdtemp(), "BTC.m15.csv")
+with open(csv, "w", encoding="utf-8") as f:
+	f.write("time,open,high,low,close\n")
+	t = 1797681600	# Saturday 19 Dec 2026, 12:00 UTC
+	f.writelines(f"{t + 900 * k},100,101,99,100.5\n" for k in range(8))
+sd = m15.Data(sat)
+sd.add(csv)
+w.datapanel.expanded = None
+w.datapanel.fill(sd)
+check(len(sd) == 8 and sd.weeks() == [] and list(w.datapanel.rows) == [("h", sd.first())],
+	"candles of a weekend only: the list shows just its HTF row")
 w.close()
 
 # the downloads are made in a process of their own (dj.py --feed), which answers in JSON

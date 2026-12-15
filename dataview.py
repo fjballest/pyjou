@@ -1461,9 +1461,10 @@ class DataPanel(QWidget):
 
 	def lastopen(self, level):
 		"""open the last month, and its last week"""
-		if not self.data or not len(self.data):
+		weeks = self.data.weeks() if self.data is not None and len(self.data) else []
+		if not weeks:	# no data, or only a weekend's (crypto, a journal started on Saturday)
 			return
-		w = self.data.weeks()[-1]
+		w = weeks[-1]
 		self.expanded.add(("m", *(weekmonth(self.data.daysof(w)) or (w.year, w.month))))
 		self.expanded.add(("w", w))
 
