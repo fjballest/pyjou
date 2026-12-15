@@ -1289,9 +1289,10 @@ class DataDelegate(QStyledItemDelegate):
 		super().initStyleOption(opt, index)
 		key = index.data(KEYROLE)
 		win = self.panel.win
+		import mainwin
 		if key and hasattr(win, "isdataunsaved"):
-			import mainwin
 			mainwin.unsavedlabel(opt, win.isdataunsaved(*key))
+		mainwin.closedlabel(opt, index, self.panel.tree)
 
 	def paint(self, painter, option, index):
 		super().paint(painter, option, index)
@@ -1496,7 +1497,9 @@ class DataPanel(QWidget):
 
 	def mark(self):
 		"""the labels of the rows, with their news, ✎ on those drawn on and
-		¶ on those with notes"""
+		¶ on those with notes (a closed group shows those in it, see
+		mainwin.closedlabel)"""
+		import mainwin
 		for (kind, d), it in self.rows.items():
 			text = f"Week {d:%d %b %Y}" if kind == "w" else f"{d:%a %d}"
 			if kind == "h":
@@ -1505,7 +1508,9 @@ class DataPanel(QWidget):
 				text = f"{d:%a %d %b}"
 			news = self.newsof(kind, d)
 			notes = os.path.exists(self.data.notespath(kind, d))
-			it.setText(0, text + (f"  · {news}" if news else "") + ("  ✎" if self.data.drawn(kind, d) else "") + ("  ¶" if notes else ""))
+			marks = ("✎" if self.data.drawn(kind, d) else "") + ("¶" if notes else "")
+			it.setData(0, mainwin.MARKSROLE, marks)
+			it.setText(0, text + (f"  · {news}" if news else "") + "".join(f"  {c}" for c in marks))
 		kind = "w" if self.weeksbox.isChecked() else "d"
 		def count(it):
 			k = it.data(0, KEYROLE)

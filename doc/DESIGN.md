@@ -292,6 +292,10 @@ tooltips name the chip's capture. `rowentry(row)` is the capture of a row:
 the one shown when it is there, else its first, and `listentry` is that of
 the current row.
 
+The rows of this list and of the data list keep their ✎ and ¶ under
+`MARKSROLE`; the delegates of both add to the label of a closed group those
+of the rows under it (`mainwin.closedlabel`).
+
 The list (`CaptureList`) drags its captures with the `DRAGMIME` type (the
 journal directory and image name) and the image's file URL. The calendar's
 view viewport has `MainWindow` as event filter: a drag of a capture of this

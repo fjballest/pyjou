@@ -197,6 +197,8 @@ class CaptureListMixin:
 				it.setData(0, M.NAMESROLE, it.data(0, M.NAMESROLE) + [e.name])
 				it.setText(0, self.rowlabel(e))
 				it.setToolTip(0, "")
+			if self.editmark(e):
+				it.setData(0, M.MARKSROLE, self.editmark(e))
 			self.items[e.name] = it
 		for key, g in self.groups.items():
 			n = g.data(0, Qt.ItemDataRole.UserRole + 2)
@@ -224,10 +226,15 @@ class CaptureListMixin:
 		return f"  · {m}" if m else ""
 
 	@staticmethod
-	def chiplabel(e):
+	def editmark(e):
+		"""✎ for a capture with notes or drawings, else nothing"""
+		return "✎" if e.notes.strip() or e.drawn else ""
+
+	@classmethod
+	def chiplabel(cls, e):
 		"""the compact name of a capture in its row: its letter (a for the
 		first), marked when it has notes or drawings"""
-		return (e.extra or "a") + ("✎" if e.notes.strip() or e.drawn else "")
+		return (e.extra or "a") + cls.editmark(e)
 
 	def itemtext(self, e):
 		if e.htf:
@@ -236,7 +243,8 @@ class CaptureListMixin:
 			s = "Week profile"
 		else:
 			s = e.day.strftime("%a %d") + e.extra	# Tue 26, Tue 26b
-		return s + self.marksof(e) + ("  ✎" if e.notes.strip() or e.drawn else "")	# news, holidays, notes or drawings
+		mark = self.editmark(e)
+		return s + self.marksof(e) + (f"  {mark}" if mark else "")	# news, holidays, notes or drawings
 
 	@staticmethod
 	def itemtip(e):
@@ -828,7 +836,10 @@ class CaptureListMixin:
 		"""show e's mark in the list as it is now"""
 		it = self.items.get(e.name)
 		if it is not None:
-			if len(it.data(0, M.NAMESROLE) or []) < 2:
+			names = it.data(0, M.NAMESROLE) or []
+			row = [self.journal.find(n) for n in names]
+			it.setData(0, M.MARKSROLE, max((self.editmark(x) for x in row if x is not None), default=""))
+			if len(names) < 2:
 				it.setText(0, self.itemtext(e))
 				it.setToolTip(0, self.itemtip(e))
 			self.list.viewport().update()

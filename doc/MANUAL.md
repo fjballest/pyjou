@@ -696,7 +696,8 @@ the drawing of each day or week in a file of its own, in the journal's
 rows with ✎ (rows with drawings or notes not saved yet are written in
 dark blue, with a blue dot right of their label, in the data list and in
 the list of captures; the weeks, months and years holding them get the
-dot too). The chart of a week or day still going on changes its price
+dot too). A closed week or month shows the ✎ and ¶ (notes, see below) of
+the rows hidden in it, after its label; open, only its own. The chart of a week or day still going on changes its price
 scale as candles are added, so what is drawn on it may no longer sit on the
 same prices.
 
@@ -1820,7 +1821,8 @@ data comes in (a day once it is over), and kept in the journal's
 `moves.txt`; they are found again when `conditions.txt` changes. The search
 box works in the data view as well, finding days and weeks by their news,
 conditions and notes (`chopping`, `consolidation !news`). Images with notes or drawings have a ✎ in the list, and
-their notes show in its tooltip.
+their notes show in its tooltip; a closed week, month or year has the ✎
+when an image in it does.
 
 ## Settings
 

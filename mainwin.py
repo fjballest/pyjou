@@ -323,6 +323,8 @@ following = False	# synced windows are being moved: they don't move others
 
 DRAGMIME = "application/x-pyjou-drag"	# a capture dragged from the list
 NAMESROLE = Qt.ItemDataRole.UserRole + 3	# the captures of a day row, in order
+MARKSROLE = Qt.ItemDataRole.UserRole + 12	# the EDITMARKS of a row of the lists
+EDITMARKS = "✎¶"	# drawn on (or, a capture, with notes); with notes (a data row)
 
 MATCHCOLOR = QColor("#e53935")
 DATAPFX = "m15:"	# a week of the m15 data in Match Week: m15:2026-11-16
@@ -339,6 +341,23 @@ def holds(index, fn):
 		return True
 	m = index.model()
 	return any(holds(m.index(r, 0, index), fn) for r in range(m.rowCount(index)))
+
+def heldmarks(index):
+	"""the EDITMARKS of the rows under that of index, each once"""
+	m = index.model()
+	got = set()
+	for r in range(m.rowCount(index)):
+		i = m.index(r, 0, index)
+		got.update(i.data(MARKSROLE) or "", heldmarks(i))
+	return "".join(c for c in EDITMARKS if c in got)
+
+def closedlabel(opt, index, tree):
+	"""item view option opt, of a group of tree that is closed, with the
+	marks of the rows hidden in it that it doesn't have itself"""
+	if tree.isExpanded(index):
+		return
+	own = index.data(MARKSROLE) or ""
+	opt.text += "".join(f"  {c}" for c in heldmarks(index) if c not in own)
 
 def unsaveddot(painter, opt, x=None):
 	"""the dot of a row with changes not saved, right of its label in
@@ -554,6 +573,7 @@ class RowDelegate(QStyledItemDelegate):
 		names = index.data(NAMESROLE) or []
 		if len(names) == 1 and index.data(Qt.ItemDataRole.ForegroundRole) is None:	# not the one cut
 			unsavedlabel(opt, self.lst.win.isunsaved(names[0]))
+		closedlabel(opt, index, self.lst)
 
 	def unsaved(self, index):
 		"""whether the row of index, or one under it, has changes not saved"""

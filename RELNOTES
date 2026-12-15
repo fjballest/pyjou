@@ -1,3 +1,9 @@
+	- A closed week, month or year of the lists shows the ✎ (drawings, or
+	  notes of a capture) and ¶ (notes of a day or week of the data) of
+	  the rows hidden in it, as it does the dot of those not saved.
+	- A trade picked in RoadBook's Import Operations got no default stop
+	  and target since the change of contract was added (an error in
+	  trades.editposition).
 	- TradingView's change of contract (NQ1! from December to March) left a
 	  jump in the data where its chart has none: the m1 downloads come
 	  back-adjusted (B-ADJ), and at a change of contract all the journal
