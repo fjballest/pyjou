@@ -1,3 +1,4 @@
+v4.7.3 2026-12-15
 	- The tests no longer open the user's journals (/u/trade, ~/u/trade or
 	  the documents) when a window starts with none (tests/sandbox.py).
 v4.7.3 2026-12-15
