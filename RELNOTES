@@ -5,7 +5,9 @@
 	  profiles adjusted by hand) is moved by the difference, once, kept in
 	  rolls.txt. A purple R at the bottom of the charts marks it. Trades
 	  from before it are drawn moved the same way; their stop and target
-	  go back to RoadBook as they were.
+	  go back to RoadBook as they were. A roll is a change of the
+	  back-adjustment that holds 60 candles or more (not a tick off, or
+	  the candle going on).
 	- RoadBook's last roadbook is read from its new settings file,
 	  ~/lib/roadbook (one file with [sections]), or from the folder of
 	  older RoadBooks (util/appconf.rbrecent).

@@ -101,10 +101,19 @@ check(abs(col.red() - dataview.ROLLCOLOR.red()) < 40 and abs(col.blue() - datavi
 check(dataview.render(n15, "d", mon + date.resolution * 2) is not None, "a day without a roll drawn")
 
 # tvfeed: the rolls in raw and back-adjusted candles
-raw = [(t, 1, 1, 1, 100.0 + (SPREAD if t >= 600 else 0), 0) for t in range(0, 1200, 60)]
-adj = [(t, 1, 1, 1, 100.0 + SPREAD, 0) for t in range(0, 1200, 60)]
-check(tvfeed.rollsof(raw, adj) == [(600, SPREAD)], "a roll found where the back-adjustment ends")
+raw = [(t, 1, 1, 1, 100.0 + (SPREAD if t >= 6000 else 0), 0) for t in range(0, 12000, 60)]
+adj = [(t, 1, 1, 1, 100.0 + SPREAD, 0) for t in range(0, 12000, 60)]
+check(tvfeed.rollsof(raw, adj) == [(6000, SPREAD)], "a roll found where the back-adjustment ends")
 check(tvfeed.rollsof(raw, raw) == [] and tvfeed.rollsof([], adj) == [], "none without one")
+# as TradingView sent MNQ1! on 15 Dec 2026: +273 at 14 Dec 23:00 UTC, a
+# candle a tick off on 11 Dec, and the last one going on changed between
+# the two requests
+T0 = 1797289200 - 3000 * 60
+raw = [(T0 + 60 * k, 1, 1, 1, 25000.0 + k % 7 + (273.0 if T0 + 60 * k >= 1797289200 else 0), 0) for k in range(5000)]
+adj = [(t, o, h, l, c + (273.0 if t < 1797289200 else 0), v) for t, o, h, l, c, v in raw]
+adj[1000] = adj[1000][:4] + (adj[1000][4] - 0.25, 0)
+adj[-1] = adj[-1][:4] + (adj[-1][4] + 0.25, 0)
+check(tvfeed.rollsof(raw, adj) == [(1797289200, 273.0)], "only the real roll, not a tick off or the last candle")
 check(tvfeed.iscontinuous("CME_MINI:NQ1!") and not tvfeed.iscontinuous("PEPPERSTONE:GER40"), "continuous futures")
 
 # the prices of a trade before the roll, to the data's level and back

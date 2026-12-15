@@ -28,7 +28,8 @@ import urllib.request
 
 HOST = "data.tradingview.com"
 MAXBARS = 5000
-ROLLEPS = 1e-4	# a back-adjustment that changes by more is a change of contract
+ROLLEPS = 1e-4	# back-adjustments closer than this are the same
+ROLLRUN = 60	# candles a back-adjustment holds for to be a contract's
 
 def credentials():
 	"""(user, password) from the environment or ~/lib/tvbars, else (None, None)"""
@@ -213,14 +214,22 @@ def rollsof(raw, adj):
 	of the same times back-adjusted (adj): [(t, delta)], t the time of
 	the first candle of the new contract and delta what the older ones
 	are moved by. TradingView moves them by a difference (not a ratio),
-	so it is the same for all the candles of a contract"""
+	the same for all the candles of a contract; so a change is where one
+	difference held for ROLLRUN candles gives way to another that holds
+	as long. Shorter runs are not: a candle that changed between the two
+	requests (the last one, going on), or a tick off"""
 	got = dict((r[0], r[4]) for r in raw)
-	diffs = [(r[0], round(r[4] - got[r[0]], 6)) for r in adj if r[0] in got]
-	out = []
-	for (_, a), (t, b) in zip(diffs, diffs[1:]):
-		if abs(a - b) > ROLLEPS:
-			out.append((t, round(a - b, 6)))
-	return out
+	runs = []	# [t of its first candle, difference, candles]
+	for r in adj:
+		if r[0] not in got:
+			continue
+		d = r[4] - got[r[0]]
+		if runs and abs(runs[-1][1] - d) <= ROLLEPS:
+			runs[-1][2] += 1
+		else:
+			runs.append([r[0], d, 1])
+	held = [x for x in runs if x[2] >= ROLLRUN]
+	return [(b[0], round(a[1] - b[1], 6)) for a, b in zip(held, held[1:]) if abs(a[1] - b[1]) > ROLLEPS]
 
 def writecsv(path, rows):
 	"""rows as a CSV TradingView would export: time,open,high,low,close,Volume"""
