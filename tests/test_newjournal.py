@@ -61,7 +61,7 @@ check(dlg.dir.text().endswith("DayJournalBTC") and dlg.conf() == {"name": "BTC",
 
 # downloaded by itself, into the new journal
 t0 = (int(time.time()) // 86400 - 3) * 86400 + 14 * 3600
-tvfeed.bars = lambda sym, minutes=1, n=5000, extended=False: [(t0 + 60 * k, 100 + k, 101 + k, 99 + k, 100.5 + k, 1) for k in range(120)]
+tvfeed.bars = lambda sym, minutes=1, n=5000, extended=False, backadjust=False: [(t0 + 60 * k, 100 + k, 101 + k, 99 + k, 100.5 + k, 1) for k in range(120)]
 autofeed.ENABLED = True
 w = mainwin.MainWindow(es)
 app.processEvents()

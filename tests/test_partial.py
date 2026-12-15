@@ -78,7 +78,7 @@ check(m15.importfile(d, path, replace=True) == [(1, 0, 40), (15, 0, 3)], "nothin
 # autofeed.get: what TradingView sends, without its candle going on
 d = journal()
 real, now = tvfeed.bars, autofeed.time.time
-tvfeed.bars = lambda sym, minutes=1: rows + [(START + 60 * 40, 1.0, 1.0, 1.0, 1.0, 0.0)]
+tvfeed.bars = lambda sym, minutes=1, backadjust=False: rows + [(START + 60 * 40, 1.0, 1.0, 1.0, 1.0, 0.0)]
 autofeed.time.time = lambda: START + 60 * 40 + 30
 try:
 	autofeed.get(d, "CME_MINI:MNQ1!", "MNQ")

@@ -139,7 +139,7 @@ class TradesMixin:
 		w.showdata(w.datakey, force=True)
 		ow = self.liveopswin()
 		if ow is not None and info["sl"] is not None and info["tp"] is not None:
-			ow.adjusted(*self.reallevel(at, info["sl"], info["tp"]))
+			ow.adjusted(*self.reallevel(info["at"] / 1000, info["sl"], info["tp"]))
 
 	TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines marktrade draws
 
