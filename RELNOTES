@@ -1,3 +1,4 @@
+v4.7.3 2026-12-15
 	- A journal with candles of a weekend only (crypto, or one started on
 	  a Saturday) failed to fill its data list (dataview.lastopen took
 	  the last of no weeks).
