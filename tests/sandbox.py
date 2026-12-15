@@ -1,7 +1,7 @@
 #
 # keeps the tests away from the user's settings (the recent journals, the
 # panels shown, the custom fib levels, the indicators on) and data (the
-# indicators imported, the news fetched): on macOS QSettings and
+# journals, the indicators imported, the news fetched): on macOS QSettings and
 # QStandardPaths ignore HOME and XDG_*, so the tests use files and folders
 # of their own. Every test that makes windows imports it before making them.
 #
@@ -37,6 +37,12 @@ class Paths:
 		return getattr(QStandardPaths, name)
 
 mainwin.QStandardPaths = Paths
+
+# no journals found where the user keeps them (/u/trade, ~/u/trade, the
+# documents): a window opened with none would open the user's
+import journal
+journal.UDIRS = ()
+journal.documents = lambda: os.path.join(DIR, "Documents")
 
 # the indicators run in a thread: their processes would start these
 # scripts again, which aren't under if __name__ == "__main__" (see

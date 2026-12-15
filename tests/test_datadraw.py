@@ -331,6 +331,8 @@ settle()
 check(bar.quickbar is not None and v.hasFocus(), "space with the mouse on the chart shows the tools there, the chart takes the focus")
 bar.quickbar.close()
 settle()
+w.activateWindow()	# on macOS the tools closing leave no window active
+QTest.qWaitForWindowActive(w)
 w.notes.setFocus()
 QTest.keyClick(w.notes, Qt.Key.Key_Space)
 settle()

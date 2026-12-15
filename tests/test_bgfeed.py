@@ -126,6 +126,7 @@ autofeed.ENABLED = False
 
 # ---- what the downloads tell the windows
 w = mainwin.MainWindow(None)
+check(w.journal is None, "a window with no journal opens none of the user's")
 calls = []
 w.newsread = lambda: calls.append("news")
 mainwin.bgrequest("news", {})
