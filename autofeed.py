@@ -7,7 +7,9 @@
 # were still going at the last download are replaced by the whole ones,
 # and the windows on it read it again (MainWindow.feeddone). TradingView
 # sends the last three or four trading days of m1, so an hourly run keeps
-# the data complete while the program is open.
+# the data complete while the program is open. A continuous future comes
+# back-adjusted, and at a change of contract in it the data kept before
+# it is moved to join the new one (rollover.py).
 #
 # With Settings ▸ Download in the background on, the timer of the icon
 # in the menu bar does it instead (bgfeed.py), for every recent journal,
@@ -107,10 +109,16 @@ def fetch(dir, tvsym, symbol=None, wait=True):
 def get(dir, tvsym, symbol=None):
 	"""fetch, in this process, with the lock already held"""
 	import m15
+	import rollover
 	import tvfeed
-	rows = tvfeed.closed(tvfeed.bars(tvsym, 1), 1, time.time())
+	now = time.time()
+	rows = tvfeed.closed(tvfeed.bars(tvsym, 1, backadjust=True), 1, now)
 	if not rows:
 		raise OSError(f"TradingView sent no candles of {tvsym}")
+	if tvfeed.iscontinuous(tvsym):	# a change of contract in them: the data before it moved to join it
+		raw = tvfeed.closed(tvfeed.bars(tvsym, 1), 1, now)
+		for t, delta in tvfeed.rollsof(raw, rows):
+			rollover.backadjust(dir, t, delta)
 	tmp = tempfile.mkdtemp(prefix="djtv")
 	data = m15.Data(dir)
 	name = data.symbol or symbol or tvsym.split(":")[-1].removesuffix("1!")

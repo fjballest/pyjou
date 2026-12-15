@@ -171,7 +171,7 @@ class Editing:
 		path = os.path.join(tempfile.mkdtemp(prefix="dj-edit-"), f"trade{r.get('trade') or 0}.png")
 		if not w.savechart(path) or not os.path.exists(path):
 			path = None
-		sl, tp = self.tradeprices()
+		sl, tp = w.reallevel(r.get("at") or 0, *self.tradeprices())	# as RoadBook keeps them
 		texts = "\n".join(x for x in (w.drawntexts() or "").split("\n") if x and x not in w.TRADELINES)
 		return {"trade": r.get("trade"), "at": r.get("at"), "graph": path, "notes": self.notes.strip(),
 			"texts": texts or None, "sl": sl, "tp": tp, "tf": m15.tfname(w.datashowntf)}

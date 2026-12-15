@@ -109,6 +109,8 @@ TICK = 0.25	# the price step offsets are rounded to
 ROLLMIN = 20	# candles in common it takes to find the offsets
 ROLLTOL = 0.5	# how far the offset of a day may wander before it is a new one
 HEADER = ["time", "open", "high", "low", "close"]
+ROLLFILE = "rolls.txt"	# the changes of contract the data was back-adjusted at (see readrolls)
+ROLLHEAD = "# UTC time of the first candle of the new contract, and what the older ones were moved by"
 DAYSTART = -6	# hours from midnight a trading day starts at: 18:00 the day before
 DAYEND = 17		# and ends at, 17:00
 WEEKSWING = weekprof.SWING	# the smallest swing of a profile, as a part of the range
@@ -300,6 +302,36 @@ def storeof(dir, tf=15):
 		out.append((rows[0][0], p, rows))
 	return [(p, rows) for _, p, rows in sorted(out, key=lambda x: x[0])]
 
+def readrolls(dir):
+	"""the changes of contract the candles of journal dir were back-adjusted
+	at (rollover.py), kept in ROLLFILE: [(t, delta)] sorted, t the UTC time
+	(s) of the first candle of the new contract, delta what the prices of
+	those before it were moved by"""
+	out = []
+	try:
+		with open(os.path.join(dir, ROLLFILE), encoding="utf-8") as f:
+			for line in f:
+				a = line.split()
+				if len(a) != 3 or line.startswith("#"):
+					continue
+				try:
+					t = datetime.strptime(f"{a[0]} {a[1]}", "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+					out.append((int(t.timestamp()), float(a[2])))
+				except ValueError:
+					continue
+	except OSError:
+		pass
+	return sorted(out)
+
+def writerolls(dir, rolls):
+	"""keep rolls [(t, delta)] in ROLLFILE of journal dir (see readrolls)"""
+	p = os.path.join(dir, ROLLFILE)
+	with open(p + ".tmp", "w", encoding="utf-8") as f:
+		f.write(ROLLHEAD + "\n")
+		for t, delta in sorted(rolls):
+			f.write(f"{datetime.fromtimestamp(t, timezone.utc):%Y-%m-%d %H:%M} {delta:+.10g}\n")
+	os.replace(p + ".tmp", p)
+
 def writerows(dest, rows):
 	"""write the candles rows compressed at dest, through a temporary file"""
 	a = np.asarray(rows, dtype=float).reshape(-1, 5)
@@ -322,6 +354,7 @@ class Data:
 		self.files = [p for p, _ in files]
 		self.starts = [float(rs[0][0]) for _, rs in files]	# the first candle of each file
 		self.symbol = symbolin(os.path.basename(self.files[0])) if files else None
+		self.rolls = readrolls(self.dir)
 		a = np.concatenate([rs for _, rs in files]) if files else np.zeros((0, 5))
 		a = a[np.unique(a[:, 0], return_index=True)[1]]
 		self.setrows(a)
@@ -338,6 +371,11 @@ class Data:
 
 	def __len__(self):
 		return len(self.t)
+
+	def backadjustment(self, t):
+		"""what a price of UTC time t (s) is moved by to be at the level of
+		the candles here: the rolls after it (see readrolls)"""
+		return sum(delta for rt, delta in self.rolls if t < rt)
 
 	def rows(self):
 		return np.column_stack([self.t.astype(float), self.o, self.h, self.l, self.c])

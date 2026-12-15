@@ -42,6 +42,7 @@ def edgebands(g, s):
 	return min(EDGEBAND / s, g.pw / 5), min(EDGEBAND / s, g.ph / 5)
 PROFCOLOR = QColor("#26c6da")
 NEWSCOLOR = QColor("#ff9800")	# the lines of the news releases
+ROLLCOLOR = QColor("#7e57c2")	# the mark of a change of contract
 DAYLINE = QColor(41, 100, 249)	# the days' and the week's lines, as in the week captures
 
 DATEFMT = "%y-%m-%d"	# the dates of titles and of the crosshair: 26-12-30
@@ -71,6 +72,7 @@ CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has arou
 WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
+ROLLSIZE = 15	# the side of the mark of a change of contract, pixels
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
 def marginof(share, t0, vt1):
@@ -924,6 +926,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	paintmargin(p, g)
 	paintcut(p, g)
 	painthidden(p, g)
+	paintrolls(p, g, data)
 	for name in GRIPLOOKS:
 		paintgrip(p, g, name)
 
@@ -1086,6 +1089,26 @@ def paintmargin(p, g):
 		x = gripx(g)
 		p.setPen(QPen(QColor(120, 130, 145, 150), 1, Qt.PenStyle.DotLine))
 		p.drawLine(QPointF(x, g.T), QPointF(x, g.T + g.ph))
+
+def paintrolls(p, g, data):
+	"""a small R at the bottom of chart g where the contract changed (see
+	rollover.py): the candles before it were moved to join the new one"""
+	f = QFont()
+	f.setPixelSize(11)
+	f.setBold(True)
+	p.save()
+	p.setFont(f)
+	for t, _ in getattr(data, "rolls", []):
+		tt = g.tx(t)
+		if not g.t0 <= tt <= g.vt1 or g.ishidden(tt):
+			continue
+		r = QRectF(g.X(tt) - ROLLSIZE / 2, g.T + g.ph - ROLLSIZE - 3, ROLLSIZE, ROLLSIZE)
+		p.setPen(Qt.PenStyle.NoPen)
+		p.setBrush(ROLLCOLOR)
+		p.drawRoundedRect(r, 3, 3)
+		p.setPen(QColor("white"))
+		p.drawText(r, Qt.AlignmentFlag.AlignCenter, "R")
+	p.restore()
 
 HIDECOLOR = QColor(84, 110, 122)	# the lines and handles of the times hidden
 HIDESHADE = QColor(84, 110, 122, 40)	# over the times that can be hidden, or are being picked

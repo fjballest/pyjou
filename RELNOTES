@@ -1,3 +1,11 @@
+	- TradingView's change of contract (NQ1! from December to March) left a
+	  jump in the data where its chart has none: the m1 downloads come
+	  back-adjusted (B-ADJ), and at a change of contract all the journal
+	  keeps from before it (candles in every time frame, drawings,
+	  profiles adjusted by hand) is moved by the difference, once, kept in
+	  rolls.txt. A purple R at the bottom of the charts marks it. Trades
+	  from before it are drawn moved the same way; their stop and target
+	  go back to RoadBook as they were.
 	- RoadBook's last roadbook is read from its new settings file,
 	  ~/lib/roadbook (one file with [sections]), or from the folder of
 	  older RoadBooks (util/appconf.rbrecent).

@@ -28,6 +28,7 @@ import urllib.request
 
 HOST = "data.tradingview.com"
 MAXBARS = 5000
+ROLLEPS = 1e-4	# a back-adjustment that changes by more is a change of contract
 
 def credentials():
 	"""(user, password) from the environment or ~/lib/tvbars, else (None, None)"""
@@ -153,17 +154,23 @@ def frame(func, params):
 	m = json.dumps({"m": func, "p": params}, separators=(",", ":"))
 	return f"~m~{len(m)}~m~{m}"
 
-def bars(symbol, minutes=1, n=MAXBARS, extended=False):
+def bars(symbol, minutes=1, n=MAXBARS, extended=False, backadjust=False):
 	"""the last n candles of symbol (EXCHANGE:SYMBOL, e.g. CME_MINI:MNQ1!)
 	of so many minutes: [(t, open, high, low, close, volume)], t the start
-	of the candle in seconds since 1970 (UTC), oldest first"""
+	of the candle in seconds since 1970 (UTC), oldest first. With
+	backadjust, those of a continuous future before each change of
+	contract are moved by the difference between the contracts, as
+	TradingView's charts do with B-ADJ"""
 	ws = WS(HOST, "/socket.io/websocket")
 	try:
 		cs = "cs_" + "".join(random.choices(string.ascii_lowercase, k=12))
 		sess = "extended" if extended else "regular"
+		sym = {"symbol": symbol, "adjustment": "splits", "session": sess}
+		if backadjust:
+			sym["backadjustment"] = "default"
 		for f, p in (("set_auth_token", [token()]),
 				("chart_create_session", [cs, ""]),
-				("resolve_symbol", [cs, "symbol_1", "=" + json.dumps({"symbol": symbol, "adjustment": "splits", "session": sess})]),
+				("resolve_symbol", [cs, "symbol_1", "=" + json.dumps(sym)]),
 				("create_series", [cs, "s1", "s1", "symbol_1", str(minutes), min(int(n), MAXBARS)])):
 			ws.send(frame(f, p))
 		out = {}
@@ -196,6 +203,24 @@ def closed(rows, minutes, now):
 	"""rows from bars without the candle still going at time now (s, UTC):
 	its prices aren't its last ones yet"""
 	return [r for r in rows if r[0] + minutes * 60 <= now]
+
+def iscontinuous(symbol):
+	"""whether symbol is a continuous future (NQ1!, ES2!), one that rolls"""
+	return re.search(r"\d!$", symbol or "") is not None
+
+def rollsof(raw, adj):
+	"""the changes of contract in candles raw, from bars, seen in those
+	of the same times back-adjusted (adj): [(t, delta)], t the time of
+	the first candle of the new contract and delta what the older ones
+	are moved by. TradingView moves them by a difference (not a ratio),
+	so it is the same for all the candles of a contract"""
+	got = dict((r[0], r[4]) for r in raw)
+	diffs = [(r[0], round(r[4] - got[r[0]], 6)) for r in adj if r[0] in got]
+	out = []
+	for (_, a), (t, b) in zip(diffs, diffs[1:]):
+		if abs(a - b) > ROLLEPS:
+			out.append((t, round(a - b, 6)))
+	return out
 
 def writecsv(path, rows):
 	"""rows as a CSV TradingView would export: time,open,high,low,close,Volume"""

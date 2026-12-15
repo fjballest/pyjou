@@ -780,6 +780,19 @@ with one, put `TV_USER=name` and `TV_PASS=password` in `~/lib/tvbars` (the
 file the `tvbars` script in ~/bin reads; accounts with two-factor login
 can't log in so).
 
+A continuous future (`NQ1!`, `MNQ1!`) changes contract every quarter, and
+the new one trades at another price. The candles come back-adjusted, as
+TradingView's chart shows them with **B-ADJ**: when a download holds a
+change of contract, everything the journal keeps from before it (the
+candles in every time frame back to the first, what is drawn on them,
+the profiles adjusted by hand) is moved by the difference between the
+contracts, once, so the data goes on with no jump. A small purple **R** at
+the bottom of the chart marks the change, and the journal's `rolls.txt`
+keeps each one and its difference. The prices of a trade from before a
+change of contract, as RoadBook sends them, are moved the same way to be
+drawn on its candles, and its stop and target go back to RoadBook as
+they were then.
+
 #### Downloading in the background
 
 With **Download m1 data and news dates in the background** set in

@@ -36,7 +36,7 @@ class TradesMixin:
 			"price": None, "exitprice": None, "sl": None, "tp": None,
 			"label": f"{'Long' if r.get('dir', 1) > 0 else 'Short'}" + (f" #{r['trade']}" if r.get("trade") else "")}
 		import link
-		given = link.given(r)	# the prices RoadBook has for it, if any
+		given = self.datalevel(at, link.given(r))	# the prices RoadBook has for it, if any, at the level of the data
 		for src in (() if given else (self.getlow(), self.data)):	# or from the lowest time frame there is
 			pr = link.infer(src, r)
 			if pr is not None:
@@ -105,6 +105,21 @@ class TradesMixin:
 			tradeedit.of(self).start(r)
 		return True
 
+	def datalevel(self, at, prices):
+		"""prices {name: price or None} of a trade at UTC time at (s), as
+		they were then, at the level of the data (moved as the candles were
+		at the changes of contract after it, see rollover.py)"""
+		adj = self.data.backadjustment(at) if prices and self.data is not None else 0
+		if not adj:
+			return prices
+		return {k: (v + adj if v is not None else None) for k, v in prices.items()}
+
+	def reallevel(self, at, *prices):
+		"""prices of a trade at time at, of the data, as they were then: the
+		inverse of datalevel"""
+		adj = self.data.backadjustment(at) if self.data is not None else 0
+		return tuple(round(v - adj, 2) if v is not None and adj else v for v in prices)
+
 	def liveopswin(self):
 		"""the window of Import Operations, while it is open, or None"""
 		from shiboken6 import isValid
@@ -124,7 +139,7 @@ class TradesMixin:
 		w.showdata(w.datakey, force=True)
 		ow = self.liveopswin()
 		if ow is not None and info["sl"] is not None and info["tp"] is not None:
-			ow.adjusted(info["sl"], info["tp"])
+			ow.adjusted(*self.reallevel(at, info["sl"], info["tp"]))
 
 	TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines marktrade draws
 
@@ -208,7 +223,7 @@ class TradesMixin:
 			w.showdata(w.datakey, force=True)
 		ow = host.liveopswin()
 		if ow is not None:
-			ow.adjusted(sl, tp)
+			ow.adjusted(*host.reallevel(tr["at"] / 1000, sl, tp))
 
 	MINCANDLES = 6	# the candles a position is drawn over at least, its exit dot where it was
 

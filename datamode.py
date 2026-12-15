@@ -372,10 +372,13 @@ class DataModeMixin:
 		msg = f"m1 of {sym} from TradingView: " + (", ".join(f"{a} {m15.tfname(tf)} candles added" for tf, a, _ in done)
 			if added else "the data is up to date")
 		for w in wins:
-			if added:
+			rolled = w.data is not None and w.data.rolls != m15.readrolls(w.journal.dir)
+			if rolled:	# the candles before a change of contract were moved: so are the views kept of them
+				w.datazooms.clear()
+			if added or rolled:
 				w.view.commitedit()
 				w.loaddata()
-			w.statusBar().showMessage(msg, 8000)
+			w.statusBar().showMessage(msg + ("; the prices before the change of contract moved to join it" if rolled else ""), 8000)
 
 	def importoperations(self, path=None):
 		"""File ▸ Import Operations… (path, a CSV dropped): the window to pick its trades for RoadBook"""
