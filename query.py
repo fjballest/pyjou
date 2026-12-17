@@ -95,7 +95,8 @@ CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), 
 # awayend, awaymin, awayjudas, awaypull, awayback, awaysize: a day trends
 #	away (upaway or downaway, is trendsaway takes both) when from 09:30,
 #	for awaymin hours or more (up to any candle before awayend, an hour,
-#	New York; what it does after doesn't matter), price went from the open
+#	New York; what it does after doesn't matter), going away at each
+#	candle from awaymin on (not chopping first), price went from the open
 #	at most awayjudas the other way (no Judas swing), pulled back at most
 #	awaypull from the extreme made so far, that candle closed at most
 #	awayback from the extreme, and the range was at least awaysize times
@@ -460,8 +461,9 @@ def fvgname(a):
 
 def trendsaway(o, h, l, c, avg, th, first):
 	"""upaway or downaway when the candles h, l, c from open o trended away
-	up to one of them, from the one at index first on (see Model.away),
-	the way of the longest such stretch; else none. avg is the average
+	up to one of them (see Model.away), going away at every candle from
+	the one at index first on (not chopping first, to move later), the way
+	of the longest such stretch; else none. avg is the average
 	range up to each candle (nan: not known, any range will do)"""
 	best, way = -1, "none"
 	for name, s in (("upaway", 1), ("downaway", -1)):
@@ -470,8 +472,11 @@ def trendsaway(o, h, l, c, avg, th, first):
 		r = hi - lo
 		pull = np.maximum.accumulate(np.concatenate(([0.0], hi[:-1] - ll[1:])))
 		with np.errstate(divide="ignore", invalid="ignore"):
-			ok = ((r > 0) & (cc >= oo) & ((oo - lo) <= th["awayjudas"] * r) & (pull <= th["awaypull"] * r)
-				& ((hi - cc) <= th["awayback"] * r) & (np.isnan(avg) | (r >= th["awaysize"] * avg)))
+			shape = ((r > 0) & (cc >= oo) & ((oo - lo) <= th["awayjudas"] * r) & (pull <= th["awaypull"] * r)
+				& ((hi - cc) <= th["awayback"] * r))
+			big = np.isnan(avg) | (r >= th["awaysize"] * avg)
+		shape[:first] = True
+		ok = np.logical_and.accumulate(shape) & big	# going away at each candle from the first on: no chop first
 		ok[:first] = False
 		k = np.flatnonzero(ok)
 		if len(k) and k[-1] > best:
@@ -750,8 +755,9 @@ class Model:
 		from 09:30 to th["awayend"], and so is a window of a day (a session,
 		09:30-11:00) from its start to its end: it trends away when it did
 		so from its start for awaymin hours or more, up to any candle (what
-		it did after may be anything; a day going on, up to now). Up to
-		that candle price went at most awayjudas of its range the other way
+		it did after may be anything; a day going on, up to now), and was
+		doing so already at each candle from awaymin on (a day chopping
+		first and trending later is not one). Up to that candle price went at most awayjudas of its range the other way
 		from the open (no Judas swing), each pullback from the extreme made
 		so far was at most awaypull of it, that candle closed at most
 		awayback from the extreme, and the range was at least awaysize

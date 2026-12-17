@@ -1,6 +1,7 @@
 	- Trending away from the open: a day is upaway or downaway (both
 	  trendsaway) when from 09:30 New York price went clearly one way for
-	  an hour or more (awaymin), whatever it did after: no Judas swing
+	  an hour or more (awaymin), whatever it did after, and already at
+	  each candle from then on (not chopping first): no Judas swing
 	  (at most awayjudas, 0.2 of the range, against it), small pullbacks
 	  (awaypull, 0.4), the last candle near the extreme (awayback, 0.25)
 	  and a range at least the average one of the days before up to the
@@ -8,7 +9,7 @@
 	  judged up to now. Queries ask it (share day is trendsaway, dist
 	  day.away, nyam.away) and the data's days are tagged with it, so the
 	  search box finds them (trendsaway, upaway); the day going on too,
-	  not kept in moves.txt. On NQ about three days in ten.
+	  not kept in moves.txt. On NQ about one day in eight.
 	- The conditions of queries (conditions.txt) and the aliases of the
 	  search (aliases.txt) are settings now, the same for every journal,
 	  in ~/lib/dayjournal: Settings ▸ Advanced edits them (and Edit ▸
