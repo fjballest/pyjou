@@ -209,7 +209,7 @@ class SettingsDialog(QDialog):
 		f = QHBoxLayout(adv)
 		for text, tip, edit in (
 			("Conditions…", "the thresholds of the conditions of queries: trend, consolidation, "
-				"reversal, chopping, trending away", editconditions),
+				"reversal, chopping, trending away, big trends", editconditions),
 			("Aliases…", "the words a search word also finds, like news: NFP, PPI, CPI", editaliases)):
 			b = QPushButton(text)
 			b.setAutoDefault(False)

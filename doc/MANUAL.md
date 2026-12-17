@@ -1394,7 +1394,7 @@ again and again (at least `chop` swings, 4) with violent wicks up and down
 
 A day trends away when from the open at 09:30 (New York) price simply
 moved away one way, without waiting: `upaway` or `downaway`, and
-`trendsaway` for either. On 5-minute candles (when the journal has m1 or
+`trendaway` for either. On 5-minute candles (when the journal has m1 or
 m5 data), from the one starting `awaystart` (5) minutes after 09:30, that
 candle included, every candle is going away: price went at most
 `awayjudas` (0.2) of the range the other way from the open (no Judas
@@ -1406,14 +1406,25 @@ long it lasted, what the day did after it doesn't matter, and a day still
 going on is judged up to now. A minute or two of noise at the open is
 fine; a day that chopped until 10:00 and trended after is not one. On NQ
 about one day in fifteen is one.
+A day is a big trend when from 09:30 to `bigend` (16:00), taken whole,
+it went one way: `upbig` or `downbig`, and `bigtrend` for either. From
+the open price went at most `bigjudas` (0.2) of the range the other way,
+each pullback from the extreme made so far was at most `bigpull` (0.4) of
+the range, it closed at most `bigback` (0.25) from the extreme it went to,
+and its range was at least `bigsize` (1) times the average of the days
+before. It may chop at the open before going; it is about the whole
+session. On NQ about one day in eight is one. `day.big` is upbig, downbig
+or none.
+
 `day.away` is upaway, downaway or none, and it
 works on any period, from its start to its end (`nyam.away`,
 `09:30-11:00.away`):
 
 ```
-share day is trendsaway by weekday
+share day is trendaway by weekday
 dist day.away by month in 2026
 dist day.cond where day is upaway
+share day is trendaway where day is bigtrend
 ```
 
 The numbers are the same for every journal: **Conditions…** (in the
@@ -1846,14 +1857,14 @@ in the journal's `m15draw` folder (`d261117.txt`, `w261116.txt`), marked ¶
 in the data list; their tags are their news (CPI, FOMC...) and, for a day,
 its condition as queries find it (`uptrend`, `consolidation`, `chopping`,
 which is tagged `consolidation` too…) and `upaway` or `downaway` when it
-trended away from 09:30 (tagged `trendsaway` too; the day going on too,
+trended away from 09:30 (tagged `trendaway` too), and `upbig` or `downbig` for a big trend (tagged `bigtrend`; for both, the day going on too,
 when it trends away so far), with the groups they
 are in (`trend`, `reversal`), shown over the notes with the
 summary of the day. The conditions of the days are found once, as their
 data comes in (a day once it is over), and kept in the journal's
 `moves.txt`; they are found again when `conditions.txt` changes. The search
 box works in the data view as well, finding days and weeks by their news,
-conditions and notes (`chopping`, `consolidation !news`, `trendsaway`). Images with notes or drawings have a ✎ in the list, and
+conditions and notes (`chopping`, `consolidation !news`, `trendaway`). Images with notes or drawings have a ✎ in the list, and
 their notes show in its tooltip; a closed week, month or year has the ✎
 when an image in it does.
 

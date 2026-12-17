@@ -54,7 +54,8 @@ for _a, _b in ((2.0, 5.0), (7.0, 11.5), (13.5, 16.0)):
 SESSIONORDER = ["asia", "london", "nyam", "nypm"]
 CONDS = ["uptrend", "downtrend", "upreversal", "downreversal", "consolidation", "chopping"]
 AWAY = ["upaway", "downaway"]	# trending away from the open (Model.away), or "none"
-GROUPS = {"consolidation": ("consolidation", "chopping"), "trendsaway": tuple(AWAY), "trend": ("uptrend", "downtrend"), "reversal": ("upreversal", "downreversal"), "up": ("up",), "down": ("down",),
+BIG = ["upbig", "downbig"]	# a big trend from the open to awayend (Model.big), or "none"
+GROUPS = {"consolidation": ("consolidation", "chopping"), "trendaway": tuple(AWAY), "bigtrend": tuple(BIG), "trend": ("uptrend", "downtrend"), "reversal": ("upreversal", "downreversal"), "up": ("up",), "down": ("down",),
 	"inside": ("q1", "q2", "q3", "q4"), "upper": ("q3", "q4"), "lower": ("q1", "q2")}
 # the thresholds of the conditions, which conditions.txt can change (CONDHELP)
 DEFAULTS = {
@@ -72,6 +73,11 @@ DEFAULTS = {
 	"awaypull": 0.3,	# ...pulling back at most this much from the extreme made so far...
 	"awayback": 0.25,	# ...each candle closing at most this far from the extreme...
 	"awaysize": 0.5,	# ...moving at least this part of the average range of those hours of the days before
+	"bigend": 16,		# a big trend: a day from 09:30 to this hour, whole...
+	"bigjudas": 0.2,	# ...going against its way at most this part of its range from the open...
+	"bigpull": 0.4,		# ...pulling back at most this much from the extreme made so far...
+	"bigback": 0.25,	# ...closing at most this far from the extreme it ends at...
+	"bigsize": 1.0,		# ...with a range at least this many times the average of the days before
 }
 AWAYTF = 5	# the candles trending away is found on, when there are (minutes)
 CONDFILE = libfiles.CONDFILE	# in ~/lib/dayjournal, for every journal (Settings ▸ Advanced)
@@ -94,7 +100,7 @@ CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), 
 #	past it), closes back on its side and goes bounce away before any close
 #	past it; both as parts of the average range of the days before
 # awayend, awaystart, awayjudas, awaypull, awayback, awaysize: a day
-#	trends away (upaway or downaway, is trendsaway takes both) when from
+#	trends away (upaway or downaway, is trendaway takes both) when from
 #	09:30 price moved at least awaysize of the average range of 09:30 to
 #	awayend (an hour, New York) of the days before, going away at every
 #	5-minute candle from the one starting awaystart minutes after 09:30 (a
@@ -104,6 +110,12 @@ CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), 
 #	candle closing at most awayback from the extreme; what it does after
 #	that move doesn't matter. A window of a day (a session) the same from
 #	its start; weeks and months, whole
+# bigend, bigjudas, bigpull, bigback, bigsize: a day is a big trend
+#	(upbig or downbig, is bigtrend takes both) when from 09:30 to bigend,
+#	whole, price went at most bigjudas the other way from the open,
+#	pulled back at most bigpull from the extreme made so far, closed at
+#	most bigback from the extreme it went to, and its range was at least
+#	bigsize times the average of the days before (1 is as large)
 """
 
 def defaulttext():
@@ -296,6 +308,9 @@ class Period:
 	def away(self):
 		return self.m.away(self)
 
+	def big(self):
+		return self.m.big(self)
+
 	def rel(self):
 		"""its range as a part of the average range of the periods of its kind before"""
 		a = self.m.avgrange(self)
@@ -311,7 +326,7 @@ class Period:
 
 ATTRS = {"open": Period.open, "close": Period.close, "high": Period.high, "low": Period.low,
 	"range": Period.range, "mid": Period.mid, "dir": Period.dir, "cond": Period.cond, "move": Period.move, "ce": Period.mid,
-	"away": Period.away,
+	"away": Period.away, "big": Period.big,
 	"dq": lambda p: p.quarter(0.25), "uq": lambda p: p.quarter(0.75),
 	"swings": Period.swings, "rel": Period.rel, "start": Period.time}
 
@@ -460,19 +475,23 @@ def fvgname(a):
 		tf = int(tf[1:]) * 60 if tf[0] == "h" else int(tf.lstrip("m"))
 	return bool(m.group(1)), m.group(2), bool(m.group(3)), tf
 
-def trendsaway(o, h, l, c, need, th, start):
-	"""upaway or downaway when the candles h, l, c from open o trended away
-	up to one of them (see Model.away), going away at every candle from
-	the one at index start on (not chopping first, to move later), with a
-	range of need or more; the way of the longest such stretch; else none"""
-	best, way = -1, "none"
-	for name, s in (("upaway", 1), ("downaway", -1)):
+def goneaway(o, h, l, c, need, limits, start):
+	"""whether the candles h, l, c from open o went away from it up to one
+	of them, going away at every candle from the one at index start on
+	(not chopping first, to move later), with a range of need or more:
+	"up" or "down", the way of the longest such stretch, else None. Going
+	away is, with limits (judas, pull, back) as parts of the range so far:
+	at most judas the other way from the open (no Judas swing), pullbacks
+	from the extreme made so far of at most pull, the candle closing at
+	most back from the extreme"""
+	judas, pull, back = limits
+	best, way = -1, None
+	for name, s in (("up", 1), ("down", -1)):
 		hh, ll, cc, oo = (h, l, c, o) if s > 0 else (-l, -h, -c, -o)	# down: the same, upside down
 		hi, lo = np.maximum.accumulate(hh), np.minimum.accumulate(ll)
 		r = hi - lo
-		pull = np.maximum.accumulate(np.concatenate(([0.0], hi[:-1] - ll[1:])))
-		shape = ((r > 0) & (cc >= oo) & ((oo - lo) <= th["awayjudas"] * r) & (pull <= th["awaypull"] * r)
-			& ((hi - cc) <= th["awayback"] * r))
+		pb = np.maximum.accumulate(np.concatenate(([0.0], hi[:-1] - ll[1:])))
+		shape = (r > 0) & (cc >= oo) & ((oo - lo) <= judas * r) & (pb <= pull * r) & ((hi - cc) <= back * r)
 		shape[:start] = True
 		ok = np.logical_and.accumulate(shape) & (r >= need)	# going away at each candle from start on: no chop first
 		ok[:start] = False
@@ -770,10 +789,37 @@ class Model:
 			return None
 		if p.kind in ("window", "session", "macro"):
 			return self.awaymodel(p).windowaway(p, th)
+		way = self.whole(p, "away", th)
+		return way + "away" if way else "none"
+
+	def big(self, p):
+		"""whether p was a big trend, and which way: upbig, downbig or none;
+		None without candles. A day is looked at from 09:30 to th["bigend"],
+		whole: from the open price went at most bigjudas of its range the
+		other way (no Judas swing), each pullback from the extreme made so
+		far was at most bigpull of it, it closed at most bigback from the
+		extreme it went to, and its range was at least bigsize times the
+		average range of the same hours of the days before (as trending
+		away was first)"""
+		th = {k: self.th.get(k, DEFAULTS[k]) for k in DEFAULTS if k.startswith("big")}
+		if p.kind == "day":
+			p = self.window(p.key, "big", RTHOPEN, th["bigend"])
+		if p.empty():
+			return None
+		way = self.whole(p, "big", th)
+		return way + "big" if way else "none"
+
+	def whole(self, p, pfx, th):
+		"""up, down or None: whether the candles of p from its start to its
+		end went away from its open, with the thresholds pfx+judas, pull,
+		back and size of th"""
 		c = self.c
 		k = p.j - p.i - 1
-		need = th["awaysize"] * (self.avgrange(p) or 0)
-		return trendsaway(float(c.o[p.i]), c.h[p.i:p.j], c.l[p.i:p.j], c.c[p.i:p.j], need, th, k)
+		a = self.avgrange(p)
+		if a is None:
+			return None	# too few days before to tell a big move
+		limits = (th[pfx + "judas"], th[pfx + "pull"], th[pfx + "back"])
+		return goneaway(float(c.o[p.i]), c.h[p.i:p.j], c.l[p.i:p.j], c.c[p.i:p.j], th[pfx + "size"] * a, limits, k)
 
 	def awaymodel(self, p):
 		"""the model on AWAYTF candles where window p trending away is
@@ -796,8 +842,12 @@ class Model:
 		p = self.window(*p.key, p.kind)
 		c = self.c
 		start = int(th["awaystart"] // c.tf)
-		need = th["awaysize"] * (self.avgrange(p) or 0)
-		return trendsaway(float(c.o[p.i]), c.h[p.i:p.j], c.l[p.i:p.j], c.c[p.i:p.j], need, th, start)
+		a = self.avgrange(p)
+		if a is None:
+			return "none"	# too few days before to tell a big move
+		limits = (th["awayjudas"], th["awaypull"], th["awayback"])
+		way = goneaway(float(c.o[p.i]), c.h[p.i:p.j], c.l[p.i:p.j], c.c[p.i:p.j], th["awaysize"] * a, limits, start)
+		return way + "away" if way else "none"
 
 	def chopping(self, p):
 		"""whether consolidation p chops: many swings across its range, its
@@ -1100,8 +1150,10 @@ class Run:
 			v = self.node(a, u)
 			if isinstance(v, Period) and val in ("up", "down"):
 				v = v.dir()
-			elif isinstance(v, Period) and val in AWAY + ["trendsaway"]:
+			elif isinstance(v, Period) and val in AWAY + ["trendaway"]:
 				v = v.away()
+			elif isinstance(v, Period) and val in BIG + ["bigtrend"]:
+				v = v.big()
 			elif isinstance(v, Period):
 				v = v.cond()
 			if v is None:
@@ -1286,7 +1338,7 @@ class Run:
 				v = self.node(w, u)
 				if isinstance(v, Period):
 					v = v.cond() if stat == "dist" else v.range()
-				if v is None and w[0] == "path" and w[2] and w[2][-1] in ("cond", "dir", "away"):
+				if v is None and w[0] == "path" and w[2] and w[2][-1] in ("cond", "dir", "away", "big"):
 					continue	# a period with no candles (a holiday) has no condition: left out
 			rows.append((u, keys, v))
 		return Result(self, rows)
@@ -1426,7 +1478,7 @@ def pct(n, tot):
 	return f"{100 * n / tot:.0f}%" if tot else "–"
 
 ORDER = {w: i for i, w in enumerate(WEEKDAYS + ["sun"])}
-ORDER.update({c: 10 + i for i, c in enumerate(CONDS + AWAY)})
+ORDER.update({c: 10 + i for i, c in enumerate(CONDS + AWAY + BIG)})
 ORDER.update({s: 30 + i for i, s in enumerate(list(SESSIONS) + ["other"])})
 ORDER.update({d.lower(): 40 + i for i, d in enumerate(["Mon", "Tue", "Wed", "Thu", "Fri"])})
 ORDER.update({m: 50 + i for i, m in enumerate(MONTHS)})
@@ -1531,7 +1583,7 @@ def writedefs(dir, defs):
 def reserved():
 	"""the words a definition can't take as its name"""
 	return (set(STATS) | KEYWORDS | set(UNITS) | {"session", "macro", "prev", "next", "weekday", "monthname",
-		"quarter", "hour", "among"} | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(AWAY) | set(GROUPS)
+		"quarter", "hour", "among"} | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(AWAY) | set(BIG) | set(GROUPS)
 		| set(GAPS) | set(ATTRS) | {"q1", "q2", "q3", "q4", "ce", "dq", "uq", "size", "settle", "time", "date", "day"})
 
 def expand(text, defs, depth=0):
@@ -1550,7 +1602,7 @@ def expand(text, defs, depth=0):
 	return re.sub(r"(?<![\w.:])([A-Za-z_]\w*)(?![\w:])", sub, text)
 
 MOVEFILE = "moves.txt"	# the conditions of each day, found once (see daymoves)
-MOVESVERSION = 4	# bump when how a condition is found changes, so moves.txt is found again
+MOVESVERSION = 5	# bump when how a condition is found changes, so moves.txt is found again
 
 def daymoves(dir, rows, fine=None):
 	"""{date: (condition, ...)} of the trading days of the m15 candles rows
@@ -1595,14 +1647,15 @@ def daymoves(dir, rows, fine=None):
 	new, live = {}, {}
 	for n in todo:
 		if n == last and lastend < n * DAY + m15.DAYEND * H:	# still going on: not kept, trending away so far
-			a = m.away(m.day(n))
-			if a in AWAY:
-				live[daydate(n)] = (a,)
+			p1 = m.day(n)
+			live[daydate(n)] = tuple(a for a in (m.away(p1), m.big(p1)) if a in AWAY + BIG)
+			if not live[daydate(n)]:
+				del live[daydate(n)]
 			continue
 		p1 = m.day(n)
 		v = m.cond(p1)
 		if v is not None:
-			new[daydate(n)] = (v,) + tuple(a for a in [m.away(p1)] if a in AWAY)
+			new[daydate(n)] = (v,) + tuple(a for a in (m.away(p1), m.big(p1)) if a in AWAY + BIG)
 	if new:
 		kept.update(new)
 		try:

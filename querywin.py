@@ -19,7 +19,7 @@ ATTRWORDS = sorted(set(query.ATTRS) | {"hour", "time", "day", "session", "date",
 	"size", "settle", "q1", "q2", "q3", "q4", "fvg", "fvgs", "bullfvg", "bearfvg", "lastfvg", "lastbullfvg",
 	"lastbearfvg", "rthog", "ndog", "nwog"} | set(query.SESSIONS) | set(query.WEEKDAYS))
 WORDS = sorted(set(query.STATS) | query.KEYWORDS | set(query.UNITS) | set(query.WEEKDAYS) | set(query.MONTHS)
-	| set(query.SESSIONS) | set(query.CONDS) | set(query.AWAY) | set(query.GROUPS) | set(query.GAPS)
+	| set(query.SESSIONS) | set(query.CONDS) | set(query.AWAY) | set(query.BIG) | set(query.GROUPS) | set(query.GAPS)
 	| {"session", "macro", "prev", "next", "weekday", "hour", "above", "below", "inside", "consolidation", "q1", "q2", "q3", "q4"})
 
 QUERYFILE = "queries.txt"

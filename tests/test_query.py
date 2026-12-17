@@ -291,7 +291,23 @@ away = {
 for name, turns in away.items():
 	v = awayof(turns)
 	expect = name.split(",")[0] if name.split(",")[0] in query.AWAY else "none"
-	check(v == expect and query.Run.matches(v, "trendsaway") == (expect in query.AWAY), f"{name}: {expect}")
+	check(v == expect and query.Run.matches(v, "trendaway") == (expect in query.AWAY), f"{name}: {expect}")
+# a big trend: the whole of 09:30 to 16:00 one way, its range at least the average one
+def bigof(turns):
+	normal = [(-6, 100), (9.5, 100), (12, 120), (16, 100), (17, 100)]
+	rows = []
+	for k, n in enumerate(days[:13]):
+		for c in range(92):
+			h0, h1 = -6 + c / 4, -6 + (c + 1) / 4
+			o, cl = (float(x) for x in path(turns if k == 12 else normal, [h0, h1]))
+			wall = n * 86400 + int(h0 * 3600)
+			rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
+	ch = query.Model(query.Candles.fromrows(np.array(rows)))
+	return ch.big(ch.day(days[12]))
+for name, expect in (("upaway", "upbig"), ("downaway", "downbig"), ("upaway, then given back", "none"),
+		("chopping first, trending later", "upbig")):
+	v = bigof(away[name])
+	check(v == expect and query.Run.matches(v, "bigtrend") == (expect in query.BIG), f"big trend, {name}: {expect} ({v})")
 check(awayof(away["upaway"], 10.75) == "upaway", "a day going on: up to now")
 check(awayof(away["upaway"], 9.75) == "none", "not yet a large move: none so far")
 
