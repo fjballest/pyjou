@@ -19,7 +19,7 @@ ATTRWORDS = sorted(set(query.ATTRS) | {"hour", "time", "day", "session", "date",
 	"size", "settle", "q1", "q2", "q3", "q4", "fvg", "fvgs", "bullfvg", "bearfvg", "lastfvg", "lastbullfvg",
 	"lastbearfvg", "rthog", "ndog", "nwog"} | set(query.SESSIONS) | set(query.WEEKDAYS))
 WORDS = sorted(set(query.STATS) | query.KEYWORDS | set(query.UNITS) | set(query.WEEKDAYS) | set(query.MONTHS)
-	| set(query.SESSIONS) | set(query.CONDS) | set(query.GROUPS) | set(query.GAPS)
+	| set(query.SESSIONS) | set(query.CONDS) | set(query.AWAY) | set(query.GROUPS) | set(query.GAPS)
 	| {"session", "macro", "prev", "next", "weekday", "hour", "above", "below", "inside", "consolidation", "q1", "q2", "q3", "q4"})
 
 QUERYFILE = "queries.txt"
@@ -278,7 +278,7 @@ class QueryWindow(QDialog):
 		lay.addWidget(self.summary)
 		bottom = QHBoxLayout()
 		cond = QPushButton("Conditions…")
-		cond.setToolTip("the thresholds of trend, consolidation and reversal, as parts of the range of the period, in the journal's conditions.txt")
+		cond.setToolTip("the thresholds of trend, consolidation, reversal and trending away, as in Settings ▸ Advanced, for every journal")
 		cond.clicked.connect(self.conditions)
 		bottom.addWidget(cond)
 		bottom.addStretch(1)
@@ -325,10 +325,8 @@ class QueryWindow(QDialog):
 		self.fillsaved()
 
 	def conditions(self):
-		p = query.writedefaults(self.dir)
-		from PySide6.QtGui import QDesktopServices
-		from PySide6.QtCore import QUrl
-		QDesktopServices.openUrl(QUrl.fromLocalFile(p))
+		import settingswin
+		settingswin.editconditions(self)
 
 	def filter(self):
 		w = self.win

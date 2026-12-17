@@ -1,3 +1,23 @@
+	- Trending away from the open: a day is upaway or downaway (both
+	  trendsaway) when from 09:30 New York price went clearly one way: no
+	  Judas swing (at most awayjudas, 0.2 of the range, against it), small
+	  pullbacks (awaypull, 0.4), closing near the extreme (awayback, 0.25)
+	  and a range at least the average one (awaysize, 1), up to awayend
+	  (16:00). Queries ask it (share day is trendsaway, dist day.away,
+	  nyam.away) and the data's days are tagged with it, so the search
+	  box finds them (trendsaway, upaway). On NQ about one day in eight.
+	- The conditions of queries (conditions.txt) and the aliases of the
+	  search (aliases.txt) are settings now, the same for every journal,
+	  in ~/lib/dayjournal: Settings ▸ Advanced edits them (and Edit ▸
+	  Aliases…, the Conditions… button of Queries). The first journal
+	  opened moves its own files there. The conditions are shown with
+	  their defaults explained, and the lines not understood are said.
+	- The captures of a journal (images, notes, drawings) go in a folder
+	  for each month, named 2611/ for November 2026; those named by a
+	  title stay in the journal's own. A journal's captures are moved
+	  into them when it is opened. Older DayJournals don't see them.
+	- The days of the data are tagged with the groups of their
+	  conditions too (trend, reversal), not only chopping.
 	- bin/releaseprj runs again a build GitHub found no machine for (the
 	  macOS one, cancelled after 15 minutes), up to 4 times.
 v4.7.3 2026-12-15

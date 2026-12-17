@@ -14,6 +14,7 @@ os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["HOME"] = tempfile.mkdtemp()
 
 from PIL import Image, ImageDraw
+import journal
 import weekprof
 import sandbox
 
@@ -67,7 +68,8 @@ def chart(path, turns):
 	im.save(path)
 
 d = tempfile.mkdtemp()
-path = os.path.join(d, "day261018weekprof.png")
+path = journal.capturepath(d, "day261018weekprof.png")	# in the folder of its month
+os.makedirs(os.path.dirname(path), exist_ok=True)
 # up Monday, down Tuesday, the high Wednesday, the low Thursday
 turns = [(-0.25, 0.2), (0.5, 0.85), (1.4, 0.35), (2.6, 1.0), (3.8, 0.0), (4.6, 0.15)]
 chart(path, turns)
@@ -93,7 +95,6 @@ check(open(path, "rb").read() == before, "the capture is untouched")
 # the row of the week profile draws it
 from PySide6.QtWidgets import QApplication
 from PySide6.QtCore import QDate
-import journal
 app = QApplication(sys.argv)
 from mainwin import MainWindow
 win = MainWindow()
@@ -130,7 +131,7 @@ check(weekprof.similarity(part, unlike) < 0.7, "one that went the other way does
 check(weekprof.similarity(part, [(-0.25, 0), (1.0, 1)]) is None, "one that ends before it can't be compared")
 check([n for s, n in weekprof.matches(part, {"a": unlike, "b": like, "c": None})] == ["b", "a"], "the best first")
 
-path2 = os.path.join(d, "day261025weekprof.png")	# the next week, so far: Monday up, Tuesday down
+path2 = journal.capturepath(d, "day261025weekprof.png")	# the next week, so far: Monday up, Tuesday down
 chart(path2, [(-0.25, 0.3), (0.5, 0.9), (1.2, 0.0)])
 pr2 = weekprof.profile(path2)
 check(pr2 is not None and weekprof.partial(pr2), "the capture of a week in progress gives a partial profile")

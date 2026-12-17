@@ -142,7 +142,8 @@ def savecapture(journal, src, name, replace=(), title=""):
 	are captures removed first, once the copy is made, with their drawings
 	and tags; their notes are kept for the new one. title is the one
 	shown for it in the list (HTF captures). The path saved."""
-	dst = os.path.join(journal.dir, name)
+	dst = journal.file(name)
+	journal.makefolder(name)
 	replaced = [e.name for e in replace]
 	if os.path.exists(dst) and name not in replaced:
 		raise OSError(f"{name} is already there")
@@ -214,8 +215,8 @@ def totrash(path):
 
 def injournal(journal, src):
 	"""whether src is already one of the images of the journal"""
-	return (os.path.realpath(os.path.dirname(os.path.abspath(src))) == os.path.realpath(journal.dir) and
-		parsename(os.path.basename(src)) is not None)
+	n = os.path.basename(src)
+	return parsename(n) is not None and os.path.realpath(os.path.abspath(src)) == os.path.realpath(journal.file(n))
 
 class CaptureDialog(QDialog):
 	"""asks for the date of a capture being added; the OCR reads the dates
@@ -400,7 +401,7 @@ class CaptureDialog(QDialog):
 		e = parsename(n)
 		if e is None or not e.htf or e.week:
 			return None
-		if (self.entry is None or n != self.entry.name) and os.path.exists(os.path.join(self.journal.dir, n)):
+		if (self.entry is None or n != self.entry.name) and os.path.exists(self.journal.file(n)):
 			return None
 		return n
 

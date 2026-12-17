@@ -329,7 +329,7 @@ app.processEvents()
 check(abs(w.panes[240].datageom.vt1 - w.panes[240].datageom.t0 - multitf.spec(240)[0]) < 1e-6, "a day again: as before")
 # each day tagged with its condition, kept in moves.txt
 mv = w.moves.get(d0)
-check(mv in query.CONDS and mv in w.dataentry("d", d0).tags and os.path.exists(os.path.join(J, query.MOVEFILE)),
+check(mv[0] in query.CONDS and set(mv) <= set(w.dataentry("d", d0).tags) and os.path.exists(os.path.join(J, query.MOVEFILE)),
 	f"the day's condition is a tag of it ({mv}), kept")
 # a click on a closed month of the data list opens it and goes to its first row
 dp = w.datapanel
@@ -566,7 +566,7 @@ check(len(ax) >= 2 and any(t == f"{p3:.2f}" or abs(float(t) - p3) < 0.05 for _, 
 	and any(":" in t for _, t, _ in ax), "its entry's price and time on the axes: " + str([t for _, t, _ in ax]))
 ncap = len(w.journal.entries) if hasattr(w.journal, "entries") else None
 name = ow.takecapture()
-check(name and os.path.exists(os.path.join(w.journal.dir, name + ".png") if "." not in name else os.path.join(w.journal.dir, name)),
+check(name and os.path.exists(w.journal.file(name if "." in name else name + ".png")),
 	"Take Capture adds the view to the captures: " + str(name))
 ow.setupbox.setEditText("ICT")
 ow.notesbox.setPlainText("entered late")

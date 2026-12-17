@@ -24,7 +24,8 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `trades.py` | `TradesMixin`: a trade gone to (from RoadBook or Import Operations), its position drawn, edited and moved |
 | `captures.py` | `CapturesMixin`: the captures' drawings, dragging, adding, cut and paste, export, delete and rename |
 | `capturelist.py` | `CaptureListMixin`: the list of captures, search, groups, calendar, tags, week matching, notes and OCR |
-| `journal.py` | `Journal` and `Entry`: the directory, names and dates, notes, drawings, the tags cache. No widgets |
+| `journal.py` | `Journal` and `Entry`: the directory and its month folders (`monthdir`, `tidy`), names and dates, notes, drawings, the tags cache. No widgets |
+| `libfiles.py` | the text files of settings for every journal in `~/lib/dayjournal`, edited in Settings ▸ Advanced: `conditions.txt` and `aliases.txt`; `adopt` moves those a journal kept |
 | `tags.py` | `cleantags`: from OCR text to tags |
 | `util/ocr.py` | `readboxes` and `readimage` with easyocr, and `serve`, the loop of the OCR process (shared with RoadBook) |
 | `util/ocrworker.py` | `OCRWorker`: runs the OCR process (`SCRIPT` with `--ocr`) with `QProcess` and reads its answers |
@@ -112,13 +113,15 @@ nothing is lost; old data folders are moved in the same way.
 
 | File | Written by | Contents |
 |------|-----------|----------|
-| `dayYYMMDD[x].png`, `dayYYMMDDweekprof.png` | you | the images; DayJournal never changes them |
-| `<image>.txt` | `Journal.savenotes` | the notes, plain UTF-8 text |
-| `<image>.drw` | `Journal.savedrawing` | the drawings, JSON (below) |
+| `YYMM/dayYYMMDD[x].png`, `YYMM/dayYYMMDDweekprof.png`, `YYMM/htfYYMMDD[x].png` | you | the images, in the folder of their month (`journal.monthdir`, `capturepath`; `journal.tidy` moves those in the journal itself, as before 4.8, when it loads); those named by a title (`htfTITLE.png`) stay in the journal's own; DayJournal never changes them |
+| `<image>.txt` | `Journal.savenotes` | the notes, plain UTF-8 text, next to the image |
+| `<image>.drw` | `Journal.savedrawing` | the drawings, JSON (below), next to the image |
 | `tags.txt` | `Journal.savecache` | a line `name<TAB>mtime` per image, then a line `<TAB>confidence<TAB>text` per piece of text read (`.pyjou-tags.json` before 3.45, read once and removed) |
 | `weekprof.json` | `Profiles.save` | a line per image (`.pyjou-weekprof.json` before 3.45): `{name: {"mtime", "geom": {"px": [[x, y]...], "start", "days", "x0", "x1"}, "points": [[t, v]...], "adjusted"}}`: the profile of each week profile image, in the image and in the week |
 | `journal.txt` | `jconf.save` | the journal's settings, `name = value` lines (`journal.json` before 3.45, rewritten when read) |
-| `aliases.txt` | you, or `Journal.savealiases` | search aliases, `word: alias, alias` per line, `#` comments |
+| `~/lib/dayjournal/aliases.txt` | you, or `Journal.savealiases`, Settings ▸ Advanced | search aliases, `word: alias, alias` per line, `#` comments, for every journal (`libfiles.py`; `libfiles.adopt` moves a journal's own, as before 4.8) |
+| `~/lib/dayjournal/conditions.txt` | you, or Settings ▸ Advanced | the thresholds of the conditions of queries, `name = value` lines (`query.CONDHELP`), for every journal, moved in the same way |
+| `moves.txt` | `query.daymoves` | the conditions of each day of the data: a line with the thresholds, then `YYYY-MM-DD cond [upaway\|downaway]` |
 | `rolls.txt` | `m15.writerolls` (`rollover.backadjust`) | the changes of contract the data was back-adjusted at: `YYYY-MM-DD HH:MM delta` (UTC, the first candle of the new contract; what the older prices were moved by) per line, `#` comments |
 
 All writes go to a temporary file first and then `os.replace` it, so a
@@ -350,7 +353,7 @@ matches when the expression is true over its tags, notes and the text of its
 drawing (`Entry.drawtext`). A bad expression raises `ValueError`; the search
 box shows the message and keeps the last good search.
 
-Aliases: `Journal.load` reads `aliases.txt` with `search.parsealiases` into
+Aliases: `Journal.load` reads `~/lib/dayjournal/aliases.txt` with `search.parsealiases` into
 `Journal.aliases`, `{aliaskey(word): [alias...]}`, where `aliaskey` lowercases
 and drops a final `s`. `Search(text, aliases)` makes each word without `*`
 a single regex alternating the word and its aliases, each built as a word is
@@ -876,7 +879,7 @@ it shows. With `multiweek` (a week picked, set in `moved`) the panes of
 (`Geom.tat`) and price as far across and down, keeping their spans.
 Days are tagged with their condition (`MainWindow.findmoves` in
 `loaddata`, `query.daymoves`, cached in `moves.txt` with the thresholds
-on its first line; `dataentry` adds it); `chopping` is a consolidation
+on its first line; `dataentry` adds it); `upaway`/`downaway` (`Model.away`) is a day trending away from 09:30, tagged with the groups it is in (`trendsaway`); `chopping` is a consolidation
 with `chop` swings and `wicks` of its candles' ranges, matched by
 `is consolidation` through `GROUPS`. `candlehold` shows `dataview.candletext` of the candle held down on
 (`Geom.barat`); `paintitle` adds the prices of `Geom.lastbar` to the

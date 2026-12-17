@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+import journal
 import mainwin
 import sandbox
 from util import ocrworker
@@ -113,7 +114,7 @@ a3, _ = v.scalemap()
 check(a3 < a2 and abs(v.anchorat() - 80) < 0.01, "down shrinks it")
 finish(300, 120)
 check(asked and "right chart ×" in asked[0], f"a double click asks before replacing: {asked}")
-img = QImage(os.path.join(d, "day261014.png"))
+img = QImage(journal.capturepath(d, "day261014.png"))
 dark = lambda x, y: img.pixelColor(x, y).lightness() < 60
 check(img.width() == 400 and img.height() == 200, "the same size")
 check(dark(300, 80) and not dark(300, 101), "the right chart's level is where it was dragged")
@@ -128,7 +129,7 @@ check(saved["#000000"]["pos"] == [260, 185], "and one below the line too")
 check("day261014.png" not in w.pending, "the drawings are saved with the image")
 
 # saying no keeps the file
-before = open(os.path.join(d, "day261013.png"), "rb").read()
+before = open(journal.capturepath(d, "day261013.png"), "rb").read()
 w.reveal(w.journal.find("day261013.png"))
 QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.StandardButton.No)
 w.scalepanel()
@@ -137,14 +138,14 @@ QTest.mouseClick(v.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.No
 drag(100, 100, 140)
 wheel(-120)
 finish(100, 120)
-check(open(os.path.join(d, "day261013.png"), "rb").read() == before and v.scaler is None, "no: the file stays")
+check(open(journal.capturepath(d, "day261013.png"), "rb").read() == before and v.scaler is None, "no: the file stays")
 check(v.pixitem.pixmap().toImage().pixelColor(100, 100).lightness() < 60, "and the image shown is the original")
 # a double click with nothing dragged just ends; Esc cancels
 w.scalepanel()
 QTest.mouseClick(v.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(200, 50))
 QTest.mouseClick(v.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at(100, 180))
 finish(100, 120)
-check(v.scaler is None and open(os.path.join(d, "day261013.png"), "rb").read() == before, "nothing dragged: it just ends")
+check(v.scaler is None and open(journal.capturepath(d, "day261013.png"), "rb").read() == before, "nothing dragged: it just ends")
 w.scalepanel()
 v.setFocus()
 QTest.keyClick(v, Qt.Key.Key_Escape)

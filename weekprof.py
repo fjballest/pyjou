@@ -15,6 +15,8 @@ import json, os
 import numpy as np
 from PIL import Image
 
+from journal import capturepath
+
 SWING = 0.33	# the smallest swing kept, as a part of the week's range
 
 def runs(col):
@@ -205,7 +207,7 @@ class Profiles:
 	def entry(self, name):
 		"""the cache entry of capture name, made now if it is not there or
 		its image changed (but not when it was adjusted by hand)"""
-		p = os.path.join(self.dir, name)
+		p = capturepath(self.dir, name)
 		try:
 			mt = os.path.getmtime(p)
 		except OSError:

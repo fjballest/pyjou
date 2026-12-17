@@ -263,7 +263,7 @@ class CapturesMixin:
 			added = name
 			self.statusBar().showMessage(f"Added {name}", 3000)
 			if trash:
-				if safecopy(p, os.path.join(self.journal.dir, name)) and totrash(p):
+				if safecopy(p, self.journal.file(name)) and totrash(p):
 					trashed += 1
 				else:
 					kept.append(os.path.basename(p))

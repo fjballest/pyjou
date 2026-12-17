@@ -69,7 +69,7 @@ SEARCHTIP = ("<p>Show the images whose tags or notes have these words, ignoring 
 	"<code>? share day takes asia.low</code>.</p>"
 	"<p>A final lowercase s is optional (EQL finds EQLs) and <b>*</b> matches any letters "
 	"within a word (EQ*). Esc empties the search.</p>"
-	"<p>A word also finds its aliases, kept in the journal's aliases.txt (Edit ▸ Aliases…): "
+	"<p>A word also finds its aliases, kept in aliases.txt for every journal (Edit ▸ Aliases…, or Settings ▸ Advanced): "
 	"with <code>news: NFP, PPI, CPI</code>, news also finds NFP, PPI and CPI.</p>")
 
 ALIASHELP = ("One word per line, then : and the words it also finds, separated by commas. "
@@ -1708,9 +1708,10 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		tags = (n.names(d) if kind == "d" else list(dict.fromkeys(x for _, _, x in n.inweek(d)))) if n and kind != "h" else []
 		if kind == "h":
 			tags = ["htf"]
-		mv = (self.host or self).__dict__.get("moves", {}).get(d) if kind == "d" else None
-		if mv:	# its condition, as queries find it (findmoves)
-			tags = tags + [mv] + (["consolidation"] if mv == "chopping" else [])
+		mv = (self.host or self).__dict__.get("moves", {}).get(d, ()) if kind == "d" else ()
+		if mv:	# its conditions, as queries find them (findmoves), with their groups
+			import query
+			tags = tags + list(mv) + [g for g, ws in query.GROUPS.items() if set(mv) & set(ws)]
 		notes = self.data.readnotes(kind, d) if self.data is not None else ""
 		return SimpleNamespace(tags=tags, notes=notes, drawtext="")
 

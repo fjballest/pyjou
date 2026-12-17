@@ -26,6 +26,7 @@ from datetime import date, timedelta
 
 import numpy as np
 
+import libfiles
 import m15
 from qparse import KEYWORDS, STATS, Parser, QueryError, parse
 __all__ = ["KEYWORDS", "Parser", "parse"]	# used by others, as query.parse...
@@ -52,9 +53,10 @@ for _a, _b in ((2.0, 5.0), (7.0, 11.5), (13.5, 16.0)):
 			MACROS[f"{_h + 1:02d}:00"] = (_s, _e)
 SESSIONORDER = ["asia", "london", "nyam", "nypm"]
 CONDS = ["uptrend", "downtrend", "upreversal", "downreversal", "consolidation", "chopping"]
-GROUPS = {"consolidation": ("consolidation", "chopping"), "trend": ("uptrend", "downtrend"), "reversal": ("upreversal", "downreversal"), "up": ("up",), "down": ("down",),
+AWAY = ["upaway", "downaway"]	# trending away from the open (Model.away), or "none"
+GROUPS = {"consolidation": ("consolidation", "chopping"), "trendsaway": tuple(AWAY), "trend": ("uptrend", "downtrend"), "reversal": ("upreversal", "downreversal"), "up": ("up",), "down": ("down",),
 	"inside": ("q1", "q2", "q3", "q4"), "upper": ("q3", "q4"), "lower": ("q1", "q2")}
-# the thresholds of the conditions, which conditions.txt in the journal can change
+# the thresholds of the conditions, which conditions.txt can change (CONDHELP)
 DEFAULTS = {
 	"against": 0.5,		# a reversal: the open this far from the extreme price went to first, as a part of the range
 	"back": 0.5,		# a consolidation: the close this far back from the extreme price went to last
@@ -64,61 +66,71 @@ DEFAULTS = {
 	"wicks": 0.55,		# ...and this part of its candles' ranges wicks, at least
 	"near": 0.02,		# a reject: coming this near a level, as a part of the average range of a day...
 	"bounce": 0.1,		# ...and then going this far away from it, without a close past it
+	"awayend": 16,		# trending away: a day is looked at from 09:30 to this hour (New York)...
+	"awayjudas": 0.2,	# ...going against its way at most this part of its range from the open (no Judas swing)...
+	"awaypull": 0.4,	# ...pulling back at most this much from the extreme made so far...
+	"awayback": 0.25,	# ...closing at most this far from the extreme it ends at...
+	"awaysize": 1.0,	# ...with a range at least this many times the average of the days before
 }
-CONDFILE = "conditions.txt"
+CONDFILE = libfiles.CONDFILE	# in ~/lib/dayjournal, for every journal (Settings ▸ Advanced)
+CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), as parts of
+# the range of the period (its high minus its low), from what price did in it:
+# price goes from the open to one extreme (the high or the low it made first),
+#	then to the other one, then to the close:
+# against: the open this far from the first extreme, and the close not back
+#	much, is a reversal (down to the low, then up to the high: upreversal)
+# back: the close this far back from the last extreme is a consolidation, and
+#	so is against and back at once (back and forth)
+# reverse: the close this far back from the last extreme is a reversal the
+#	other way (up, then all the way down and most of it back: upreversal)
+# none of those: a trend, from the first extreme to the last
+# swing: the swings a period has (its swings) go this far
+# chop, wicks: a consolidation with chop swings or more, and this part of
+#	its candles' ranges wicks (up and down, not bodies), is chopping (and
+#	still a consolidation: is consolidation takes both)
+# near, bounce: a level is rejected when price comes this near it (or wicks
+#	past it), closes back on its side and goes bounce away before any close
+#	past it; both as parts of the average range of the days before
+# awayend, awayjudas, awaypull, awayback, awaysize: a day trends away
+#	(upaway or downaway, is trendsaway takes both) when from 09:30 to
+#	awayend (an hour, New York) price goes from the open at most awayjudas
+#	the other way (no Judas swing), pulls back at most awaypull from the
+#	extreme made so far, closes at most awayback from the extreme it ends
+#	at, and its range is at least awaysize times the average of the days
+#	before (1 is as large); any other period, from its start to its end
+"""
 
-def thresholds(dir):
-	"""DEFAULTS, with those set in the journal's conditions.txt (name = value)"""
-	th = dict(DEFAULTS)
-	try:
-		with open(os.path.join(dir, CONDFILE), encoding="utf-8") as f:
-			text = f.read()
-	except OSError:
-		return th
-	if not re.search(r"^\s*against\s*=", text, re.M):
-		return th	# one of the first queries, whose conditions were others
-	for line in text.splitlines():
+def defaulttext():
+	"""conditions.txt with the defaults, explained"""
+	return CONDHELP + "".join(f"{k} = {v:g}\n" for k, v in DEFAULTS.items())
+
+def conditionstext():
+	"""the text of conditions.txt, or defaulttext() when there is none or
+	it is one of the first queries', whose conditions were others (flat)"""
+	text = libfiles.read(CONDFILE)
+	if text.strip() == "" or re.search(r"^\s*flat\s*=", text, re.M):
+		return defaulttext()
+	return text
+
+def parseconditions(text):
+	"""the thresholds set in text, name = value lines (# starts a
+	comment), DEFAULTS for the others, and the numbers of the lines not
+	understood"""
+	th, bad = dict(DEFAULTS), []
+	for i, line in enumerate(text.splitlines(), 1):
 		line = line.split("#")[0].strip()
-		if "=" in line:
-			k, v = (x.strip() for x in line.split("=", 1))
-			if k in th:
-				try:
-					th[k] = float(v)
-				except ValueError:
-					pass
-	return th
+		if not line:
+			continue
+		k, eq, v = (x.strip() for x in line.partition("="))
+		if eq and k in th and re.fullmatch(r"\d+(\.\d*)?|\.\d+", v):
+			th[k] = float(v)
+		else:
+			bad.append(i)
+	return th, bad
 
-def writedefaults(dir):
-	"""write conditions.txt with the defaults, explained, when there is none"""
-	p = os.path.join(dir, CONDFILE)
-	try:
-		with open(p, encoding="utf-8") as f:
-			if re.search(r"^\s*against\s*=", f.read(), re.M):
-				return p
-	except OSError:
-		pass	# none, or one of the first queries, with other conditions: written again
-	with open(p, "w", encoding="utf-8") as f:
-		f.write("# the thresholds of the conditions of queries (View ▸ Queries), as parts of\n"
-			"# the range of the period (its high minus its low), from what price did in it:\n"
-			"# price goes from the open to one extreme (the high or the low it made first),\n"
-			"#	then to the other one, then to the close:\n"
-			"# against: the open this far from the first extreme, and the close not back\n"
-			"#	much, is a reversal (down to the low, then up to the high: upreversal)\n"
-			"# back: the close this far back from the last extreme is a consolidation, and\n"
-			"#	so is against and back at once (back and forth)\n"
-			"# reverse: the close this far back from the last extreme is a reversal the\n"
-			"#	other way (up, then all the way down and most of it back: upreversal)\n"
-			"# none of those: a trend, from the first extreme to the last\n"
-			"# swing: the swings a period has (its swings) go this far\n"
-			"# chop, wicks: a consolidation with chop swings or more, and this part of\n"
-			"#	its candles' ranges wicks (up and down, not bodies), is chopping (and\n"
-			"#	still a consolidation: is consolidation takes both)\n"
-			"# near, bounce: a level is rejected when price comes this near it (or wicks\n"
-			"#	past it), closes back on its side and goes bounce away before any close\n"
-			"#	past it; both as parts of the average range of the days before\n")
-		for k, v in DEFAULTS.items():
-			f.write(f"{k} = {v:g}\n")
-	return p
+def thresholds():
+	"""the thresholds of the conditions: DEFAULTS, with those set in conditions.txt"""
+	return parseconditions(conditionstext())[0]
 
 def zigzag(h, l, t):
 	"""the turns of the zigzag of candles h, l whose moves are at least t
@@ -275,6 +287,9 @@ class Period:
 	def swings(self):
 		return self.m.swings(self)
 
+	def away(self):
+		return self.m.away(self)
+
 	def rel(self):
 		"""its range as a part of the average range of the periods of its kind before"""
 		a = self.m.avgrange(self)
@@ -290,6 +305,7 @@ class Period:
 
 ATTRS = {"open": Period.open, "close": Period.close, "high": Period.high, "low": Period.low,
 	"range": Period.range, "mid": Period.mid, "dir": Period.dir, "cond": Period.cond, "move": Period.move, "ce": Period.mid,
+	"away": Period.away,
 	"dq": lambda p: p.quarter(0.25), "uq": lambda p: p.quarter(0.75),
 	"swings": Period.swings, "rel": Period.rel, "start": Period.time}
 
@@ -704,6 +720,35 @@ class Model:
 			return other + "reversal"
 		return way + "trend"
 
+	def away(self, p):
+		"""whether price trended away from the open in p, the way it went:
+		upaway, downaway or none; a day from 09:30 to th["awayend"]. From
+		the open it went at most awayjudas of the range the other way (no
+		Judas swing), each pullback from the extreme made so far was at most
+		awaypull of it, the close at most awayback from the extreme, and the
+		range at least awaysize of the average of the periods before. None
+		without candles"""
+		if p.kind == "day":
+			p = self.window(p.key, "away", RTHOPEN, self.th.get("awayend", DEFAULTS["awayend"]))
+		r = self.rangeof(p)
+		if not r:
+			return None
+		th = {k: self.th.get(k, DEFAULTS[k]) for k in ("awayjudas", "awaypull", "awayback", "awaysize")}
+		c = self.c
+		h, l = c.h[p.i:p.j], c.l[p.i:p.j]
+		o, cl = float(c.o[p.i]), float(c.c[p.j - 1])
+		up = cl >= o
+		if not up:	# the same, upside down
+			h, l, o, cl = -l, -h, -o, -cl
+		judas = (o - float(l.min())) / r
+		back = (float(h.max()) - cl) / r
+		pull = float((np.maximum.accumulate(h)[:-1] - l[1:]).max(initial=0)) / r
+		a = self.avgrange(p)
+		big = a is None or r >= th["awaysize"] * a
+		if judas <= th["awayjudas"] and pull <= th["awaypull"] and back <= th["awayback"] and big:
+			return "upaway" if up else "downaway"
+		return "none"
+
 	def chopping(self, p):
 		"""whether consolidation p chops: many swings across its range, its
 		candles mostly wicks, up and down"""
@@ -1003,8 +1048,12 @@ class Run:
 		if t == "is":
 			_, a, val, neg = n
 			v = self.node(a, u)
-			if isinstance(v, Period):
-				v = v.dir() if val in ("up", "down") else v.cond()
+			if isinstance(v, Period) and val in ("up", "down"):
+				v = v.dir()
+			elif isinstance(v, Period) and val in AWAY + ["trendsaway"]:
+				v = v.away()
+			elif isinstance(v, Period):
+				v = v.cond()
 			if v is None:
 				return False
 			ok = self.matches(v, val)
@@ -1187,7 +1236,7 @@ class Run:
 				v = self.node(w, u)
 				if isinstance(v, Period):
 					v = v.cond() if stat == "dist" else v.range()
-				if v is None and w[0] == "path" and w[2] and w[2][-1] in ("cond", "dir"):
+				if v is None and w[0] == "path" and w[2] and w[2][-1] in ("cond", "dir", "away"):
 					continue	# a period with no candles (a holiday) has no condition: left out
 			rows.append((u, keys, v))
 		return Result(self, rows)
@@ -1327,7 +1376,7 @@ def pct(n, tot):
 	return f"{100 * n / tot:.0f}%" if tot else "–"
 
 ORDER = {w: i for i, w in enumerate(WEEKDAYS + ["sun"])}
-ORDER.update({c: 10 + i for i, c in enumerate(CONDS)})
+ORDER.update({c: 10 + i for i, c in enumerate(CONDS + AWAY)})
 ORDER.update({s: 30 + i for i, s in enumerate(list(SESSIONS) + ["other"])})
 ORDER.update({d.lower(): 40 + i for i, d in enumerate(["Mon", "Tue", "Wed", "Thu", "Fri"])})
 ORDER.update({m: 50 + i for i, m in enumerate(MONTHS)})
@@ -1432,7 +1481,7 @@ def writedefs(dir, defs):
 def reserved():
 	"""the words a definition can't take as its name"""
 	return (set(STATS) | KEYWORDS | set(UNITS) | {"session", "macro", "prev", "next", "weekday", "monthname",
-		"quarter", "hour", "among"} | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(GROUPS)
+		"quarter", "hour", "among"} | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(AWAY) | set(GROUPS)
 		| set(GAPS) | set(ATTRS) | {"q1", "q2", "q3", "q4", "ce", "dq", "uq", "size", "settle", "time", "date", "day"})
 
 def expand(text, defs, depth=0):
@@ -1450,16 +1499,17 @@ def expand(text, defs, depth=0):
 		return f"({v})" if re.search(r"\s", v) else v
 	return re.sub(r"(?<![\w.:])([A-Za-z_]\w*)(?![\w:])", sub, text)
 
-MOVEFILE = "moves.txt"	# the condition of each day, found once (see daymoves)
+MOVEFILE = "moves.txt"	# the conditions of each day, found once (see daymoves)
 
 def daymoves(dir, rows):
-	"""{date: condition} of the trading days of the m15 candles rows of
-	journal dir: those kept in its moves.txt, and those not there yet
-	found now and added to it (a day once it is over: a later day has
-	candles, or its own reach its end). Found again when the thresholds
-	in conditions.txt change"""
-	th = thresholds(dir)
-	sig = "# " + " ".join(f"{k}={th[k]:g}" for k in ("against", "back", "reverse", "swing", "chop", "wicks"))
+	"""{date: (condition, ...)} of the trading days of the m15 candles rows
+	of journal dir: the condition of the day and, when it trended away
+	from 09:30, upaway or downaway. Those kept in its moves.txt, and those
+	not there yet found now and added to it (a day once it is over: a
+	later day has candles, or its own reach its end). Found again when the
+	thresholds of the conditions change"""
+	th = thresholds()
+	sig = "# " + " ".join(f"{k}={v:g}" for k, v in th.items())
 	p = os.path.join(dir, MOVEFILE)
 	kept = {}
 	try:
@@ -1468,9 +1518,9 @@ def daymoves(dir, rows):
 		if lines and lines[0] == sig:
 			for line in lines[1:]:
 				a = line.split()
-				if len(a) == 2:
+				if len(a) >= 2:
 					try:
-						kept[date.fromisoformat(a[0])] = a[1]
+						kept[date.fromisoformat(a[0])] = tuple(a[1:])
 					except ValueError:
 						pass
 	except OSError:
@@ -1490,14 +1540,15 @@ def daymoves(dir, rows):
 	for n in todo:
 		if n == last and lastend < n * DAY + m15.DAYEND * H:	# still going on: not kept
 			continue
-		v = m.cond(m.day(n))
+		p1 = m.day(n)
+		v = m.cond(p1)
 		if v is not None:
-			new[daydate(n)] = v
+			new[daydate(n)] = (v,) + tuple(a for a in [m.away(p1)] if a in AWAY)
 	if new:
 		kept.update(new)
 		try:
 			with open(p, "w", encoding="utf-8") as f:
-				f.write(sig + "\n" + "".join(f"{d.isoformat()} {v}\n" for d, v in sorted(kept.items())))
+				f.write(sig + "\n" + "".join(f"{d.isoformat()} {' '.join(v)}\n" for d, v in sorted(kept.items())))
 		except OSError:
 			pass
 	return kept
@@ -1533,7 +1584,7 @@ class Journal:
 		return f"{name} := {body}"
 
 	def model(self, tf):
-		th = thresholds(self.dir)
+		th = thresholds()
 		m = self.models.get(tf)
 		if m is None or m.th != th:
 			c = m.c if m is not None else Candles(self.dir, tf)
@@ -1548,7 +1599,7 @@ class Journal:
 		if m is not None:
 			return m.c
 		c = Candles(self.dir, tf)
-		self.models[tf] = Model(c, thresholds(self.dir), self.candles)
+		self.models[tf] = Model(c, thresholds(), self.candles)
 		return c
 
 	def run(self, text, tf=15, only=None):

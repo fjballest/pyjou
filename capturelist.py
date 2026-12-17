@@ -9,9 +9,7 @@ from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import (
 	QColor, QFont, QTextCharFormat
 )
-from PySide6.QtWidgets import (
-	QDialog, QLabel, QMessageBox, QPlainTextEdit, QTreeWidgetItem, QVBoxLayout, QDialogButtonBox
-)
+from PySide6.QtWidgets import QMessageBox, QTreeWidgetItem
 from journal import setdrawing, groupkeys, weekno
 from util.ocrworker import startocr
 from search import Search
@@ -65,35 +63,15 @@ class CaptureListMixin:
 		return self.journal.aliases if self.journal is not None else {}
 
 	def editaliases(self):
-		"""edit the journal's aliases.txt"""
+		"""Edit ▸ Aliases…: the aliases, as in Settings ▸ Advanced"""
+		import settingswin
+		settingswin.editaliases(self)
+
+	def aliaseschanged(self):
+		"""search again with the aliases as saved"""
 		if self.journal is None:
 			return
-		self.journal.load()	# edited in another window or by hand
-		dlg = QDialog(self)
-		dlg.setWindowTitle(f"Aliases — {os.path.basename(self.journal.dir)}")
-		l = QVBoxLayout(dlg)
-		help = QLabel(M.ALIASHELP)
-		help.setWordWrap(True)
-		l.addWidget(help)
-		ed = QPlainTextEdit(self.journal.readaliases())
-		ed.setPlaceholderText("news: NFP, PPI, CPI")
-		ed.setMinimumSize(420, 260)
-		l.addWidget(ed)
-		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
-		bb.accepted.connect(dlg.accept)
-		bb.rejected.connect(dlg.reject)
-		l.addWidget(bb)
-		self.aliasdlg = dlg	# for the tests
-		if dlg.exec() != QDialog.DialogCode.Accepted:
-			return
-		try:
-			self.journal.savealiases(ed.toPlainText())
-		except OSError as x:
-			QMessageBox.warning(self, "Aliases", f"Can't save the aliases: {x}")
-			return
-		if self.journal.badaliases:
-			lines = ", ".join(str(n) for n in self.journal.badaliases)
-			QMessageBox.information(self, "Aliases", f"Lines {lines} were ignored: they need a word, : and its aliases.")
+		self.journal.loadaliases()
 		self.searchchanged(self.searchbox.text())
 		self.applysearch()
 

@@ -48,7 +48,7 @@ What it does with the captures:
 - Lists the captures by year, month and week (each group can be collapsed),
   with a calendar, and goes through them with the arrow keys.
 - Searches the tags, the notes and the drawing labels, with `!` (not), `|`
-  (or) and parentheses, and with aliases kept in the journal's `aliases.txt`
+  (or) and parentheses, and with aliases kept in `~/lib/dayjournal/aliases.txt` (Settings ▸ Advanced)
   (`news: NFP, PPI, CPI` makes `news` find those too).
 - Adds captures dropped on the window: it guesses their date from the dates
   written in them and the file's date, and names them; double click one in
@@ -124,6 +124,7 @@ makes `dist/dayjournal3.app` on macOS. The GitHub workflow
 
 | File | What it is |
 |------|------------|
+| `YYMM/` | the captures of a month (2611/ for November 2026), with their notes and drawings |
 | `dayYYMMDD.png` | the chart of a day |
 | `dayYYMMDDb.png` | another chart of the same day (any letter) |
 | `dayYYMMDDweekprof.png` | a week profile: dated a Sunday, it is for the week starting the next day |
@@ -133,9 +134,12 @@ makes `dist/dayjournal3.app` on macOS. The GitHub workflow
 | `weekprof.json` | the profile found in each week profile image |
 | `journal.txt` | the journal's settings: `name = value` lines |
 | `MNQ-YYMMDD.m15.csv.gz` | the m15 candles imported, by the day of their first one (`.m1.`, `.m5.`… for lower time frames) |
-| `aliases.txt` | the aliases of words for searching |
-| `conditions.txt` | the thresholds of the trend, reversal and consolidation conditions of queries |
 | `queries.txt`, `definitions.txt` | the queries saved, and the names defined with `:=` |
+
+The aliases of words for searching (`aliases.txt`) and the thresholds of
+the conditions of queries (`conditions.txt`: trend, reversal,
+consolidation, trending away) are the same for every journal, in
+`~/lib/dayjournal`, edited in Settings ▸ Advanced.
 
 ## Source
 

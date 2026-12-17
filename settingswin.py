@@ -7,13 +7,15 @@
 # downloaded from TradingView by themselves, and whether those downloads
 # and the news dates' are made in the background, DayJournal staying with
 # an icon in the menu bar when its windows are closed (bgfeed.py). Each change applies at once.
+# Advanced edits the text files of settings for every journal (libfiles.py):
+# the thresholds of the conditions of queries and the aliases of searches.
 #
 import os
 
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-	QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget
+	QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget
 )
 
 import dataview
@@ -203,6 +205,20 @@ class SettingsDialog(QDialog):
 		right.addWidget(self.jgroup)
 		self.showjournal()
 
+		adv = QGroupBox("Advanced")
+		f = QHBoxLayout(adv)
+		for text, tip, edit in (
+			("Conditions…", "the thresholds of the conditions of queries: trend, consolidation, "
+				"reversal, chopping, trending away", editconditions),
+			("Aliases…", "the words a search word also finds, like news: NFP, PPI, CPI", editaliases)):
+			b = QPushButton(text)
+			b.setAutoDefault(False)
+			b.setToolTip(tip + ", for every journal")
+			b.clicked.connect(lambda _=False, edit=edit: edit(self.win))
+			f.addWidget(b)
+		f.addStretch()
+		right.addWidget(adv)
+
 		left.addStretch()
 		right.addStretch()
 		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
@@ -313,6 +329,68 @@ class SettingsDialog(QDialog):
 		import indicators
 		if indicators.foldersdialog(self.win):
 			self.win.indicatorschanged()
+
+def edittext(parent, title, help, text, placeholder, save):
+	"""a dialog editing text, help above it; Save calls save(text), which
+	keeps it and returns the numbers of the lines it ignored. Whether it
+	was saved. The dialog is parent.textdlg while it is open (the tests)"""
+	dlg = QDialog(parent)
+	dlg.setWindowTitle(title)
+	l = QVBoxLayout(dlg)
+	h = QLabel(help)
+	h.setWordWrap(True)
+	l.addWidget(h)
+	ed = QPlainTextEdit(text)
+	ed.setPlaceholderText(placeholder)
+	ed.setMinimumSize(520, 320)
+	l.addWidget(ed)
+	bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+	bb.accepted.connect(dlg.accept)
+	bb.rejected.connect(dlg.reject)
+	l.addWidget(bb)
+	parent.textdlg = dlg
+	if dlg.exec() != QDialog.DialogCode.Accepted:
+		return False
+	try:
+		bad = save(ed.toPlainText())
+	except OSError as x:
+		QMessageBox.warning(parent, title, f"DayJournal: can't save {title.lower()}: {x}")
+		return False
+	if bad:
+		lines = ", ".join(str(n) for n in bad)
+		what = f"Lines {lines} were" if len(bad) > 1 else f"Line {lines} was"
+		QMessageBox.information(parent, title, f"{what} ignored: {placeholder} is how they go.")
+	return True
+
+def editaliases(win):
+	"""edit the aliases of the words searched, the same for every journal;
+	the windows search with them at once"""
+	import libfiles
+	from mainwin import ALIASHELP, MainWindow
+	from search import parsealiases
+	from PySide6.QtWidgets import QApplication
+
+	def save(text):
+		libfiles.write(libfiles.ALIASFILE, text)
+		return parsealiases(text)[1]
+	if not edittext(win, "Aliases", ALIASHELP, libfiles.read(libfiles.ALIASFILE), "news: NFP, PPI, CPI", save):
+		return
+	for w in QApplication.topLevelWidgets():
+		if isinstance(w, MainWindow):
+			w.aliaseschanged()
+
+def editconditions(win):
+	"""edit the thresholds of the conditions of queries, the same for
+	every journal; the next query (and the days' conditions) use them"""
+	import libfiles
+	import query
+
+	def save(text):
+		libfiles.write(libfiles.CONDFILE, text)
+		return query.parseconditions(text)[1]
+	help = ("The thresholds of the conditions queries find in periods (View ▸ Queries), "
+		"explained in the # lines. Removing a line uses its default; removing them all, every default.")
+	edittext(win, "Conditions", help, query.conditionstext(), "awaypull = 0.4", save)
 
 def show(win):
 	"""the settings window of win, made once"""

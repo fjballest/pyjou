@@ -182,8 +182,8 @@ image is listed.
 
 ### Aliases
 
-A word can stand for others too. The file `aliases.txt` in the journal
-directory has a line for each word, the word, `:` and its aliases separated
+A word can stand for others too. The file `aliases.txt` in
+`~/lib/dayjournal`, the same for every journal, has a line for each word, the word, `:` and its aliases separated
 by commas:
 
 ```
@@ -199,9 +199,11 @@ same aliases), and `*` within an alias. Aliases go one way only: `CPI`
 finds just *CPI*, and a search word with `*` has no aliases. `#` starts a
 comment, and a word with several lines gets all of them.
 
-**Edit ▸ Aliases…** edits the file and searches again; you can also edit it
-with any text editor, and the window reads it when the journal reloads. All
-the windows of a journal share its aliases.
+**Edit ▸ Aliases…** (or **Aliases…** in the Advanced part of the
+Settings) edits the file and every window searches again; you can also edit
+it with any text editor, and a window reads it when its journal reloads.
+Before 4.8 each journal kept its own `aliases.txt`; the first one opened
+moves it to `~/lib/dayjournal`.
 
 ## The list
 
@@ -1388,14 +1390,35 @@ again and again (at least `chop` swings, 4) with violent wicks up and down
 (at least `wicks`, 0.55, of its candles' ranges are wicks, not bodies).
 `is consolidation` takes chopping periods too; `dist` shows them apart.
 
-`trend` stands for either trend and `reversal` for either reversal. The
-numbers are the journal's: **Conditions…** opens its `conditions.txt`,
-which has them as parts of the range: `against` (0.5, *a* for a reversal),
+`trend` stands for either trend and `reversal` for either reversal.
+
+A day trends away when from the open at 09:30 (New York) price went
+clearly one way: `upaway` or `downaway`, and `trendsaway` for either.
+Until `awayend` (16:00) price went at most `awayjudas` (0.2) of the range
+the other way from the open (no Judas swing), each pullback from the
+extreme made so far was at most `awaypull` (0.4) of the range, it closed
+at most `awayback` (0.25) from the extreme it went to, and its range was
+at least `awaysize` (1) times the average of the days before. On NQ about
+one day in eight is one. `day.away` is upaway, downaway or none, and it
+works on any period, from its start to its end (`nyam.away`,
+`09:30-11:00.away`):
+
+```
+share day is trendsaway by weekday
+dist day.away by month in 2026
+dist day.cond where day is upaway
+```
+
+The numbers are the same for every journal: **Conditions…** (in the
+Queries window, or in the Advanced part of the Settings) edits
+`conditions.txt` in `~/lib/dayjournal`, each one explained; before 4.8
+each journal had its own, and the first one opened moves it there. It has them as parts of the range: `against` (0.5, *a* for a reversal),
 `back` (0.5, *b* for a consolidation) and `reverse` (0.67, *b* for a
 reversal the other way), and `swing` (0.5), the size of the swings counted
 by `swings`, with `chop` (4) and `wicks` (0.55) for chopping. It also has `near` (0.02) and `bounce` (0.1) for `rejects`,
-as parts of the average range of a day. A change is used by the next
-query.
+as parts of the average range of a day, and those of trending away. A
+line left out takes its default, and the ones not understood are said
+when saving. A change is used by the next query.
 
 They work on any period: `asia.cond`, `week.cond`, `h9.cond`,
 `08:30-10:00.cond`, `macro.cond`. On m1 the order of the high and the low
@@ -1815,12 +1838,14 @@ removes the file. The days and weeks of the data view have notes too, kept
 in the journal's `m15draw` folder (`d261117.txt`, `w261116.txt`), marked ¶
 in the data list; their tags are their news (CPI, FOMC...) and, for a day,
 its condition as queries find it (`uptrend`, `consolidation`, `chopping`,
-which is tagged `consolidation` too…), shown over the notes with the
+which is tagged `consolidation` too…) and `upaway` or `downaway` when it
+trended away from 09:30 (tagged `trendsaway` too), with the groups they
+are in (`trend`, `reversal`), shown over the notes with the
 summary of the day. The conditions of the days are found once, as their
 data comes in (a day once it is over), and kept in the journal's
 `moves.txt`; they are found again when `conditions.txt` changes. The search
 box works in the data view as well, finding days and weeks by their news,
-conditions and notes (`chopping`, `consolidation !news`). Images with notes or drawings have a ✎ in the list, and
+conditions and notes (`chopping`, `consolidation !news`, `trendsaway`). Images with notes or drawings have a ✎ in the list, and
 their notes show in its tooltip; a closed week, month or year has the ✎
 when an image in it does.
 

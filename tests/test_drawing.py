@@ -301,7 +301,7 @@ w.toolacts["select"].trigger()
 
 # saved only when asked
 QTest.qWait(300)
-p = os.path.join(d, "day261013" + journal.DRAWEXT)
+p = journal.capturepath(d, "day261013" + journal.DRAWEXT)
 check(not os.path.exists(p) and w.windowTitle().endswith("(unsaved)") and w.saveact.isEnabled(),
 	"unsaved drawings in the title")
 w.step(-1)

@@ -93,15 +93,15 @@ mkimage(os.path.join(jd, "day261014b.png"), date(2026, 10, 14))
 j.load()
 check(j.newname(date(2026, 10, 14)) == "day261014c.png", "third of a day")
 mkimage(os.path.join(jd, "day261014d.png"), date(2026, 10, 14))
-os.remove(os.path.join(jd, "day261014b.png"))
+os.remove(journal.capturepath(jd, "day261014b.png"))
 j.load()
 check(j.newname(date(2026, 10, 14)) == "day261014b.png", "a removed one's letter is used again")
-os.remove(os.path.join(jd, "day261014.png"))
+os.remove(journal.capturepath(jd, "day261014.png"))
 j.load()
 check(j.newname(date(2026, 10, 14)) == "day261014.png", "and the plain name too")
 for n in ("day261014.png", "day261014b.png"):
 	mkimage(os.path.join(jd, n), date(2026, 10, 14))
-os.remove(os.path.join(jd, "day261014d.png"))
+os.remove(journal.capturepath(jd, "day261014d.png"))
 j.load()
 
 # the window: a capture dropped is added after the dialog
@@ -137,7 +137,7 @@ for _ in range(200):
 check(dlgs and dlgs[0][:3] == (date(2026, 10, 14), False, "day261014c.png"), f"dialog guessed {dlgs}")
 e = w.journal.find("day261014c.png")
 check(e is not None and w.current is e, "added and shown")
-check(QImage(os.path.join(jd, "day261014c.png")).width() == 800, "converted to PNG")
+check(QImage(journal.capturepath(jd, "day261014c.png")).width() == 800, "converted to PNG")
 check(os.path.exists(new), "the original is kept, with the setting off")
 check("EQH" in e.tags and not w.journal.needsocr(e), "the OCR is kept as its tags")
 # picking a date found sets the week profile box: on for weekend days
@@ -156,7 +156,7 @@ dl.reject()
 from PySide6.QtWidgets import QMessageBox
 said = []
 QMessageBox.information = staticmethod(lambda *a, **k: said.append(a[2]))
-w.addcaptures([os.path.join(jd, "day261014.png")])
+w.addcaptures([journal.capturepath(jd, "day261014.png")])
 check(said and "already" in said[0], "already in the journal")
 # not images are not taken
 md2 = QMimeData()
@@ -192,8 +192,8 @@ check(date(2026, 10, 16) in dlgs[0][4], "offers the dates read before")
 check(dlgs[1] == "day261016.png", "a date with no capture gets the plain name")
 n = w.journal.find("day261016.png")
 check(n is not None and w.journal.find("day261014b.png") is None and w.current is n, "renamed and shown")
-check(os.path.exists(os.path.join(jd, "day261016.txt")) and os.path.exists(os.path.join(jd, "day261016.drw"))
-	and not os.path.exists(os.path.join(jd, "day261014b.txt")), "notes and drawing go with it")
+check(os.path.exists(journal.capturepath(jd, "day261016.txt")) and os.path.exists(journal.capturepath(jd, "day261016.drw"))
+	and not os.path.exists(journal.capturepath(jd, "day261014b.txt")), "notes and drawing go with it")
 check(n.notes == "some notes" and "SIBI" in n.tags and not w.journal.needsocr(n), "keeps its notes and tags")
 # keeping its date keeps its name; turning it into a week profile renames it
 dl = capture.CaptureDialog(w.journal, w.journal.path(n), entry=n)
@@ -269,8 +269,8 @@ w.addcaptures([new])
 check([x.name for x in w.journal.capturesof(date(2026, 10, 14))] == ["day261014.png"], "replaced the captures of the day")
 r = w.journal.find("day261014.png")
 check(QImage(w.journal.path(r)).width() == 800 and w.current is r, "the new one is there and shown")
-check(r.notes.strip() == "old notes" and not os.path.exists(os.path.join(jd, "day261014c.png"))
-	and not os.path.exists(os.path.join(jd, "day261014c.drw")) and not os.path.exists(os.path.join(jd, "day261014.drw")),
+check(r.notes.strip() == "old notes" and not os.path.exists(journal.capturepath(jd, "day261014c.png"))
+	and not os.path.exists(journal.capturepath(jd, "day261014c.drw")) and not os.path.exists(journal.capturepath(jd, "day261014.drw")),
 	"keeps the notes, drops the old images and drawings")
 # with the setting on, a file dropped goes to the Trash once its copy is checked
 w.trashact.trigger()
@@ -296,7 +296,7 @@ for _ in range(200):
 	QTest.qWait(50)
 	if w.journal.find("day261021.png") and not os.path.exists(new2):
 		break
-check(w.journal.find("day261021.png") is not None and QImage(os.path.join(jd, "day261021.png")).width() == 800,
+check(w.journal.find("day261021.png") is not None and QImage(journal.capturepath(jd, "day261021.png")).width() == 800,
 	"the dropped capture is added")
 check(not os.path.exists(new2) and not said, "and the file dropped is in the Trash " + str(said))
 # not when the copy isn't the same image

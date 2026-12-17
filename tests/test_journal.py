@@ -19,6 +19,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QPlainTextEdit
 
 import journal
+import libfiles
 import json
 from search import Search
 from tags import cleantags
@@ -138,7 +139,29 @@ from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, [fakeprog])
 
 savefake()
+# the conditions and aliases a journal kept before 4.8 go to ~/lib/dayjournal, for every journal
+with open(os.path.join(d, libfiles.CONDFILE), "w") as f:
+	f.write("against = 0.4\n")
+other = tempfile.mkdtemp()
+with open(os.path.join(other, libfiles.CONDFILE), "w") as f:
+	f.write("against = 0.3\n")
 j = journal.Journal(d)
+check(libfiles.read(libfiles.CONDFILE) == "against = 0.4\n" and not os.path.exists(os.path.join(d, libfiles.CONDFILE)),
+	"a journal's conditions moved to the settings")
+journal.Journal(other)
+check(libfiles.read(libfiles.CONDFILE) == "against = 0.4\n" and os.path.exists(os.path.join(other, libfiles.CONDFILE)),
+	"another journal's left in it, unused")
+libfiles.write(libfiles.CONDFILE, "")
+# captures go in the folder of their month, with their notes; others stay
+check(sorted(os.listdir(os.path.join(d, "2610"))) == sorted([n for n in names if n.startswith("day")] + ["day261013.txt"])
+	and sorted(x for x in os.listdir(d) if not os.path.isdir(os.path.join(d, x))) == ["notes.txt", "other.png"],
+	"captures moved to the folder of their month")
+check(journal.monthdir("day261117b.drw") == "2611" and journal.monthdir("day261117.png.tmp") == "2611"
+	and journal.monthdir("htf2022rangos.png") == "" and journal.monthdir("tags.txt") == "", "the folder of each file")
+check(len(j.entries) == 7 and j.path(j.find("day261013.png"), notes=True) == os.path.join(d, "2610", "day261013.txt"),
+	"and found there")
+os.makedirs(os.path.join(d, "2609"))
+check(journal.tidy(d) == 0 and not os.path.exists(os.path.join(d, "2609")), "an empty month folder removed")
 check([x.name for x in j.entries] == [n for n in names if n.startswith("day")], "entries in date order, week first")
 check(j.find("day261013.png").notes.startswith("rebote"), "notes read")
 e = j.find("day261013.png")
@@ -187,15 +210,15 @@ check(foundal("eql !silver", al) == ["261012"], "aliases with not")
 check(foundal("eq*", al) == found("EQ*"), "no aliases for a word with *")
 check(j.aliases == {}, "no aliases file")
 j.savealiases("eql: rebote")
-check(open(os.path.join(d, journal.ALIASFILE)).read() == "eql: rebote\n", "aliases saved")
+check(open(libfiles.path(journal.ALIASFILE)).read() == "eql: rebote\n", "aliases saved")
 check(journal.Journal(d).aliases == {"eql": ["rebote"]}, "aliases loaded")
 j.savealiases("")
-check(not os.path.exists(os.path.join(d, journal.ALIASFILE)) and j.aliases == {}, "no aliases, no file")
+check(not os.path.exists(libfiles.path(journal.ALIASFILE)) and j.aliases == {}, "no aliases, no file")
 j.savecache()
 j2 = journal.Journal(d)
 check(j2.find("day261019.png").tags == ["silver", "bullet", "EQL"] and not j2.needsocr(j2.find("day261019.png")),
 	"tags cached")
-os.utime(os.path.join(d, "day261019.png"), (1, 1))
+os.utime(journal.capturepath(d, "day261019.png"), (1, 1))
 check(j2.needsocr(j2.find("day261019.png")), "changed image read again")
 os.remove(os.path.join(d, journal.TAGSFILE))
 
@@ -279,7 +302,7 @@ check(journal.weekno(date(2026, 11, 2), date(2026, 10, 12)) == 4, "weeks without
 w.jump(False)
 w.notes.setPlainText("a classic week")
 QTest.qWait(300)
-p = os.path.join(d, "day261011weekprof.txt")
+p = journal.capturepath(d, "day261011weekprof.txt")
 check(not os.path.exists(p) and w.windowTitle().endswith("(unsaved)") and w.saveact.isEnabled(), "notes are not saved as typed")
 w.step(1)
 w.step(-1)
@@ -308,25 +331,25 @@ check(all(not x.week for x in w.shown), "weeks hidden")
 w.weeksbox.setChecked(True)
 w.tagclicked("judas")
 check([x.name for x in w.shown] == ["day261012.png"], "clicking a tag searches it")
-with open(os.path.join(d, journal.ALIASFILE), "w") as f:
+with open(libfiles.path(journal.ALIASFILE), "w") as f:
 	f.write("judas: rebote\n")
 w.reload()
 check([x.name for x in w.shown] == ["day261012.png", "day261013.png"], "aliases file read on reload")
 def editdlg():
-	ed = w.aliasdlg.findChild(QPlainTextEdit)
+	ed = w.textdlg.findChild(QPlainTextEdit)
 	check(ed.toPlainText() == "judas: rebote\n", "aliases dialog shows the file")
 	ed.setPlainText("judas: bullet")
-	w.aliasdlg.accept()
+	w.textdlg.accept()
 QTimer.singleShot(200, editdlg)
 w.editaliases()
 check([x.name for x in w.shown] == ["day261012.png", "day261013.png", "day261019.png"], "aliases edited")
-os.remove(os.path.join(d, journal.ALIASFILE))
+os.remove(libfiles.path(journal.ALIASFILE))
 w.reload()
 w.searchbox.setText("")
 QTest.qWait(400)
 
 # a new image shows up
-shutil.copy(os.path.join(d, "day261019.png"), os.path.join(d, "day261020.png"))
+shutil.copy(journal.capturepath(d, "day261019.png"), os.path.join(d, "day261020.png"))
 fake["day261020.png"] = "new one"
 savefake()
 w.reload()

@@ -113,12 +113,16 @@ try:
 except query.QueryError as e:
 	check("what is foo" in str(e), "and what is wrong")
 # the thresholds in conditions.txt
-query.writedefaults(d)
-with open(os.path.join(d, query.CONDFILE), "a") as f:
-	f.write("against = 0\nback = 2\n")	# every day a reversal
+import libfiles
+libfiles.write(query.CONDFILE, query.conditionstext() + "against = 0\nback = 2\n")	# every day a reversal
 r = one("dist day.cond")
 check("uptrend" not in [row[0] for row in r.rows], "conditions.txt changes what a trend is")
-os.remove(os.path.join(d, query.CONDFILE))
+th, bad = query.parseconditions("# x\nagainst = 0.3\nfoo = 1\nback = x\n\nswing=.4\n")
+check(th["against"] == 0.3 and th["swing"] == 0.4 and th["back"] == query.DEFAULTS["back"] and bad == [3, 4],
+	"conditions parsed, the bad lines said")
+libfiles.write(query.CONDFILE, "flat = 0.25\nswing = 0.9\n")
+check(query.thresholds() == query.DEFAULTS and "awaypull" in query.conditionstext(), "the first queries' conditions: the defaults")
+libfiles.write(query.CONDFILE, "")
 # only the days a search leaves
 r = j.run("count day", only=({days[0], days[1]}, set()))
 check(r.rows == [["2"]], "only the days the list leaves")
@@ -255,20 +259,39 @@ for wicky, expect in ((True, "chopping"), (False, "consolidation")):
 	check(ch.cond(p) == expect and query.Run.matches(ch.cond(p), "consolidation"),
 		f"swinging in a range with {'' if wicky else 'no '}long wicks: {expect}, a consolidation too")
 
+# trending away from 09:30: one way, no Judas swing, small pullbacks, closing near the extreme
+away = {
+	"upaway": [(-6, 100), (9.5, 100), (11, 120), (11.5, 116), (16, 140), (17, 139)],
+	"downaway": [(-6, 140), (9.5, 140), (11, 120), (11.5, 124), (16, 100), (17, 101)],
+	"judas first": [(-6, 100), (9.5, 100), (10.5, 85), (16, 140), (17, 140)],
+	"deep pullback": [(-6, 100), (9.5, 100), (11, 130), (12.5, 110), (16, 140), (17, 140)],
+	"given back": [(-6, 100), (9.5, 100), (13, 140), (16, 125), (17, 125)],
+}
+for name, turns in away.items():
+	rows = []
+	for c in range(92):
+		h0, h1 = -6 + c / 4, -6 + (c + 1) / 4
+		o, cl = (float(x) for x in path(turns, [h0, h1]))
+		wall = cdays[0] * 86400 + int(h0 * 3600)
+		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
+	ch = query.Model(query.Candles.fromrows(np.array(rows)))
+	v = ch.away(ch.day(cdays[0]))
+	expect = name if name in query.AWAY else "none"
+	check(v == expect and query.Run.matches(v, "trendsaway") == (name in query.AWAY), f"{name}: {expect}")
+
 # the condition of each day, found once and kept in moves.txt
 md = tempfile.mkdtemp()
 crows = np.array(crows)
 mv = query.daymoves(md, crows[:-4])	# the last day not over yet
-check(sorted(mv) == [query.daydate(n) for n in cdays[:-1]] and list(mv.values()) == want[:-1],
+check(sorted(mv) == [query.daydate(n) for n in cdays[:-1]] and [v[0] for v in mv.values()] == want[:-1],
 	"the days over, with their conditions")
 calls = []
 was = query.Model.cond
 query.Model.cond = lambda self, p: calls.append(p) or was(self, p)
 mv = query.daymoves(md, crows)
-check(len(calls) == 1 and mv[query.daydate(cdays[-1])] == want[-1], "kept: only the day added is found")
+check(len(calls) == 1 and mv[query.daydate(cdays[-1])][0] == want[-1], "kept: only the day added is found")
 check(query.daymoves(md, None) == mv and len(calls) == 1, "and read back from moves.txt")
-with open(os.path.join(md, query.CONDFILE), "w") as f:
-	f.write("against = 0.5\nback = 0.9\n")
+libfiles.write(query.CONDFILE, "against = 0.5\nback = 0.9\n")
 calls.clear()
 query.daymoves(md, crows)
 check(len(calls) == len(cdays), "found again when the thresholds change")

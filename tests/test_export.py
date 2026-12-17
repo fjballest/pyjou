@@ -15,6 +15,7 @@ from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication, QFileDialog
 
+import journal
 import mainwin
 import sandbox
 from util import ocrworker
@@ -54,7 +55,7 @@ check(z.getinfo("day261014.png").compress_type == zipfile.ZIP_DEFLATED, "compres
 img = QImage.fromData(z.read("day261014.png"))
 check(img.width() == 400 and img.pixelColor(10, 30).red() > 200 and img.pixelColor(10, 30).green() < 80,
 	"with its drawing, at its size")
-check(z.read("day261013.png") == open(os.path.join(d, "day261013.png"), "rb").read(), "one with no drawing as it is")
+check(z.read("day261013.png") == open(journal.capturepath(d, "day261013.png"), "rb").read(), "one with no drawing as it is")
 
 # only the one selected
 out = os.path.join(tempfile.mkdtemp(), "one.zip")

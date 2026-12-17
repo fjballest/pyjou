@@ -71,6 +71,30 @@ check(settingswin.lookvalue("edgewidth") == 1, "a bad value is the default")
 dlg.resetlook()
 check(dataview.UP == QColor("#2b9a4d") and dataview.FRAME and dataview.EDGE == 1 and dlg.look["edgewidth"].value() == 1
 	and dlg.look["upcolor"].color == "#2b9a4d", "Default Look puts them back")
+# Advanced: the conditions and the aliases, text files for every journal
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QGroupBox, QMessageBox, QPlainTextEdit, QPushButton
+import libfiles
+import query
+adv = next(g for g in dlg.findChildren(QGroupBox) if g.title() == "Advanced")
+check([b.text() for b in adv.findChildren(QPushButton)] == ["Conditions…", "Aliases…"], "Advanced edits conditions and aliases")
+said = []
+QMessageBox.information = staticmethod(lambda *a, **k: said.append(a[2]))
+def edit(text):
+	ed = w.textdlg.findChild(QPlainTextEdit)
+	edit.shown = ed.toPlainText()
+	ed.setPlainText(text)
+	w.textdlg.accept()
+QTimer.singleShot(200, lambda: edit("awaypull = 0.5\nfoo = 1\n"))
+adv.findChildren(QPushButton)[0].click()
+check("awaypull = 0.4" in edit.shown and "# the thresholds" in edit.shown, "the defaults, explained, when there are none")
+check(query.thresholds()["awaypull"] == 0.5 and libfiles.read(query.CONDFILE).startswith("awaypull") and said
+	and "2" in said[0], "saved for the next query, the bad line said")
+QTimer.singleShot(200, lambda: edit("news: NFP, CPI\n"))
+settingswin.editaliases(w)
+check(libfiles.read(libfiles.ALIASFILE) == "news: NFP, CPI\n", "aliases saved")
+libfiles.write(query.CONDFILE, "")
+libfiles.write(libfiles.ALIASFILE, "")
 dlg.close()
 w.close()
 print("ALL OK")

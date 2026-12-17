@@ -17,6 +17,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+import libfiles
 from news import News
 from search import parsealiases
 from tags import cleantags
@@ -30,7 +31,7 @@ TAGSHEADER = """# the text OCR read from each image (its tags), so it is read on
 # line with the image and its time, then a line for each piece read, with a
 # tab, how sure it is (0 to 1), a tab and the text
 """
-ALIASFILE = "aliases.txt"	# news: NFP, PPI, CPI (see search.parsealiases)
+ALIASFILE = libfiles.ALIASFILE	# news: NFP, PPI, CPI (see search.parsealiases), in ~/lib/dayjournal
 TAGSVERSION = 1		# bump when the cache layout changes
 DRAWEXT = ".drw"
 UDIRS = ("/u", "~/u")	# where the trade directory is, when there is one
@@ -124,6 +125,50 @@ def parsename(name):
 		return None
 	return Entry(name, d, week=m.group(5) is not None, extra=m.group(6).lower(), htf=htf)
 
+MONTHRE = re.compile(r"^\d{4}$")	# the folders of the captures of a month: 2611
+CAPEXTS = (".png", ".txt", DRAWEXT)	# the files of a capture: image, notes, drawing
+
+def monthdir(name):
+	"""the folder of the journal where the file of a capture goes (its
+	image, notes or drawing, day261117b.txt, or one being written,
+	day261117.png.tmp): that of its month, 2611; "" (the journal's own)
+	for those named by their title and any other file"""
+	e = parsename(name.split(".")[0] + ".png")
+	if e is None or e.day == TITLEDAY:
+		return ""
+	return f"{e.day:%y%m}"
+
+def capturepath(dir, name):
+	"""the path of the file of a capture name in journal dir"""
+	return os.path.join(dir, monthdir(name), name)
+
+def tidy(dir):
+	"""move the files of captures in journal dir itself (where they were
+	before 4.8) into the folders of their months, those not there already,
+	and remove month folders left empty. The number moved"""
+	n = 0
+	for f in os.listdir(dir):
+		m = monthdir(f)
+		if m and f.endswith(CAPEXTS) and os.path.isfile(os.path.join(dir, f)):
+			os.makedirs(os.path.join(dir, m), exist_ok=True)
+			dst = os.path.join(dir, m, f)
+			if not os.path.exists(dst):
+				os.rename(os.path.join(dir, f), dst)
+				n += 1
+		elif MONTHRE.match(f) and os.path.isdir(os.path.join(dir, f)) and not os.listdir(os.path.join(dir, f)):
+			os.rmdir(os.path.join(dir, f))
+	return n
+
+def capturenames(dir):
+	"""the names of the files in journal dir and its month folders"""
+	names = []
+	for f in os.listdir(dir):
+		if MONTHRE.match(f) and os.path.isdir(os.path.join(dir, f)):
+			names += os.listdir(os.path.join(dir, f))
+		else:
+			names.append(f)
+	return names
+
 def htfstem(title):
 	"""the name for HTF captures with that title, fine for the shell: its
 	letters and digits, without accents, blanks as -, nothing else
@@ -184,18 +229,28 @@ class Journal:
 		self.dir = showpath(dir)	# /u/... rather than $HOME/u/..., as shown
 		self.entries: list[Entry] = []
 		self.cache = {}		# name -> {"mtime", "raw": [[text, conf]...]}
+		libfiles.adopt(self.dir)	# its conditions and aliases, kept in it before 4.8
 		self.load()
 
 	def path(self, e: Entry, notes=False):
-		return os.path.join(self.dir, e.notesname() if notes else e.name)
+		return self.file(e.notesname() if notes else e.name)
+
+	def file(self, name):
+		"""the path of the file of a capture name (image, notes, drawing)"""
+		return capturepath(self.dir, name)
+
+	def makefolder(self, name):
+		"""make the folder where the file of a capture name goes"""
+		os.makedirs(os.path.dirname(self.file(name)), exist_ok=True)
 
 	def load(self):
 		"""scan the directory again, keeping the OCR cache"""
 		self.loadcache()
-		self.aliases, self.badaliases = parsealiases(self.readaliases())
+		self.loadaliases()
 		self.news = News(self.dir)
+		tidy(self.dir)
 		entries = []
-		for n in os.listdir(self.dir):
+		for n in capturenames(self.dir):
 			e = parsename(n)
 			if e is None:
 				continue
@@ -224,7 +279,7 @@ class Journal:
 		used = {x.extra or "a" for x in self.entries if x.slot() == slot and (keep is None or x.name != keep.name)}
 		for c in "abcdefghijklmnopqrstuvwxyz":
 			n = capturename(d, week, "" if c == "a" else c, htf, stem)
-			if c not in used and not (stem and os.path.exists(os.path.join(self.dir, n))):
+			if c not in used and not (stem and os.path.exists(self.file(n))):
 				return n
 		return None
 
@@ -237,12 +292,13 @@ class Journal:
 		if n is None:
 			raise OSError(f"{name} is not a capture name")
 		moves = [(e.name, name), (e.notesname(), n.notesname()), (e.drawname(), n.drawname())]
-		moves = [(a, b) for a, b in moves if os.path.exists(os.path.join(self.dir, a))]
+		moves = [(a, b) for a, b in moves if os.path.exists(self.file(a))]
 		for _, b in moves:
-			if os.path.exists(os.path.join(self.dir, b)):
+			if os.path.exists(self.file(b)):
 				raise OSError(f"{b} is already there")
 		for a, b in moves:
-			os.rename(os.path.join(self.dir, a), os.path.join(self.dir, b))
+			self.makefolder(b)
+			os.rename(self.file(a), self.file(b))
 		if e.name in self.cache:
 			self.cache[name] = self.cache.pop(e.name)
 			self.savecache()
@@ -269,13 +325,13 @@ class Journal:
 				continue
 			n = parsename(new[e.name])
 			for a, b in ((e.name, n.name), (e.notesname(), n.notesname()), (e.drawname(), n.drawname())):
-				if os.path.exists(os.path.join(self.dir, a)):
+				if os.path.exists(self.file(a)):
 					files.append((a, a + ".reorder", b))
 		ours = {a for a, _, _ in files}
 		for a, t, b in files:
-			if os.path.exists(os.path.join(self.dir, t)) or (os.path.exists(os.path.join(self.dir, b)) and b not in ours):
+			if os.path.exists(self.file(t)) or (os.path.exists(self.file(b)) and b not in ours):
 				raise OSError(f"{b if b not in ours else t} is already there")
-		p = lambda n: os.path.join(self.dir, n)
+		p = self.file
 		attemp, atnew = [], []	# what was renamed, to put it back if one fails
 		try:
 			for a, t, _ in files:
@@ -309,7 +365,7 @@ class Journal:
 	def delete(self, e):
 		"""remove capture e, with its notes, drawing and tags"""
 		for n in (e.name, e.notesname(), e.drawname()):
-			p = os.path.join(self.dir, n)
+			p = self.file(n)
 			if os.path.exists(p):
 				os.remove(p)
 		if self.cache.pop(e.name, None) is not None:
@@ -326,31 +382,32 @@ class Journal:
 			raise OSError(f"no names left for {e.day:%d %b %Y}")
 		n = parsename(name)
 		todo = [(a, b) for a, b in zip((e.name, e.notesname(), e.drawname()), (name, n.notesname(), n.drawname()))
-			if os.path.exists(os.path.join(src.dir, a))]
+			if os.path.exists(src.file(a))]
 		if not todo or todo[0][0] != e.name:
 			raise OSError(f"{e.name} is not in {os.path.basename(src.dir)} any more")
 		for _, b in todo:
-			if os.path.exists(os.path.join(self.dir, b)):
+			if os.path.exists(self.file(b)):
 				raise OSError(f"{b} is already there")
 		done = []
 		try:
 			for a, b in todo:
-				dst = os.path.join(self.dir, b)
-				shutil.copy2(os.path.join(src.dir, a), dst + ".tmp")
+				dst = self.file(b)
+				self.makefolder(b)
+				shutil.copy2(src.file(a), dst + ".tmp")
 				os.replace(dst + ".tmp", dst)
 				done.append(dst)
 		except OSError:
-			for d in done + [os.path.join(self.dir, b) + ".tmp" for _, b in todo]:
+			for d in done + [self.file(b) + ".tmp" for _, b in todo]:
 				if os.path.exists(d):
 					os.remove(d)
 			raise
 		c = src.cache.get(e.name)
 		if c is not None:	# the same text: no need to read it again
-			self.cache[name] = {"mtime": os.path.getmtime(os.path.join(self.dir, name)), "raw": c["raw"]}
+			self.cache[name] = {"mtime": os.path.getmtime(self.file(name)), "raw": c["raw"]}
 			self.savecache()
 		if move:
 			for a, _ in todo:
-				os.remove(os.path.join(src.dir, a))
+				os.remove(src.file(a))
 			if src.cache.pop(e.name, None) is not None:
 				src.savecache()
 			src.load()
@@ -359,23 +416,15 @@ class Journal:
 
 	# ---- aliases ----
 	def readaliases(self):
-		try:
-			with open(os.path.join(self.dir, ALIASFILE), encoding="utf-8") as f:
-				return f.read()
-		except FileNotFoundError:
-			return ""
+		return libfiles.read(ALIASFILE)
+
+	def loadaliases(self):
+		"""read the aliases again (they may be changed in another window)"""
+		self.aliases, self.badaliases = parsealiases(self.readaliases())
 
 	def savealiases(self, text):
-		"""write the aliases file; empty text removes it"""
-		p = os.path.join(self.dir, ALIASFILE)
-		if text.strip() == "":
-			if os.path.exists(p):
-				os.remove(p)
-		else:
-			tmp = p + ".tmp"
-			with open(tmp, "w", encoding="utf-8") as f:
-				f.write(text if text.endswith("\n") else text + "\n")
-			os.replace(tmp, p)
+		"""write the aliases file (for every journal); empty text removes it"""
+		libfiles.write(ALIASFILE, text)
 		self.aliases, self.badaliases = parsealiases(text)
 
 	# ---- notes ----
@@ -411,7 +460,7 @@ class Journal:
 	def readdrawing(self, e):
 		"""the drawing of e as saved, or None"""
 		try:
-			with open(os.path.join(self.dir, e.drawname()), encoding="utf-8") as f:
+			with open(self.file(e.drawname()), encoding="utf-8") as f:
 				d = json.load(f)
 			return d if isinstance(d, dict) else None
 		except (FileNotFoundError, ValueError):
@@ -419,7 +468,7 @@ class Journal:
 
 	def savedrawing(self, e, data):
 		"""write the drawing of e; None or no shapes removes the file"""
-		p = os.path.join(self.dir, e.drawname())
+		p = self.file(e.drawname())
 		if not data or not data.get("shapes"):
 			if os.path.exists(p):
 				os.remove(p)
