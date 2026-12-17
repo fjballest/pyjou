@@ -879,7 +879,7 @@ it shows. With `multiweek` (a week picked, set in `moved`) the panes of
 (`Geom.tat`) and price as far across and down, keeping their spans.
 Days are tagged with their condition (`MainWindow.findmoves` in
 `loaddata`, `query.daymoves`, cached in `moves.txt` with the thresholds
-on its first line; `dataentry` adds it); `upaway`/`downaway` (`Model.away`) is a day trending away from 09:30, tagged with the groups it is in (`trendsaway`); `chopping` is a consolidation
+on its first line; `dataentry` adds it); `upaway`/`downaway` (`Model.away`) is a day trending away from 09:30, tagged with the groups it is in (`trendaway`), and `upbig`/`downbig` (`Model.big`, the whole session, `bigtrend`); `chopping` is a consolidation
 with `chop` swings and `wicks` of its candles' ranges, matched by
 `is consolidation` through `GROUPS`. `candlehold` shows `dataview.candletext` of the candle held down on
 (`Geom.barat`); `paintitle` adds the prices of `Geom.lastbar` to the
