@@ -390,7 +390,7 @@ def editconditions(win):
 		return query.parseconditions(text)[1]
 	help = ("The thresholds of the conditions queries find in periods (View ▸ Queries), "
 		"explained in the # lines. Removing a line uses its default; removing them all, every default.")
-	edittext(win, "Conditions", help, query.conditionstext(), "awaypull = 0.4", save)
+	edittext(win, "Conditions", help, query.conditionstext(), "awaypull = 0.3", save)
 
 def show(win):
 	"""the settings window of win, made once"""

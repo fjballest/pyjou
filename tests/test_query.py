@@ -259,53 +259,41 @@ for wicky, expect in ((True, "chopping"), (False, "consolidation")):
 	check(ch.cond(p) == expect and query.Run.matches(ch.cond(p), "consolidation"),
 		f"swinging in a range with {'' if wicky else 'no '}long wicks: {expect}, a consolidation too")
 
-# trending away from 09:30: one way, no Judas swing, small pullbacks, closing near the extreme
+# trending away from 09:30: on 5-minute candles, from the one at 09:35 on, one way, no Judas
+# swing, small pullbacks, each candle near the extreme, moving half the range of the days
+# before or more (20 here), whatever it does after
+def awayof(turns, upto=17.0):
+	"""Model.away of a day of turns after 12 days of range 20, from their m1 candles up to upto"""
+	normal = [(-6, 100), (9.5, 100), (12, 120), (16, 100), (17, 100)]
+	m1 = []
+	for k, n in enumerate(days[:13]):
+		last = k == 12
+		for c in range(int(((upto if last else 17) + 6) * 60)):
+			h0, h1 = -6 + c / 60, -6 + (c + 1) / 60
+			o, cl = (float(x) for x in path(turns if last else normal, [h0, h1]))
+			wall = n * 86400 + int(round(h0 * 3600))
+			m1.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
+	m1 = np.array(m1)
+	ch = query.Model(query.Candles.fromrows(m15.resample(m1, 15)),
+		loader=lambda tf: query.Candles.fromrows(m15.resample(m1, tf), tf))
+	return ch.away(ch.day(days[12]))
 away = {
 	"upaway": [(-6, 100), (9.5, 100), (11, 120), (11.5, 116), (16, 140), (17, 139)],
 	"downaway": [(-6, 140), (9.5, 140), (11, 120), (11.5, 124), (16, 100), (17, 101)],
-	"judas first": [(-6, 100), (9.5, 100), (10, 85), (16, 140), (17, 140)],
 	"upaway, then a deep pullback": [(-6, 100), (9.5, 100), (11, 130), (12.5, 110), (16, 140), (17, 140)],
 	"upaway, then given back": [(-6, 100), (9.5, 100), (13, 140), (16, 105), (17, 105)],
-	"too soon to say": [(-6, 100), (9.5, 100), (10, 120), (10.25, 100), (17, 100)],
+	"upaway, after a minute of noise": [(-6, 100), (9.5, 100), (9.517, 99.5), (9.6, 106), (16, 160), (17, 160)],
+	"judas first": [(-6, 100), (9.5, 100), (9.75, 96), (16, 140), (17, 140)],
+	"a small move": [(-6, 100), (9.5, 100), (10, 104), (10.25, 100), (17, 100)],
 	"chopping first, trending later": [(-6, 100), (9.5, 100), (9.75, 104), (10, 96), (10.25, 104), (10.5, 96),
 		(10.75, 100), (16, 160), (17, 160)],
 }
 for name, turns in away.items():
-	rows = []
-	for c in range(92):
-		h0, h1 = -6 + c / 4, -6 + (c + 1) / 4
-		o, cl = (float(x) for x in path(turns, [h0, h1]))
-		wall = cdays[0] * 86400 + int(h0 * 3600)
-		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
-	ch = query.Model(query.Candles.fromrows(np.array(rows)))
-	v = ch.away(ch.day(cdays[0]))
+	v = awayof(turns)
 	expect = name.split(",")[0] if name.split(",")[0] in query.AWAY else "none"
 	check(v == expect and query.Run.matches(v, "trendsaway") == (expect in query.AWAY), f"{name}: {expect}")
-# a day going on: as far as it has candles, against the same hours of the days before
-rows = []
-for n in cdays[:3]:
-	turns = away["upaway"] if n == cdays[2] else [(-6, 100), (9.5, 100), (10.5, 101), (16, 200), (17, 200)]
-	for c in range(92 if n != cdays[2] else 67):	# the last day up to 10:45
-		h0, h1 = -6 + c / 4, -6 + (c + 1) / 4
-		o, cl = (float(x) for x in path(turns, [h0, h1]))
-		wall = n * 86400 + int(h0 * 3600)
-		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
-ch = query.Model(query.Candles.fromrows(np.array(rows)))
-check(ch.away(ch.day(cdays[2])) == "upaway", "a day going on trends away against the days before at that hour, not whole")
-
-# on 5-minute candles: a minute or two of noise at the open is fine, chopping for half an hour is not
-for name, turns, expect in (
-	("noise, then away", [(-6, 100), (9.5, 100), (9.533, 98.5), (9.6, 106), (16, 160), (17, 160)], "upaway"),
-	("chopping half an hour", [(-6, 100), (9.5, 100), (9.6, 106), (9.75, 96), (9.9, 106), (10, 100), (16, 160), (17, 160)], "none")):
-	m1 = []
-	for c in range(23 * 60):
-		h0, h1 = -6 + c / 60, -6 + (c + 1) / 60
-		o, cl = (float(x) for x in path(turns, [h0, h1]))
-		wall = cdays[0] * 86400 + int(round(h0 * 3600))
-		m1.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
-	m1 = np.array(m1)
-	ch = query.Model(query.Candles.fromrows(m15.resample(m1, 15)), loader=lambda tf: query.Candles.fromrows(m15.resample(m1, tf), tf))
-	check(ch.away(ch.day(cdays[0])) == expect, f"{name}: {expect}")
+check(awayof(away["upaway"], 10.75) == "upaway", "a day going on: up to now")
+check(awayof(away["upaway"], 9.75) == "none", "not yet a large move: none so far")
 
 # the condition of each day, found once and kept in moves.txt
 md = tempfile.mkdtemp()

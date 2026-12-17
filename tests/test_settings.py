@@ -87,7 +87,7 @@ def edit(text):
 	w.textdlg.accept()
 QTimer.singleShot(200, lambda: edit("awaypull = 0.5\nfoo = 1\n"))
 adv.findChildren(QPushButton)[0].click()
-check("awaypull = 0.4" in edit.shown and "# the thresholds" in edit.shown, "the defaults, explained, when there are none")
+check("awaypull = 0.3" in edit.shown and "# the thresholds" in edit.shown, "the defaults, explained, when there are none")
 check(query.thresholds()["awaypull"] == 0.5 and libfiles.read(query.CONDFILE).startswith("awaypull") and said
 	and "2" in said[0], "saved for the next query, the bad line said")
 QTimer.singleShot(200, lambda: edit("news: NFP, CPI\n"))
