@@ -293,6 +293,20 @@ for n in cdays[:3]:
 ch = query.Model(query.Candles.fromrows(np.array(rows)))
 check(ch.away(ch.day(cdays[2])) == "upaway", "a day going on trends away against the days before at that hour, not whole")
 
+# on 5-minute candles: a minute or two of noise at the open is fine, chopping for half an hour is not
+for name, turns, expect in (
+	("noise, then away", [(-6, 100), (9.5, 100), (9.533, 98.5), (9.6, 106), (16, 160), (17, 160)], "upaway"),
+	("chopping half an hour", [(-6, 100), (9.5, 100), (9.6, 106), (9.75, 96), (9.9, 106), (10, 100), (16, 160), (17, 160)], "none")):
+	m1 = []
+	for c in range(23 * 60):
+		h0, h1 = -6 + c / 60, -6 + (c + 1) / 60
+		o, cl = (float(x) for x in path(turns, [h0, h1]))
+		wall = cdays[0] * 86400 + int(round(h0 * 3600))
+		m1.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
+	m1 = np.array(m1)
+	ch = query.Model(query.Candles.fromrows(m15.resample(m1, 15)), loader=lambda tf: query.Candles.fromrows(m15.resample(m1, tf), tf))
+	check(ch.away(ch.day(cdays[0])) == expect, f"{name}: {expect}")
+
 # the condition of each day, found once and kept in moves.txt
 md = tempfile.mkdtemp()
 crows = np.array(crows)

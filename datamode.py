@@ -65,7 +65,9 @@ class DataModeMixin:
 			return
 		import query
 		try:
-			self.moves = query.daymoves(self.journal.dir, self.data.rows())
+			low = self.getlow()	# the 5-minute candles trending away is found on
+			fine = (low.rows(), low.tf) if low is not None else None
+			self.moves = query.daymoves(self.journal.dir, self.data.rows(), fine)
 		except (OSError, ValueError, query.QueryError) as x:
 			self.statusBar().showMessage(f"Can't find the conditions of the days: {x}", 5000)
 
