@@ -730,6 +730,7 @@ class Model:
 		without candles"""
 		if p.kind == "day":
 			p = self.window(p.key, "away", RTHOPEN, self.th.get("awayend", DEFAULTS["awayend"]))
+		p = self.sofar(p)
 		r = self.rangeof(p)
 		if not r:
 			return None
@@ -748,6 +749,17 @@ class Model:
 		if judas <= th["awayjudas"] and pull <= th["awaypull"] and back <= th["awayback"] and big:
 			return "upaway" if up else "downaway"
 		return "none"
+
+	def sofar(self, p):
+		"""window p as far as it has candles, when it is going on (its last
+		candle ends before it does): the same hours of the days before are
+		its average range"""
+		c = self.c
+		if p.kind != "window" or p.empty() or p.j < len(c.wall):
+			return p
+		n, name, a, b = p.key
+		end = (int(c.wall[-1]) + c.tf * 60 - n * DAY) / H
+		return self.window(n, name, a, end) if a < end < b else p
 
 	def chopping(self, p):
 		"""whether consolidation p chops: many swings across its range, its
@@ -1506,7 +1518,8 @@ def daymoves(dir, rows):
 	of journal dir: the condition of the day and, when it trended away
 	from 09:30, upaway or downaway. Those kept in its moves.txt, and those
 	not there yet found now and added to it (a day once it is over: a
-	later day has candles, or its own reach its end). Found again when the
+	later day has candles, or its own reach its end); the day going on
+	only when it trends away so far, not kept. Found again when the
 	thresholds of the conditions change"""
 	th = thresholds()
 	sig = "# " + " ".join(f"{k}={v:g}" for k, v in th.items())
@@ -1536,9 +1549,12 @@ def daymoves(dir, rows):
 	m = Model(c, th)
 	last = c.days[-1]
 	lastend = int(c.wall[-1]) + 15 * 60
-	new = {}
+	new, live = {}, {}
 	for n in todo:
-		if n == last and lastend < n * DAY + m15.DAYEND * H:	# still going on: not kept
+		if n == last and lastend < n * DAY + m15.DAYEND * H:	# still going on: not kept, trending away so far
+			a = m.away(m.day(n))
+			if a in AWAY:
+				live[daydate(n)] = (a,)
 			continue
 		p1 = m.day(n)
 		v = m.cond(p1)
@@ -1551,7 +1567,7 @@ def daymoves(dir, rows):
 				f.write(sig + "\n" + "".join(f"{d.isoformat()} {' '.join(v)}\n" for d, v in sorted(kept.items())))
 		except OSError:
 			pass
-	return kept
+	return {**kept, **live}
 
 class Journal:
 	"""the models of a journal's candles, by time frame, made once"""

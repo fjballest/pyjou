@@ -278,13 +278,29 @@ for name, turns in away.items():
 	v = ch.away(ch.day(cdays[0]))
 	expect = name if name in query.AWAY else "none"
 	check(v == expect and query.Run.matches(v, "trendsaway") == (name in query.AWAY), f"{name}: {expect}")
+# a day going on: as far as it has candles, against the same hours of the days before
+rows = []
+for n in cdays[:3]:
+	turns = away["upaway"] if n == cdays[2] else [(-6, 100), (9.5, 100), (10.5, 101), (16, 200), (17, 200)]
+	for c in range(92 if n != cdays[2] else 67):	# the last day up to 10:45
+		h0, h1 = -6 + c / 4, -6 + (c + 1) / 4
+		o, cl = (float(x) for x in path(turns, [h0, h1]))
+		wall = n * 86400 + int(h0 * 3600)
+		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
+ch = query.Model(query.Candles.fromrows(np.array(rows)))
+w = ch.sofar(ch.window(cdays[2], "away", 9.5, 16))
+check(w.key[3] == 10.75, "a window going on ends at its last candle")
+check(ch.away(ch.day(cdays[2])) == "upaway", "a day going on trends away against the days before at that hour, not whole")
 
 # the condition of each day, found once and kept in moves.txt
 md = tempfile.mkdtemp()
 crows = np.array(crows)
 mv = query.daymoves(md, crows[:-4])	# the last day not over yet
+live = mv.pop(query.daydate(cdays[-1]), None)
 check(sorted(mv) == [query.daydate(n) for n in cdays[:-1]] and [v[0] for v in mv.values()] == want[:-1],
 	"the days over, with their conditions")
+check(live in (None, ("upaway",), ("downaway",)) and query.daydate(cdays[-1]).isoformat() not in open(os.path.join(md, query.MOVEFILE)).read(),
+	"the day going on only if it trends away so far, not kept")
 calls = []
 was = query.Model.cond
 query.Model.cond = lambda self, p: calls.append(p) or was(self, p)

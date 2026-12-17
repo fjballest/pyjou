@@ -6,6 +6,9 @@
 	  (16:00). Queries ask it (share day is trendsaway, dist day.away,
 	  nyam.away) and the data's days are tagged with it, so the search
 	  box finds them (trendsaway, upaway). On NQ about one day in eight.
+	  A day going on is judged so far, its range against the average of
+	  the days before up to the same time (Model.sofar), and is tagged
+	  while it trends away (not kept in moves.txt).
 	- The conditions of queries (conditions.txt) and the aliases of the
 	  search (aliases.txt) are settings now, the same for every journal,
 	  in ~/lib/dayjournal: Settings ▸ Advanced edits them (and Edit ▸

@@ -1398,7 +1398,10 @@ Until `awayend` (16:00) price went at most `awayjudas` (0.2) of the range
 the other way from the open (no Judas swing), each pullback from the
 extreme made so far was at most `awaypull` (0.4) of the range, it closed
 at most `awayback` (0.25) from the extreme it went to, and its range was
-at least `awaysize` (1) times the average of the days before. On NQ about
+at least `awaysize` (1) times the average of the days before. A day
+still going on is judged as far as it has candles, against the average
+range of the days before up to the same time, so it can trend away from
+its first hour. On NQ about
 one day in eight is one. `day.away` is upaway, downaway or none, and it
 works on any period, from its start to its end (`nyam.away`,
 `09:30-11:00.away`):
@@ -1839,7 +1842,8 @@ in the journal's `m15draw` folder (`d261117.txt`, `w261116.txt`), marked ¶
 in the data list; their tags are their news (CPI, FOMC...) and, for a day,
 its condition as queries find it (`uptrend`, `consolidation`, `chopping`,
 which is tagged `consolidation` too…) and `upaway` or `downaway` when it
-trended away from 09:30 (tagged `trendsaway` too), with the groups they
+trended away from 09:30 (tagged `trendsaway` too; the day going on too,
+when it trends away so far), with the groups they
 are in (`trend`, `reversal`), shown over the notes with the
 summary of the day. The conditions of the days are found once, as their
 data comes in (a day once it is over), and kept in the journal's
