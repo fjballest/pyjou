@@ -1393,16 +1393,18 @@ again and again (at least `chop` swings, 4) with violent wicks up and down
 `trend` stands for either trend and `reversal` for either reversal.
 
 A day trends away when from the open at 09:30 (New York) price went
-clearly one way: `upaway` or `downaway`, and `trendsaway` for either.
-Until `awayend` (16:00) price went at most `awayjudas` (0.2) of the range
-the other way from the open (no Judas swing), each pullback from the
-extreme made so far was at most `awaypull` (0.4) of the range, it closed
-at most `awayback` (0.25) from the extreme it went to, and its range was
-at least `awaysize` (1) times the average of the days before. A day
-still going on is judged as far as it has candles, against the average
-range of the days before up to the same time, so it can trend away from
-its first hour. On NQ about
-one day in eight is one. `day.away` is upaway, downaway or none, and it
+clearly one way, for an hour or more: `upaway` or `downaway`, and
+`trendsaway` for either. What it did after doesn't matter: a day that
+trended up all morning and gave it all back in the afternoon is
+`upaway`. Up to some candle at least `awaymin` (1) hours after 09:30 and
+before `awayend` (16:00), price went at most `awayjudas` (0.2) of the
+range the other way from the open (no Judas swing), each pullback from
+the extreme made so far was at most `awaypull` (0.4) of the range, that
+candle closed at most `awayback` (0.25) from the extreme, and the range
+was at least `awaysize` (1) times the average range of the days before
+up to the same time. A day still going on is judged up to its last
+candle. On NQ about three days in ten are one; a larger `awaymin` (2,
+from 09:30 to 11:30 at least) makes it stricter. `day.away` is upaway, downaway or none, and it
 works on any period, from its start to its end (`nyam.away`,
 `09:30-11:00.away`):
 

@@ -263,9 +263,10 @@ for wicky, expect in ((True, "chopping"), (False, "consolidation")):
 away = {
 	"upaway": [(-6, 100), (9.5, 100), (11, 120), (11.5, 116), (16, 140), (17, 139)],
 	"downaway": [(-6, 140), (9.5, 140), (11, 120), (11.5, 124), (16, 100), (17, 101)],
-	"judas first": [(-6, 100), (9.5, 100), (10.5, 85), (16, 140), (17, 140)],
-	"deep pullback": [(-6, 100), (9.5, 100), (11, 130), (12.5, 110), (16, 140), (17, 140)],
-	"given back": [(-6, 100), (9.5, 100), (13, 140), (16, 125), (17, 125)],
+	"judas first": [(-6, 100), (9.5, 100), (10, 85), (16, 140), (17, 140)],
+	"upaway, then a deep pullback": [(-6, 100), (9.5, 100), (11, 130), (12.5, 110), (16, 140), (17, 140)],
+	"upaway, then given back": [(-6, 100), (9.5, 100), (13, 140), (16, 105), (17, 105)],
+	"too soon to say": [(-6, 100), (9.5, 100), (10, 120), (10.25, 100), (17, 100)],
 }
 for name, turns in away.items():
 	rows = []
@@ -276,8 +277,8 @@ for name, turns in away.items():
 		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
 	ch = query.Model(query.Candles.fromrows(np.array(rows)))
 	v = ch.away(ch.day(cdays[0]))
-	expect = name if name in query.AWAY else "none"
-	check(v == expect and query.Run.matches(v, "trendsaway") == (name in query.AWAY), f"{name}: {expect}")
+	expect = name.split(",")[0] if name.split(",")[0] in query.AWAY else "none"
+	check(v == expect and query.Run.matches(v, "trendsaway") == (expect in query.AWAY), f"{name}: {expect}")
 # a day going on: as far as it has candles, against the same hours of the days before
 rows = []
 for n in cdays[:3]:
@@ -288,8 +289,6 @@ for n in cdays[:3]:
 		wall = n * 86400 + int(h0 * 3600)
 		rows.append([wall - m15.nyoffset(wall + 5 * 3600), o, max(o, cl), min(o, cl), cl])
 ch = query.Model(query.Candles.fromrows(np.array(rows)))
-w = ch.sofar(ch.window(cdays[2], "away", 9.5, 16))
-check(w.key[3] == 10.75, "a window going on ends at its last candle")
 check(ch.away(ch.day(cdays[2])) == "upaway", "a day going on trends away against the days before at that hour, not whole")
 
 # the condition of each day, found once and kept in moves.txt

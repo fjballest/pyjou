@@ -70,7 +70,8 @@ DEFAULTS = {
 	"awayjudas": 0.2,	# ...going against its way at most this part of its range from the open (no Judas swing)...
 	"awaypull": 0.4,	# ...pulling back at most this much from the extreme made so far...
 	"awayback": 0.25,	# ...closing at most this far from the extreme it ends at...
-	"awaysize": 1.0,	# ...with a range at least this many times the average of the days before
+	"awaysize": 1.0,	# ...with a range at least this many times the average of the days before...
+	"awaymin": 1,		# ...for this many hours or more from 09:30
 }
 CONDFILE = libfiles.CONDFILE	# in ~/lib/dayjournal, for every journal (Settings ▸ Advanced)
 CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), as parts of
@@ -91,13 +92,16 @@ CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), 
 # near, bounce: a level is rejected when price comes this near it (or wicks
 #	past it), closes back on its side and goes bounce away before any close
 #	past it; both as parts of the average range of the days before
-# awayend, awayjudas, awaypull, awayback, awaysize: a day trends away
-#	(upaway or downaway, is trendsaway takes both) when from 09:30 to
-#	awayend (an hour, New York) price goes from the open at most awayjudas
-#	the other way (no Judas swing), pulls back at most awaypull from the
-#	extreme made so far, closes at most awayback from the extreme it ends
-#	at, and its range is at least awaysize times the average of the days
-#	before (1 is as large); any other period, from its start to its end
+# awayend, awaymin, awayjudas, awaypull, awayback, awaysize: a day trends
+#	away (upaway or downaway, is trendsaway takes both) when from 09:30,
+#	for awaymin hours or more (up to any candle before awayend, an hour,
+#	New York; what it does after doesn't matter), price went from the open
+#	at most awayjudas the other way (no Judas swing), pulled back at most
+#	awaypull from the extreme made so far, that candle closed at most
+#	awayback from the extreme, and the range was at least awaysize times
+#	the average of the days before up to the same time (1 is as large);
+#	a window of a day (a session) the same from its start; weeks and
+#	months, whole
 """
 
 def defaulttext():
@@ -454,6 +458,26 @@ def fvgname(a):
 		tf = int(tf[1:]) * 60 if tf[0] == "h" else int(tf.lstrip("m"))
 	return bool(m.group(1)), m.group(2), bool(m.group(3)), tf
 
+def trendsaway(o, h, l, c, avg, th, first):
+	"""upaway or downaway when the candles h, l, c from open o trended away
+	up to one of them, from the one at index first on (see Model.away),
+	the way of the longest such stretch; else none. avg is the average
+	range up to each candle (nan: not known, any range will do)"""
+	best, way = -1, "none"
+	for name, s in (("upaway", 1), ("downaway", -1)):
+		hh, ll, cc, oo = (h, l, c, o) if s > 0 else (-l, -h, -c, -o)	# down: the same, upside down
+		hi, lo = np.maximum.accumulate(hh), np.minimum.accumulate(ll)
+		r = hi - lo
+		pull = np.maximum.accumulate(np.concatenate(([0.0], hi[:-1] - ll[1:])))
+		with np.errstate(divide="ignore", invalid="ignore"):
+			ok = ((r > 0) & (cc >= oo) & ((oo - lo) <= th["awayjudas"] * r) & (pull <= th["awaypull"] * r)
+				& ((hi - cc) <= th["awayback"] * r) & (np.isnan(avg) | (r >= th["awaysize"] * avg)))
+		ok[:first] = False
+		k = np.flatnonzero(ok)
+		if len(k) and k[-1] > best:
+			best, way = k[-1], name
+	return way
+
 # --- the model: periods of the candles and their conditions ---
 
 class Model:
@@ -721,45 +745,55 @@ class Model:
 		return way + "trend"
 
 	def away(self, p):
-		"""whether price trended away from the open in p, the way it went:
-		upaway, downaway or none; a day from 09:30 to th["awayend"]. From
-		the open it went at most awayjudas of the range the other way (no
-		Judas swing), each pullback from the extreme made so far was at most
-		awaypull of it, the close at most awayback from the extreme, and the
-		range at least awaysize of the average of the periods before. None
-		without candles"""
+		"""whether price trended away from the start of p, and which way:
+		upaway, downaway or none; None without candles. A day is looked at
+		from 09:30 to th["awayend"], and so is a window of a day (a session,
+		09:30-11:00) from its start to its end: it trends away when it did
+		so from its start for awaymin hours or more, up to any candle (what
+		it did after may be anything; a day going on, up to now). Up to
+		that candle price went at most awayjudas of its range the other way
+		from the open (no Judas swing), each pullback from the extreme made
+		so far was at most awaypull of it, that candle closed at most
+		awayback from the extreme, and the range was at least awaysize
+		times the average of the days before up to the same time. Other
+		periods (weeks, months...) are looked at whole"""
+		th = {k: self.th.get(k, DEFAULTS[k]) for k in DEFAULTS if k.startswith("away")}
 		if p.kind == "day":
-			p = self.window(p.key, "away", RTHOPEN, self.th.get("awayend", DEFAULTS["awayend"]))
-		p = self.sofar(p)
-		r = self.rangeof(p)
-		if not r:
+			p = self.window(p.key, "away", RTHOPEN, th["awayend"])
+		if p.empty():
 			return None
-		th = {k: self.th.get(k, DEFAULTS[k]) for k in ("awayjudas", "awaypull", "awayback", "awaysize")}
 		c = self.c
-		h, l = c.h[p.i:p.j], c.l[p.i:p.j]
-		o, cl = float(c.o[p.i]), float(c.c[p.j - 1])
-		up = cl >= o
-		if not up:	# the same, upside down
-			h, l, o, cl = -l, -h, -o, -cl
-		judas = (o - float(l.min())) / r
-		back = (float(h.max()) - cl) / r
-		pull = float((np.maximum.accumulate(h)[:-1] - l[1:]).max(initial=0)) / r
-		a = self.avgrange(p)
-		big = a is None or r >= th["awaysize"] * a
-		if judas <= th["awayjudas"] and pull <= th["awaypull"] and back <= th["awayback"] and big:
-			return "upaway" if up else "downaway"
-		return "none"
+		if p.kind in ("window", "session", "macro"):
+			avg = self.runavg(p)
+			first = max(1, int(np.ceil(th["awaymin"] * 60 / c.tf))) - 1
+		else:
+			avg = np.full(p.j - p.i, np.nan)
+			avg[-1] = self.avgrange(p) or np.nan
+			first = p.j - p.i - 1
+		return trendsaway(float(c.o[p.i]), c.h[p.i:p.j], c.l[p.i:p.j], c.c[p.i:p.j], avg, th, first)
 
-	def sofar(self, p):
-		"""window p as far as it has candles, when it is going on (its last
-		candle ends before it does): the same hours of the days before are
-		its average range"""
-		c = self.c
-		if p.kind != "window" or p.empty() or p.j < len(c.wall):
-			return p
-		n, name, a, b = p.key
-		end = (int(c.wall[-1]) + c.tf * 60 - n * DAY) / H
-		return self.window(n, name, a, end) if a < end < b else p
+	def runrange(self, n, a, b):
+		"""the range of window a to b of day n up to each of its candles"""
+		key = ("run", n, a, b)
+		if key not in self.ranges:
+			w = self.window(n, "away", a, b)
+			h, l = self.c.h[w.i:w.j], self.c.l[w.i:w.j]
+			self.ranges[key] = np.maximum.accumulate(h) - np.minimum.accumulate(l) if len(h) else h
+		return self.ranges[key]
+
+	def runavg(self, p):
+		"""the average range up to each candle of window p of the days
+		before, in the same hours; nan where too few days have it"""
+		n, _, a, b = p.key
+		k = self.c.dayindex.get(n, 0)
+		hist = HISTORY["day"]
+		runs = [self.runrange(m, a, b) for m in self.c.days[max(0, k - hist):k]]
+		out = np.full(p.j - p.i, np.nan)
+		for i in range(len(out)):
+			rs = [r[i] for r in runs if len(r) > i]
+			if len(rs) >= max(2, hist // 2):
+				out[i] = sum(rs) / len(rs)
+		return out
 
 	def chopping(self, p):
 		"""whether consolidation p chops: many swings across its range, its
