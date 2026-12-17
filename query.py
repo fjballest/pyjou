@@ -1552,6 +1552,7 @@ def expand(text, defs, depth=0):
 	return re.sub(r"(?<![\w.:])([A-Za-z_]\w*)(?![\w:])", sub, text)
 
 MOVEFILE = "moves.txt"	# the conditions of each day, found once (see daymoves)
+MOVESVERSION = 2	# bump when how a condition is found changes, so moves.txt is found again
 
 def daymoves(dir, rows):
 	"""{date: (condition, ...)} of the trading days of the m15 candles rows
@@ -1562,7 +1563,7 @@ def daymoves(dir, rows):
 	only when it trends away so far, not kept. Found again when the
 	thresholds of the conditions change"""
 	th = thresholds()
-	sig = "# " + " ".join(f"{k}={v:g}" for k, v in th.items())
+	sig = f"# v{MOVESVERSION} " + " ".join(f"{k}={v:g}" for k, v in th.items())
 	p = os.path.join(dir, MOVEFILE)
 	kept = {}
 	try:
