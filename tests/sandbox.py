@@ -58,3 +58,9 @@ link.RBSERVER = f"RoadBook-ops-test{os.getpid()}"
 import autofeed
 autofeed.ENABLED = False	# no downloads from TradingView by themselves
 autofeed.APART = False	# and those of the tests (with tvfeed.bars made up) in their process
+import yahoofeed
+
+def noyahoo(symbol, minutes=1):
+	raise OSError("Yahoo: no downloads in the tests")
+
+yahoofeed.bars = noyahoo	# a test that wants Yahoo's makes them up

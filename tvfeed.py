@@ -418,4 +418,4 @@ if __name__ == "__main__":
 	rows = bars(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 1, int(sys.argv[3]) if len(sys.argv) > 3 else MAXBARS)
 	print("time,open,high,low,close,Volume")
 	for r in rows:
-		print(f"{r[0]},{r[1]:g},{r[2]:g},{r[3]:g},{r[4]:g},{r[5]:g}")
+		print(f"{r[0]},{r[1]:.10g},{r[2]:.10g},{r[3]:.10g},{r[4]:.10g},{r[5]:.10g}")

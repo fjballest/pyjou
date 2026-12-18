@@ -1,10 +1,11 @@
 #
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_yahoofeed.py
-# Yahoo's m1 (yahoofeed.py) when TradingView refuses its candles: the
-# symbols it has, its answer read (candles with no prices left out, its
-# errors told), and autofeed.get taking them, moved to join the data
-# there (Yahoo's are not back-adjusted); TradingView's error kept when
-# Yahoo fails too or has no such symbol
+# Yahoo's m1 (yahoofeed.py): the symbols it has, its answer read
+# (candles with no prices left out, its errors told), and autofeed.get
+# taking them where the data lacks them, before TradingView's (which
+# reach less far back) or all when TradingView refuses, moved by the
+# journal's rolls (Yahoo's are not back-adjusted), never in place of
+# TradingView's; TradingView's error kept when Yahoo fails too
 #
 import os
 import sys
@@ -86,6 +87,26 @@ try:
 		check(False, "not at Yahoo")
 	except OSError as e:
 		check(e is refused, "a symbol Yahoo hasn't: TradingView's error")
+
+	# a Mac off for days: TradingView reaches back less than Yahoo, a roll
+	# (+273) at candle 400 of what is missing
+	d = tempfile.mkdtemp()
+	tvfeed.writecsv(path, candles(START, 100))
+	m15.importfile(d, path)
+	m15.writerolls(d, [(START + 60 * 400, ROLL)])
+	yrows = candles(START, 900)	# Yahoo's: as they were before the roll and after
+	yrows = yrows[:400] + [(t, o + ROLL, h + ROLL, l + ROLL, c + ROLL, v) for t, o, h, l, c, v in yrows[400:]]
+	tv = [(t, o + 0.25, h + 0.25, l + 0.25, c + 0.25, v) for t, o, h, l, c, v in yrows[600:]]	# a tick off
+	tvfeed.bars = lambda sym, minutes=1, n=5000, extended=False, backadjust=False: tv
+	yahoofeed.bars = lambda sym, minutes=1: yrows
+	done = autofeed.get(d, "CME_MINI:MNQ1!", "MNQ")
+	low = m15.Data(d, 1)
+	got = dict((int(r[0]), r[4]) for r in low.rows())
+	check(len(low) == 900 and done[0] == (1, 800, 100), "Yahoo fills the days TradingView no longer sends")
+	check(got[START + 60 * 300] == yrows[300][4] + ROLL and got[START + 60 * 500] == yrows[500][4],
+		"moved by the journal's rolls before them, as back-adjusted")
+	check(all(got[r[0]] == r[4] for r in tv), "TradingView's where it has them, not Yahoo's")
+	check(got[START + 60 * 50] == candles(START, 100)[50][4], "and those there kept")
 finally:
 	tvfeed.bars, yahoofeed.bars, autofeed.time.time = real
 print("ALL OK")

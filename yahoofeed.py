@@ -1,9 +1,10 @@
 #
 # The latest m1 candles of a future from Yahoo Finance's chart feed, with
-# no login, for when TradingView's (tvfeed.py) can't be had. It sends the
+# no login, to fill what TradingView's (tvfeed.py) lacks. It sends the
 # last seven days of m1 (MNQ=F, NQ=F...), the continuous future as it is,
-# not back-adjusted: importing them moves their prices to match the data
-# already there (m15.importfile), so a roll leaves no jump. For personal
+# not back-adjusted (autofeed.yahoorows moves them by the journal's
+# rolls), about ten minutes late; most of them match TradingView's, some
+# are a tick or two off, so TradingView's are kept where both are. For personal
 # use; mind Yahoo's terms. It runs on its own too:
 #
 #	python3 yahoofeed.py MNQ=F
@@ -65,4 +66,4 @@ if __name__ == "__main__":
 		sys.exit(2)
 	print("time,open,high,low,close,Volume")
 	for r in bars(sys.argv[1]):
-		print(f"{r[0]},{r[1]:g},{r[2]:g},{r[3]:g},{r[4]:g},{r[5]:g}")
+		print(f"{r[0]},{r[1]:.10g},{r[2]:.10g},{r[3]:.10g},{r[4]:.10g},{r[5]:.10g}")

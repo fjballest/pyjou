@@ -1,3 +1,9 @@
+	- m1 downloads take TradingView's candles and Yahoo's for the minutes
+	  the data lacks before them: Yahoo sends seven days of m1,
+	  TradingView three or four, so a Mac off for a week loses none.
+	  Yahoo's are moved by the journal's rolls and never replace
+	  TradingView's (one in six is a tick or two off, and they come ten
+	  minutes late). tvfeed.py and yahoofeed.py print prices whole.
 	- bin/mkprj waits for the app it quits to be gone (up to 10 s), and no
 	  longer prints the "User cancelled (-128)" Qt apps answer to the quit.
 	- TradeBar's menu stays narrow: it says only which downloads failed

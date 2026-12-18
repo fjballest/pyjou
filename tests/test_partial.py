@@ -17,6 +17,12 @@ from datetime import datetime, timezone
 import autofeed
 import m15
 import tvfeed
+import yahoofeed
+
+def noyahoo(symbol, minutes=1):
+	raise OSError("Yahoo: no downloads in the tests")
+
+yahoofeed.bars = noyahoo	# what TradingView sends only
 
 def check(cond, what):
 	if not cond:

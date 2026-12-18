@@ -9,8 +9,9 @@
 # or four trading days of m1, so an hourly run keeps the data complete.
 # A continuous future comes back-adjusted, and at a change of contract in
 # it the data kept before it is moved to join the new one (rollover.py).
-# When TradingView refuses them (no login), Yahoo's are taken if it has
-# the symbol (yahoofeed.py): seven days of m1, moved to join the data.
+# Yahoo's m1 (yahoofeed.py, seven days, no login) fill the minutes the
+# data lacks before TradingView's, or all of them when TradingView refuses
+# (no login): a Mac off for a week loses none.
 # The news calendars are read again (news.fetch) when the dates known run
 # out within NEWSAHEAD days, or were read NEWSOLD days ago (newsdue).
 #
@@ -136,37 +137,78 @@ def fetch(dir, tvsym, symbol=None, wait=True):
 
 def get(dir, tvsym, symbol=None):
 	"""fetch, in this process, with the lock already held: TradingView's
-	candles, else Yahoo's (yahoofeed.py) when TradingView refuses them
-	(no login) and Yahoo has the symbol"""
+	candles, which replace those there; and Yahoo's (yahoofeed.py), when
+	it has the symbol, for the minutes the data lacks: older than
+	TradingView's (it sends seven days, TradingView three or four), or
+	all when TradingView refuses (no login). TradingView's error is told
+	when neither sends any"""
 	import m15
 	import tvfeed
-	import yahoofeed
 	now = time.time()
-	try:
-		rows = tvrows(dir, tvsym, now)
-	except OSError as e:
-		ysym = yahoofeed.symbolof(tvsym)
-		if not ysym:
-			raise
-		try:
-			rows = tvfeed.closed(yahoofeed.bars(ysym), 1, now)
-		except OSError:
-			raise e from None	# TradingView's says what is wanted (a login)
-	if not rows:
-		raise OSError(f"no candles of {tvsym} sent")
-	tmp = tempfile.mkdtemp(prefix="djtv")
 	data = m15.Data(dir)
 	name = data.symbol or symbol or tvsym.split(":")[-1].removesuffix("1!")
+	try:
+		rows, tverr = tvrows(dir, tvsym, now), None
+	except OSError as e:
+		rows, tverr = [], e
+	first = rows[0][0] if rows else now
+	fill = [r for r in yahoorows(dir, tvsym, now) if r[0] < first]
+	if not rows and not fill:
+		if tverr:
+			raise tverr
+		raise OSError(f"no candles of {tvsym} sent")
+	done = {}
+	if fill:
+		add(done, importrows(dir, name, fill, data, replace=False))	# only where none are
+	if rows:
+		add(done, importrows(dir, name, rows, m15.Data(dir), replace=True))	# TradingView's are right
+	return sorted((tf, *n) for tf, n in done.items())
+
+def add(done, res):
+	"""add the counts res of importfile to done: {tf: [added, skipped]}"""
+	for tf, a, k in res:
+		n = done.setdefault(tf, [0, 0])
+		n[0] += a
+		n[1] += k
+
+def importrows(dir, name, rows, data, replace):
+	"""import the candles rows into journal dir, as m15.importfile does
+	with a file of them"""
+	import m15
+	import tvfeed
+	tmp = tempfile.mkdtemp(prefix="djtv")
 	path = os.path.join(tmp, f"{name}.m1.csv")
 	try:
 		tvfeed.writecsv(path, rows)
-		return m15.importfile(dir, path, data, replace=True)	# the feed's are right
+		return m15.importfile(dir, path, data, replace=replace)
 	finally:
 		try:
 			os.remove(path)
 			os.rmdir(tmp)
 		except OSError:
 			pass
+
+def yahoorows(dir, tvsym, now):
+	"""Yahoo's m1 of tvsym closed by time now, [] if it hasn't the symbol
+	or fails: moved by the changes of contract journal dir was
+	back-adjusted at after each candle, as TradingView's are (Yahoo's
+	are not back-adjusted)"""
+	import m15
+	import tvfeed
+	import yahoofeed
+	ysym = yahoofeed.symbolof(tvsym)
+	if not ysym:
+		return []
+	try:
+		rows = tvfeed.closed(yahoofeed.bars(ysym), 1, now)
+	except OSError:
+		return []
+	rolls = m15.readrolls(dir)
+	out = []
+	for r in rows:
+		d = sum(delta for t, delta in rolls if t > r[0])
+		out.append((r[0], r[1] + d, r[2] + d, r[3] + d, r[4] + d, r[5]))
+	return out
 
 def tvrows(dir, tvsym, now):
 	"""the m1 candles of tvsym closed by time now from TradingView,
