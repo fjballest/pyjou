@@ -107,12 +107,13 @@ wait(lambda: "news" not in h.busy)
 check(told[-1][0] == "news" and h.newsline.text().startswith("News: dates known up to"), "it reads them and tells DayJournal")
 check(not h.news(False), "not again by itself within a day")
 
-# ---- TradingView wants a login: asked once, kept in the keychain, downloaded again
+# ---- TradingView wants a login: the browser's session asked once, checked,
+# kept in the keychain, downloaded again
 import tvfeed
-asked, kept = [], []
-tradebar.asklogin = lambda user="": asked.append(user) or ("me", "pw")
+asked, kept, tried = [], [], []
+tradebar.askcookie = lambda: asked.append(1) or "abc"
 tvfeed.savelogin = lambda user, pw: kept.append((user, pw))
-tvfeed.credentials = lambda: (None, None)
+tvfeed.sessiontoken = lambda cookie: tried.append(cookie) or "token"
 was = autofeed.fetch
 def nologin(d, sym, symbol=None, wait=True):
 	raise OSError(f"TradingView: {sym}: {tvfeed.NOLOGIN} it sends only daily candles")
@@ -121,13 +122,23 @@ check(h.feed(), "a download with no login")
 wait(lambda: asked)
 autofeed.fetch = was
 wait(lambda: "m1" not in h.busy)
-check(asked == [""] and kept == [("me", "pw")], "the login asked for and kept in the keychain")
+check(asked == [1] and tried == ["abc"] and kept == [(tvfeed.SESSIONUSER, "abc")],
+	"the session asked for, checked and kept in the keychain")
 check(fetched[-2:] == [(J1, "CME_MINI:MNQ1!"), (J3, "PEPPERSTONE:GER40")], "and downloaded again with it")
 autofeed.fetch = nologin
 h.feed()
 wait(lambda: "m1" not in h.busy)
 autofeed.fetch = was
-check(asked == [""], "asked once, not every hour")
+check(asked == [1], "asked once, not every hour")
+def expired(cookie):
+	raise OSError("TradingView: the browser's session is not signed in (expired?)")
+tvfeed.sessiontoken = expired
+h.asked = False
+told_ = []
+h.notify = lambda text: told_.append(text)
+check(not h.login() and not kept[1:] and "doesn't sign in" in told_[-1], "a session that doesn't sign in is not kept")
+check(any(w in "TradingView: the browser's session is not signed in (expired?)" for w in tradebar.LOGINWANTED),
+	"an expired session asks again")
 acts = {a.text(): a for a in h.menu.actions()}
 check("TradingView Login…" in acts, "its menu has TradingView Login…")
 acts["Open DayJournal"].trigger()

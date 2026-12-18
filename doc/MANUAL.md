@@ -816,10 +816,13 @@ notification. It logs in to TradingView as DayJournal does: with the
 login in `~/lib/tvbars`, else the one kept in the keychain for
 www.tradingview.com; the first time macOS may ask to let it read the
 keychain (**Always Allow**, so it doesn't ask again). When TradingView
-wants a login and there is none, TradeBar asks for it once (user and
-password), keeps it in the keychain and downloads again; **TradingView
-Login…** asks for it at any time (to change it). Accounts with two-factor
-login can't sign in so.
+wants a login and there is none, or the one kept expired, TradeBar asks
+once for your browser's session on TradingView (TradingView refuses a
+password sent by a program, it wants a captcha): in the browser signed in
+to tradingview.com, the developer tools ▸ Cookies ▸ www.tradingview.com,
+copy the value of `sessionid` and paste it. TradeBar checks it signs in,
+keeps it in the keychain (user `sessionid`, for www.tradingview.com) and
+downloads again; **TradingView Login…** asks for it at any time.
 
 DayJournal starts TradeBar when it opens, if it is not running. To have
 it from the start of the session, add it to System Settings ▸ General ▸

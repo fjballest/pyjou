@@ -12,9 +12,11 @@
 # at a time (autofeed.locked), and the files are replaced whole, so the
 # DayJournal running reads them safely; it is told on its socket when
 # they are done, to read the data or news again (tell, mainwin.bgrequest).
-# When TradingView wants a login it has none of (tvfeed.credentials), it
-# asks for it, once, and keeps it in the system keychain (tvfeed.savelogin);
-# TradingView Login… in its menu asks for it at any time.
+# When TradingView wants a login it has none of, or the one kept expired,
+# it asks, once, for the cookie of the browser's session (TradingView
+# refuses passwords sent by programs) and keeps it in the system keychain
+# (tvfeed.savelogin, read by tvfeed.session); TradingView Login… in its
+# menu asks for it at any time.
 # DayJournal downloads by itself only with Settings ▸ Downloads ▸
 # DayJournal downloads itself on (autofeed.here); off, the default, it
 # starts TradeBar when it opens (ensure). TradeBar is a program of its
@@ -31,6 +33,9 @@ from datetime import date
 EVERY = 3600		# seconds between m1 downloads
 SERVER = "tradebar"	# its socket (util/applink.py): one TradeBar running
 APP = "tradebar"	# its program, tradebar.app on macOS
+# in the errors of a download that wants a login (tvfeed.errmsg, token):
+# none, a browser's session expired, a password refused
+LOGINWANTED = ("without a login", "not signed in", "login failed")
 
 def main():
 	import autofeed
@@ -147,30 +152,37 @@ def launch(cmd):
 		return str(e)
 	return True
 
-def asklogin(user=""):
-	"""(user, password) typed in a dialog, or (None, None) if cancelled"""
-	from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit
+def askcookie():
+	"""the cookie of the browser's session on TradingView pasted in a
+	dialog, or None if cancelled"""
+	from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QLineEdit, QVBoxLayout
 	d = QDialog()
 	d.setWindowTitle("TradingView Login")
-	f = QFormLayout(d)
-	text = QLabel("TradingView sends m1 candles only to an account. The login is kept "
-		"in the keychain, for DayJournal and TradeBar.")
+	v = QVBoxLayout(d)
+	text = QLabel("TradingView sends m1 candles only to an account, and refuses a password typed "
+		"by a program (it wants a captcha), so TradeBar uses your browser's session. In the browser "
+		"signed in to tradingview.com, open the developer tools (Safari: Develop ▸ Show Web "
+		"Inspector ▸ Storage; Chrome: View ▸ Developer ▸ Developer Tools ▸ Application) ▸ Cookies "
+		"▸ www.tradingview.com, and paste the value of sessionid here (or "
+		"sessionid=...; sessionid_sign=...). It is kept in the keychain, for TradeBar and "
+		"DayJournal; when it expires TradeBar asks again.")
 	text.setWordWrap(True)
-	f.addRow(text)
-	name, pw = QLineEdit(user), QLineEdit()
-	pw.setEchoMode(QLineEdit.EchoMode.Password)
-	f.addRow("User:", name)
-	f.addRow("Password:", pw)
+	v.addWidget(text)
+	cookie = QLineEdit()
+	cookie.setEchoMode(QLineEdit.EchoMode.Password)
+	cookie.setPlaceholderText("sessionid")
+	v.addWidget(cookie)
 	bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
 	bb.accepted.connect(d.accept)
 	bb.rejected.connect(d.reject)
-	f.addRow(bb)
+	v.addWidget(bb)
+	d.resize(520, d.sizeHint().height())
 	d.show()
 	d.raise_()
 	d.activateWindow()	# TradeBar is never the app in front by itself
-	if d.exec() != QDialog.DialogCode.Accepted or not name.text().strip() or not pw.text():
-		return None, None
-	return name.text().strip(), pw.text()
+	if d.exec() != QDialog.DialogCode.Accepted or not cookie.text().strip():
+		return None
+	return cookie.text().strip()
 
 def hhmm(t):
 	return time.strftime("%H:%M", time.localtime(t))
@@ -317,25 +329,30 @@ class Helper:
 		self.relay.done.emit("news", "News: " + self.newsstate() + ("\n" + "; ".join(bad) if bad else ""))
 
 	def login(self):
-		"""ask the TradingView login and keep it in the keychain; then
-		download again"""
+		"""ask the browser's session on TradingView, check it signs in and
+		keep it in the keychain (tvfeed.session reads it); then download
+		again"""
 		import tvfeed
-		user, pw = asklogin(tvfeed.credentials()[0] or "")
-		if user is None:
+		cookie = askcookie()
+		if cookie is None:
 			return False
-		why = tvfeed.savelogin(user, pw)
+		try:
+			tvfeed.sessiontoken(cookie)
+		except OSError as x:
+			self.notify(f"That session doesn't sign in to TradingView: {x}")
+			return False
+		why = tvfeed.savelogin(tvfeed.SESSIONUSER, cookie)
 		if why is not None:
-			self.notify(f"Can't keep the TradingView login in the keychain: {why}")
+			self.notify(f"Can't keep the TradingView session in the keychain: {why}")
 			return False
 		self.feed()
 		return True
 
 	def finished(self, what, text):
-		import tvfeed
 		self.busy.discard(what)
 		line, _, bad = text.partition("\n")
 		(self.m1line if what == "m1" else self.newsline).setText(line)
-		if what == "m1" and tvfeed.NOLOGIN in bad and not self.asked:	# asked once, not every hour
+		if what == "m1" and any(w in bad for w in LOGINWANTED) and not self.asked:	# asked once, not every hour
 			self.asked = True
 			self.login()
 			return
