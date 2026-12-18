@@ -7,8 +7,8 @@
 # with one, TV_USER=name and TV_PASS=password in ~/lib/tvbars (the file the
 # tvbars script reads), else the login kept for TradingView in the system's
 # store of logins: keychain, Credential Manager or Secret Service (accounts
-# with 2FA or asked for a captcha can't log in so). For personal use; mind TradingView's terms. No widgets, so it runs
-# on its own too:
+# with 2FA or asked for a captcha can't log in so). For personal use; mind
+# TradingView's terms. No widgets, so it runs on its own too:
 #
 #	python3 tvfeed.py CME_MINI:MNQ1! [minutes [candles]]
 #
