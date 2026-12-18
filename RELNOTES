@@ -1,3 +1,5 @@
+	- bin/mkprj waits for the app it quits to be gone (up to 10 s), and no
+	  longer prints the "User cancelled (-128)" Qt apps answer to the quit.
 	- TradeBar's menu stays narrow: it says only which downloads failed
 	  (NQ failed), and Show Errors… shows the errors whole.
 	- TradeBar says what failed in a small window of its own, not in a
