@@ -57,15 +57,18 @@ check(tvfeed.session() is None, "no browser session kept")
 
 PAGE = 'window.user = {"username":"me","auth_token":"tok123","pro":true};'
 sent = []
+urls = []
 
 def fakeurlopen(req, timeout=None):
 	sent.append(req.get_header("Cookie"))
+	urls.append(req.full_url)
 	return io.BytesIO(PAGE.encode())
 
 urllib.request.urlopen = fakeurlopen
 KEYCHAIN[tvfeed.SESSIONUSER] = "abc"
 check(tvfeed.session() == "abc", "the session kept in the keychain")
 check(tvfeed.token() == "tok123" and sent[-1] == "sessionid=abc", "the session's token, before the password")
+check(urls[-1].endswith("/chart/"), "the token from the chart page (the home page no longer has it)")
 with open(os.path.expanduser(tvfeed.TVLOGIN), "a", encoding="utf-8") as f:
 	f.write("TV_SESSION=sessionid=x; sessionid_sign=y\n")
 check(tvfeed.token() == "tok123" and sent[-1] == "sessionid=x; sessionid_sign=y", "the cookies of ~/lib/tvbars as they are")

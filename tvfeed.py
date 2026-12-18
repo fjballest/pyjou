@@ -187,10 +187,11 @@ def token():
 
 def sessiontoken(cookie):
 	"""the token of the browser's session with that cookie (sessionid's
-	value, or name=value; ...), from TradingView's page as it is sent to it"""
+	value, or name=value; ...), from TradingView's chart page as it is sent
+	to it (its home page no longer has it)"""
 	if "=" not in cookie:
 		cookie = "sessionid=" + cookie
-	req = urllib.request.Request("https://www.tradingview.com/",
+	req = urllib.request.Request("https://www.tradingview.com/chart/",
 		headers={"Cookie": cookie, "User-Agent": "Mozilla/5.0"})
 	with urllib.request.urlopen(req, timeout=20) as r:
 		page = r.read().decode("utf-8", errors="replace")
