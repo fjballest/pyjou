@@ -78,6 +78,37 @@ if sys.platform != "win32":
 	check(realkeychain() == (None, None), "none without a keychain")
 	fake(bindir, "secret-tool", SECRETTOOL)
 	check(realkeychain() == ("me", "linuxpw"), "the login read from the Secret Service")
+
+	# kept: given on the input of security -i (not on its command line),
+	# with quotes and backslashes in it, read back as it was
+	os.remove(os.path.join(bindir, "secret-tool"))
+	store = os.path.join(bindir, "store.json")
+	fake(bindir, "security", f"""#!{sys.executable}
+import json, shlex, sys
+store = {store!r}
+if sys.argv[1] == "-i":
+	w = shlex.split(sys.stdin.readline())
+	kept = dict((f, w[i + 1]) for i, f in enumerate(w) if f in ("-s", "-a", "-w"))
+	json.dump(dict(server=kept["-s"], acct=kept["-a"], pw=kept["-w"], argv=sys.argv), open(store, "w"))
+	sys.exit(0)
+try:
+	k = json.load(open(store))
+except OSError:
+	sys.exit(44)
+if sys.argv[3] != k["server"]:
+	sys.exit(44)
+print(k["pw"] if sys.argv[-1] == "-w" else '    "acct"<blob>="%s"' % k["acct"])
+""")
+	check(realkeychain() == (None, None), "nothing kept yet")
+	pw = 'a "quoted" \\ pass word'
+	tvfeed.keychain = realkeychain
+	got = tvfeed.savelogin("me@x.org", pw)
+	check(got is None, f"the login kept in the keychain ({got})")
+	check(realkeychain() == ("me@x.org", pw), "and read back as typed")
+	import json
+	check(pw not in " ".join(json.load(open(store))["argv"]), "the password never on a command line")
+	check(tvfeed.savelogin("me", "a\nb") is not None, "a new line refused")
+	tvfeed.keychain = lambda: KEYCHAIN
 	os.environ["PATH"] = path
 
 print("all ok")

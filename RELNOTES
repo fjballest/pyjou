@@ -1,3 +1,8 @@
+	- TradeBar asks for the TradingView login when TradingView wants one
+	  and there is none (once), and with TradingView Login… in its menu,
+	  and keeps it in the keychain (tvfeed.savelogin: security -i on
+	  macOS, the password on its input, never on a command line;
+	  secret-tool on Linux); then it downloads again.
 	- TradeBar, a small app of its own in the menu bar (tradebar.app,
 	  built and installed with DayJournal, macOS only, no Dock icon),
 	  opens DayJournal and RoadBook and downloads, every hour, the m1 of

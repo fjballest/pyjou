@@ -807,14 +807,19 @@ run out within a week, or were last read a month ago (trying once a day
 at most). The DayJournal running reads the data and news again when it
 is done. Its menu says when each was last done, and has **Open
 DayJournal**, **Open RoadBook** (each started, or brought to the front),
-**Download m1 Data**, **Update News** (both at once), **Add Share Menu
+**Download m1 Data**, **Update News** (both at once), **TradingView
+Login…**, **Add Share Menu
 Shortcuts** (DayJournal and RoadBook in the Share menu again, see
 [Adding captures](#adding-captures); Shortcuts asks to add each one) and
 **Quit TradeBar**. When it can't download it says so once, in a
 notification. It logs in to TradingView as DayJournal does: with the
 login in `~/lib/tvbars`, else the one kept in the keychain for
 www.tradingview.com; the first time macOS may ask to let it read the
-keychain (**Always Allow**, so it doesn't ask again).
+keychain (**Always Allow**, so it doesn't ask again). When TradingView
+wants a login and there is none, TradeBar asks for it once (user and
+password), keeps it in the keychain and downloads again; **TradingView
+Login…** asks for it at any time (to change it). Accounts with two-factor
+login can't sign in so.
 
 DayJournal starts TradeBar when it opens, if it is not running. To have
 it from the start of the session, add it to System Settings ▸ General ▸

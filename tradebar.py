@@ -12,6 +12,9 @@
 # at a time (autofeed.locked), and the files are replaced whole, so the
 # DayJournal running reads them safely; it is told on its socket when
 # they are done, to read the data or news again (tell, mainwin.bgrequest).
+# When TradingView wants a login it has none of (tvfeed.credentials), it
+# asks for it, once, and keeps it in the system keychain (tvfeed.savelogin);
+# TradingView Login… in its menu asks for it at any time.
 # DayJournal downloads by itself only with Settings ▸ Downloads ▸
 # DayJournal downloads itself on (autofeed.here); off, the default, it
 # starts TradeBar when it opens (ensure). TradeBar is a program of its
@@ -144,6 +147,31 @@ def launch(cmd):
 		return str(e)
 	return True
 
+def asklogin(user=""):
+	"""(user, password) typed in a dialog, or (None, None) if cancelled"""
+	from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit
+	d = QDialog()
+	d.setWindowTitle("TradingView Login")
+	f = QFormLayout(d)
+	text = QLabel("TradingView sends m1 candles only to an account. The login is kept "
+		"in the keychain, for DayJournal and TradeBar.")
+	text.setWordWrap(True)
+	f.addRow(text)
+	name, pw = QLineEdit(user), QLineEdit()
+	pw.setEchoMode(QLineEdit.EchoMode.Password)
+	f.addRow("User:", name)
+	f.addRow("Password:", pw)
+	bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+	bb.accepted.connect(d.accept)
+	bb.rejected.connect(d.reject)
+	f.addRow(bb)
+	d.show()
+	d.raise_()
+	d.activateWindow()	# TradeBar is never the app in front by itself
+	if d.exec() != QDialog.DialogCode.Accepted or not name.text().strip() or not pw.text():
+		return None, None
+	return name.text().strip(), pw.text()
+
 def hhmm(t):
 	return time.strftime("%H:%M", time.localtime(t))
 
@@ -167,6 +195,7 @@ class Helper:
 		self.busy = set()	# "m1", "news" going on
 		self.bad = {}		# what -> the last failure told
 		self.newstried = 0
+		self.asked = False	# the login was asked for when TradingView wanted one
 		self.menu = QMenu()
 		self.m1line = self.menu.addAction("m1: not downloaded yet")
 		self.newsline = self.menu.addAction("News: " + self.newsstate())
@@ -178,6 +207,7 @@ class Helper:
 		self.menu.addSeparator()
 		self.menu.addAction("Download m1 Data", self.feed)
 		self.menu.addAction("Update News", lambda: self.news(True))
+		self.menu.addAction("TradingView Login…", self.login)
 		self.menu.addSeparator()
 		if sys.platform == "darwin":
 			self.menu.addAction("Add Share Menu Shortcuts", self.addshare)
@@ -286,10 +316,29 @@ class Helper:
 		self.tell("news")
 		self.relay.done.emit("news", "News: " + self.newsstate() + ("\n" + "; ".join(bad) if bad else ""))
 
+	def login(self):
+		"""ask the TradingView login and keep it in the keychain; then
+		download again"""
+		import tvfeed
+		user, pw = asklogin(tvfeed.credentials()[0] or "")
+		if user is None:
+			return False
+		why = tvfeed.savelogin(user, pw)
+		if why is not None:
+			self.notify(f"Can't keep the TradingView login in the keychain: {why}")
+			return False
+		self.feed()
+		return True
+
 	def finished(self, what, text):
+		import tvfeed
 		self.busy.discard(what)
 		line, _, bad = text.partition("\n")
 		(self.m1line if what == "m1" else self.newsline).setText(line)
+		if what == "m1" and tvfeed.NOLOGIN in bad and not self.asked:	# asked once, not every hour
+			self.asked = True
+			self.login()
+			return
 		told, self.bad[what] = self.bad.get(what), bad
 		if bad and bad != told:	# once, not every hour
 			self.notify(f"Can't read {'the news calendars' if what == 'news' else 'the m1'}: {bad}")

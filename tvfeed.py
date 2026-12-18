@@ -37,6 +37,7 @@ ROLLRUN = 60	# candles a back-adjustment holds for to be a contract's
 ANONYMOUS = "unauthorized_user_token"	# the token without a login
 TVLOGIN = os.path.join("~", "lib", "tvbars")	# where the login is kept
 TVSERVERS = ("www.tradingview.com", "tradingview.com")	# its names in the keychain
+NOLOGIN = "without a login"	# in the error of a download that needs one (errmsg)
 
 def credentials():
 	"""(user, password) from the environment, ~/lib/tvbars or the
@@ -72,6 +73,30 @@ def keychain():
 	if shutil.which("secret-tool"):
 		return secretlogin(TVSERVERS[1])
 	return None, None
+
+def savelogin(user, pw):
+	"""keep the TradingView login in the system keychain, where
+	credentials finds it: None, or why not. The password goes to the
+	tool on its input, never on a command line (ps would show it)"""
+	if "\n" in user + pw:
+		return "a login can't have a new line"
+	if shutil.which("security"):	# macOS: its interactive mode reads the command
+		cmd = ["security", "-i"]
+		text = (f"add-internet-password -U -s {TVSERVERS[0]} -r htps"
+			f" -a {quoted(user)} -w {quoted(pw)}\n")
+	elif shutil.which("secret-tool"):
+		cmd = ["secret-tool", "store", "--label=TradingView", "service", TVSERVERS[1], "user", user]
+		text = pw
+	else:
+		return f"no keychain here: put TV_USER=... and TV_PASS=... lines in {TVLOGIN}"
+	r = subprocess.run(cmd, input=text, capture_output=True, text=True)
+	if keychain() != (user, pw):
+		return r.stderr.strip() or "the keychain didn't keep it"
+	return None
+
+def quoted(s):
+	"""s as one word for security -i: in double quotes, \\ and " escaped"""
+	return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 def run(cmd):
 	"""the output of cmd, or "" if it failed"""
@@ -281,7 +306,7 @@ def errmsg(symbol, m, p, tok):
 	Without a login it sends only daily candles of some feeds (CME
 	futures), naming the symbol with _EOD: say how to log in"""
 	if tok == ANONYMOUS and "_EOD:" in json.dumps(p):
-		return (f"TradingView: {symbol}: without a login it sends only daily candles;"
+		return (f"TradingView: {symbol}: {NOLOGIN} it sends only daily candles;"
 			f" keep the login for {TVSERVERS[1]} in the system keychain,"
 			f" or put TV_USER=... and TV_PASS=... lines in {TVLOGIN}")
 	return f"TradingView: {symbol}: {m} {p[2:] if len(p) > 2 else ''}".strip()
