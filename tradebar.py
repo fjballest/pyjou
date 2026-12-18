@@ -110,21 +110,32 @@ def journals():
 			out.append((d, c))
 	return out
 
-def drawglyph(p, k, color, arrow=None):
-	"""the icon of the menu bar, a candle and an arrow down, with painter
-	p, k pixels a unit of its 16x16 box; the arrow in color arrow when given"""
+def drawglyph(p, k, color, body=None, arrow=None):
+	"""the icon of the menu bar, an up candle and an arrow down, as
+	DayJournal's candles, with painter p, k pixels a unit of its 16x16 box:
+	drawn in color, the candle's body filled with body (else hollow) and
+	the arrow in arrow when given"""
 	from PySide6.QtCore import QPointF, QRectF, Qt
 	from PySide6.QtGui import QColor, QPen
 	pen = QPen(QColor(color), 1.4 * k)
+	pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+	pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+	p.setPen(pen)
+	p.drawLine(QPointF(5 * k, 0.5 * k), QPointF(5 * k, 15.5 * k))	# the wicks
+	p.setBrush(QColor(body) if body is not None else QColor(Qt.GlobalColor.transparent))
+	if body is None:	# hollow: the wick not through it
+		p.setCompositionMode(p.CompositionMode.CompositionMode_Clear)
+		p.fillRect(QRectF(2.5 * k, 5 * k, 5 * k, 6 * k), Qt.GlobalColor.transparent)
+		p.setCompositionMode(p.CompositionMode.CompositionMode_SourceOver)
+	pen.setWidthF(k)	# a thinner outline, as DayJournal's candles
+	p.setPen(pen)
+	p.drawRect(QRectF(2.5 * k, 5 * k, 5 * k, 6 * k))	# the body
+	pen.setWidthF(1.4 * k)
 	pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 	pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-	p.setPen(pen)
-	p.setBrush(QColor(color))
-	p.drawLine(QPointF(5 * k, 1.5 * k), QPointF(5 * k, 14.5 * k))	# the wick
-	p.drawRoundedRect(QRectF(2.5 * k, 4.5 * k, 5 * k, 7 * k), 0.6 * k, 0.6 * k)	# the body
 	if arrow is not None:
 		pen.setColor(QColor(arrow))
-		p.setPen(pen)
+	p.setPen(pen)
 	p.drawLine(QPointF(11.5 * k, 2.5 * k), QPointF(11.5 * k, 13 * k))
 	p.drawLine(QPointF(8.75 * k, 10.25 * k), QPointF(11.5 * k, 13 * k))
 	p.drawLine(QPointF(14.25 * k, 10.25 * k), QPointF(11.5 * k, 13 * k))
@@ -146,26 +157,30 @@ def trayicon():
 	icon.setIsMask(True)
 	return icon
 
-ICONBG = "#3b4760"		# the app's icon: the glyph on this, as DayJournal's frame
-ICONFG = "#fafaf7"
-ICONARROW = "#3fbf63"
+ICONBG = "#eef0fb"		# the app's icon, as DayJournal's: its background,
+ICONFRAME = "#3b4760"	# frame,
+ICONINK = "#1e1e1e"		# the candle's outline and wicks,
+ICONUP = "#2e9b47"		# its body (an up candle)
+ICONARROW = "#3b4760"	# and the arrow
 
 def appimage(size):
-	"""the app's icon, size pixels: the menu bar's glyph, light, on a dark
-	rounded square with the margin macOS icons have"""
+	"""the app's icon, size pixels: the menu bar's candle and arrow, in
+	DayJournal's colors, on a light rounded square with the margin macOS
+	icons have"""
 	from PySide6.QtCore import QRectF, Qt
-	from PySide6.QtGui import QColor, QImage, QPainter
+	from PySide6.QtGui import QColor, QImage, QPainter, QPen
 	img = QImage(size, size, QImage.Format.Format_ARGB32)
 	img.fill(Qt.GlobalColor.transparent)
 	p = QPainter(img)
 	p.setRenderHint(QPainter.RenderHint.Antialiasing)
-	m = size * 0.1
-	p.setPen(Qt.PenStyle.NoPen)
+	m, w = size * 0.1, size * 0.025
+	p.setPen(QPen(QColor(ICONFRAME), w))
 	p.setBrush(QColor(ICONBG))
-	p.drawRoundedRect(QRectF(m, m, size - 2 * m, size - 2 * m), size * 0.18, size * 0.18)
+	r = QRectF(m, m, size - 2 * m, size - 2 * m).adjusted(w / 2, w / 2, -w / 2, -w / 2)
+	p.drawRoundedRect(r, size * 0.17, size * 0.17)
 	g = size * 0.56		# the glyph's box, centered
 	p.translate((size - g) / 2, (size - g) / 2)
-	drawglyph(p, g / 16, ICONFG, ICONARROW)
+	drawglyph(p, g / 16, ICONINK, ICONUP, ICONARROW)
 	p.end()
 	return img
 

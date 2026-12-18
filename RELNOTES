@@ -1,5 +1,6 @@
-	- TradeBar has an icon of its own, a candle and an arrow down as in
-	  the menu bar (which shows them too), light on a dark square (tradebar.icns, drawn by
+	- TradeBar has an icon of its own, an up candle (green, black
+	  outline and long wicks, as DayJournal's) and an arrow down, as in
+	  the menu bar (which shows them too), on a light square (tradebar.icns, drawn by
 	  python3 tradebar.py --icon from the same code as the menu bar's).
 	- m1 downloads take TradingView's candles and Yahoo's for the minutes
 	  the data lacks before them: Yahoo sends seven days of m1,
