@@ -1,3 +1,7 @@
+	- Download m1 from TradingView: without a login TradingView now
+	  sends only daily candles of CME futures (CME_MINI_EOD); the error
+	  says so and to put TV_USER= and TV_PASS= lines in ~/lib/tvbars,
+	  instead of "unsupported resolution".
 	- Trending away from the open: a day is upaway or downaway (both
 	  trendaway) when from 09:30 New York price simply moved away one
 	  way, without waiting: on 5-minute candles, from the 09:35 one on

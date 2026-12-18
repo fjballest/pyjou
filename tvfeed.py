@@ -35,7 +35,7 @@ def credentials():
 	"""(user, password) from the environment or ~/lib/tvbars, else (None, None)"""
 	user, pw = os.environ.get("TV_USER"), os.environ.get("TV_PASS")
 	try:
-		with open(os.path.expanduser(os.path.join("~", "lib", "tvbars")), encoding="utf-8") as f:
+		with open(os.path.expanduser(TVLOGIN), encoding="utf-8") as f:
 			for line in f:
 				m = re.match(r"\s*(?:export\s+)?(TV_USER|TV_PASS)=(.*)", line)
 				if m:
@@ -48,10 +48,14 @@ def credentials():
 		pass
 	return user, pw
 
+ANONYMOUS = "unauthorized_user_token"	# the token without a login
+TVLOGIN = os.path.join("~", "lib", "tvbars")	# where the login is kept
+
 def token():
+	"""a session token for TradingView: signed in with credentials(), else ANONYMOUS"""
 	user, pw = credentials()
 	if not user or not pw:
-		return "unauthorized_user_token"
+		return ANONYMOUS
 	req = urllib.request.Request("https://www.tradingview.com/accounts/signin/",
 		data=urllib.parse.urlencode({"username": user, "password": pw, "remember": "on"}).encode(),
 		headers={"Referer": "https://www.tradingview.com", "User-Agent": "Mozilla/5.0"})
@@ -169,7 +173,8 @@ def bars(symbol, minutes=1, n=MAXBARS, extended=False, backadjust=False):
 		sym = {"symbol": symbol, "adjustment": "splits", "session": sess}
 		if backadjust:
 			sym["backadjustment"] = "default"
-		for f, p in (("set_auth_token", [token()]),
+		tok = token()
+		for f, p in (("set_auth_token", [tok]),
 				("chart_create_session", [cs, ""]),
 				("resolve_symbol", [cs, "symbol_1", "=" + json.dumps(sym)]),
 				("create_series", [cs, "s1", "s1", "symbol_1", str(minutes), min(int(n), MAXBARS)])):
@@ -189,7 +194,7 @@ def bars(symbol, minutes=1, n=MAXBARS, extended=False, backadjust=False):
 					continue
 				m, p = d.get("m"), d.get("p") or []
 				if m in ("symbol_error", "series_error", "critical_error", "protocol_error"):
-					raise OSError(f"TradingView: {symbol}: {m} {p[2:] if len(p) > 2 else ''}".strip())
+					raise OSError(errmsg(symbol, m, p, tok))
 				if m in ("timescale_update", "du") and len(p) > 1 and isinstance(p[1], dict):
 					for row in (p[1].get("s1") or {}).get("s", []):
 						v = row.get("v") or []
@@ -199,6 +204,15 @@ def bars(symbol, minutes=1, n=MAXBARS, extended=False, backadjust=False):
 					return [out[t] for t in sorted(out)]
 	finally:
 		ws.close()
+
+def errmsg(symbol, m, p, tok):
+	"""what to say of the error m (params p) TradingView sent for symbol.
+	Without a login it sends only daily candles of some feeds (CME
+	futures), naming the symbol with _EOD: say how to log in"""
+	if tok == ANONYMOUS and "_EOD:" in json.dumps(p):
+		return (f"TradingView: {symbol}: without a login it sends only daily candles;"
+			f" put TV_USER=... and TV_PASS=... lines in {TVLOGIN}")
+	return f"TradingView: {symbol}: {m} {p[2:] if len(p) > 2 else ''}".strip()
 
 def closed(rows, minutes, now):
 	"""rows from bars without the candle still going at time now (s, UTC):
