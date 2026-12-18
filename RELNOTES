@@ -1,3 +1,6 @@
+	- TradeBar says what failed in a small window of its own, not in a
+	  notification: macOS had its notifications off, so they were never
+	  seen.
 	- TradingView refuses a password with no captcha (rate_limit): the
 	  download can use a browser's session instead, its cookies
 	  (sessionid=...; sessionid_sign=...) kept in the keychain as user

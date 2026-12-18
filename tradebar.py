@@ -268,11 +268,19 @@ class Helper:
 			self.notify("Can't add the Share menu shortcuts. " + "; ".join(bad))
 
 	def notify(self, text):
-		if self.tray is not None:
-			from PySide6.QtWidgets import QSystemTrayIcon
-			self.tray.showMessage("TradeBar", text, QSystemTrayIcon.MessageIcon.Warning, 8000)
-		else:
-			print("tradebar:", text, file=sys.stderr)
+		"""text told in a window of its own, in front, not waited on: macOS
+		may have TradeBar's notifications off, and then they are never seen"""
+		print("tradebar:", text, file=sys.stderr)
+		if self.tray is None:	# the tests
+			return
+		from PySide6.QtCore import Qt
+		from PySide6.QtWidgets import QMessageBox
+		mb = QMessageBox(QMessageBox.Icon.Warning, "TradeBar", text)
+		mb.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+		mb.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+		mb.show()
+		mb.raise_()
+		mb.activateWindow()
 
 	def newsstate(self):
 		import autofeed

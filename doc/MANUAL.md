@@ -812,7 +812,7 @@ Login…**, **Add Share Menu
 Shortcuts** (DayJournal and RoadBook in the Share menu again, see
 [Adding captures](#adding-captures); Shortcuts asks to add each one) and
 **Quit TradeBar**. When it can't download it says so once, in a
-notification. It logs in to TradingView as DayJournal does: with the
+small window (not a notification: macOS may have those off for it). It logs in to TradingView as DayJournal does: with the
 login in `~/lib/tvbars`, else the one kept in the keychain for
 www.tradingview.com; the first time macOS may ask to let it read the
 keychain (**Always Allow**, so it doesn't ask again). When TradingView
