@@ -798,7 +798,7 @@ they were then.
 
 TradeBar is a small app of its own, `tradebar.app` next to DayJournal in
 /Applications (built and installed with it, macOS only), with an icon in
-the menu bar (a calendar with an arrow down) and no window nor Dock icon.
+the menu bar (a candle and an arrow down) and no window nor Dock icon.
 It opens DayJournal and RoadBook and keeps the data up to date while it
 runs, also with DayJournal closed: every hour it downloads the m1 of the
 recent journals set to download by themselves, open or not, and the news

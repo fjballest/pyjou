@@ -111,25 +111,23 @@ def journals():
 	return out
 
 def drawglyph(p, k, color, arrow=None):
-	"""the calendar with an arrow down of the menu bar, with painter p, k
-	pixels a unit of its 16x16 box; the arrow in color arrow when given"""
+	"""the icon of the menu bar, a candle and an arrow down, with painter
+	p, k pixels a unit of its 16x16 box; the arrow in color arrow when given"""
 	from PySide6.QtCore import QPointF, QRectF, Qt
 	from PySide6.QtGui import QColor, QPen
-	pen = QPen(QColor(color), 1.3 * k)
+	pen = QPen(QColor(color), 1.4 * k)
 	pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 	pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
 	p.setPen(pen)
-	p.setBrush(Qt.BrushStyle.NoBrush)
-	p.drawRoundedRect(QRectF(1.5 * k, 3 * k, 13 * k, 11.5 * k), 1.5 * k, 1.5 * k)
-	p.drawLine(QPointF(1.5 * k, 6 * k), QPointF(14.5 * k, 6 * k))
-	for x in (4.5, 11.5):
-		p.drawLine(QPointF(x * k, 1.5 * k), QPointF(x * k, 4 * k))
+	p.setBrush(QColor(color))
+	p.drawLine(QPointF(5 * k, 1.5 * k), QPointF(5 * k, 14.5 * k))	# the wick
+	p.drawRoundedRect(QRectF(2.5 * k, 4.5 * k, 5 * k, 7 * k), 0.6 * k, 0.6 * k)	# the body
 	if arrow is not None:
 		pen.setColor(QColor(arrow))
 		p.setPen(pen)
-	p.drawLine(QPointF(8 * k, 7.5 * k), QPointF(8 * k, 12.5 * k))
-	p.drawLine(QPointF(6 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
-	p.drawLine(QPointF(10 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
+	p.drawLine(QPointF(11.5 * k, 2.5 * k), QPointF(11.5 * k, 13 * k))
+	p.drawLine(QPointF(8.75 * k, 10.25 * k), QPointF(11.5 * k, 13 * k))
+	p.drawLine(QPointF(14.25 * k, 10.25 * k), QPointF(11.5 * k, 13 * k))
 
 def trayicon():
 	"""the icon of the menu bar, drawn in black as a mask (macOS draws it
