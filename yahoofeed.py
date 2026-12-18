@@ -39,11 +39,12 @@ def bars(symbol, minutes=1):
 		headers={"User-Agent": "Mozilla/5.0"})
 	with urllib.request.urlopen(req, timeout=30) as r:
 		d = json.load(r)
-	return rowsof(symbol, d)
+	return rowsof(symbol, d, minutes)
 
-def rowsof(symbol, d):
+def rowsof(symbol, d, minutes=1):
 	"""the candles in Yahoo's answer d for symbol (see bars): those with
-	no prices (null) left out"""
+	no prices (null) left out, and the last tick it adds, at a time
+	within the candle going on"""
 	chart = d.get("chart") or {}
 	if chart.get("error"):
 		e = chart["error"]
@@ -54,7 +55,7 @@ def rowsof(symbol, d):
 	out = []
 	for i, t in enumerate(res.get("timestamp") or []):
 		v = [c[i] if i < len(c) else None for c in cols]
-		if None not in v[:4]:
+		if None not in v[:4] and t % (60 * minutes) == 0:
 			out.append((int(t), *map(float, v[:4]), float(v[4] or 0)))
 	return sorted(out)
 
