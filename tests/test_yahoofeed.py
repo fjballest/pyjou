@@ -29,12 +29,10 @@ for tv, y in (("CME_MINI:MNQ1!", "MNQ=F"), ("CME_MINI:ES1!", "ES=F"), ("COMEX:GC
 		("PEPPERSTONE:GER40", None), ("EUREX:FDAX1!", None), ("", None), (None, None)):
 	check(yahoofeed.symbolof(tv) == y, f"{tv} is {y} at Yahoo")
 
-ans = {"chart": {"result": [{"timestamp": [120, 60, 180, 200],
-	"indicators": {"quote": [{"open": [2.0, 1.0, None], "high": [2.5, 1.5, 3.5],
-	"low": [1.5, 0.5, 2.5, 3.0], "close": [2.25, 1.25, 3.25, 3.0], "volume": [5, None, 7, 0]}]}}],
+quote = {"open": [2.0, 1.0, None, 3.0], "high": [2.5, 1.5, 3.5, 3.0],
+	"low": [1.5, 0.5, 2.5, 3.0], "close": [2.25, 1.25, 3.25, 3.0], "volume": [5, None, 7, 0]}
+ans = {"chart": {"result": [{"timestamp": [120, 60, 180, 200], "indicators": {"quote": [quote]}}],
 	"error": None}}
-ans["chart"]["result"][0]["indicators"]["quote"][0]["open"].append(3.0)
-ans["chart"]["result"][0]["indicators"]["quote"][0]["high"].append(3.0)
 check(yahoofeed.rowsof("MNQ=F", ans) == [(60, 1.0, 1.5, 0.5, 1.25, 0.0), (120, 2.0, 2.5, 1.5, 2.25, 5.0)],
 	"its candles in order, those with no prices and its last tick (at 200) left out")
 check(yahoofeed.rowsof("MNQ=F", {"chart": {"result": [{}]}}) == [], "none sent, none read")
