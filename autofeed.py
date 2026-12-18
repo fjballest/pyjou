@@ -9,6 +9,8 @@
 # or four trading days of m1, so an hourly run keeps the data complete.
 # A continuous future comes back-adjusted, and at a change of contract in
 # it the data kept before it is moved to join the new one (rollover.py).
+# When TradingView refuses them (no login), Yahoo's are taken if it has
+# the symbol (yahoofeed.py): seven days of m1, moved to join the data.
 # The news calendars are read again (news.fetch) when the dates known run
 # out within NEWSAHEAD days, or were read NEWSOLD days ago (newsdue).
 #
@@ -133,31 +135,51 @@ def fetch(dir, tvsym, symbol=None, wait=True):
 		return get(dir, tvsym, symbol)
 
 def get(dir, tvsym, symbol=None):
-	"""fetch, in this process, with the lock already held"""
+	"""fetch, in this process, with the lock already held: TradingView's
+	candles, else Yahoo's (yahoofeed.py) when TradingView refuses them
+	(no login) and Yahoo has the symbol"""
 	import m15
-	import rollover
 	import tvfeed
+	import yahoofeed
 	now = time.time()
-	rows = tvfeed.closed(tvfeed.bars(tvsym, 1, backadjust=True), 1, now)
+	try:
+		rows = tvrows(dir, tvsym, now)
+	except OSError as e:
+		ysym = yahoofeed.symbolof(tvsym)
+		if not ysym:
+			raise
+		try:
+			rows = tvfeed.closed(yahoofeed.bars(ysym), 1, now)
+		except OSError:
+			raise e from None	# TradingView's says what is wanted (a login)
 	if not rows:
-		raise OSError(f"TradingView sent no candles of {tvsym}")
-	if tvfeed.iscontinuous(tvsym):	# a change of contract in them: the data before it moved to join it
-		raw = tvfeed.closed(tvfeed.bars(tvsym, 1), 1, now)
-		for t, delta in tvfeed.rollsof(raw, rows):
-			rollover.backadjust(dir, t, delta)
+		raise OSError(f"no candles of {tvsym} sent")
 	tmp = tempfile.mkdtemp(prefix="djtv")
 	data = m15.Data(dir)
 	name = data.symbol or symbol or tvsym.split(":")[-1].removesuffix("1!")
 	path = os.path.join(tmp, f"{name}.m1.csv")
 	try:
 		tvfeed.writecsv(path, rows)
-		return m15.importfile(dir, path, data, replace=True)	# TradingView's are right
+		return m15.importfile(dir, path, data, replace=True)	# the feed's are right
 	finally:
 		try:
 			os.remove(path)
 			os.rmdir(tmp)
 		except OSError:
 			pass
+
+def tvrows(dir, tvsym, now):
+	"""the m1 candles of tvsym closed by time now from TradingView,
+	back-adjusted; a change of contract in them moves the data of journal
+	dir before it to join the new one (rollover.py)"""
+	import rollover
+	import tvfeed
+	rows = tvfeed.closed(tvfeed.bars(tvsym, 1, backadjust=True), 1, now)
+	if rows and tvfeed.iscontinuous(tvsym):
+		raw = tvfeed.closed(tvfeed.bars(tvsym, 1), 1, now)
+		for t, delta in tvfeed.rollsof(raw, rows):
+			rollover.backadjust(dir, t, delta)
+	return rows
 
 def here():
 	"""whether DayJournal downloads itself, else TradeBar does (tradebar.py)"""

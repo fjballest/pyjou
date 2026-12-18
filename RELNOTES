@@ -1,8 +1,15 @@
+<<<<<<< Updated upstream
 	- TradeBar's menu stays narrow: it says only which downloads failed
 	  (NQ failed), and Show Errors… shows the errors whole.
 	- TradeBar says what failed in a small window of its own, not in a
 	  notification: macOS had its notifications off, so they were never
 	  seen.
+=======
+	- m1 downloads take Yahoo Finance's candles (no login, seven days of
+	  m1) when TradingView refuses its own, for the American futures
+	  (MNQ1! is MNQ=F): moved to join the data there, as an import, for
+	  they are not back-adjusted. yahoofeed.py.
+>>>>>>> Stashed changes
 	- The browser's TradingView session works: its token is taken from
 	  the chart page, as the home page no longer has it.
 	- TradingView refuses a password with no captcha (rate_limit): the
