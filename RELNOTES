@@ -1,3 +1,7 @@
+	- TradingView refuses a password with no captcha (rate_limit): the
+	  download can use a browser's session instead, its cookies
+	  (sessionid=...; sessionid_sign=...) kept in the keychain as user
+	  sessionid, or TV_SESSION= in ~/lib/tvbars. It goes first.
 	- TradeBar asks for the TradingView login when TradingView wants one
 	  and there is none (once), and with TradingView Login… in its menu,
 	  and keeps it in the keychain (tvfeed.savelogin: security -i on

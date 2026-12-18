@@ -2,8 +2,9 @@
 # tests: python3 tests/test_tvlogin.py
 # without a login TradingView sends only daily candles of CME futures
 # (CME_MINI_EOD:MNQ1!): tvfeed says where to keep the login; it reads
-# it from ~/lib/tvbars, else from the system keychain; other errors are told
-# as they come
+# it from ~/lib/tvbars, else from the system keychain; a browser's session
+# (its sessionid cookie) goes first, for TradingView may refuse a password
+# with no captcha; other errors are told as they come
 #
 import os
 import sys
@@ -14,11 +15,21 @@ os.environ["HOME"] = tempfile.mkdtemp()
 os.environ.pop("TV_USER", None)
 os.environ.pop("TV_PASS", None)
 
+import io
+import urllib.request
+
 import tvfeed
 
 realkeychain = tvfeed.keychain
-KEYCHAIN = (None, None)	# what the keychain has, not the real one
-tvfeed.keychain = lambda: KEYCHAIN
+KEYCHAIN = {}	# what the keychain has, not the real one: {user: password}
+
+def fakekeychain(user=None):
+	for u, pw in KEYCHAIN.items():
+		if user in (None, u) and (user or u != tvfeed.SESSIONUSER):
+			return u, pw
+	return None, None
+
+tvfeed.keychain = fakekeychain
 
 def check(cond, what):
 	if not cond:
@@ -37,17 +48,41 @@ msg = tvfeed.errmsg("X:Y", "symbol_error", ["cs_x", "symbol_1", "invalid symbol"
 check(msg == "TradingView: X:Y: symbol_error ['invalid symbol']", "other errors as they come")
 
 os.makedirs(os.path.join(os.environ["HOME"], "lib"))
-KEYCHAIN = ("kc", "kcpw")
+KEYCHAIN["kc"] = "kcpw"
 check(tvfeed.credentials() == ("kc", "kcpw"), "the keychain's login without ~/lib/tvbars")
 with open(os.path.expanduser(tvfeed.TVLOGIN), "w", encoding="utf-8") as f:
 	f.write("TV_USER=someone\nexport TV_PASS='secret'\n")
 check(tvfeed.credentials() == ("someone", "secret"), "~/lib/tvbars first, then the keychain")
+check(tvfeed.session() is None, "no browser session kept")
+
+PAGE = 'window.user = {"username":"me","auth_token":"tok123","pro":true};'
+sent = []
+
+def fakeurlopen(req, timeout=None):
+	sent.append(req.get_header("Cookie"))
+	return io.BytesIO(PAGE.encode())
+
+urllib.request.urlopen = fakeurlopen
+KEYCHAIN[tvfeed.SESSIONUSER] = "abc"
+check(tvfeed.session() == "abc", "the session kept in the keychain")
+check(tvfeed.token() == "tok123" and sent[-1] == "sessionid=abc", "the session's token, before the password")
+with open(os.path.expanduser(tvfeed.TVLOGIN), "a", encoding="utf-8") as f:
+	f.write("TV_SESSION=sessionid=x; sessionid_sign=y\n")
+check(tvfeed.token() == "tok123" and sent[-1] == "sessionid=x; sessionid_sign=y", "the cookies of ~/lib/tvbars as they are")
+PAGE = "<html>not signed in</html>"
+try:
+	tvfeed.token()
+	check(False, "a session expired")
+except OSError as e:
+	check("sessionid" in str(e), "a session expired says to keep a new one")
 
 # the system keychain as macOS's security and Linux's secret-tool
 # answer, with made up ones (shell scripts: not on Windows)
 SECURITY = """#!/bin/sh
 case "$3" in www.tradingview.com) ;; *) exit 44;; esac
 case "$*" in
+*sessionid*-w) echo 'sid';;
+*sessionid*) echo '    "acct"<blob>="sessionid"';;
 *-w) echo 'pw word';;
 *) echo 'keychain: "login.keychain-db"'; echo '    "acct"<blob>="me@x.org"';;
 esac
@@ -74,6 +109,7 @@ if sys.platform != "win32":
 	os.environ["PATH"] = bindir
 	sec = fake(bindir, "security", SECURITY)
 	check(realkeychain() == ("me@x.org", "pw word"), "the login read from the keychain")
+	check(realkeychain("sessionid") == ("sessionid", "sid"), "the session read from the keychain")
 	os.remove(sec)
 	check(realkeychain() == (None, None), "none without a keychain")
 	fake(bindir, "secret-tool", SECRETTOOL)

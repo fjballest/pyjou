@@ -38,40 +38,51 @@ ANONYMOUS = "unauthorized_user_token"	# the token without a login
 TVLOGIN = os.path.join("~", "lib", "tvbars")	# where the login is kept
 TVSERVERS = ("www.tradingview.com", "tradingview.com")	# its names in the keychain
 NOLOGIN = "without a login"	# in the error of a download that needs one (errmsg)
+SESSIONUSER = "sessionid"	# the user name the browser's session is kept as
+
+def tvbars():
+	"""the TV_ settings of ~/lib/tvbars, the environment's first: {name: value}"""
+	vals = {}
+	try:
+		with open(os.path.expanduser(TVLOGIN), encoding="utf-8") as f:
+			for line in f:
+				m = re.match(r"\s*(?:export\s+)?(TV_\w+)=(.*)", line)
+				if m:
+					vals[m.group(1)] = m.group(2).strip().strip("'\"")
+	except OSError:
+		pass
+	vals.update((k, v) for k, v in os.environ.items() if k.startswith("TV_") and v)
+	return vals
 
 def credentials():
 	"""(user, password) from the environment, ~/lib/tvbars or the
 	keychain, else (None, None)"""
-	user, pw = os.environ.get("TV_USER"), os.environ.get("TV_PASS")
-	try:
-		with open(os.path.expanduser(TVLOGIN), encoding="utf-8") as f:
-			for line in f:
-				m = re.match(r"\s*(?:export\s+)?(TV_USER|TV_PASS)=(.*)", line)
-				if m:
-					v = m.group(2).strip().strip("'\"")
-					if m.group(1) == "TV_USER":
-						user = user or v
-					else:
-						pw = pw or v
-	except OSError:
-		pass
+	vals = tvbars()
+	user, pw = vals.get("TV_USER"), vals.get("TV_PASS")
 	if not user or not pw:
 		return keychain()
 	return user, pw
 
-def keychain():
-	"""(user, password) of TradingView in the system's store of logins,
-	else (None, None): none kept, or no such store here. The macOS
-	keychain (security), the Windows Credential Manager (a generic
-	credential named tradingview.com) or the Secret Service on Linux
-	(secret-tool, kept with: secret-tool store --label=TradingView
-	service tradingview.com user NAME)"""
+def session():
+	"""the cookie of a browser's session on TradingView (its sessionid,
+	or the cookies as name=value; ...) from TV_SESSION in the environment
+	or ~/lib/tvbars, else the keychain's (user SESSIONUSER), else None"""
+	return tvbars().get("TV_SESSION") or keychain(SESSIONUSER)[1]
+
+def keychain(user=None):
+	"""(user, password) of TradingView, of that user if given, in the
+	system's store of logins, else (None, None): none kept, or no such
+	store here. The macOS keychain (security, an internet password for
+	www.tradingview.com), the Windows Credential Manager (a generic
+	credential tradingview.com, tradingview.com/sessionid for the session)
+	or the Secret Service on Linux (secret-tool, kept with: secret-tool
+	store --label=TradingView service tradingview.com user NAME)"""
 	if sys.platform == "win32":
-		return wincred(TVSERVERS[1])
+		return wincred(TVSERVERS[1], user)
 	if shutil.which("security"):
-		return maclogin()
+		return maclogin(user)
 	if shutil.which("secret-tool"):
-		return secretlogin(TVSERVERS[1])
+		return secretlogin(TVSERVERS[1], user)
 	return None, None
 
 def savelogin(user, pw):
@@ -90,7 +101,7 @@ def savelogin(user, pw):
 	else:
 		return f"no keychain here: put TV_USER=... and TV_PASS=... lines in {TVLOGIN}"
 	r = subprocess.run(cmd, input=text, capture_output=True, text=True)
-	if keychain() != (user, pw):
+	if keychain(user) != (user, pw):
 		return r.stderr.strip() or "the keychain didn't keep it"
 	return None
 
@@ -103,28 +114,32 @@ def run(cmd):
 	r = subprocess.run(cmd, capture_output=True, text=True)
 	return r.stdout if r.returncode == 0 else ""
 
-def maclogin():
+def maclogin(user=None):
 	"""(user, password) kept for TradingView in the macOS keychain"""
 	for server in TVSERVERS:
 		cmd = ["security", "find-internet-password", "-s", server]
-		m = re.search(r'"acct"<blob>="(.*)"', run(cmd))
+		find = cmd + ["-a", user] if user else cmd
+		m = re.search(r'"acct"<blob>="(.*)"', run(find))
 		pw = m and run(cmd + ["-a", m.group(1), "-w"]).rstrip("\n")
 		if pw:
 			return m.group(1), pw
 	return None, None
 
-def secretlogin(service):
+def secretlogin(service, user=None):
 	"""(user, password) kept for service in the Secret Service (Linux)"""
-	found = run(["secret-tool", "search", "service", service])
+	cmd = ["secret-tool", "search", "service", service]
+	if user:
+		cmd += ["user", user]
+	found = run(cmd)
 	m = re.search(r"^attribute\.user = (.*)$", found, re.M)
 	pw = m and run(["secret-tool", "lookup", "service", service, "user", m.group(1)]).rstrip("\n")
 	if pw:
 		return m.group(1), pw
 	return None, None
 
-def wincred(target):
-	"""(user, password) of the generic credential target in the Windows
-	Credential Manager"""
+def wincred(target, user=None):
+	"""(user, password) of the generic credential target (target/user if
+	user is given) in the Windows Credential Manager"""
 	import ctypes
 	from ctypes import wintypes
 
@@ -137,6 +152,8 @@ def wincred(target):
 			("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR)]
 	GENERIC = 1
 	advapi = ctypes.windll.advapi32
+	if user:
+		target += "/" + user
 	p = ctypes.POINTER(CREDENTIAL)()
 	if not advapi.CredReadW(target, GENERIC, 0, ctypes.byref(p)):
 		return None, None
@@ -148,7 +165,11 @@ def wincred(target):
 		advapi.CredFree(p)
 
 def token():
-	"""a session token for TradingView: signed in with credentials(), else ANONYMOUS"""
+	"""a session token for TradingView: that of the browser's session(),
+	else signed in with credentials(), else ANONYMOUS"""
+	cookie = session()
+	if cookie:
+		return sessiontoken(cookie)
 	user, pw = credentials()
 	if not user or not pw:
 		return ANONYMOUS
@@ -159,8 +180,25 @@ def token():
 		d = json.load(r)
 	t = (d.get("user") or {}).get("auth_token")
 	if not t:
-		raise OSError(f"TradingView login failed: {d.get('error') or d.get('code') or 'no token'}")
+		why = d.get("error") or d.get("code") or "no token"
+		raise OSError(f"TradingView login failed: {why} (it may want a captcha:"
+			f" keep the browser's sessionid cookie as user {SESSIONUSER} instead)")
 	return t
+
+def sessiontoken(cookie):
+	"""the token of the browser's session with that cookie (sessionid's
+	value, or name=value; ...), from TradingView's page as it is sent to it"""
+	if "=" not in cookie:
+		cookie = "sessionid=" + cookie
+	req = urllib.request.Request("https://www.tradingview.com/",
+		headers={"Cookie": cookie, "User-Agent": "Mozilla/5.0"})
+	with urllib.request.urlopen(req, timeout=20) as r:
+		page = r.read().decode("utf-8", errors="replace")
+	m = re.search(r'"auth_token":"([^"]+)"', page)
+	if not m:
+		raise OSError("TradingView: the browser's session is not signed in (expired?):"
+			" keep its sessionid cookie again")
+	return m.group(1)
 
 class WS:
 	"""a websocket client, text frames only"""
