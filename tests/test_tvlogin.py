@@ -1,8 +1,9 @@
 #
 # tests: python3 tests/test_tvlogin.py
 # without a login TradingView sends only daily candles of CME futures
-# (CME_MINI_EOD:MNQ1!): tvfeed says to put the login in ~/lib/tvbars,
-# which it reads; other errors are told as they come
+# (CME_MINI_EOD:MNQ1!): tvfeed says where to keep the login; it reads
+# it from ~/lib/tvbars, else from the system keychain; other errors are told
+# as they come
 #
 import os
 import sys
@@ -14,6 +15,10 @@ os.environ.pop("TV_USER", None)
 os.environ.pop("TV_PASS", None)
 
 import tvfeed
+
+realkeychain = tvfeed.keychain
+KEYCHAIN = (None, None)	# what the keychain has, not the real one
+tvfeed.keychain = lambda: KEYCHAIN
 
 def check(cond, what):
 	if not cond:
@@ -32,7 +37,47 @@ msg = tvfeed.errmsg("X:Y", "symbol_error", ["cs_x", "symbol_1", "invalid symbol"
 check(msg == "TradingView: X:Y: symbol_error ['invalid symbol']", "other errors as they come")
 
 os.makedirs(os.path.join(os.environ["HOME"], "lib"))
+KEYCHAIN = ("kc", "kcpw")
+check(tvfeed.credentials() == ("kc", "kcpw"), "the keychain's login without ~/lib/tvbars")
 with open(os.path.expanduser(tvfeed.TVLOGIN), "w", encoding="utf-8") as f:
 	f.write("TV_USER=someone\nexport TV_PASS='secret'\n")
-check(tvfeed.credentials() == ("someone", "secret"), "the login read from ~/lib/tvbars")
+check(tvfeed.credentials() == ("someone", "secret"), "~/lib/tvbars first, then the keychain")
+
+# the system keychain as macOS's security and Linux's secret-tool
+# answer, with made up ones (shell scripts: not on Windows)
+SECURITY = """#!/bin/sh
+case "$3" in www.tradingview.com) ;; *) exit 44;; esac
+case "$*" in
+*-w) echo 'pw word';;
+*) echo 'keychain: "login.keychain-db"'; echo '    "acct"<blob>="me@x.org"';;
+esac
+"""
+SECRETTOOL = """#!/bin/sh
+case "$1 $3" in
+"search tradingview.com") echo 'attribute.user = me'; echo 'attribute.service = tradingview.com';;
+"lookup tradingview.com") test "$5" = me && printf 'linuxpw';;
+*) exit 1;;
+esac
+"""
+
+def fake(bindir, name, script):
+	"""a made up tool name in bindir that runs script"""
+	path = os.path.join(bindir, name)
+	with open(path, "w", encoding="utf-8") as f:
+		f.write(script)
+	os.chmod(path, 0o755)
+	return path
+
+if sys.platform != "win32":
+	bindir = tempfile.mkdtemp()
+	path = os.environ.get("PATH", "")
+	os.environ["PATH"] = bindir
+	sec = fake(bindir, "security", SECURITY)
+	check(realkeychain() == ("me@x.org", "pw word"), "the login read from the keychain")
+	os.remove(sec)
+	check(realkeychain() == (None, None), "none without a keychain")
+	fake(bindir, "secret-tool", SECRETTOOL)
+	check(realkeychain() == ("me", "linuxpw"), "the login read from the Secret Service")
+	os.environ["PATH"] = path
+
 print("all ok")

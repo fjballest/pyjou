@@ -5,9 +5,10 @@
 # at most about 5000 candles at once; so m1 reaches back three or four
 # trading days. Without an account some symbols may be refused or late;
 # with one, TV_USER=name and TV_PASS=password in ~/lib/tvbars (the file the
-# tvbars script reads; accounts with 2FA or asked for a captcha can't log
-# in so). For personal use; mind TradingView's terms. No widgets, so it
-# runs on its own too:
+# tvbars script reads), else the login kept for TradingView in the system's
+# store of logins: keychain, Credential Manager or Secret Service (accounts
+# with 2FA or asked for a captcha can't log in so). For personal use; mind TradingView's terms. No widgets, so it runs
+# on its own too:
 #
 #	python3 tvfeed.py CME_MINI:MNQ1! [minutes [candles]]
 #
@@ -18,10 +19,12 @@ import json
 import os
 import random
 import re
+import shutil
 import socket
 import ssl
 import string
 import struct
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -31,8 +34,13 @@ MAXBARS = 5000
 ROLLEPS = 1e-4	# back-adjustments closer than this are the same
 ROLLRUN = 60	# candles a back-adjustment holds for to be a contract's
 
+ANONYMOUS = "unauthorized_user_token"	# the token without a login
+TVLOGIN = os.path.join("~", "lib", "tvbars")	# where the login is kept
+TVSERVERS = ("www.tradingview.com", "tradingview.com")	# its names in the keychain
+
 def credentials():
-	"""(user, password) from the environment or ~/lib/tvbars, else (None, None)"""
+	"""(user, password) from the environment, ~/lib/tvbars or the
+	keychain, else (None, None)"""
 	user, pw = os.environ.get("TV_USER"), os.environ.get("TV_PASS")
 	try:
 		with open(os.path.expanduser(TVLOGIN), encoding="utf-8") as f:
@@ -46,10 +54,73 @@ def credentials():
 						pw = pw or v
 	except OSError:
 		pass
+	if not user or not pw:
+		return keychain()
 	return user, pw
 
-ANONYMOUS = "unauthorized_user_token"	# the token without a login
-TVLOGIN = os.path.join("~", "lib", "tvbars")	# where the login is kept
+def keychain():
+	"""(user, password) of TradingView in the system's store of logins,
+	else (None, None): none kept, or no such store here. The macOS
+	keychain (security), the Windows Credential Manager (a generic
+	credential named tradingview.com) or the Secret Service on Linux
+	(secret-tool, kept with: secret-tool store --label=TradingView
+	service tradingview.com user NAME)"""
+	if sys.platform == "win32":
+		return wincred(TVSERVERS[1])
+	if shutil.which("security"):
+		return maclogin()
+	if shutil.which("secret-tool"):
+		return secretlogin(TVSERVERS[1])
+	return None, None
+
+def run(cmd):
+	"""the output of cmd, or "" if it failed"""
+	r = subprocess.run(cmd, capture_output=True, text=True)
+	return r.stdout if r.returncode == 0 else ""
+
+def maclogin():
+	"""(user, password) kept for TradingView in the macOS keychain"""
+	for server in TVSERVERS:
+		cmd = ["security", "find-internet-password", "-s", server]
+		m = re.search(r'"acct"<blob>="(.*)"', run(cmd))
+		pw = m and run(cmd + ["-a", m.group(1), "-w"]).rstrip("\n")
+		if pw:
+			return m.group(1), pw
+	return None, None
+
+def secretlogin(service):
+	"""(user, password) kept for service in the Secret Service (Linux)"""
+	found = run(["secret-tool", "search", "service", service])
+	m = re.search(r"^attribute\.user = (.*)$", found, re.M)
+	pw = m and run(["secret-tool", "lookup", "service", service, "user", m.group(1)]).rstrip("\n")
+	if pw:
+		return m.group(1), pw
+	return None, None
+
+def wincred(target):
+	"""(user, password) of the generic credential target in the Windows
+	Credential Manager"""
+	import ctypes
+	from ctypes import wintypes
+
+	class CREDENTIAL(ctypes.Structure):
+		_fields_ = [("Flags", wintypes.DWORD), ("Type", wintypes.DWORD),
+			("TargetName", wintypes.LPWSTR), ("Comment", wintypes.LPWSTR),
+			("LastWritten", wintypes.FILETIME), ("CredentialBlobSize", wintypes.DWORD),
+			("CredentialBlob", ctypes.POINTER(ctypes.c_char)), ("Persist", wintypes.DWORD),
+			("AttributeCount", wintypes.DWORD), ("Attributes", ctypes.c_void_p),
+			("TargetAlias", wintypes.LPWSTR), ("UserName", wintypes.LPWSTR)]
+	GENERIC = 1
+	advapi = ctypes.windll.advapi32
+	p = ctypes.POINTER(CREDENTIAL)()
+	if not advapi.CredReadW(target, GENERIC, 0, ctypes.byref(p)):
+		return None, None
+	try:
+		c = p.contents
+		pw = ctypes.string_at(c.CredentialBlob, c.CredentialBlobSize).decode("utf-16-le")
+		return c.UserName, pw
+	finally:
+		advapi.CredFree(p)
 
 def token():
 	"""a session token for TradingView: signed in with credentials(), else ANONYMOUS"""
@@ -211,7 +282,8 @@ def errmsg(symbol, m, p, tok):
 	futures), naming the symbol with _EOD: say how to log in"""
 	if tok == ANONYMOUS and "_EOD:" in json.dumps(p):
 		return (f"TradingView: {symbol}: without a login it sends only daily candles;"
-			f" put TV_USER=... and TV_PASS=... lines in {TVLOGIN}")
+			f" keep the login for {TVSERVERS[1]} in the system keychain,"
+			f" or put TV_USER=... and TV_PASS=... lines in {TVLOGIN}")
 	return f"TradingView: {symbol}: {m} {p[2:] if len(p) > 2 else ''}".strip()
 
 def closed(rows, minutes, now):

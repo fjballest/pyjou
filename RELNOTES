@@ -1,3 +1,8 @@
+	- The TradingView login is taken from the system keychain when
+	  ~/lib/tvbars has none: the macOS keychain (an internet password
+	  for www.tradingview.com), the Windows Credential Manager (a
+	  generic credential tradingview.com) or the Linux Secret Service
+	  (secret-tool, service tradingview.com).
 	- Download m1 from TradingView: without a login TradingView now
 	  sends only daily candles of CME futures (CME_MINI_EOD); the error
 	  says so and to put TV_USER= and TV_PASS= lines in ~/lib/tvbars,
