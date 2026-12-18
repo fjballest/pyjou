@@ -133,9 +133,9 @@ DayJournal**, a drop on DayJournal's Dock icon, or **Share ▸ DayJournal** in
 the Share menu (the one of a screenshot's thumbnail too). It goes to the
 journal of the window in front, asking its date as above (today, at first).
 The Share menu entry is a shortcut made once with `bin/mkshare dayjournal3
-DayJournal`, or with **Add Share Menu Shortcuts** in the menu of DayJournal's icon in
-the menu bar (see below) (Shortcuts asks to add it, and must allow running scripts in
-Settings ▸ Advanced).
+DayJournal`, or with **Add Share Menu Shortcuts** in the menu of TradeBar, the
+app in the menu bar (see below) (Shortcuts asks to add it, and must allow running
+scripts in Settings ▸ Advanced).
 
 A file dropped is then moved to the Trash (the Recycle Bin on Windows),
 once its copy in the journal is written to the disk and reads back as the
@@ -774,11 +774,9 @@ DAX `PEPPERSTONE:GER40`), and keeps the one given in the journal. TradingView se
 at most about 5000 candles at once, three or four trading days of m1, so
 run it every day or two, or let it run by itself: with **Download its m1
 from TradingView by itself** set for the journal (Settings, or New
-Journal; on by default), it is downloaded in the background (in a process of its own, so the
-windows don't wait on it) when the
-journal is opened and every hour while it is open, and the windows on it
-read the data again when candles were added (the status bar says how
-many, or why it failed). Without an account some symbols may be refused;
+Journal; on by default), it is downloaded every hour by TradeBar, the
+app in the menu bar (see below), and the windows on it read the data
+again when candles were added. Without an account some symbols may be refused;
 with one, put `TV_USER=name` and `TV_PASS=password` in `~/lib/tvbars` (the
 file the `tvbars` script in ~/bin reads; accounts with two-factor login
 can't log in so).
@@ -796,32 +794,38 @@ change of contract, as RoadBook sends them, are moved the same way to be
 drawn on its candles, and its stop and target go back to RoadBook as
 they were then.
 
-#### Downloading in the background
+#### TradeBar, the app in the menu bar
 
-With **Download m1 data and news dates in the background** set in
-Settings, DayJournal stays running when its windows are closed, with an
-icon in the menu bar (a calendar with an arrow down; the system tray on
-Windows and Linux): every hour it downloads the m1 of the recent
-journals set to download by themselves, open or not, and the news dates
-(as **File ▸ Update News Dates**) when those known for a report run out
-within a week, or were last read a month ago (trying once a day at most).
-The windows open read the data and news again when it is done. Its menu
-says when each was last done, and has **Open DayJournal** (a window to the
-front, a new one when none is open), **Open RoadBook**, **Download m1
-Data**, **Update News** (both at once), on macOS **Add Share Menu
+TradeBar is a small app of its own, `tradebar.app` next to DayJournal in
+/Applications (built and installed with it, macOS only), with an icon in
+the menu bar (a calendar with an arrow down) and no window nor Dock icon.
+It opens DayJournal and RoadBook and keeps the data up to date while it
+runs, also with DayJournal closed: every hour it downloads the m1 of the
+recent journals set to download by themselves, open or not, and the news
+dates (as **File ▸ Update News Dates**) when those known for a report
+run out within a week, or were last read a month ago (trying once a day
+at most). The DayJournal running reads the data and news again when it
+is done. Its menu says when each was last done, and has **Open
+DayJournal**, **Open RoadBook** (each started, or brought to the front),
+**Download m1 Data**, **Update News** (both at once), **Add Share Menu
 Shortcuts** (DayJournal and RoadBook in the Share menu again, see
 [Adding captures](#adding-captures); Shortcuts asks to add each one) and
-**Quit DayJournal**. When it can't download it says so once, in a
-notification.
+**Quit TradeBar**. When it can't download it says so once, in a
+notification. It logs in to TradingView as DayJournal does: with the
+login in `~/lib/tvbars`, else the one kept in the keychain for
+www.tradingview.com; the first time macOS may ask to let it read the
+keychain (**Always Allow**, so it doesn't ask again).
 
-It is all DayJournal, one program: its Dock icon stays while it runs
-with no windows, and a click on it opens one. **File ▸ Quit** (⌘Q), or
-**Quit DayJournal** in the icon's menu, quits it and so stops the
-downloads until it is opened again. Turning the setting off takes the
-icon away, and DayJournal quits again with its last window. Only one
-download writes at a time: a lock file, `~/lib/dayjournal/download.lock`,
-is held while one writes, so the menu entries of DayJournal say to try
-again later when another download is writing.
+DayJournal starts TradeBar when it opens, if it is not running. To have
+it from the start of the session, add it to System Settings ▸ General ▸
+Login Items. With **DayJournal downloads the m1 data and news dates
+itself** set in Settings ▸ Downloads (off by default), DayJournal
+downloads the journals open, when opened and every hour, and the news
+when due, as TradeBar does, and doesn't start TradeBar. Only one download
+writes at a time: a lock file, `~/lib/dayjournal/download.lock`, is held
+while one writes, so the menu entries of DayJournal say to try again
+later when another download is writing; each file is written whole, a
+new one put in place of the old.
 
 Another feed may quote another contract, so its prices can differ from
 those already there by a few points, and by a different amount after each
@@ -1897,11 +1901,10 @@ settings of every window and journal, each applied at once:
   Indicators ▸ Indicator Folders…).
 - **Journal**: those of the journal of the window, kept in it: its name,
   its data symbol (when it has no data yet), its TradingView symbol, and
-  whether its m1 is downloaded from TradingView by itself, at the start
-  and every hour.
-- **Downloads**: whether the m1 data and the news dates are downloaded
-  in the background, DayJournal staying with an icon in the menu bar when
-  its windows are closed (see Downloading in the background).
+  whether its m1 is downloaded from TradingView by itself, every hour.
+- **Downloads**: whether DayJournal downloads the m1 data and the news
+  dates itself, off by default: TradeBar does it (see TradeBar, the app
+  in the menu bar).
 
 ## Help
 

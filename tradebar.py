@@ -1,56 +1,75 @@
 #
-# The downloads in the background: with Settings ▸ Download in the
-# background on, DayJournal keeps running when its last window is closed,
-# with an icon in the menu bar (the system tray out of macOS) whose menu
-# opens a DayJournal window or RoadBook, downloads the m1 or updates the
-# news dates now, and quits DayJournal (as File ▸ Quit). It is all one
-# program: there is no other process to keep out of the Dock.
+# TradeBar: a small app in the menu bar (the system tray out of macOS),
+# with no window nor Dock icon, that opens DayJournal and RoadBook and
+# keeps DayJournal's data up to date while it runs:
 #
-# Every hour it downloads the m1 of the recent journals set to download
-# by themselves (jconf.py), as autofeed.py does for the journals open
-# when the setting is off. It reads the news calendars again (news.fetch)
-# when the dates known for a report run out within NEWSAHEAD days, or
-# when they were last read more than NEWSOLD days ago, trying at most once
-# a day. Only one download writes at a time (autofeed.locked). The windows
-# are told when they are done, to read the data or news again (tell).
+#	python3 tradebar.py		(tradebar.app, built with dj.spec on macOS)
+#
+# Every hour it downloads the m1 of the recent journals of DayJournal set
+# to download by themselves (jconf.py), as autofeed.py does, and it reads
+# the news calendars again (news.fetch) when they are due
+# (autofeed.newsdue), trying at most once a day. Only one download writes
+# at a time (autofeed.locked), and the files are replaced whole, so the
+# DayJournal running reads them safely; it is told on its socket when
+# they are done, to read the data or news again (tell, mainwin.bgrequest).
+# DayJournal downloads by itself only with Settings ▸ Downloads ▸
+# DayJournal downloads itself on (autofeed.here); off, the default, it
+# starts TradeBar when it opens (ensure). TradeBar is a program of its
+# own, with its own bundle id, so macOS never takes it for DayJournal
+# (the helper of DayJournal 4.0-4.3 was its same app, and showed in the
+# Dock as a second one).
 #
 import os
 import sys
 import threading
 import time
-from datetime import date, timedelta
+from datetime import date
 
-EVERY = 3600				# seconds between m1 downloads
-NEWSAHEAD = 7				# days before the news dates known end
-NEWSOLD = 30				# days after which they are read again anyway
-NEWSRETRY = 86400			# seconds between tries of the news calendars
-OLDSERVER = "dayjournal3bg"	# the socket of the helper of DayJournal 4.3 and before, a process of its own
+EVERY = 3600		# seconds between m1 downloads
+SERVER = "tradebar"	# its socket (util/applink.py): one TradeBar running
+APP = "tradebar"	# its program, tradebar.app on macOS
 
-_helper = None	# the Helper while the setting is on
-
-def start(app, tell, quit):
-	"""the downloads in the background on: the icon in the menu bar and
-	the hourly timer; DayJournal stays when its windows are closed. tell
-	(verb, args) tells the windows ("show", "data", "news", see
-	mainwin.bgrequest); quit quits DayJournal"""
-	global _helper
+def main():
+	import autofeed
+	if autofeed.FLAG in sys.argv:	# a download in a process of its own (autofeed.apart)
+		autofeed.serve(sys.argv)
+		return
+	from PySide6.QtWidgets import QApplication
 	from util import applink
-	if applink.up(OLDSERVER):	# the helper of an older DayJournal: it would download too
-		applink.ask(OLDSERVER, "quit", None, 3000)
+	app = QApplication(sys.argv)
+	app.setApplicationName("TradeBar")
+	app.setOrganizationName("pyjou")
 	app.setQuitOnLastWindowClosed(False)
-	if _helper is None:
-		_helper = Helper(app, tell, quit)
-		_helper.start()
-	return _helper
+	h = None
+	verbs = {"feed": lambda: h.feed(), "news": lambda: h.news(True), "quit": app.quit}
+	srv = applink.serve(SERVER, app, lambda verb, args: verbs[verb]() if verb in verbs else "failed")
+	if srv is None:
+		print("tradebar: already running", file=sys.stderr)
+		return
+	h = Helper(app, tell, app.quit)
+	h.start()
+	code = app.exec()
+	os._exit(code)
 
-def stop(app):
-	"""the downloads in the background off: no icon nor timer, and
-	DayJournal quits again with its last window"""
-	global _helper
-	if _helper is not None:
-		_helper.close()
-		_helper = None
-	app.setQuitOnLastWindowClosed(True)
+def tell(verb, args=None):
+	"""tell the DayJournal running, if any: data (the m1 of args' dir
+	downloaded) or news (the news dates read again), mainwin.bgrequest"""
+	import link
+	from util import applink
+	applink.ask(link.SERVER, verb, args or {}, 3000)
+
+def ensure():
+	"""TradeBar started, in the background, when it is installed and not
+	running: whether it runs now or was started"""
+	from util import applink
+	if applink.up(SERVER):
+		return True
+	cmd = applink.command(APP)
+	if not cmd:
+		return False
+	if cmd[0] == "open":	# not to the front: DayJournal is
+		cmd.insert(1, "-g")
+	return launch(cmd) is True
 
 def settings():
 	"""DayJournal's settings, as written last (DayJournal writes them)"""
@@ -77,32 +96,6 @@ def journals():
 		if c.get("auto") and c.get("tvsymbol"):
 			out.append((d, c))
 	return out
-
-def newsend(n=None):
-	"""the last day the news dates known reach for every report: the
-	earliest of the last dates of each one (news.TIMES)"""
-	import news
-	n = n or news.News()
-	last = {}
-	for d, got in n.days.items():
-		for name in got:
-			if name in news.TIMES and d > last.get(name, date.min):
-				last[name] = d
-	return min(last.values()) if last else date.min
-
-def newsdue(today=None, n=None, fetched=None):
-	"""whether the news calendars are to be read again: the dates known
-	end within NEWSAHEAD days, or they were read NEWSOLD days ago"""
-	import news
-	today = today or date.today()
-	if newsend(n) - today <= timedelta(days=NEWSAHEAD):
-		return True
-	path = fetched or news.FETCHED
-	try:
-		age = time.time() - os.path.getmtime(path)
-	except (OSError, TypeError):
-		return True
-	return age > NEWSOLD * 86400
 
 def trayicon():
 	"""the icon of the menu bar: a calendar with an arrow down, drawn in
@@ -132,18 +125,19 @@ def trayicon():
 	icon.setIsMask(True)
 	return icon
 
-def openrb():
-	"""RoadBook to the front, started when not running"""
-	import subprocess
+def openapp(app, server, name):
+	"""app to the front, started when not running: True, or why not"""
 	from util import applink
-	if sys.platform == "darwin":
-		cmd = applink.command(applink.RB)	# open -a: to the front too
-	elif applink.ask(applink.RB, "show", None, 3000) is not None:
-		return True
-	else:
-		cmd = applink.command(applink.RB)
+	if sys.platform != "darwin" and applink.ask(server, "show", None, 3000) is not None:
+		return True	# open -a, on macOS, brings it to the front too
+	cmd = applink.command(app)
 	if not cmd:
-		return "RoadBook is not installed where it can be started from here."
+		return f"{name} is not installed where it can be started from here."
+	return launch(cmd)
+
+def launch(cmd):
+	"""start program cmd, not waiting on it: True, or why not"""
+	import subprocess
 	try:
 		subprocess.Popen(cmd, close_fds=True, start_new_session=True)
 	except OSError as e:
@@ -158,12 +152,13 @@ class Helper:
 	def __init__(self, app, tell, quit, tray=True):
 		from PySide6.QtCore import QObject, QTimer, Signal
 		from PySide6.QtWidgets import QMenu, QSystemTrayIcon
+		import link
 		import news
-		from util import appconf
+		from util import appconf, applink
 
 		class Relay(QObject):
 			done = Signal(str, str)		# what ("m1" or "news"), the text for its menu line
-			told = Signal(str, object)	# what to tell the windows: verb, args (from the threads)
+			told = Signal(str, object)	# what to tell DayJournal: verb, args (from the threads)
 		self.app = app
 		self.relay = Relay()
 		self.relay.done.connect(self.finished)
@@ -178,8 +173,8 @@ class Helper:
 		for a in (self.m1line, self.newsline):
 			a.setEnabled(False)
 		self.menu.addSeparator()
-		self.menu.addAction("Open DayJournal", lambda: tell("show", {}))
-		self.menu.addAction("Open RoadBook", lambda: self.opened(openrb()))
+		self.menu.addAction("Open DayJournal", lambda: self.opened(openapp(applink.DJ, link.SERVER, "DayJournal")))
+		self.menu.addAction("Open RoadBook", lambda: self.opened(openapp(applink.RB, link.RBSERVER, "RoadBook")))
 		self.menu.addSeparator()
 		self.menu.addAction("Download m1 Data", self.feed)
 		self.menu.addAction("Update News", lambda: self.news(True))
@@ -187,11 +182,11 @@ class Helper:
 		if sys.platform == "darwin":
 			self.menu.addAction("Add Share Menu Shortcuts", self.addshare)
 			self.menu.addSeparator()
-		self.menu.addAction("Quit DayJournal", quit)
+		self.menu.addAction("Quit TradeBar", quit)
 		self.tray = None
 		if tray and QSystemTrayIcon.isSystemTrayAvailable():
 			self.tray = QSystemTrayIcon(trayicon())
-			self.tray.setToolTip("DayJournal: m1 and news downloads")
+			self.tray.setToolTip("TradeBar: DayJournal and RoadBook, m1 and news downloads")
 			self.tray.setContextMenu(self.menu)
 			self.tray.show()
 		self.timer = QTimer()
@@ -214,7 +209,7 @@ class Helper:
 			self.tray = None
 
 	def tell(self, verb, args=None):
-		"""tell the windows, from any thread"""
+		"""tell DayJournal, from any thread"""
 		self.relay.told.emit(verb, args or {})
 
 	def opened(self, got):
@@ -225,10 +220,7 @@ class Helper:
 		"""DayJournal and RoadBook in the Share menu (util/sharemenu.py):
 		Shortcuts asks to add each one"""
 		from util import applink, sharemenu
-		dj = applink.DJ
-		if getattr(sys, "frozen", False):
-			dj = os.path.basename(sys.executable.split(".app/")[0])
-		bad = [f"{t}: {e}" for a, t in ((dj, "DayJournal"), (applink.RB, "RoadBook"))
+		bad = [f"{t}: {e}" for a, t in ((applink.DJ, "DayJournal"), (applink.RB, "RoadBook"))
 			if (e := sharemenu.add(a, t)) is not None]
 		if bad:
 			self.notify("Can't add the Share menu shortcuts. " + "; ".join(bad))
@@ -236,12 +228,13 @@ class Helper:
 	def notify(self, text):
 		if self.tray is not None:
 			from PySide6.QtWidgets import QSystemTrayIcon
-			self.tray.showMessage("DayJournal", text, QSystemTrayIcon.MessageIcon.Warning, 8000)
+			self.tray.showMessage("TradeBar", text, QSystemTrayIcon.MessageIcon.Warning, 8000)
 		else:
-			print("dj:", text, file=sys.stderr)
+			print("tradebar:", text, file=sys.stderr)
 
 	def newsstate(self):
-		end = newsend()
+		import autofeed
+		end = autofeed.newsend()
 		return f"dates known up to {end.isoformat()}" if end != date.min else "no dates known"
 
 	def feed(self):
@@ -277,7 +270,8 @@ class Helper:
 		"""read the news calendars again now, or when it is due"""
 		if "news" in self.busy:
 			return False
-		if not now and (time.time() - self.newstried < NEWSRETRY or not newsdue()):
+		import autofeed
+		if not now and (time.time() - self.newstried < autofeed.NEWSRETRY or not autofeed.newsdue()):
 			return False
 		self.newstried = time.time()
 		self.busy.add("news")
@@ -287,12 +281,7 @@ class Helper:
 
 	def newswork(self):
 		import autofeed
-		import news
-		try:
-			with autofeed.locked():
-				res = news.fetch()
-		except Exception as x:
-			res = {"news": str(x) or type(x).__name__}
+		res = autofeed.updatenews()
 		bad = [f"{n}: {r}" for n, r in res.items() if not isinstance(r, int)]
 		self.tell("news")
 		self.relay.done.emit("news", "News: " + self.newsstate() + ("\n" + "; ".join(bad) if bad else ""))
@@ -304,3 +293,6 @@ class Helper:
 		told, self.bad[what] = self.bad.get(what), bad
 		if bad and bad != told:	# once, not every hour
 			self.notify(f"Can't read {'the news calendars' if what == 'news' else 'the m1'}: {bad}")
+
+if __name__ == "__main__":
+	main()

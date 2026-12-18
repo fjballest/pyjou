@@ -1,9 +1,10 @@
 #
-# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_bgfeed.py
-# the downloads in the background (bgfeed.py): one download at a time
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_tradebar.py
+# TradeBar, the app in the menu bar (tradebar.py): one download at a time
 # among processes (autofeed.locked), when the news are due, the journals
-# downloaded, the menu bar's menu, DayJournal not downloading by itself
-# with the setting on, staying with no windows, and quitting.
+# downloaded, its menu, DayJournal downloading itself only with its
+# setting on (news too), what TradeBar tells DayJournal on its socket,
+# and File ▸ Quit.
 #
 import os
 import subprocess
@@ -26,7 +27,7 @@ from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import sandbox
 import autofeed
-import bgfeed
+import tradebar
 import jconf
 import mainwin
 import news
@@ -58,17 +59,17 @@ if sys.platform != "win32":	# fcntl, as the process holding it locks
 
 # ---- when the news are read again
 n = news.News()
-end = bgfeed.newsend(n)
+end = autofeed.newsend(n)
 check(end >= date(2027, 11, 1), f"the dates built in reach the end of 2027 ({end})")
 fetched = os.path.join(sandbox.DIR, "news-fetched.txt")
 open(fetched, "w").write("# none\n")
-check(not bgfeed.newsdue(date(2027, 6, 1), n, fetched), "not due while they reach far and were read lately")
-check(bgfeed.newsdue(end - timedelta(days=bgfeed.NEWSAHEAD - 1), n, fetched),
+check(not autofeed.newsdue(date(2027, 6, 1), n, fetched), "not due while they reach far and were read lately")
+check(autofeed.newsdue(end - timedelta(days=autofeed.NEWSAHEAD - 1), n, fetched),
 	"due a week before they run out")
-old = time.time() - (bgfeed.NEWSOLD + 1) * 86400
+old = time.time() - (autofeed.NEWSOLD + 1) * 86400
 os.utime(fetched, (old, old))
-check(bgfeed.newsdue(date(2027, 6, 1), n, fetched), "due when last read a month ago")
-check(bgfeed.newsdue(date(2027, 6, 1), n, os.path.join(sandbox.DIR, "none.txt")), "due when never read")
+check(autofeed.newsdue(date(2027, 6, 1), n, fetched), "due when last read a month ago")
+check(autofeed.newsdue(date(2027, 6, 1), n, os.path.join(sandbox.DIR, "none.txt")), "due when never read")
 
 # ---- the journals it downloads
 J1, J2, J3 = (tempfile.mkdtemp(prefix=f"DayJournal{x}") for x in ("NQ", "ES", "DAX"))
@@ -76,16 +77,18 @@ jconf.save(J1, {"name": "NQ", "symbol": "MNQ", "tvsymbol": "CME_MINI:MNQ1!", "au
 jconf.save(J2, {"name": "ES", "symbol": "MES", "tvsymbol": "CME_MINI:MES1!", "auto": False})
 jconf.save(J3, {"name": "DAX", "symbol": "DAX", "tvsymbol": "PEPPERSTONE:GER40", "auto": True})
 mainwin.settings().setValue("recent", [J1, J2, J3, J1 + "-gone"])
-got = bgfeed.journals()
+got = tradebar.journals()
 check([d for d, _ in got] == [J1, J3], "the recent journals set to download by themselves, that exist")
 
 # ---- the icon in the menu bar
 fetched, told, quits = [], [], []
 autofeed.fetch = lambda d, sym, symbol=None, wait=True: fetched.append((d, sym)) or [(1, 5 if d == J1 else 0, 0), (15, 1, 0)]
 news.fetch = lambda path=None: {"FOMC": 8, "CPI": 12}
-h = bgfeed.Helper(app, lambda verb, args: told.append((verb, args)), lambda: quits.append(1), tray=False)
+opened = []
+tradebar.openapp = lambda app, server, name: opened.append(name) or True
+h = tradebar.Helper(app, lambda verb, args: told.append((verb, args)), lambda: quits.append(1), tray=False)
 texts = [a.text() for a in h.menu.actions() if a.text()]
-for t in ("Open DayJournal", "Open RoadBook", "Download m1 Data", "Update News", "Quit DayJournal"):
+for t in ("Open DayJournal", "Open RoadBook", "Download m1 Data", "Update News", "Quit TradeBar"):
 	check(t in texts, f"its menu has {t}")
 check(h.feed(), "Download m1 Data starts")
 
@@ -104,43 +107,50 @@ wait(lambda: "news" not in h.busy)
 check(told[-1][0] == "news" and h.newsline.text().startswith("News: dates known up to"), "it reads them and tells DayJournal")
 check(not h.news(False), "not again by itself within a day")
 acts = {a.text(): a for a in h.menu.actions()}
-told.clear()
 acts["Open DayJournal"].trigger()
-app.processEvents()
-check(told == [("show", {})], "Open DayJournal: a window to the front")
-acts["Quit DayJournal"].trigger()
-check(quits == [1], "Quit DayJournal quits it")
+acts["Open RoadBook"].trigger()
+check(opened == ["DayJournal", "RoadBook"], "Open DayJournal and Open RoadBook start them or bring them to the front")
+acts["Quit TradeBar"].trigger()
+check(quits == [1], "Quit TradeBar quits it")
 h.close()
 
-# ---- DayJournal with the setting on
+# ---- DayJournal downloads itself only with the setting on (off by default)
 autofeed.ENABLED = True
-mainwin.settings().setValue(autofeed.BGKEY, True)
-check(autofeed.background(), "the setting is read")
+check(not autofeed.here(), "off by default: TradeBar downloads")
 f = autofeed.Feed()
 f.watch(J1)
-check(not f.busy and not f.timer.isActive(), "DayJournal doesn't download the journals open by itself")
-check(not f.run(J1), "nor on its hourly tick")
-mainwin.settings().setValue(autofeed.BGKEY, False)
-check(not autofeed.background(), "the setting off")
+check(not f.busy and not f.timer.isActive(), "DayJournal doesn't download the journals open")
+check(not f.run(J1) and not f.news(), "nor on its hourly tick, nor the news")
+mainwin.settings().setValue(autofeed.HEREKEY, True)
+check(autofeed.here(), "the setting is read")
+fetched.clear()
+newsread = []
+f.newsdone.connect(lambda: newsread.append(1))
+f.newstried = 0
+autofeed.newsdue = lambda: True
+f.watch(J1)
+wait(lambda: not f.busy and newsread)
+check(f.timer.isActive() and [d for d, _ in fetched] == [J1], "on: it downloads the journal opened, and every hour")
+check(newsread == [1], "and the news when due")
+check(not f.news(), "not again within a day")
+f.timer.stop()
+mainwin.settings().setValue(autofeed.HEREKEY, False)
 autofeed.ENABLED = False
 
-# ---- what the downloads tell the windows
+# ---- what TradeBar tells DayJournal, on its socket
+import link
 w = mainwin.MainWindow(None)
 check(w.journal is None, "a window with no journal opens none of the user's")
 calls = []
 w.newsread = lambda: calls.append("news")
-mainwin.bgrequest("news", {})
+srv = link.serve(app, lambda r: None, mainwin.bgrequest)
+check(srv is not None, "DayJournal listens")
+tradebar.tell("news")
+wait(lambda: calls)
 check(calls == ["news"], "news: the windows read the news dates again")
+srv.close()
 w.close()
 
-# ---- on and off: DayJournal stays with no windows while on
-fetched.clear()
-b = bgfeed.start(app, lambda verb, args: None, lambda: None)
-check(not app.quitOnLastWindowClosed() and bgfeed.start(app, None, None) is b, "on: it stays with no windows, one timer")
-wait(lambda: "m1" not in b.busy)
-check(b.timer.isActive() and [d for d, _ in fetched] == [J1, J3], "and downloads now and every hour")
-bgfeed.stop(app)
-check(app.quitOnLastWindowClosed() and not b.timer.isActive(), "off: it quits with the last window again")
 w = mainwin.MainWindow(None)
 w.show()
 app.setQuitOnLastWindowClosed(False)

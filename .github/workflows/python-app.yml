@@ -56,7 +56,8 @@ jobs:
           elif [[ "$RUNNER_OS" == "Linux" ]]; then
             tar -C dist -czf dj-$VERSION-linux.tar.gz dj
           elif [[ "$RUNNER_OS" == "macOS" ]]; then
-            ditto -c -k --keepParent "dist/dayjournal3.app" dj-$VERSION-macos.zip
+            # DayJournal and TradeBar, the app in the menu bar (dj.spec)
+            (cd dist && zip -qry ../dj-$VERSION-macos.zip dayjournal3.app tradebar.app)
           fi
           ls -l dj-$VERSION-*
         shell: bash

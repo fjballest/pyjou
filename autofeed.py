@@ -1,21 +1,24 @@
 #
 # The m1 candles of TradingView downloaded by themselves: for every journal
-# open with auto-download set (jconf.py, on by default), when it is opened
-# and then every hour, in a process of its own (dj.py --feed, so the window
-# does not wait on its Python), as File ▸ Download m1 from TradingView… does
-# (tvfeed.py): the candles missing are added to its data, and those that
-# were still going at the last download are replaced by the whole ones,
-# and the windows on it read it again (MainWindow.feeddone). TradingView
-# sends the last three or four trading days of m1, so an hourly run keeps
-# the data complete while the program is open. A continuous future comes
-# back-adjusted, and at a change of contract in it the data kept before
-# it is moved to join the new one (rollover.py).
+# set to download by itself (jconf.py, on by default), every hour, in a
+# process of its own (FLAG, so the program does not wait on its Python),
+# as File ▸ Download m1 from TradingView… does (tvfeed.py): the candles
+# missing are added to its data, and those that were still going at the
+# last download are replaced by the whole ones, and the windows on it
+# read it again (MainWindow.feeddone). TradingView sends the last three
+# or four trading days of m1, so an hourly run keeps the data complete.
+# A continuous future comes back-adjusted, and at a change of contract in
+# it the data kept before it is moved to join the new one (rollover.py).
+# The news calendars are read again (news.fetch) when the dates known run
+# out within NEWSAHEAD days, or were read NEWSOLD days ago (newsdue).
 #
-# With Settings ▸ Download in the background on, the timer of the icon
-# in the menu bar does it instead (bgfeed.py), for every recent journal,
-# and these do nothing. A
-# lock file (LOCKFILE, in ~/lib/dayjournal) lets only one download, of
-# any process, write at a time.
+# TradeBar, the app in the menu bar (tradebar.py), does it for the recent
+# journals. DayJournal does it too, for the journals open, when opened and
+# then every hour, only with Settings ▸ Downloads ▸ DayJournal downloads
+# itself on (HEREKEY, here); it is off by default. A lock file (LOCKFILE,
+# in ~/lib/dayjournal) lets only one download, of any process, write at a
+# time, and the files are written whole (a new one put in place of the
+# old), so a program reading them while another writes is safe.
 #
 import json
 import os
@@ -24,6 +27,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import date, timedelta
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
@@ -37,16 +41,21 @@ APART = True			# downloads in a process of their own (the tests download in thei
 FLAG = "--feed"			# dj.py FLAG dir tvsymbol symbol: the process of a download
 TIMEOUT = 600
 LOCKFILE = "download.lock"	# in ~/lib/dayjournal: held while a download writes
-BGKEY = "bgfeed"			# DayJournal's setting: downloads made by bgfeed.py
+HEREKEY = "feedhere"		# DayJournal's setting: DayJournal downloads itself (here)
+NEWSAHEAD = 7			# days before the news dates known end
+NEWSOLD = 30			# days after which they are read again anyway
+NEWSRETRY = 86400		# seconds between tries of the news calendars
 
 class Feed(QObject):
 	done = Signal(str, object, str)		# journal dir, [(tf, added, skipped)], error ("" if none)
 	started = Signal(str, str)			# journal dir, TradingView symbol
+	newsdone = Signal()					# the news dates read again
 
 	def __init__(self):
 		super().__init__()
 		self.last = {}		# dir -> time of its last run
 		self.busy = set()
+		self.newstried = 0	# when the news calendars were last read
 		self.timer = QTimer(self)
 		self.timer.setInterval(EVERY * 1000)
 		self.timer.timeout.connect(self.tick)
@@ -58,18 +67,18 @@ class Feed(QObject):
 	def watch(self, dir, force=False):
 		"""journal dir opened (or its settings changed, force): downloaded
 		now if it is to be, and every hour after"""
-		if not ENABLED or not dir:
-			return
-		if background():	# bgfeed.py downloads it
+		if not ENABLED or not dir or not here():	# else TradeBar downloads it
 			return
 		if not self.timer.isActive():
 			self.timer.start()
+		self.news()
 		if force or time.time() - self.last.get(dir, 0) > AGAIN:
 			self.run(dir)
 
 	def tick(self):
-		"""every hour: the journals open"""
+		"""every hour: the journals open, and the news when due"""
 		from PySide6.QtWidgets import QApplication
+		self.news()
 		dirs = {w.journal.dir for w in QApplication.topLevelWidgets()
 			if getattr(w, "journal", None) is not None and getattr(w, "host", 1) is None}
 		for d in sorted(dirs):
@@ -77,7 +86,7 @@ class Feed(QObject):
 
 	def run(self, dir):
 		"""download the m1 of journal dir in a thread, if it is set to"""
-		if not ENABLED or dir in self.busy or background():
+		if not ENABLED or dir in self.busy or not here():
 			return False
 		conf = self.conf(dir)
 		if not conf.get("auto") or not conf.get("tvsymbol"):
@@ -96,6 +105,23 @@ class Feed(QObject):
 			err = str(x) or type(x).__name__
 		self.busy.discard(dir)
 		self.done.emit(dir, done, err)
+
+	def news(self):
+		"""the news calendars read again in a thread, when it is due
+		(newsdue) and they were not tried within NEWSRETRY: whether it started"""
+		if not ENABLED or not here() or "news" in self.busy:
+			return False
+		if time.time() - self.newstried < NEWSRETRY or not newsdue():
+			return False
+		self.newstried = time.time()
+		self.busy.add("news")
+		threading.Thread(target=self.newswork, daemon=True).start()
+		return True
+
+	def newswork(self):
+		updatenews()
+		self.busy.discard("news")
+		self.newsdone.emit()
 
 def fetch(dir, tvsym, symbol=None, wait=True):
 	"""the last m1 candles of tvsym added to the data of journal dir, its
@@ -133,8 +159,8 @@ def get(dir, tvsym, symbol=None):
 		except OSError:
 			pass
 
-def background():
-	"""whether the downloads are made in the background (bgfeed.py)"""
+def here():
+	"""whether DayJournal downloads itself, else TradeBar does (tradebar.py)"""
 	if not ENABLED:
 		return False
 	if SETTINGS is not None:
@@ -143,7 +169,43 @@ def background():
 		from util import appconf
 		s = appconf.djsettings()
 	s.sync()	# set by another process maybe
-	return s.value(BGKEY, False) in (True, "true", "1")
+	return s.value(HEREKEY, False) in (True, "true", "1")
+
+def updatenews():
+	"""read the news calendars again (news.fetch), as a download (locked):
+	{report: dates read, or why not}"""
+	import news
+	try:
+		with locked():
+			return news.fetch()
+	except Exception as x:	# said as a report not read
+		return {"news": str(x) or type(x).__name__}
+
+def newsend(n=None):
+	"""the last day the news dates known reach for every report: the
+	earliest of the last dates of each one (news.TIMES)"""
+	import news
+	n = n or news.News()
+	last = {}
+	for d, got in n.days.items():
+		for name in got:
+			if name in news.TIMES and d > last.get(name, date.min):
+				last[name] = d
+	return min(last.values()) if last else date.min
+
+def newsdue(today=None, n=None, fetched=None):
+	"""whether the news calendars are to be read again: the dates known
+	end within NEWSAHEAD days, or they were read NEWSOLD days ago"""
+	import news
+	today = today or date.today()
+	if newsend(n) - today <= timedelta(days=NEWSAHEAD):
+		return True
+	path = fetched or news.FETCHED
+	try:
+		age = time.time() - os.path.getmtime(path)
+	except (OSError, TypeError):
+		return True
+	return age > NEWSOLD * 86400
 
 def lockpath():
 	from util import appconf

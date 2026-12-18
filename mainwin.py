@@ -106,14 +106,13 @@ autofeed.SETTINGS = lambda: settings()
 
 def quitall():
 	"""File ▸ Quit: every window closed, and the program ends unless one
-	stays (its question about saving was cancelled), even with the
-	downloads in the background keeping it when the windows are closed"""
+	stays (its question about saving was cancelled)"""
 	QApplication.closeAllWindows()
 	if not any(isinstance(w, MainWindow) and w.host is None and w.isVisible() for w in QApplication.topLevelWidgets()):
 		QApplication.quit()
 
 def bgrequest(verb, args):
-	"""what the downloads in the background tell (bgfeed.py): show (a window to
+	"""what TradeBar tells on the socket (tradebar.py, link.serve): show (a window to
 	the front), data (the m1 of args' dir downloaded: its windows read it
 	again) or news (the news dates read again)"""
 	wins = [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w.host is None and isValid(w)]
@@ -1212,6 +1211,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		feed = autofeed.feed()
 		feed.started.connect(self.feedstarted)
 		feed.done.connect(self.feeddone)
+		feed.newsdone.connect(self.newsread)
 		if path is None:
 			path = self.startjournal()
 		if path:
@@ -1667,7 +1667,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		QApplication.processEvents()
 		try:
-			with autofeed.locked(False):	# not while another download writes it (bgfeed.py, autofeed.py)
+			with autofeed.locked(False):	# not while another download writes it (tradebar.py, autofeed.py)
 				res = news.fetch()
 		except BlockingIOError as x:
 			QApplication.restoreOverrideCursor()

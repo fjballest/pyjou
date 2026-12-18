@@ -4,9 +4,9 @@
 # drawn (colors, borders, wicks) and the frame around them, the toolbar, the captures, the roadbook of Import Operations and
 # the folders of the indicators; and those of the journal of the window,
 # kept in it (jconf.py): its name, symbols and whether its m1 candles are
-# downloaded from TradingView by themselves, and whether those downloads
-# and the news dates' are made in the background, DayJournal staying with
-# an icon in the menu bar when its windows are closed (bgfeed.py). Each change applies at once.
+# downloaded from TradingView by themselves, and whether DayJournal
+# downloads them and the news dates itself, else TradeBar, the app in the
+# menu bar, does (autofeed.here, tradebar.py). Each change applies at once.
 # Advanced edits the text files of settings for every journal (libfiles.py):
 # the thresholds of the conditions of queries and the aliases of searches.
 #
@@ -178,14 +178,14 @@ class SettingsDialog(QDialog):
 		dl = QGroupBox("Downloads")
 		f = QVBoxLayout(dl)
 		import autofeed
-		self.bg = QCheckBox("Download m1 data and news dates in the background, from an icon in the menu bar")
-		self.bg.setToolTip("DayJournal stays running when its windows are closed, with an icon in the menu bar, "
-			"and downloads the m1 of the recent journals set to download by themselves every hour, and the news "
-			"dates before those known run out; the icon's menu opens a window or RoadBook, downloads now and "
-			"quits DayJournal (as File ▸ Quit, which then stops the downloads too)")
-		self.bg.setChecked(autofeed.background())
-		self.bg.toggled.connect(self.setbackground)
-		f.addWidget(self.bg)
+		self.here = QCheckBox("DayJournal downloads the m1 data and news dates itself")
+		self.here.setToolTip("On, DayJournal downloads the m1 of the journals open and set to download by "
+			"themselves, when opened and every hour, and the news dates before those known run out. "
+			"Off (the default), TradeBar, the app in the menu bar, does it for the recent journals, also "
+			"with DayJournal closed, and DayJournal starts it when it opens")
+		self.here.setChecked(autofeed.here())
+		self.here.toggled.connect(self.sethere)
+		f.addWidget(self.here)
 		right.addWidget(dl)
 
 		self.jgroup = QGroupBox("Journal")
@@ -262,21 +262,19 @@ class SettingsDialog(QDialog):
 		if c["auto"] and key in ("auto", "tvsymbol"):
 			autofeed.feed().watch(j.dir, force=True)
 
-	def setbackground(self, on):
-		"""Download in the background: the menu bar's icon and its timer,
-		or none and the open journals downloaded as they were"""
+	def sethere(self, on):
+		"""DayJournal downloads itself: the journals open now and every
+		hour; off, TradeBar started to do it"""
 		import autofeed
-		import bgfeed
-		import mainwin
+		import tradebar
 		from PySide6.QtWidgets import QApplication
-		settings().setValue(autofeed.BGKEY, bool(on))
+		settings().setValue(autofeed.HEREKEY, bool(on))
 		settings().sync()
 		if not autofeed.ENABLED:	# the tests
 			return
-		if on:
-			bgfeed.start(QApplication.instance(), mainwin.bgrequest, mainwin.quitall)
+		if not on:
+			tradebar.ensure()
 			return
-		bgfeed.stop(QApplication.instance())
 		from mainwin import MainWindow
 		for w in QApplication.topLevelWidgets():
 			if isinstance(w, MainWindow) and w.host is None and w.journal is not None:

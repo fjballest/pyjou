@@ -1,9 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
 import os
+import sys
 #
 #	pyinstaller --noconfirm dj.spec
 #
-# builds dist/dayjournal3.app on macOS (and dist/dj elsewhere)
+# builds dist/dayjournal3.app on macOS (and dist/dj elsewhere), and on
+# macOS dist/tradebar.app too, the app in the menu bar (tradebar.py)
 
 from PyInstaller.utils.hooks import collect_dynamic_libs
 
@@ -72,3 +74,34 @@ app = BUNDLE(
     version=VERSION,	# what Finder's Get Info shows
     info_plist={'NSHighResolutionCapable': True, 'CFBundleDocumentTypes': DOCTYPES},
 )
+
+# TradeBar: a program of its own (its own bundle id, so macOS never takes it
+# for DayJournal), in the menu bar only (LSUIElement: no Dock icon nor
+# app switcher); none of the windows' modules, OCR nor indicators
+if sys.platform == 'darwin':
+    bar = Analysis(
+        ['tradebar.py'],
+        pathex=['.'],
+        excludes=['torch', 'torchvision', 'easyocr', 'cv2', 'mainwin', 'indicators', 'tradeedit'],
+        noarchive=False,
+        optimize=0,
+    )
+    barexe = EXE(
+        PYZ(bar.pure),
+        bar.scripts,
+        [],
+        exclude_binaries=True,
+        name='tradebar',
+        console=False,
+        upx=True,
+        argv_emulation=False,
+        icon=['icon.ico'],
+    )
+    BUNDLE(
+        COLLECT(barexe, bar.binaries, bar.datas, upx=True, name='tradebar'),
+        name='tradebar.app',
+        icon='icon.icns',
+        bundle_identifier='com.pyjou.tradebar',
+        version=VERSION,
+        info_plist={'NSHighResolutionCapable': True, 'LSUIElement': True},
+    )

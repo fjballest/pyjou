@@ -4,10 +4,11 @@
 #	python3 dj.py [journaldir]
 #
 # With --ocr it is the OCR process the window starts (see util/ocrworker.py);
-# with --feed, a download from TradingView (autofeed.py). With the
-# downloads in the background on it stays with no windows, an icon in
-# the menu bar (bgfeed.py). Other programs
-# ask it to show a trade on its socket (link.py, util/applink.py).
+# with --feed, a download from TradingView (autofeed.py). It starts
+# TradeBar, the app in the menu bar that downloads the data (tradebar.py),
+# unless it downloads itself (Settings ▸ Downloads). Other programs ask
+# it to show a trade, and TradeBar tells it of the data downloaded, on its
+# socket (link.py, util/applink.py).
 #
 import os
 import sys
@@ -38,13 +39,13 @@ def main():
 	w = MainWindow(args[0] if args else None)
 	w.show()
 	import mainwin
-	app.gotoserver = link.serve(app, lambda r: mainwin.gotorequest(r, w))
+	app.gotoserver = link.serve(app, lambda r: mainwin.gotorequest(r, w), mainwin.bgrequest)
 	from util.fileopen import Opener
 	app.opener = Opener(app, mainwin.openedfiles, mainwin.reopened)	# Open With, the Dock, the Share menu
 	import autofeed
-	if autofeed.background():
-		import bgfeed
-		bgfeed.start(app, mainwin.bgrequest, mainwin.quitall)
+	if autofeed.ENABLED and not autofeed.here():
+		import tradebar
+		tradebar.ensure()
 	code = app.exec()
 	finish()
 	os._exit(code)

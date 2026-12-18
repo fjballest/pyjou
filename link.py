@@ -67,14 +67,20 @@ def parse(text):
 	r["names"] = names
 	return r
 
-def serve(app, handle):
+TOLD = ("show", "data", "news")	# what TradeBar tells (tradebar.py)
+
+def serve(app, handle, told=None):
 	"""listen for goto requests (see util/applink.py), calling handle(request)
 	for each one: with capture, answered when it is saved ("ok" or
-	"failed"), else at once; the server, or None if another DayJournal is
+	"failed"), else at once; and for what TradeBar tells (TOLD), calling
+	told(verb, args). The server, or None if another DayJournal is
 	listening"""
 	from PySide6.QtCore import QTimer
 
 	def answer(verb, args):
+		if verb in TOLD and told is not None:
+			QTimer.singleShot(0, lambda: told(verb, args or {}))
+			return "ok"
 		if verb in ("notes", "finish"):	# of a trade of RoadBook edited here (tradeedit.py)
 			import tradeedit
 			return tradeedit.request(verb, args or {})

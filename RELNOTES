@@ -1,3 +1,17 @@
+	- TradeBar, a small app of its own in the menu bar (tradebar.app,
+	  built and installed with DayJournal, macOS only, no Dock icon),
+	  opens DayJournal and RoadBook and downloads, every hour, the m1 of
+	  the recent journals set to download by themselves and the news
+	  dates when due, with the TradingView login of ~/lib/tvbars or the
+	  keychain; DayJournal reads them as they arrive. DayJournal
+	  starts it when it opens. Its own downloads are now a setting,
+	  Settings ▸ Downloads ▸ DayJournal downloads the m1 data and news
+	  dates itself, off by default; the icon in the menu bar of
+	  DayJournal itself (the old "in the background" setting) is gone,
+	  and DayJournal quits with its last window again.
+	- bin/mkprj installs every app of the spec (BUNDLEs), and starts
+	  again one that lives in the menu bar if it was running;
+	  bin/releaseprj names them all in the notes.
 	- The TradingView login is taken from the system keychain when
 	  ~/lib/tvbars has none: the macOS keychain (an internet password
 	  for www.tradingview.com), the Windows Credential Manager (a

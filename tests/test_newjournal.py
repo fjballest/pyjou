@@ -59,7 +59,9 @@ dlg.tv.setText("coinbase:btcusd")
 check(dlg.dir.text().endswith("DayJournalBTC") and dlg.conf() == {"name": "BTC", "symbol": "BTC", "tvsymbol": "COINBASE:BTCUSD", "auto": True},
 	"or another")
 
-# downloaded by itself, into the new journal
+# downloaded by itself, into the new journal (by DayJournal, with its setting on)
+mainwin.settings().setValue(autofeed.HEREKEY, True)
+autofeed.newsdue = lambda: False
 t0 = (int(time.time()) // 86400 - 3) * 86400 + 14 * 3600
 tvfeed.bars = lambda sym, minutes=1, n=5000, extended=False, backadjust=False: [(t0 + 60 * k, 100 + k, 101 + k, 99 + k, 100.5 + k, 1) for k in range(120)]
 autofeed.ENABLED = True
