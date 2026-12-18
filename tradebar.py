@@ -220,6 +220,8 @@ class Helper:
 		self.menu.addAction("Download m1 Data", self.feed)
 		self.menu.addAction("Update News", lambda: self.news(True))
 		self.menu.addAction("TradingView Login…", self.login)
+		self.errorsact = self.menu.addAction("Show Errors…", self.showerrors)
+		self.errorsact.setEnabled(False)
 		self.menu.addSeparator()
 		if sys.platform == "darwin":
 			self.menu.addAction("Add Share Menu Shortcuts", self.addshare)
@@ -308,13 +310,13 @@ class Helper:
 			try:
 				done = autofeed.fetch(d, c["tvsymbol"], c.get("symbol"))
 			except Exception as x:	# the thread must always answer
+				said.append(f"{name} failed")
 				bad.append(f"{name}: {x}")
 				continue
 			added = sum(a for _, a, _ in done)
 			said.append(f"{name} +{added}" if added else f"{name} up to date")
 			self.tell("data", {"dir": d, "done": [list(x) for x in done], "tvsymbol": c["tvsymbol"]})
-		text = f"m1 {hhmm(time.time())}: " + ", ".join(said + bad)
-		self.relay.done.emit("m1", text + ("\n" + "; ".join(bad) if bad else ""))
+		self.relay.done.emit("m1", f"m1 {hhmm(time.time())}: " + ", ".join(said) + "\n" + "\n".join(bad))
 
 	def news(self, now):
 		"""read the news calendars again now, or when it is due"""
@@ -334,7 +336,8 @@ class Helper:
 		res = autofeed.updatenews()
 		bad = [f"{n}: {r}" for n, r in res.items() if not isinstance(r, int)]
 		self.tell("news")
-		self.relay.done.emit("news", "News: " + self.newsstate() + ("\n" + "; ".join(bad) if bad else ""))
+		failed = f", {len(bad)} failed" if bad else ""
+		self.relay.done.emit("news", "News: " + self.newsstate() + failed + "\n" + "\n".join(bad))
 
 	def login(self):
 		"""ask the browser's session on TradingView, check it signs in and
@@ -360,13 +363,21 @@ class Helper:
 		self.busy.discard(what)
 		line, _, bad = text.partition("\n")
 		(self.m1line if what == "m1" else self.newsline).setText(line)
+		told, self.bad[what] = self.bad.get(what), bad
+		self.errorsact.setEnabled(any(self.bad.values()))
 		if what == "m1" and any(w in bad for w in LOGINWANTED) and not self.asked:	# asked once, not every hour
 			self.asked = True
 			self.login()
 			return
-		told, self.bad[what] = self.bad.get(what), bad
 		if bad and bad != told:	# once, not every hour
-			self.notify(f"Can't read {'the news calendars' if what == 'news' else 'the m1'}: {bad}")
+			self.showerrors()
+
+	def showerrors(self):
+		"""the errors of the last downloads, whole: the menu says only
+		which failed, to keep it narrow"""
+		heads = {"m1": "Can't read the m1:", "news": "Can't read the news calendars:"}
+		text = "\n\n".join(f"{heads[w]}\n{b}" for w, b in self.bad.items() if b)
+		self.notify(text or "No errors in the last downloads.")
 
 if __name__ == "__main__":
 	main()

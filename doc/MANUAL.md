@@ -808,10 +808,11 @@ at most). The DayJournal running reads the data and news again when it
 is done. Its menu says when each was last done, and has **Open
 DayJournal**, **Open RoadBook** (each started, or brought to the front),
 **Download m1 Data**, **Update News** (both at once), **TradingView
-Login…**, **Add Share Menu
+Login…**, **Show Errors…** (the errors of the last downloads, whole; the
+menu says only which failed), **Add Share Menu
 Shortcuts** (DayJournal and RoadBook in the Share menu again, see
 [Adding captures](#adding-captures); Shortcuts asks to add each one) and
-**Quit TradeBar**. When it can't download it says so once, in a
+**Quit TradeBar**. When a download fails it shows the errors once, in a
 small window (not a notification: macOS may have those off for it). It logs in to TradingView as DayJournal does: with the
 login in `~/lib/tvbars`, else the one kept in the keychain for
 www.tradingview.com; the first time macOS may ask to let it read the

@@ -1,3 +1,5 @@
+	- TradeBar's menu stays narrow: it says only which downloads failed
+	  (NQ failed), and Show Errors… shows the errors whole.
 	- TradeBar says what failed in a small window of its own, not in a
 	  notification: macOS had its notifications off, so they were never
 	  seen.

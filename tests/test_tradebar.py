@@ -130,6 +130,16 @@ h.feed()
 wait(lambda: "m1" not in h.busy)
 autofeed.fetch = was
 check(asked == [1], "asked once, not every hour")
+check("NQ failed" in h.m1line.text() and "daily candles" not in h.m1line.text(),
+	f"the menu says only what failed ({h.m1line.text()})")
+check(h.errorsact.isEnabled(), "and Show Errors… is on")
+shown = []
+h.notify = lambda text: shown.append(text)
+h.errorsact.trigger()
+check("daily candles" in shown[-1] and "PEPPERSTONE:GER40" in shown[-1], "Show Errors… shows them whole")
+h.feed()
+wait(lambda: "m1" not in h.busy)
+check(not h.errorsact.isEnabled(), "a download that works: no errors")
 def expired(cookie):
 	raise OSError("TradingView: the browser's session is not signed in (expired?)")
 tvfeed.sessiontoken = expired
