@@ -1,3 +1,6 @@
+	- TradeBar has an icon of its own, its menu-bar calendar with the
+	  arrow down, light on a dark square (tradebar.icns, drawn by
+	  python3 tradebar.py --icon from the same code as the menu bar's).
 	- m1 downloads take TradingView's candles and Yahoo's for the minutes
 	  the data lacks before them: Yahoo sends seven days of m1,
 	  TradingView three or four, so a Mac off for a week loses none.

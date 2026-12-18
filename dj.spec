@@ -100,7 +100,7 @@ if sys.platform == 'darwin':
     BUNDLE(
         COLLECT(barexe, bar.binaries, bar.datas, upx=True, name='tradebar'),
         name='tradebar.app',
-        icon='icon.icns',
+        icon='tradebar.icns',	# python3 tradebar.py --icon tradebar.icns
         bundle_identifier='com.pyjou.tradebar',
         version=VERSION,
         info_plist={'NSHighResolutionCapable': True, 'LSUIElement': True},

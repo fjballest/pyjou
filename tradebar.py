@@ -4,6 +4,7 @@
 # keeps DayJournal's data up to date while it runs:
 #
 #	python3 tradebar.py		(tradebar.app, built with dj.spec on macOS)
+#	python3 tradebar.py --icon tradebar.icns	(its icon, writeicon)
 #
 # Every hour it downloads the m1 of the recent journals of DayJournal set
 # to download by themselves (jconf.py), as autofeed.py does, and it reads
@@ -33,6 +34,7 @@ from datetime import date
 EVERY = 3600		# seconds between m1 downloads
 SERVER = "tradebar"	# its socket (util/applink.py): one TradeBar running
 APP = "tradebar"	# its program, tradebar.app on macOS
+ICONFLAG = "--icon"	# tradebar.py ICONFLAG file.icns: writes the app's icon
 # in the errors of a download that wants a login (tvfeed.errmsg, token):
 # none, a browser's session expired, a password refused
 LOGINWANTED = ("without a login", "not signed in", "login failed")
@@ -45,6 +47,9 @@ def main():
 	from PySide6.QtWidgets import QApplication
 	from util import applink
 	app = QApplication(sys.argv)
+	if ICONFLAG in sys.argv:	# the app's icon written, no app
+		writeicon(sys.argv[sys.argv.index(ICONFLAG) + 1])
+		return
 	app.setApplicationName("TradeBar")
 	app.setOrganizationName("pyjou")
 	app.setQuitOnLastWindowClosed(False)
@@ -105,33 +110,77 @@ def journals():
 			out.append((d, c))
 	return out
 
-def trayicon():
-	"""the icon of the menu bar: a calendar with an arrow down, drawn in
-	black as a mask (macOS draws it in the menu bar's color)"""
+def drawglyph(p, k, color, arrow=None):
+	"""the calendar with an arrow down of the menu bar, with painter p, k
+	pixels a unit of its 16x16 box; the arrow in color arrow when given"""
 	from PySide6.QtCore import QPointF, QRectF, Qt
-	from PySide6.QtGui import QIcon, QPainter, QPen, QPixmap
+	from PySide6.QtGui import QColor, QPen
+	pen = QPen(QColor(color), 1.3 * k)
+	pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+	pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+	p.setPen(pen)
+	p.setBrush(Qt.BrushStyle.NoBrush)
+	p.drawRoundedRect(QRectF(1.5 * k, 3 * k, 13 * k, 11.5 * k), 1.5 * k, 1.5 * k)
+	p.drawLine(QPointF(1.5 * k, 6 * k), QPointF(14.5 * k, 6 * k))
+	for x in (4.5, 11.5):
+		p.drawLine(QPointF(x * k, 1.5 * k), QPointF(x * k, 4 * k))
+	if arrow is not None:
+		pen.setColor(QColor(arrow))
+		p.setPen(pen)
+	p.drawLine(QPointF(8 * k, 7.5 * k), QPointF(8 * k, 12.5 * k))
+	p.drawLine(QPointF(6 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
+	p.drawLine(QPointF(10 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
+
+def trayicon():
+	"""the icon of the menu bar, drawn in black as a mask (macOS draws it
+	in the menu bar's color)"""
+	from PySide6.QtCore import Qt
+	from PySide6.QtGui import QIcon, QPainter, QPixmap
 	icon = QIcon()
 	for size in (16, 32, 44):
 		pm = QPixmap(size, size)
 		pm.fill(Qt.GlobalColor.transparent)
 		p = QPainter(pm)
 		p.setRenderHint(QPainter.RenderHint.Antialiasing)
-		k = size / 16
-		pen = QPen(Qt.GlobalColor.black, 1.3 * k)
-		pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-		pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-		p.setPen(pen)
-		p.drawRoundedRect(QRectF(1.5 * k, 3 * k, 13 * k, 11.5 * k), 1.5 * k, 1.5 * k)
-		p.drawLine(QPointF(1.5 * k, 6 * k), QPointF(14.5 * k, 6 * k))
-		for x in (4.5, 11.5):
-			p.drawLine(QPointF(x * k, 1.5 * k), QPointF(x * k, 4 * k))
-		p.drawLine(QPointF(8 * k, 7.5 * k), QPointF(8 * k, 12.5 * k))
-		p.drawLine(QPointF(6 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
-		p.drawLine(QPointF(10 * k, 10.5 * k), QPointF(8 * k, 12.5 * k))
+		drawglyph(p, size / 16, Qt.GlobalColor.black)
 		p.end()
 		icon.addPixmap(pm)
 	icon.setIsMask(True)
 	return icon
+
+ICONBG = "#3b4760"		# the app's icon: the glyph on this, as DayJournal's frame
+ICONFG = "#fafaf7"
+ICONARROW = "#3fbf63"
+
+def appimage(size):
+	"""the app's icon, size pixels: the menu bar's glyph, light, on a dark
+	rounded square with the margin macOS icons have"""
+	from PySide6.QtCore import QRectF, Qt
+	from PySide6.QtGui import QColor, QImage, QPainter
+	img = QImage(size, size, QImage.Format.Format_ARGB32)
+	img.fill(Qt.GlobalColor.transparent)
+	p = QPainter(img)
+	p.setRenderHint(QPainter.RenderHint.Antialiasing)
+	m = size * 0.1
+	p.setPen(Qt.PenStyle.NoPen)
+	p.setBrush(QColor(ICONBG))
+	p.drawRoundedRect(QRectF(m, m, size - 2 * m, size - 2 * m), size * 0.18, size * 0.18)
+	g = size * 0.56		# the glyph's box, centered
+	p.translate((size - g) / 2, (size - g) / 2)
+	drawglyph(p, g / 16, ICONFG, ICONARROW)
+	p.end()
+	return img
+
+def writeicon(path):
+	"""the app's icon as an .icns (Pillow writes it), for dj.spec:
+	python3 tradebar.py --icon tradebar.icns"""
+	import io
+	from PIL import Image
+	from PySide6.QtCore import QBuffer, QIODevice
+	buf = QBuffer()
+	buf.open(QIODevice.OpenModeFlag.WriteOnly)
+	appimage(1024).save(buf, "PNG")
+	Image.open(io.BytesIO(bytes(buf.data()))).save(path)
 
 def openapp(app, server, name):
 	"""app to the front, started when not running: True, or why not"""
