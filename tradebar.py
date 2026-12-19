@@ -309,10 +309,12 @@ class Helper:
 		class Relay(QObject):
 			done = Signal(str, str)		# what ("m1" or "news"), the text for its menu line
 			told = Signal(str, object)	# what to tell DayJournal: verb, args (from the threads)
+			failed = Signal(str)	# an error to keep for Show Errors… (from the threads)
 		self.app = app
 		self.relay = Relay()
 		self.relay.done.connect(self.finished)
 		self.relay.told.connect(tell)
+		self.relay.failed.connect(self.noteerror)
 		news.FETCHED = news.FETCHED or os.path.join(appconf.datadir("dayjournal"), "news.txt")
 		self.busy = set()	# "m1", "news" going on
 		self.bad = {}		# what -> the last failure told
@@ -401,9 +403,14 @@ class Helper:
 
 	def notify(self, text):
 		"""an error told: kept for Show Errors… in the menu, and shown"""
+		self.noteerror(text)
+		self.showbox(text)
+
+	def noteerror(self, text):
+		"""an error kept for Show Errors… in the menu, not shown now"""
+		print("tradebar:", text, file=sys.stderr)
 		self.errors = (self.errors + [f"{hhmm(time.time())} {text}"])[-ERRMAX:]
 		self.errorsact.setEnabled(True)
-		self.showbox(text)
 
 	def showbox(self, text):
 		"""text told in a window of its own, in front, not waited on: macOS
@@ -479,7 +486,7 @@ class Helper:
 			try:
 				self.phonehost = phone.hostname(ip)
 				self.server = phone.Server(ip, s.value(PHONEKEY), recentdirs, roadbookdir, port=phone.PORT,
-					names=(self.phonehost,))
+					names=(self.phonehost,), failed=self.relay.failed.emit)
 				self.server.start()
 			except OSError as x:
 				why = f"can't listen: {x}"

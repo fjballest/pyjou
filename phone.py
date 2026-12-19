@@ -253,9 +253,11 @@ def daydata(jdir, tf=15):
 	return data if len(data) else None
 
 def daytf():
-	"""the time frame DayJournal shows a day in (its settings)"""
+	"""the time frame DayJournal shows a day in (its settings, read
+	without mainwin, which TradeBar is built without)"""
 	import settingswin
-	return settingswin.defaulttf("d")
+	from util import appconf
+	return settingswin.defaulttf("d", appconf.djsettings())
 
 # ---- the server
 
@@ -291,9 +293,11 @@ class Gui:
 class Server:
 	"""the web server for the phone, at addr:port, for the requests that
 	carry key; journals and roadbook are functions giving the journals'
-	folders and the roadbook's (None when there is none)"""
-	def __init__(self, addr, key, journals, roadbook, port=PORT, names=()):
+	folders and the roadbook's (None when there is none); failed is
+	told the errors of requests"""
+	def __init__(self, addr, key, journals, roadbook, port=PORT, names=(), failed=None):
 		self.key = key
+		self.failed = failed or (lambda text: None)	# told what failed, from the request's thread
 		self.journals = journals
 		self.roadbook = roadbook
 		self.gui = Gui()
@@ -351,8 +355,11 @@ class Request(BaseHTTPRequestHandler):
 			return self.send(404, "text/plain", b"TradeBar: not found\n")
 		try:
 			got = fn(self.srv, q)
-		except (OSError, ValueError, TimeoutError) as x:
+		except (OSError, ValueError, TimeoutError) as x:	# a file, a date asked
 			return self.send(500, "text/plain", f"TradeBar: {x}\n".encode())
+		except Exception as x:	# a bug: told, the phone answered all the same
+			self.srv.failed(f"Phone Access: {u.path}: {type(x).__name__}: {x}")
+			return self.send(500, "text/plain", f"TradeBar: {type(x).__name__}: {x}\n".encode())
 		if got is None:
 			return self.send(404, "text/plain", b"TradeBar: not there\n")
 		ctype, body = got

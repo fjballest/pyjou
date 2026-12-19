@@ -75,11 +75,12 @@ def viewtfs():
 	"""the time frames a day or week can be first shown in: under D"""
 	return [t for t in m15.TFS if t < m15.DAILY]
 
-def defaulttf(kind):
+def defaulttf(kind, s=None):
 	"""the time frame a day ("d") or week ("w") is shown in when picked
-	coming from the other: m5 for days and m15 for weeks by default"""
+	coming from the other: m5 for days and m15 for weeks by default; read
+	from settings s when given (TradeBar's, which has no mainwin)"""
 	try:
-		tf = int(settings().value(TFKEYS[kind], TFDEFAULTS[kind]))
+		tf = int((s or settings()).value(TFKEYS[kind], TFDEFAULTS[kind]))
 	except (TypeError, ValueError):
 		tf = TFDEFAULTS[kind]
 	return tf if tf in viewtfs() else TFDEFAULTS[kind]

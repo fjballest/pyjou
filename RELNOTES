@@ -1,3 +1,10 @@
+	- Phone page: the day's chart failed in tradebar.app (it is built
+	  without mainwin, which the time frame of days was read through);
+	  a failure of a request is kept for Show Errors…. A tap on a chart,
+	  capture or trade image opens it in a page of its own, filling the
+	  screen: turned, with the phone upright, to be seen with it
+	  sideways (rotation locked or not). Back, a link at the top of the
+	  pages under another, comes to the same place of the page left.
 	- TradeBar keeps the errors it tells (the last 20, with their
 	  times), and Show Errors… in its menu shows them again, after
 	  those of the last downloads.

@@ -122,7 +122,8 @@ for bad in ("../day261209.png", "2612/day261209.png", "notacapture.png", "day261
 
 # ---- the server
 KEY = phone.newkey()
-srv = phone.Server("127.0.0.1", KEY, lambda: [J], lambda: RB, port=0, names=("mac.local",))
+failures = []
+srv = phone.Server("127.0.0.1", KEY, lambda: [J], lambda: RB, port=0, names=("mac.local",), failed=failures.append)
 srv.start()
 HOST = f"127.0.0.1:{srv.port}"
 
@@ -184,6 +185,18 @@ code, _, body = fetch("/chart.png?j=0&d=2026-12-09", KEY)
 check(code == 200 and QImage.fromData(body).width() == phone.CHARTW, "a day's chart")
 check(fetch("/chart.png?j=0&d=2026-12-01", KEY)[0] == 404, "a day without candles: no chart")
 check(fetch("/chart.png?j=0&d=nonsense", KEY)[0] == 500, "a bad date: an error")
+mw = sys.modules["mainwin"]
+sys.modules["mainwin"] = None	# as in tradebar.app, built without it
+check(phone.daytf() == 5, "the day's time frame read without mainwin")
+code, _, body = fetch("/chart.png?j=0&d=2026-12-09", KEY)
+check(code == 200, "and the chart drawn without it")
+sys.modules["mainwin"] = mw
+def broken(srv, q):
+	raise RuntimeError("a bug")
+phone.ROUTES["/broken"] = broken
+code, _, body = fetch("/broken", KEY)
+check(code == 500 and failures == ["Phone Access: /broken: RuntimeError: a bug"], "a bug answered and told")
+del phone.ROUTES["/broken"]
 code, _, body = fetch("/icon.png", KEY)
 check(code == 200 and QImage.fromData(body).width() == 180, "the Home Screen icon")
 srv.stop()

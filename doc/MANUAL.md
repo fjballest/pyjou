@@ -860,7 +860,9 @@ images. **DayJournal**: the days of the journals opened last, newest
 first, with their news, and each day with its chart (in the time frame
 days are shown in, Settings ▸ Data View), the notes of its data and its
 captures with their drawings, titles and notes; the week profiles and
-HTF captures after them.
+HTF captures after them. A tap on a chart or an image opens it alone,
+filling the screen, turned to be seen with the phone sideways; **‹ Back**
+comes back to the same place.
 
 Only the home network reaches it: TradeBar listens on the Mac's address
 there alone, only while it is a private one (10.x, 172.16-31.x,

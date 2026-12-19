@@ -69,6 +69,19 @@ h3 { font-size: 15px; color: var(--dim); margin: 18px 0 6px; font-weight: 600; }
 .chip.on { background: var(--accent); color: var(--bg); }
 .tag { font-size: 12px; padding: 1px 7px; border-radius: 9px; background: var(--line); color: var(--ink); }
 img.shot { width: 100%; border-radius: 8px; display: block; background: var(--card); margin: 6px 0; }
+/* an image in its page: the whole screen, best with the phone sideways */
+body.image header { display: none; }
+body.image main { padding: 0; max-width: none; }
+img.full { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; display: block; }
+@media (orientation: portrait) {	/* turned, to see it with the phone sideways, rotation locked or not */
+	img.full { position: fixed; top: 50%; left: 50%; width: 100vh; width: 100dvh; height: 100vw;
+		transform: translate(-50%, -50%) rotate(90deg); }
+}
+body.image a.back { position: fixed; top: calc(env(safe-area-inset-top) + 6px);
+	left: calc(env(safe-area-inset-left) + 10px); padding: 4px 10px; border-radius: 9px;
+	background: var(--card); opacity: 0.85; z-index: 2; }
+main { overflow-wrap: anywhere; }
+a.back { display: inline-block; color: var(--accent); text-decoration: none; padding: 4px 0 8px; }
 .notes { white-space: pre-wrap; background: var(--card); border-radius: 12px; padding: 10px 12px; }
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; background: var(--card);
 	border-radius: 12px; padding: 10px 12px; }
@@ -125,8 +138,12 @@ function present(kids) {
 		.map((k) => k instanceof Node ? k : String(k));
 }
 
+// the pages under another, with a Back link (a page kept on the Home
+// Screen has no browser's back button)
+const SUBPAGE = /^#(trade|day|cap|img)\//;
+
 function show(...kids) {
-	main.replaceChildren(...present(kids));
+	main.replaceChildren(...present([SUBPAGE.test(location.hash) ? back() : null, kids]));
 }
 
 function money(v) {
@@ -183,7 +200,7 @@ async function showtrade(n) {
 			fact("Type", t.type)),
 		tags.length ? el("div.chips", {}, tags.map((x) => el("span.tag", {}, x))) : null,
 		t.notes ? el("div.notes", {}, t.notes) : null,
-		[...Array(t.graphs).keys()].map((i) => el("img.shot", {src: url("trade.png", {id: n, i}), loading: "lazy"})));
+		[...Array(t.graphs).keys()].map((i) => shot("trade.png", {id: n, i})));
 }
 
 // ---- DayJournal
@@ -220,15 +237,35 @@ async function showday(j, day) {
 		return show(el("p", {}, "No such day."));
 	show(el("h2", {}, d.label),
 		d.news.length ? el("div.chips", {}, d.news.map((x) => el("span.tag", {}, x))) : null,
-		d.chart ? el("img.shot", {src: url("chart.png", {j, d: day})}) : null,
+		d.chart ? shot("chart.png", {j, d: day}) : null,
 		d.notes ? el("div.notes", {}, d.notes) : null,
 		d.captures.map((c) => [el("h3", {}, c.title || c.label),
-			el("img.shot", {src: url("capture.png", {j, name: c.name}), loading: "lazy"}),
+			shot("capture.png", {j, name: c.name}),
 			c.notes ? el("div.notes", {}, c.notes) : null]));
 }
 
 function showcapture(j, name) {
-	show(el("h2", {}, name), el("img.shot", {src: url("capture.png", {j, name})}));
+	show(el("h2", {}, name), shot("capture.png", {j, name}));
+}
+
+// image path (with args) of TradeBar, a tap on it opening it in a page
+// of its own (#img), whence Back comes to the same place of this one
+function shot(path, args) {
+	const to = "#img/" + encodeURIComponent(path + "?" + new URLSearchParams(args).toString());
+	return el("a", {href: to}, el("img.shot", {src: url(path, args), loading: "lazy"}));
+}
+
+function showimage(what) {
+	const [path, q] = decodeURIComponent(what).split("?");
+	show(el("img.full", {src: url(path, Object.fromEntries(new URLSearchParams(q)))}));
+}
+
+// what main showed before going to an image, to put back as it was
+// (images loaded, scrolled to where it was) when coming back
+let kept = null;
+
+function back() {
+	return el("a.back", {href: "#", onclick: (e) => { e.preventDefault(); history.back(); }}, "‹ Back");
 }
 
 // ---- the part shown, from the address after #
@@ -240,9 +277,20 @@ const ROUTES = [
 	[/^#dj\/(\d+)$/, "dj", (m) => showjournal(m[1], false)],
 	[/^#day\/(\d+)\/([\d-]+)$/, "dj", (m) => showday(m[1], m[2])],
 	[/^#cap\/(\d+)\/([\w.-]+)$/, "dj", (m) => showcapture(m[1], m[2])],
+	[/^#img\/(.+)$/, null, (m) => showimage(m[1])],
 ];
 
-function route() {
+function route(ev) {
+	const from = ev && ev.oldURL ? new URL(ev.oldURL).hash : null;
+	if (location.hash.startsWith("#img/") && from !== null && !from.startsWith("#img/"))
+		kept = {hash: from, nodes: [...main.childNodes], y: window.scrollY};
+	document.body.classList.toggle("image", location.hash.startsWith("#img/"));
+	if (kept && location.hash === kept.hash) {	// back from an image
+		main.replaceChildren(...kept.nodes);
+		window.scrollTo(0, kept.y);
+		kept = null;
+		return;
+	}
 	for (const [re, tab, fn] of ROUTES) {
 		const m = location.hash.match(re);
 		if (m) {
