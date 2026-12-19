@@ -1,3 +1,9 @@
+	- Drawing: Space held while a point is placed or dragged (the
+	  second end of a line, a t-mark line say, or a handle) keeps it
+	  level or plumb with the other point, as shift does, and no
+	  longer shows the drawing tools. A drag with Cmd held on a
+	  drawing leaves a copy of it where let go (one Undo takes it
+	  away); a Cmd-click without moving copies nothing.
 	- The view a data chart is drawn with is decided in one place,
 	  chartview.py, with every rule in the order it applies: a view
 	  kept cut to the chart's times, the hours of a day, the day or

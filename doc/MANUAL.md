@@ -432,6 +432,8 @@ draw another one: press **Tab** to take the tool you drew with again (Tab
 in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
+While a point is being placed or dragged, Space held keeps it level or
+plumb with the other one instead (see Select below).
 On a data chart they start with its time frame (m15, h1...): its menu, or
 the wheel on it as on a tool's looks, shows the chart (the pane's, in the
 multi-TF view) in another one.
@@ -599,7 +601,12 @@ the sides of a rectangle or circle, and the two points and the right end of
 a fib. Drag one to move just that point: a side's handle moves only that
 side (the right one widens a box keeping its top and bottom). With shift, a
 line's end stays level or plumb with the other, and a corner moves only
-across or only up and down, as the mouse goes most. A drag that starts
+across or only up and down, as the mouse goes most. Holding **Space**
+while a point is placed or dragged (the second end of a line being drawn,
+or a handle) does the same as shift, and shows no tools. A drag with ⌘
+held on a drawing leaves a copy of it where you let go (the original
+stays; one Undo takes the copy away); a ⌘-click without moving copies
+nothing. A drag that starts
 within about 16 pixels of a point of a drawing moves that point, selected or
 not, rather than the whole drawing; on a trade position, a drag on or near
 the line of its stop, target or entry, or anywhere inside its stop or
