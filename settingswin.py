@@ -12,13 +12,15 @@
 #
 import os
 
+from PySide6.QtCore import QTime
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
 	QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-	QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget
+	QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QTimeEdit, QVBoxLayout, QWidget
 )
 
 import dataview
+import m15
 
 # the look of the candles of the data charts, and the frame around them:
 # (setting, value of dataview, label, kind, tooltip); their defaults are
@@ -62,6 +64,39 @@ def keepcandles():
 	were (the times shown change), else the times shown (the candles get
 	narrower or wider); on by default"""
 	return settings().value(KEEPCANDLES, True) not in (False, "false", "0", 0)
+
+# the data view: the time frame a day or a week is first shown in, and
+# the hours of a day shown (from midnight; under 0, the day before)
+TFKEYS = {"d": "daytf", "w": "weektf"}
+TFDEFAULTS = {"d": 5, "w": 15}
+DAYFROM, DAYTO = "dayfrom", "dayto"
+
+def viewtfs():
+	"""the time frames a day or week can be first shown in: under D"""
+	return [t for t in m15.TFS if t < m15.DAILY]
+
+def defaulttf(kind):
+	"""the time frame a day ("d") or week ("w") is shown in when picked
+	coming from the other: m5 for days and m15 for weeks by default"""
+	try:
+		tf = int(settings().value(TFKEYS[kind], TFDEFAULTS[kind]))
+	except (TypeError, ValueError):
+		tf = TFDEFAULTS[kind]
+	return tf if tf in viewtfs() else TFDEFAULTS[kind]
+
+def daywindow():
+	"""the hours (from midnight, under 0 the day before) a day is shown
+	from and to: within its trading day, 18:00 the day before to 17:00,
+	all of it by default or when set wrong"""
+	try:
+		a = float(settings().value(DAYFROM, m15.DAYSTART))
+		b = float(settings().value(DAYTO, m15.DAYEND))
+	except (TypeError, ValueError):
+		return m15.DAYSTART, m15.DAYEND
+	a, b = max(a, m15.DAYSTART), min(b, m15.DAYEND)
+	if a >= b:
+		return m15.DAYSTART, m15.DAYEND
+	return a, b
 
 def wickwidth():
 	"""the width of the wicks of the candles set, 3 pixels by default"""
@@ -152,6 +187,42 @@ class SettingsDialog(QDialog):
 		self.ask.toggled.connect(lambda on: settings().setValue("askdelete", on))
 		f.addWidget(self.ask)
 		left.addWidget(caps)
+
+		dv = QGroupBox("Data View")
+		f = QFormLayout(dv)
+		self.tfs = {}	# the combo of the time frame of days and of weeks
+		for kind, label, tip in (("d", "Days in:", "the time frame a day is shown in when picked from a week or a capture"),
+				("w", "Weeks in:", "the time frame a week is shown in when picked from a day or a capture; "
+					"in m15 or less, it is shown from its start")):
+			c = QComboBox()
+			for t in viewtfs():
+				c.addItem(m15.tfname(t), t)
+			c.setCurrentIndex(max(0, c.findData(defaulttf(kind))))
+			c.setToolTip(tip)
+			c.currentIndexChanged.connect(lambda _, kind=kind, c=c: settings().setValue(TFKEYS[kind], c.currentData()))
+			f.addRow(label, c)
+			self.tfs[kind] = c
+		a, b = daywindow()
+		self.dayfrom, self.dayto = QTimeEdit(), QTimeEdit()
+		self.daybefore = QCheckBox("the day before")
+		for w, h in ((self.dayfrom, a % 24), (self.dayto, b)):
+			w.setDisplayFormat("HH:mm")
+			w.setTime(QTime(int(h), round(h % 1 * 60)))
+			w.timeChanged.connect(self.setdaywindow)
+		self.daybefore.setChecked(a < 0)
+		self.daybefore.toggled.connect(self.setdaywindow)
+		tip = ("the hours a day is shown, New York time: from the day before (18:00 at the earliest, "
+			"when its trading day starts) up to 17:00; scrolling shows the rest of it")
+		row = QHBoxLayout()
+		row.setContentsMargins(0, 0, 0, 0)
+		for w in (self.dayfrom, self.daybefore, QLabel("to"), self.dayto):
+			w.setToolTip(tip)
+			row.addWidget(w)
+		row.addStretch()
+		w = QWidget()
+		w.setLayout(row)
+		f.addRow("Days from:", w)
+		right.addWidget(dv)
 
 		ops = QGroupBox("Import Operations")
 		f = QFormLayout(ops)
@@ -279,6 +350,15 @@ class SettingsDialog(QDialog):
 		for w in QApplication.topLevelWidgets():
 			if isinstance(w, MainWindow) and w.host is None and w.journal is not None:
 				autofeed.feed().watch(w.journal.dir, force=True)
+
+	def setdaywindow(self):
+		"""the hours a day is shown as set in the dialog, the charts drawn
+		again with them; shown back as kept, within the trading day"""
+		hours = lambda t: t.hour() + t.minute() / 60
+		a = hours(self.dayfrom.time()) - (24 if self.daybefore.isChecked() else 0)
+		settings().setValue(DAYFROM, a)
+		settings().setValue(DAYTO, hours(self.dayto.time()))
+		self.win.redrawall()
 
 	def setlook(self, key, v):
 		"""setting key of CANDLELOOK to v, the charts drawn again with it"""

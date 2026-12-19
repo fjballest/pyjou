@@ -401,7 +401,7 @@ class CaptureListMixin:
 			d = qd.toPython()
 			keys = [k for k in self.datapanel.keys() if k[0] == "d"]
 			if keys:
-				self.showdata(min(keys, key=lambda k: abs((k[1] - d).days)))
+				self.pickdata(min(keys, key=lambda k: abs((k[1] - d).days)))
 			return
 		if self.journal is None or not self.shown:
 			return
@@ -609,7 +609,7 @@ class CaptureListMixin:
 				self.show_(e[0])
 				return
 			self.setdatamode(True)
-		self.showdata(("d", d))
+		self.pickdata(("d", d))
 
 	def matchmonday(self, name):
 		"""the Monday of the week of a capture or a data week (DATAPFX)"""
@@ -630,7 +630,7 @@ class CaptureListMixin:
 		"""show a week of Match Week: its capture, or its chart from the data"""
 		if name.startswith(M.DATAPFX):
 			self.setdatamode(True)
-			self.showdata(("w", self.matchmonday(name)))
+			self.pickdata(("w", self.matchmonday(name)))
 			return
 		e = self.journal.find(name) if self.journal else None
 		if e is not None:

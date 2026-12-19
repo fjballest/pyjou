@@ -851,6 +851,13 @@ above (m30, h1, h4) always, and with m1 data also m1, m3 and m5, drawn the same
 size as the others: zoom in or scroll on its time axis to see
 their candles. The profiles, the sessions and the summary still come from
 the m15 data. A day without data in the time frame picked is drawn in m15.
+A day picked coming from a week (or a capture) is shown in m5, and a week
+coming from a day in m15, or as set in Settings ▸ Data View; the time
+frame picked then stays from day to day, or week to week. A week picked
+in m15 or less is shown from its start: whole in m15, a third of it in
+m5 (its candles as wide as in m15), and so on. A view zoomed or moved in
+the continuous view and then shown in pages keeps to the day or week of
+the page.
 **D**, **W** and **M** chart days, weeks and months, made from the m15 data:
 the last 130 days, 104 weeks or 120 months up to the day picked (or the
 Friday of the week picked), the last one as far as it got by then, with
@@ -1899,6 +1906,12 @@ settings of every window and journal, each applied at once:
   m15, 15 times more, at most all the day or week); paged or continuous,
   and in the panes of the multi-TF view. Off, the chart shows the same
   times as before, the candles narrower or wider.
+- **Data View**: the time frame a day (m5 by default) and a week (m15)
+  are shown in when picked coming from the other, and the hours a day is
+  shown, New York time: from 18:00 the day before (when its trading day
+  starts, the default) or later, up to 17:00 at the latest; check
+  **the day before** for an hour of the evening before. Scrolling still
+  shows the rest of the day, and Fit shows those hours again.
 - **Toolbar**: icons and text, icons only or text only (as View ▸
   Toolbar).
 - **Captures**: moving the files of the captures dropped to the Trash once

@@ -456,6 +456,19 @@ class Geom:
 			return None
 		return self.X(t), self.Y(price)
 
+	def inlim(self, v):
+		"""view v (see view) cut to the times the chart can move over (lim),
+		its prices fit to the candles left: a view kept from the continuous
+		view, shown in pages. None when none are left"""
+		top, bot, t0, t1 = v
+		a, b = max(t0, self.lim[0]), min(t1, self.lim[1])
+		if (a, b) == (t0, t1):
+			return v
+		if b <= a:
+			return None
+		p = self.pricesin(a, b)
+		return None if p is None else (*p, a, b)
+
 	def unzoomed(self):
 		"""this geometry for the whole day or week"""
 		g = copy.copy(self)

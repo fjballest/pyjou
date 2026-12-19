@@ -1287,7 +1287,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		cl.addLayout(kinds)
 		cl.addWidget(withrail(self.list), 1)
 		self.datapanel = DataPanel(self)
-		self.datapanel.picked.connect(lambda kind, d: self.showdata((kind, d)))
+		self.datapanel.picked.connect(lambda kind, d: self.pickdata((kind, d)))
 		self.leftstack = QStackedWidget()
 		self.leftstack.addWidget(caps)
 		self.leftstack.addWidget(self.datapanel)
@@ -1496,6 +1496,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		if v.tf is not None:
 			self.datatf = v.tf
 			self.settfs(None, v.tf)
+		self.keeptf = v.tf is not None	# not the time frame of Settings ▸ Data View (see pickdata)
+		try:
+			self.showviewkey(v)
+		finally:
+			self.keeptf = False
+
+	def showviewkey(self, v):
+		"""the capture or the data row of View v shown (see showview)"""
 		if v.capture == LASTDAY:
 			self.jump(True)
 		elif v.capture:
@@ -1508,7 +1516,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			return
 		for k in self.datapanel.keys():
 			if repr(k) == v.datakey:
-				self.showdata(k, force=True)
+				self.pickdata(k, force=True)
 				break
 
 	def childview(self, tf=None):
@@ -1806,7 +1814,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 					return
 				to = next((k for k in sorted(keys) if k[0] == "d" and monday <= k[1] < monday + timedelta(days=5)), None)
 			if to is not None and to in keys and to != self.datakey:
-				self.showdata(to)
+				self.pickdata(to)
 			return
 		if self.journal is None:
 			return

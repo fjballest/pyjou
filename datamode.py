@@ -52,7 +52,7 @@ class DataModeMixin:
 		self.dataact.setEnabled(self.journal is not None)
 		if self.datamode:
 			keys = self.datapanel.keys()
-			self.showdata(self.datakey if self.datakey in keys else (keys[-1] if keys else None), force=True)
+			self.pickdata(self.datakey if self.datakey in keys else (keys[-1] if keys else None), force=True)
 			if grid:
 				self.showgrid(True)
 
@@ -434,7 +434,7 @@ class DataModeMixin:
 			if self.data is not None and len(self.data):
 				self.setdatamode(True)
 				keys = self.datapanel.keys()
-				self.showdata(keys[-1] if keys else None, force=True)
+				self.pickdata(keys[-1] if keys else None, force=True)
 
 	def datafor(self, e):
 		"""the data row for capture e: its day, or its week"""
@@ -503,7 +503,7 @@ class DataModeMixin:
 			self.capturekey = back.name if back else None
 			self.leftstack.setCurrentIndex(1)
 			self.markcalendar()
-			self.showdata(self.datafor(back), force=True)
+			self.pickdata(self.datafor(back), force=True)
 			if self.multitf:
 				self.showgrid(True)
 		else:
@@ -522,6 +522,40 @@ class DataModeMixin:
 			if e is None and getattr(self, "capturekey", None) and self.journal:
 				e = self.journal.find(self.capturekey)
 			self.show_(e, force=True)
+
+	def pickdata(self, key, force=False):
+		"""show data row key picked by hand: a day or week coming from the
+		other (or from none) in its time frame of Settings ▸ Data View,
+		unless the window was opened with one (keeptf), and a week in m15
+		or less from its start"""
+		kind = key[0] if key is not None else None
+		if kind in ("d", "w") and self.host is None and not self.multion():
+			was = self.datakey[0] if self.datakey is not None else None
+			if kind != was and not getattr(self, "keeptf", False):
+				import settingswin
+				tf = settingswin.defaulttf(kind)
+				if tf != self.datatf and self.hasdatatf(tf):
+					self.datatf = tf
+					self.settfs(None, tf)
+			if kind == "w" and key != self.datakey and self.datatf <= 15:
+				self.weekstart(key[1], self.datatf)
+		self.showdata(key, force)
+
+	def weekstart(self, d, tf):
+		"""the week of Monday d shown from its start in tf: whole in m15,
+		as much of it as has candles as wide as those in lower ones"""
+		key = ("w", d, tf)
+		self.datazooms.pop(key, None)
+		if tf >= 15 or self.data is None:
+			return
+		width, height = self.datasize("w", tf)
+		g = Geom(self.data, "w", d, tf, self.getlow() if m15.needslow(tf) else None, None, 0, width,
+			self.continuous(), self.contn, height)
+		t0, t1 = dataview.trange("w")
+		t1 = min(g.lim[1], t0 + (t1 - t0) * tf / 15)
+		p = g.pricesin(t0, t1) if g.ok else None
+		if p is not None:
+			self.datazooms[key] = (*p, t0, t1)
 
 	def showdata(self, key, force=False):
 		"""show the chart of data row key, drawn from its candles"""
@@ -649,6 +683,12 @@ class DataModeMixin:
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
 		g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
+		v = g.inlim(view) if view is not None else self.windowview(g)
+		if v != view:	# cut to the times there are (one kept from the continuous view), or a day's hours
+			if view is not None:
+				self.datazooms[(kind, d, tf)] = v
+			view = v
+			g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
 		live = self.liveview(g, kind, d)
 		if live is not None:	# the day or week going on: up to its now, the margin after it
 			view = live
@@ -710,6 +750,18 @@ class DataModeMixin:
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
 		return img
+
+	def windowview(self, g):
+		"""the view of day chart g showing only the hours of a day set in
+		Settings ▸ Data View, out of the multi-TF view; None for all of it"""
+		import settingswin
+		if g.kind != "d" or g.periods or not g.ok or self.host is not None or self.multion():
+			return None
+		a, b = settingswin.daywindow()
+		if (a, b) == dataview.trange("d"):
+			return None
+		p = g.pricesin(a, b)
+		return None if p is None else (*p, a, b)
 
 	def liveview(self, g, kind, d):
 		"""the view of chart g of the last day (or week) of the data, out of

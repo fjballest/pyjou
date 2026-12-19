@@ -537,7 +537,7 @@ class DataNavMixin:
 			i = keys.index(k) + delta if k in keys else 0
 			to = keys[i] if 0 <= i < len(keys) else None
 		if to in keys:
-			self.showdata(to)
+			self.pickdata(to)
 
 	def navigate(self, what):
 		{"prev": lambda: self.step(-1), "next": lambda: self.step(1),

@@ -1,3 +1,15 @@
+	- Settings ▸ Data View: the time frame a day (m5) and a week (m15)
+	  are shown in when picked coming from the other, and the hours a day
+	  is shown (18:00 the day before to 17:00 by default; a start in the
+	  evening before, or later; up to 17:00). DayJournal opens its first
+	  day in m5.
+	- A week picked in m15 or less is shown from its start: whole in
+	  m15, a third of it in m5, its candles as wide as in m15.
+	- A view zoomed or moved in the continuous view (m5 then m15 there
+	  shows part of the week before) and then shown in pages was kept as
+	  it was: two weeks wide, the left one without candles but for the
+	  indicators. It is cut to the page's own day or week now
+	  (Geom.inlim).
 	- TradeBar has an icon of its own, an up candle (green, black
 	  outline and long wicks, as DayJournal's) and an arrow down, as in
 	  the menu bar (which shows them too), on a light square (tradebar.icns, drawn by
