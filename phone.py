@@ -39,7 +39,8 @@ GUIWAIT = 30		# seconds a request waits for something drawn
 MAXW = 1600		# the widest image sent, pixels
 CHARTW = 1200		# the narrowest chart, pixels
 CHARTMAXW = 4000	# and the widest (dataview.MAXW)
-CANDLEW = 4		# pixels a candle, between those
+CHARTH = 800		# the height of a chart, pixels (else it grows with its width)
+CANDLEW = 8		# pixels a candle, between those: the page shows them at half that
 KINDS = {"d": 1, "w": 5}	# a chart of a day or a week: the days it has
 DAYS = 60		# days a page of a journal has
 PAGE = "phone.html"	# the page, next to this file (and in the app)
@@ -249,11 +250,12 @@ def chartwidth(kind, tf):
 
 def chartpng(data, low, kind, d, tf):
 	"""the chart of day or week (kind) d in time frame tf as PNG bytes,
-	None without candles (in the app's thread)"""
+	without its profile, None without candles (in the app's thread)"""
 	import dataview
 	import news
 	w = chartwidth(kind, tf)
-	img = dataview.render(data, kind, d, tf=tf, low=low, news=news.News(data.dir), width=w)
+	img = dataview.render(data, kind, d, tf=tf, low=low, profile=False, news=news.News(data.dir),
+		width=w, height=CHARTH)
 	return pngof(img, w) if img is not None else None
 
 def daydata(jdir, tf=15):

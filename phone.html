@@ -73,10 +73,12 @@ img.shot { width: 100%; border-radius: 8px; display: block; background: var(--ca
 /* an image in its page: the whole screen, best with the phone sideways */
 body.image header { display: none; }
 body.image main { padding: 0; max-width: none; }
+div.wide { overflow-x: auto; }
+img.shot.natural { max-width: none; }
 img.full { width: 100vw; height: 100vh; height: 100dvh; object-fit: contain; display: block; }
 @media (orientation: portrait) {	/* turned, to see it with the phone sideways, rotation locked or not */
 	img.full { position: fixed; top: 50%; left: 50%; width: 100vh; width: 100dvh; height: 100vw;
-		transform: translate(-50%, -50%) rotate(90deg); }
+		transform: translate(-50%, -50%) rotate(-90deg); }
 }
 body.image a.back { position: fixed; top: calc(env(safe-area-inset-top) + 6px);
 	left: calc(env(safe-area-inset-left) + 10px); padding: 4px 10px; border-radius: 9px;
@@ -342,9 +344,9 @@ async function showday(j, day) {
 	if (!d)
 		return show(el("p", {}, "No such day."));
 	show(el("h2", {}, d.label),
-		d.news.length ? el("div.chips", {}, d.news.map((x) => el("span.tag", {}, x))) : null,
-		d.chart ? [shot("chart.png", {j, d: day}),
-			el("a.chip", {href: `#chart/${j}/d/${day}/`}, "Browse the charts ›")] : null,
+		el("div.chips", {}, d.chart ? el("a.chip", {href: `#chart/${j}/d/${day}/`}, "Browse the charts ›") : null,
+			d.news.map((x) => el("span.tag", {}, x))),
+		d.chart ? shot("chart.png", {j, d: day}) : null,
 		d.notes ? el("div.notes", {}, d.notes) : null,
 		d.captures.map((c) => [el("h3", {}, c.title || c.label),
 			shot("capture.png", {j, name: c.name}),
@@ -386,7 +388,17 @@ async function showchart(j, kind, day, tf) {
 		el("div.chips", {}, pick("Day", kind === "d", to("d", kind === "d" ? day : days.find((d) => d >= day) || day, "")),
 			pick("Week", kind === "w", to("w", weekof(day)[0], ""))),
 		el("div.chips", {}, r.tfs.map((t) => pick(tfname(t), t === tf, to(kind, day, t)))),
-		k < 0 ? el("p", {}, "No candles then.") : shot("chart.png", {j, kind, d: day, tf}));
+		k < 0 ? el("p", {}, "No candles then.") : wide(shot("chart.png", {j, kind, d: day, tf})));
+}
+
+// a chart shown at half its pixels (two to a point of the screen, as a
+// phone's), scrolled sideways when wider than the page, so its candles
+// are seen whole: shrunk to the page, those of m1 or m2 are a line
+function wide(a) {
+	const img = a.querySelector("img");
+	img.classList.add("natural");
+	img.addEventListener("load", () => { img.style.width = img.naturalWidth / 2 + "px"; });
+	return el("div.wide", {}, a);
 }
 
 function showcapture(j, name) {

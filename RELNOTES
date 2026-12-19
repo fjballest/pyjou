@@ -1,3 +1,8 @@
+	- Phone page: browsed charts without the day's profile lines,
+	  8 pixels a candle and 800 high, shown at half size in a strip
+	  that scrolls sideways, so m1-m3 candles have bodies and wicks.
+	  Browse the charts is at the top of a day's page. A full-screen
+	  image in portrait is turned for the phone rotated to the right.
 	- Phone page: RoadBook's trades in months and weeks that fold, each
 	  with its trades and result (all the trades, no More trades).
 	  A week across two months is in both, with the trades of each, so

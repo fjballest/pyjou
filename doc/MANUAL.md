@@ -863,10 +863,11 @@ days are shown in, Settings ▸ Data View), the notes of its data and its
 captures with their drawings, titles and notes; the week profiles and
 HTF captures after them. **Browse the charts** in a day's page, or **Chart of the week** in a
 week, shows a day or a week alone, in the time frame picked (m1 to h4),
-with **‹ ›** for the day or week before or after: view only. RoadBook's
+with **‹ ›** for the day or week before or after: view only. Lower
+time frames scroll sideways to keep the candles readable. RoadBook's
 trades fold in months and weeks too, each with its result.
 A tap on a chart or an image opens it alone,
-filling the screen, turned to be seen with the phone sideways; **‹ Back**
+filling the screen, turned to be seen with the phone rotated to the right; **‹ Back**
 comes back to the same place.
 
 Only the home network reaches it: TradeBar listens on the Mac's address
