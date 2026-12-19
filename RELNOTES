@@ -1,5 +1,7 @@
 	- Phone page: RoadBook's trades in months and weeks that fold, each
 	  with its trades and result (all the trades, no More trades).
+	  A week across two months is in both, with the trades of each, so
+	  a month's result is the month's.
 	  DayJournal's charts browsed: a day or a week, its time frame (m1
 	  to h4, those under m15 only with m1 data), ‹ › for the one
 	  before or after with candles; from a day's page (Browse the

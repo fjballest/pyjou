@@ -197,11 +197,14 @@ function count(n, what) {
 }
 
 // things in months, newest first, of weeks, of things: dateof gives the
-// day of each; [month, [[monday, [thing...]]...]]...
-function bymonth(things, dateof) {
+// day of each; [month, [[monday, [thing...]]...]]... A week is in the
+// month of its Thursday, or, with own, split between the months of its
+// days (so a month's totals are the month's)
+function bymonth(things, dateof, own) {
 	const months = new Map();
 	for (const x of things) {
-		const [monday, month] = weekof(dateof(x));
+		const [monday, thursday] = weekof(dateof(x));
+		const month = own ? dateof(x).slice(0, 7) : thursday;
 		if (!months.has(month))
 			months.set(month, new Map());
 		const ws = months.get(month);
@@ -219,12 +222,12 @@ function opened(name, what, groups) {
 	const o = state[name];
 	if (!o || o.what !== what) {
 		const [m, ws] = groups[0] || [null, [[null]]];
-		state[name] = {what, keys: new Set([m, ws[0][0]].filter(Boolean))};
+		state[name] = {what, keys: new Set(m ? [m, m + "/" + ws[0][0]] : [])};
 	}
 	return state[name].keys;
 }
 
-// a group that folds, open when key is in set open
+// a group that folds, open when key (its month, or month/Monday) is in set open
 function fold(open, key, title, sub, kids) {
 	const d = el("details.fold", {open: open.has(key)},
 		el("summary", {}, el("span", {}, title), el("span.sub", {}, sub)), kids);
@@ -258,7 +261,7 @@ async function showrb() {
 	const chip = (name, v) => el("a.chip" + (state.type === v ? ".on" : ""),
 		{href: "#rb", onclick: (e) => { e.preventDefault(); state.type = v; showrb().catch(failed); }}, name);
 	const s = r.summary;
-	const groups = bymonth(r.trades, (t) => t.date);
+	const groups = bymonth(r.trades, (t) => t.date, true);
 	const open = opened("rbopen", r.roadbook + "/" + state.type, groups);
 	show(el("h2", {}, r.roadbook),
 		r.types.length > 1 ? el("div.chips", {}, chip("All", ""), r.types.map((t) => chip(t, t))) : null,
@@ -266,7 +269,7 @@ async function showrb() {
 			card("This month", s.month), card("This year", s.year)),
 		el("h3", {}, "Trades"),
 		groups.length ? groups.map(([m, ws]) => fold(open, m, monthname(m), tradesum(ws.flatMap(([, ts]) => ts)),
-			ws.map(([w, ts]) => fold(open, w, weekname(w), tradesum(ts), el("div.list", {}, ts.map(traderow))))))
+			ws.map(([w, ts]) => fold(open, m + "/" + w, weekname(w), tradesum(ts), el("div.list", {}, ts.map(traderow))))))
 			: el("p", {}, "No trades."));
 }
 
@@ -318,10 +321,10 @@ async function showjournal(j) {
 		r.others.filter((c) => c.week).map((c) => ({date: c.day, cap: c})));
 	const groups = bymonth(items, (x) => x.date);
 	const open = opened("djopen", j, groups);
-	const week = (w, xs) => {
+	const week = (m, w, xs) => {
 		const days = xs.filter((x) => x.day).map((x) => x.day);
 		const caps = days.reduce((n, d) => n + d.captures.length, 0) + xs.filter((x) => x.cap).length;
-		return fold(open, w, weekname(w), [count(days.length, "day"), count(caps, "capture")].filter(Boolean).join(" · "),
+		return fold(open, m + "/" + w, weekname(w), [count(days.length, "day"), count(caps, "capture")].filter(Boolean).join(" · "),
 			el("div.list", {}, days.some((d) => d.chart) ? chartrow(w) : null,
 				xs.filter((x) => x.cap).map((x) => caprow(x.cap)), days.map(dayrow)));
 	};
@@ -329,7 +332,7 @@ async function showjournal(j) {
 	show(pick, el("h2", {}, r.name),
 		groups.map(([m, ws]) => fold(open, m, monthname(m),
 			count(ws.reduce((n, [, xs]) => n + xs.filter((x) => x.day).length, 0), "day"),
-			ws.map(([w, xs]) => week(w, xs)))),
+			ws.map(([w, xs]) => week(m, w, xs)))),
 		htf.length ? fold(open, "htf", "HTF", count(htf.length, "capture"), el("div.list", {}, htf.map(caprow))) : null);
 }
 
