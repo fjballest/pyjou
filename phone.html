@@ -44,6 +44,7 @@ header a.tab {
 	color: var(--accent); text-decoration: none; font-weight: 600;
 }
 header a.tab.on { background: var(--accent); color: var(--bg); }
+button.reload { border: 0; background: none; color: var(--accent); font-size: 22px; padding: 4px 6px; }
 main { padding: 12px; max-width: 900px; margin: 0 auto; }
 h2 { font-size: 20px; margin: 4px 0 10px; }
 h3 { font-size: 15px; color: var(--dim); margin: 18px 0 6px; font-weight: 600; }
@@ -107,6 +108,7 @@ select { font: inherit; padding: 6px; border-radius: 8px; margin-bottom: 8px; }
 <header>
 	<a class="tab" id="tabrb" href="#rb">RoadBook</a>
 	<a class="tab" id="tabdj" href="#dj">DayJournal</a>
+	<button class="reload" id="reload" title="Reload">↻</button>
 </header>
 <main id="main"></main>
 <script>
@@ -367,6 +369,9 @@ function route(ev) {
 }
 
 window.addEventListener("hashchange", route);
+// the page and its data read again: a page kept on the Home Screen has
+// no browser's reload
+document.getElementById("reload").addEventListener("click", () => location.reload());
 route();
 </script>
 </body>

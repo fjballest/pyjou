@@ -1,3 +1,5 @@
+	- Phone page: ↻ at the top reads the page and its data again (the
+	  page kept on the Home Screen has no reload of its own).
 	- Phone page: a journal's days in months and weeks that fold
 	  (the newest month and week open), each week with its profile;
 	  the HTF captures in a group of their own. All its days are
