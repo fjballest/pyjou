@@ -1,5 +1,5 @@
 	- Thin candles (slot under 6 pixels) have wicks a third of their
-	  body, at least 1 pixel, so body and wick show apart (DayJournal
+	  body in whole pixels, at least 1, so body and wick show apart (DayJournal
 	  zoomed out too, and m1/m2 on the phone). dataview.wickwidth.
 	- Phone page: back from a full-screen image, a chart that scrolls
 	  sideways is where it was scrolled to.

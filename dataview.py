@@ -698,7 +698,7 @@ def wickwidth(slot, bw):
 	a thin candle's wick a third of its body, so both show."""
 	if slot >= 6:
 		return WICK
-	return max(1.0, min(WICK, bw / THINWICK))
+	return max(1.0, min(WICK, float(round(bw / THINWICK))))	# whole pixels: all alike
 
 
 def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True, upto=None,
