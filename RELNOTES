@@ -1,3 +1,4 @@
+v4.8.1 2026-12-19
 	- Data imported with candles before the first ones kept (an older
 	  CSV, an import that started later than another) could overwrite
 	  the next data file of its time frame, losing its candles (months
