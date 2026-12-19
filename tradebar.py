@@ -315,6 +315,7 @@ class Helper:
 		self.busy = set()	# "m1", "news" going on
 		self.bad = {}		# what -> the last failure told
 		self.newstried = 0
+		self.boxes = set()	# the message boxes shown (notify)
 		self.asked = False	# the login was asked for when TradingView wanted one
 		self.menu = QMenu()
 		self.m1line = self.menu.addAction("m1: not downloaded yet")
@@ -406,6 +407,8 @@ class Helper:
 		mb = QMessageBox(QMessageBox.Icon.Warning, "TradeBar", text)
 		mb.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 		mb.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+		self.boxes.add(mb)	# kept while shown: a box no one refers to is gone at once
+		mb.finished.connect(lambda _, mb=mb: self.boxes.discard(mb))
 		mb.show()
 		mb.raise_()
 		mb.activateWindow()
@@ -440,13 +443,16 @@ class Helper:
 			self.phoneact.blockSignals(True)
 			self.phoneact.setChecked(on)
 			self.phoneact.blockSignals(False)
-		self.phonecheck()
-		if on and self.server is not None:
+		why = self.phonecheck()
+		if on and self.server is None:
+			self.notify(f"Phone Access is on, but phones can't reach TradeBar: {why}.")
+		elif on:
 			self.showqr()
 
 	def phonecheck(self):
 		"""every minute: Phone Access's server running only while it is on
-		and the Mac is in the home network, listening on its address there"""
+		and the Mac is in the home network, listening on its address there:
+		why it isn't running, None when it is"""
 		import phone
 		s = barsettings()
 		ip = phone.lanaddress()
@@ -463,13 +469,14 @@ class Helper:
 		if why is None and self.server is None:
 			try:
 				self.phonehost = phone.hostname(ip)
-				self.server = phone.Server(ip, s.value(PHONEKEY), recentdirs, roadbookdir,
+				self.server = phone.Server(ip, s.value(PHONEKEY), recentdirs, roadbookdir, port=phone.PORT,
 					names=(self.phonehost,))
 				self.server.start()
 			except OSError as x:
 				why = f"can't listen: {x}"
 		self.qract.setEnabled(self.server is not None)
 		self.phoneline.setText("Phone: " + (why or f"on, http://{self.phonehost}:{self.server.port}"))
+		return why
 
 	def stopphone(self):
 		if self.server is not None:

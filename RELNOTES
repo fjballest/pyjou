@@ -1,3 +1,9 @@
+	- Phone Access turned on did nothing on macOS: the router was
+	  read with arp, which answers "no entry" to the programs macOS
+	  keeps out of the local network, so it went off again; it is
+	  read from the system's network state (scutil) now. And
+	  TradeBar's warnings (notify) were never seen: the box was let
+	  go as soon as shown. Turned on and not running, it says why.
 	- TradeBar ▸ Phone Access (off by default): a page for the phone
 	  on the home Wi-Fi, read only, served by TradeBar (phone.py,
 	  phone.html). RoadBook: the result of today, the week, month and

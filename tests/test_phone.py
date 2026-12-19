@@ -40,6 +40,19 @@ for ip, want in (("192.168.1.20", True), ("10.0.0.7", True), ("172.20.3.4", True
 		("100.64.1.1", False), ("8.8.8.8", False), ("127.0.0.1", False), ("", False), ("nonsense", False)):
 	check(phone.isprivate(ip) == want, f"{ip or 'nothing'} is {'' if want else 'not '}a home network's")
 
+# ---- the router, on macOS from scutil (arp answers "no entry" to some programs there)
+SCUTIL = {"show State:/Network/Global/IPv4\n": "<dictionary> {\n  PrimaryInterface : en0\n"
+	"  PrimaryService : 5D1C-AB\n  Router : 192.168.3.1\n}\n",
+	"show State:/Network/Service/5D1C-AB/IPv4\n": "<dictionary> {\n  ARPResolvedHardwareAddress : "
+	"d4:8f:a2:a1:2f:a8\n  ARPResolvedIPAddress : 192.168.3.1\n}\n"}
+run, platform = phone.run, sys.platform
+phone.run = lambda cmd, input=None: SCUTIL.get(input, "") if cmd == ["scutil"] else ""
+sys.platform = "darwin"
+check(phone.router() == "d4:8f:a2:a1:2f:a8", "the router's address from scutil, on macOS")
+del SCUTIL["show State:/Network/Service/5D1C-AB/IPv4\n"]
+check(phone.router() is None, "no address resolved: no router")
+phone.run, sys.platform = run, platform
+
 # ---- a roadbook
 RB = tempfile.mkdtemp()
 today = date(2026, 12, 17)	# a Thursday
@@ -217,7 +230,14 @@ h.ask = lambda text: False
 h.phoneact.setChecked(True)
 check(h.server is None and not h.phoneact.isChecked(), "on in another network, not made home: stays off")
 net["router"] = None
+h.tray = object()	# as in the app: notify shows its box
 h.phoneact.setChecked(True)
 check(h.server is None and not h.phoneact.isChecked(), "a network that can't be told: stays off")
+boxes = [w for w in app.topLevelWidgets() if w.isVisible() and "Can't tell which network" in getattr(w, "text", lambda: "")()]
+check(len(boxes) == 1, "and it says why, in a box that stays shown")
+boxes[0].close()
+app.processEvents()
+check(not h.boxes, "a box closed is let go")
+h.tray = None
 h.close()
 print("ALL OK")

@@ -70,10 +70,10 @@ def isprivate(ip):
 		return False
 	return any(a in n for n in PRIVATE)
 
-def run(cmd):
-	"""the output of command cmd, "" if it fails"""
+def run(cmd, input=None):
+	"""the output of command cmd, given input, "" if it fails"""
 	try:
-		return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+		return subprocess.run(cmd, input=input, capture_output=True, text=True, timeout=5).stdout
 	except (OSError, subprocess.SubprocessError):
 		return ""
 
@@ -81,10 +81,14 @@ MACRE = re.compile(r"\b([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})\b", re.IGNORECASE)
 
 def router():
 	"""what tells the network the Mac is in: the hardware address of its
-	router, lower case, or None when it can't be found"""
+	router, lower case, or None when it can't be found. On macOS it is
+	read from the system's network state (scutil): arp answers "no
+	entry" to programs macOS keeps out of the local network"""
 	if sys.platform == "darwin":
-		m = re.search(r"gateway:\s*(\S+)", run(["route", "-n", "get", "default"]))
-		out = run(["arp", "-n", m.group(1)]) if m else ""
+		m = re.search(r"PrimaryService\s*:\s*(\S+)", run(["scutil"], "show State:/Network/Global/IPv4\n"))
+		out = run(["scutil"], f"show State:/Network/Service/{m.group(1)}/IPv4\n") if m else ""
+		m = re.search(r"ARPResolvedHardwareAddress\s*:\s*(\S+)", out)
+		out = m.group(1) if m else ""
 	else:
 		m = re.search(r"default via (\S+)", run(["ip", "route", "show", "default"]))
 		out = run(["ip", "neigh", "show", m.group(1)]) if m else ""
