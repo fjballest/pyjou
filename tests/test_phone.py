@@ -32,6 +32,7 @@ from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import sandbox
 import m15
+import dataview
 import phone
 import tradebar
 from PySide6.QtWidgets import QLabel, QPushButton
@@ -182,6 +183,9 @@ check(code == 200 and cap.width() == 40 and cap.pixelColor(2, 6) != cap.pixelCol
 	"a capture with its drawing, drawn in the app's thread")
 check(fetch("/capture.png?j=0&name=../../etc/passwd", KEY)[0] == 404, "a path in a capture's name: not found")
 code, _, body = fetch("/chart.png?j=0&d=2026-12-09", KEY)
+check(dataview.wickwidth(4, 2.8) == 1.0 and dataview.wickwidth(5.7, 4) < 2,
+	"a thin candle's wick is thinner than its body (m1, m2 on the phone)")
+check(dataview.wickwidth(10, 7) == dataview.WICK, "a wide candle's wick as ever")
 img = QImage.fromData(body)
 w = phone.chartwidth("d", phone.viewtf("d"))
 check(code == 200 and img.width() == w, "a day's chart")

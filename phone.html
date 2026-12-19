@@ -441,11 +441,14 @@ const ROUTES = [
 function route(ev) {
 	const from = ev && ev.oldURL ? new URL(ev.oldURL).hash : null;
 	if (location.hash.startsWith("#img/") && from !== null && !from.startsWith("#img/"))
-		kept = {hash: from, nodes: [...main.childNodes], y: window.scrollY};
+		kept = {hash: from, nodes: [...main.childNodes], y: window.scrollY,
+			xs: [...main.querySelectorAll("div.wide")].map(w => w.scrollLeft)};
 	document.body.classList.toggle("image", location.hash.startsWith("#img/"));
 	if (kept && location.hash === kept.hash) {	// back from an image
 		main.replaceChildren(...kept.nodes);
 		window.scrollTo(0, kept.y);
+		const wides = main.querySelectorAll("div.wide");
+		kept.xs.forEach((x, i) => { wides[i].scrollLeft = x; });
 		kept = null;
 		return;
 	}

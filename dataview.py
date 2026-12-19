@@ -30,6 +30,7 @@ UP, DOWN = QColor("#2b9a4d"), QColor("#636363")	# the bodies: green up, grey dow
 EDGECOLOR, WICKCOLOR = QColor("black"), QColor("black")	# the bodies' edges and the wicks
 EDGE = 1.0	# the width of the bodies' edges (pixels of the chart), 0 for none
 WICK = 3.0	# the width of the candles' wicks
+THINWICK = 3	# a thin candle's wick is at most its body over this
 FRAME = True	# a thin line around the plot, drawn by ChartItem, so its edges are seen
 MINEDGED = 4.0	# bodies narrower than this (pixels) have no edge, all fill
 FRAMECOLOR = QColor("black")
@@ -692,6 +693,14 @@ def edgeview(data, kind, d, tf, low, tspan, pspan, end):
 	v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + tspan)
 	return None if all(abs(a - b) < 1e-9 for a, b in zip(v, g.whole)) else v
 
+def wickwidth(slot, bw):
+	"""The width of the wicks of candles slot pixels apart, bw wide:
+	a thin candle's wick a third of its body, so both show."""
+	if slot >= 6:
+		return WICK
+	return max(1.0, min(WICK, bw / THINWICK))
+
+
 def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True, upto=None,
 		geom=None):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
@@ -877,13 +886,14 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	n = len(wall)
 	if upto is not None and g.utcs is not None:	# none after the now of the multi-TF view
 		n = int(np.searchsorted(g.utcs, upto, "left"))
+	wick = wickwidth(slot, bw)
 	for t, o, h, l, c in zip(((wall[:n] - zero) / unit).tolist(), bo[:n].tolist(), bh[:n].tolist(), bl[:n].tolist(), bc[:n].tolist()):
 		if g.hides and g.ishidden(t):
 			continue
 		x = X(t) + slot / 2
 		if not xlo <= x <= xhi:
 			continue
-		p.setPen(QPen(WICKCOLOR, max(1.0, min(WICK, bw)) if slot < 6 else WICK))	# no wider than the body of a thin candle
+		p.setPen(QPen(WICKCOLOR, wick))
 		p.drawLine(QPointF(x, Y(h)), QPointF(x, Y(l)))
 		y0, y1 = Y(max(o, c)), Y(min(o, c))
 		body = QRectF(x - bw / 2, y0, bw, max(1.0, y1 - y0))
