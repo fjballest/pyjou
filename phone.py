@@ -37,8 +37,10 @@ COOKIEAGE = 10 * 365 * 86400	# seconds the phone keeps it: until paired again
 PRIVATE = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 GUIWAIT = 30		# seconds a request waits for something drawn
 MAXW = 1600		# the widest image sent, pixels
-CHARTW = 1200		# the width of a chart
-TRADES = 50		# trades a page of the list has
+CHARTW = 1200		# the narrowest chart, pixels
+CHARTMAXW = 4000	# and the widest (dataview.MAXW)
+CANDLEW = 4		# pixels a candle, between those
+KINDS = {"d": 1, "w": 5}	# a chart of a day or a week: the days it has
 DAYS = 60		# days a page of a journal has
 PAGE = "phone.html"	# the page, next to this file (and in the app)
 
@@ -238,13 +240,21 @@ def capturepng(path):
 	img = viewer.renderfile(path, drw)
 	return pngof(img) if img is not None else None
 
-def chartpng(data, low, d, tf):
-	"""the chart of day d in time frame tf as PNG bytes, None without
-	candles (in the app's thread)"""
+def chartwidth(kind, tf):
+	"""the width of the chart of a day or week (kind) in time frame tf:
+	CANDLEW pixels a candle, within CHARTW and CHARTMAXW"""
+	import m15
+	n = KINDS[kind] * (m15.DAYEND - m15.DAYSTART) * 60 // tf
+	return min(max(CHARTW, n * CANDLEW), CHARTMAXW)
+
+def chartpng(data, low, kind, d, tf):
+	"""the chart of day or week (kind) d in time frame tf as PNG bytes,
+	None without candles (in the app's thread)"""
 	import dataview
 	import news
-	img = dataview.render(data, "d", d, tf=tf, low=low, news=news.News(data.dir), width=CHARTW)
-	return pngof(img) if img is not None else None
+	w = chartwidth(kind, tf)
+	img = dataview.render(data, kind, d, tf=tf, low=low, news=news.News(data.dir), width=w)
+	return pngof(img, w) if img is not None else None
 
 def daydata(jdir, tf=15):
 	"""the candles of time frame tf of the journal at jdir, None if none"""
@@ -255,12 +265,12 @@ def daydata(jdir, tf=15):
 		return None
 	return data if len(data) else None
 
-def daytf():
-	"""the time frame DayJournal shows a day in (its settings, read
-	without mainwin, which TradeBar is built without)"""
+def viewtf(kind):
+	"""the time frame DayJournal shows a day or week (kind) in (its
+	settings, read without mainwin, which TradeBar is built without)"""
 	import settingswin
 	from util import appconf
-	return settingswin.defaulttf("d", appconf.djsettings())
+	return settingswin.defaulttf(kind, appconf.djsettings())
 
 # ---- the server
 
@@ -407,8 +417,7 @@ def geticon(srv, q):
 	return "image/png", srv.icon
 
 def getrb(srv, q):
-	"""the roadbook's totals and a page of its trades, of type q["type"]
-	when given, from trade q["from"]"""
+	"""the roadbook's totals and its trades, of type q["type"] when given"""
 	d = srv.roadbook()
 	if d is None:
 		return jsonof({"roadbook": None})
@@ -416,10 +425,8 @@ def getrb(srv, q):
 	types = sorted({t["type"] for t in ts})
 	if q.get("type"):
 		ts = [t for t in ts if t["type"] == q["type"]]
-	at = int(num(q.get("from"), 0))
-	page = [dict(t, graphs=len(t["graphs"])) for t in ts[at:at + TRADES]]
 	return jsonof({"roadbook": os.path.basename(d.rstrip(os.sep)), "types": types,
-		"summary": summary(ts, date.today()), "trades": page, "more": len(ts) > at + TRADES})
+		"summary": summary(ts, date.today()), "trades": [dict(t, graphs=len(t["graphs"])) for t in ts]})
 
 def findtrade(srv, q):
 	d = srv.roadbook()
@@ -446,10 +453,23 @@ def getjournals(srv, q):
 	return jsonof([{"j": j, "name": os.path.basename(d.rstrip(os.sep))} for j, d in enumerate(srv.journals())])
 
 def getjournal(srv, q):
+	"""a page of journal q["j"] (journalpage), with the time frames its
+	charts can be drawn in and those days and weeks are first shown in"""
 	d = srv.journal(q)
 	if d is None:
 		return None
-	return jsonof(journalpage(d, int(num(q.get("n"), DAYS)), daydata(d)))
+	page = journalpage(d, int(num(q.get("n"), DAYS)), daydata(d))
+	page["tfs"] = charttfs(d)
+	page["tf"] = {k: viewtf(k) for k in KINDS}
+	return jsonof(page)
+
+def charttfs(jdir):
+	"""the time frames the charts of journal jdir can be drawn in: those
+	under m15 only with data of a lower one"""
+	import m15
+	import settingswin
+	low = bool(m15.lowtfs(jdir))
+	return [t for t in settingswin.viewtfs() if low or not m15.needslow(t)]
 
 def getcapture(srv, q):
 	d = srv.journal(q)
@@ -459,22 +479,28 @@ def getcapture(srv, q):
 	return "image/png", srv.gui.run(capturepng, p)
 
 def getchart(srv, q):
-	"""the chart of day q["d"] of journal q["j"], in the time frame
-	DayJournal shows days in"""
+	"""the chart of day q["d"] of journal q["j"], or of the week from
+	that Monday with q["kind"] "w", in time frame q["tf"], else the one
+	DayJournal shows days or weeks in"""
 	import m15
 	d = srv.journal(q)
 	day = date.fromisoformat(q.get("d", ""))
+	kind = q.get("kind", "d")
+	if kind not in KINDS:
+		raise ValueError(f"no charts of {kind}")
 	data = daydata(d) if d else None
 	if data is None:
 		return None
-	tf = daytf()
+	tf = int(num(q.get("tf"), 0))
+	if tf not in charttfs(d):
+		tf = viewtf(kind)
 	low = None
 	if m15.needslow(tf):
 		lows = m15.lowtfs(d)
 		low = daydata(d, lows[0]) if lows else None
 		if low is None:
 			tf = 15
-	png = srv.gui.run(chartpng, data, low, day, tf)
+	png = srv.gui.run(chartpng, data, low, kind, day, tf)
 	return ("image/png", png) if png else None
 
 ROUTES = {

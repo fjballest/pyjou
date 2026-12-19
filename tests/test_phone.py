@@ -184,10 +184,18 @@ check(fetch("/capture.png?j=0&name=../../etc/passwd", KEY)[0] == 404, "a path in
 code, _, body = fetch("/chart.png?j=0&d=2026-12-09", KEY)
 check(code == 200 and QImage.fromData(body).width() == phone.CHARTW, "a day's chart")
 check(fetch("/chart.png?j=0&d=2026-12-01", KEY)[0] == 404, "a day without candles: no chart")
+code, _, body = fetch("/chart.png?j=0&kind=w&d=2026-12-07&tf=60", KEY)
+check(code == 200 and QImage.fromData(body).width() == phone.CHARTW, "a week's chart in h1")
+code, _, body = fetch("/chart.png?j=0&d=2026-12-09&tf=1", KEY)
+check(code == 200 and QImage.fromData(body).width() == phone.CHARTMAXW, "a day in m1: wider, at most CHARTMAXW")
+check(fetch("/chart.png?j=0&kind=y&d=2026-12-07", KEY)[0] == 500, "no charts of other kinds")
+page = json.loads(fetch("/journal?j=0", KEY)[2])
+check(page["tfs"] == [1, 2, 3, 5, 15, 30, 60, 240] and page["tf"] == {"d": 5, "w": 15}, "the time frames of its charts")
+check(phone.charttfs(tempfile.mkdtemp()) == [15, 30, 60, 240], "without m1 data, only m15 and up")
 check(fetch("/chart.png?j=0&d=nonsense", KEY)[0] == 500, "a bad date: an error")
 mw = sys.modules["mainwin"]
 sys.modules["mainwin"] = None	# as in tradebar.app, built without it
-check(phone.daytf() == 5, "the day's time frame read without mainwin")
+check(phone.viewtf("d") == 5 and phone.viewtf("w") == 15, "the day's time frame read without mainwin")
 code, _, body = fetch("/chart.png?j=0&d=2026-12-09", KEY)
 check(code == 200, "and the chart drawn without it")
 sys.modules["mainwin"] = mw

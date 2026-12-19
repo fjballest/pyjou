@@ -88,6 +88,8 @@ a.back { display: inline-block; color: var(--accent); text-decoration: none; pad
 	border-radius: 12px; padding: 10px 12px; }
 .facts .k { color: var(--dim); }
 details.fold { margin: 6px 0; }
+div.nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+div.nav h2 { margin: 0; text-align: center; flex: 1; }
 details.fold > summary { display: flex; justify-content: space-between; align-items: baseline;
 	padding: 8px 4px; font-weight: 600; cursor: pointer; }
 details.fold details.fold { margin-left: 10px; }
@@ -115,8 +117,9 @@ select { font: inherit; padding: 6px; border-radius: 8px; margin-bottom: 8px; }
 "use strict";
 const KEY = new URLSearchParams(location.search).get("k") || "";
 const main = document.getElementById("main");
-// what the lists show: RoadBook's trades; the journal shown and its groups open
-const state = {type: "", from: 0, trades: [], journal: null, open: new Set()};
+// what the lists show: the type of RoadBook's trades, the journals read
+// (by number) and the groups open in each list
+const state = {type: "", pages: {}, rbopen: null, djopen: null};
 
 // the address of path on TradeBar, with the arguments in args and the key
 function url(path, args) {
@@ -152,7 +155,7 @@ function present(kids) {
 
 // the pages under another, with a Back link (a page kept on the Home
 // Screen has no browser's back button)
-const SUBPAGE = /^#(trade|day|cap|img)\//;
+const SUBPAGE = /^#(trade|day|cap|img|chart)\//;
 
 function show(...kids) {
 	main.replaceChildren(...present([SUBPAGE.test(location.hash) ? back() : null, kids]));
@@ -165,6 +168,68 @@ function money(v) {
 
 function failed(x) {
 	show(el("p.err", {}, "Can't reach TradeBar: " + x.message));
+}
+
+// ---- groups of months and weeks, that fold
+
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+// the Monday of the week of day (an ISO date), and the month the week is
+// in: its Thursday's, so most of its days are in it
+function weekof(day) {
+	const d = new Date(day + "T12:00:00Z");
+	d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+	const thu = new Date(d);
+	thu.setUTCDate(d.getUTCDate() + 3);
+	return [d.toISOString().slice(0, 10), thu.toISOString().slice(0, 7)];
+}
+
+function monthname(m) {
+	return MONTHS[Number(m.slice(5, 7)) - 1] + " " + m.slice(0, 4);
+}
+
+function weekname(monday) {
+	return "Week of " + Number(monday.slice(8)) + " " + MONTHS[Number(monday.slice(5, 7)) - 1].slice(0, 3);
+}
+
+function count(n, what) {
+	return n ? `${n} ${what}${n > 1 ? "s" : ""}` : "";
+}
+
+// things in months, newest first, of weeks, of things: dateof gives the
+// day of each; [month, [[monday, [thing...]]...]]...
+function bymonth(things, dateof) {
+	const months = new Map();
+	for (const x of things) {
+		const [monday, month] = weekof(dateof(x));
+		if (!months.has(month))
+			months.set(month, new Map());
+		const ws = months.get(month);
+		if (!ws.has(monday))
+			ws.set(monday, []);
+		ws.get(monday).push(x);
+	}
+	const sorted = (m) => [...m.keys()].sort().reverse();
+	return sorted(months).map((m) => [m, sorted(months.get(m)).map((w) => [w, months.get(m).get(w)])]);
+}
+
+// the groups open of a list (a set kept in state[name]): at first, or
+// when what the list is of changes, its newest month and week
+function opened(name, what, groups) {
+	const o = state[name];
+	if (!o || o.what !== what) {
+		const [m, ws] = groups[0] || [null, [[null]]];
+		state[name] = {what, keys: new Set([m, ws[0][0]].filter(Boolean))};
+	}
+	return state[name].keys;
+}
+
+// a group that folds, open when key is in set open
+function fold(open, key, title, sub, kids) {
+	const d = el("details.fold", {open: open.has(key)},
+		el("summary", {}, el("span", {}, title), el("span.sub", {}, sub)), kids);
+	d.addEventListener("toggle", () => d.open ? open.add(key) : open.delete(key));
+	return d;
 }
 
 // ---- RoadBook
@@ -182,23 +247,27 @@ function traderow(t) {
 		money(t.euros));
 }
 
-async function showrb(more) {
-	const r = await get("rb", {type: state.type, from: more ? state.from : 0});
+function tradesum(ts) {
+	return el("span", {}, count(ts.length, "trade") + " · ", money(ts.reduce((s, t) => s + t.euros, 0)));
+}
+
+async function showrb() {
+	const r = await get("rb", {type: state.type});
 	if (!r.roadbook)
 		return show(el("p", {}, "RoadBook has no roadbook open yet."));
-	state.from = (more ? state.from : 0) + r.trades.length;
-	state.trades = (more ? state.trades : []).concat(r.trades);
 	const chip = (name, v) => el("a.chip" + (state.type === v ? ".on" : ""),
-		{href: "#rb", onclick: (e) => { e.preventDefault(); state.type = v; showrb(false).catch(failed); }}, name);
+		{href: "#rb", onclick: (e) => { e.preventDefault(); state.type = v; showrb().catch(failed); }}, name);
 	const s = r.summary;
-	const button = r.more ? el("button.more", {onclick: () => showrb(true).catch(failed)}, "More trades") : null;
+	const groups = bymonth(r.trades, (t) => t.date);
+	const open = opened("rbopen", r.roadbook + "/" + state.type, groups);
 	show(el("h2", {}, r.roadbook),
 		r.types.length > 1 ? el("div.chips", {}, chip("All", ""), r.types.map((t) => chip(t, t))) : null,
 		el("div.cards", {}, card("Today", s.today), card("This week", s.week),
 			card("This month", s.month), card("This year", s.year)),
 		el("h3", {}, "Trades"),
-		state.trades.length ? el("div.list", {}, state.trades.map(traderow)) : el("p", {}, "No trades."),
-		button);
+		groups.length ? groups.map(([m, ws]) => fold(open, m, monthname(m), tradesum(ws.flatMap(([, ts]) => ts)),
+			ws.map(([w, ts]) => fold(open, w, weekname(w), tradesum(ts), el("div.list", {}, ts.map(traderow))))))
+			: el("p", {}, "No trades."));
 }
 
 async function showtrade(n) {
@@ -224,28 +293,15 @@ async function showjournals() {
 	location.replace("#dj/" + js[0].j);
 }
 
-const MONTHS = "January February March April May June July August September October November December".split(" ");
-
-// the Monday of the week of day (an ISO date), and the month the week is
-// in: its Thursday's, so most of its days are in it
-function weekof(day) {
-	const d = new Date(day + "T12:00:00Z");
-	d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
-	const thu = new Date(d);
-	thu.setUTCDate(d.getUTCDate() + 3);
-	return [d.toISOString().slice(0, 10), thu.toISOString().slice(0, 7)];
-}
-
-// a group that folds: key names it in state.open (newest open at first)
-function fold(key, title, sub, kids) {
-	const d = el("details.fold", {open: state.open.has(key)},
-		el("summary", {}, el("span", {}, title), el("span.sub", {}, sub)), kids);
-	d.addEventListener("toggle", () => d.open ? state.open.add(key) : state.open.delete(key));
-	return d;
+// journal j, read once while the page is shown (↻ reads it again)
+async function journal(j) {
+	if (!state.pages[j])
+		state.pages[j] = await get("journal", {j, n: 100000});
+	return state.pages[j];
 }
 
 async function showjournal(j) {
-	const [js, r] = await Promise.all([get("journals"), get("journal", {j, n: 100000})]);
+	const [js, r] = await Promise.all([get("journals"), journal(j)]);
 	const pick = js.length > 1 ? el("select", {onchange: (e) => { location.hash = "#dj/" + e.target.value; }},
 		js.map((x) => el("option", {value: x.j, selected: x.j === Number(j)}, x.name))) : null;
 	const dayrow = (d) => el("a.row", {href: `#day/${j}/${d.date}`},
@@ -255,57 +311,79 @@ async function showjournal(j) {
 		el("span.sub", {}, (d.captures.length ? d.captures.length + "📷" : "") + (d.chart ? " 📈" : "")));
 	const caprow = (c) => el("a.row", {href: `#cap/${j}/${c.name}`},
 		el("div.main", {}, el("div", {}, c.title || c.label), el("div.sub", {}, c.notes)));
-	// months, newest first, of weeks, of days; a week profile goes first in its week
-	const months = new Map();
-	const weekin = (day) => {
-		const [monday, month] = weekof(day);
-		if (!months.has(month))
-			months.set(month, new Map());
-		const ws = months.get(month);
-		if (!ws.has(monday))
-			ws.set(monday, {profiles: [], days: []});
-		return ws.get(monday);
+	const chartrow = (w) => el("a.row", {href: `#chart/${j}/w/${w}/`},
+		el("div.main", {}, el("div", {}, "Chart of the week")), el("span.sub", {}, "📈"));
+	// a week: its chart and profiles first, then its days
+	const items = r.days.map((d) => ({date: d.date, day: d})).concat(
+		r.others.filter((c) => c.week).map((c) => ({date: c.day, cap: c})));
+	const groups = bymonth(items, (x) => x.date);
+	const open = opened("djopen", j, groups);
+	const week = (w, xs) => {
+		const days = xs.filter((x) => x.day).map((x) => x.day);
+		const caps = days.reduce((n, d) => n + d.captures.length, 0) + xs.filter((x) => x.cap).length;
+		return fold(open, w, weekname(w), [count(days.length, "day"), count(caps, "capture")].filter(Boolean).join(" · "),
+			el("div.list", {}, days.some((d) => d.chart) ? chartrow(w) : null,
+				xs.filter((x) => x.cap).map((x) => caprow(x.cap)), days.map(dayrow)));
 	};
-	for (const d of r.days)
-		weekin(d.date).days.push(d);
-	for (const c of r.others.filter((c) => c.week))
-		weekin(c.day).profiles.push(c);
-	const sorted = (m) => [...m.keys()].sort().reverse();
-	if (state.journal !== j) {	// another journal: its newest month and week open
-		state.journal = j;
-		const m = sorted(months)[0];
-		state.open = new Set(m ? [j + "/" + m, j + "/" + sorted(months.get(m))[0]] : []);
-	}
-	const count = (n, what) => n ? `${n} ${what}${n > 1 ? "s" : ""}` : "";
-	const groups = sorted(months).map((m) => {
-		const ws = months.get(m);
-		const weeks = sorted(ws).map((w) => {
-			const g = ws.get(w);
-			const caps = g.days.reduce((n, d) => n + d.captures.length, 0) + g.profiles.length;
-			return fold(j + "/" + w, "Week of " + Number(w.slice(8)) + " " + MONTHS[Number(w.slice(5, 7)) - 1].slice(0, 3),
-				[count(g.days.length, "day"), count(caps, "capture")].filter(Boolean).join(" · "),
-				el("div.list", {}, g.profiles.map(caprow), g.days.map(dayrow)));
-		});
-		const ndays = [...ws.values()].reduce((n, g) => n + g.days.length, 0);
-		return fold(j + "/" + m, MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4), count(ndays, "day"), weeks);
-	});
 	const htf = r.others.filter((c) => !c.week);
-	show(pick, el("h2", {}, r.name), groups,
-		htf.length ? fold(j + "/htf", "HTF", count(htf.length, "capture"), el("div.list", {}, htf.map(caprow))) : null);
+	show(pick, el("h2", {}, r.name),
+		groups.map(([m, ws]) => fold(open, m, monthname(m),
+			count(ws.reduce((n, [, xs]) => n + xs.filter((x) => x.day).length, 0), "day"),
+			ws.map(([w, xs]) => week(w, xs)))),
+		htf.length ? fold(open, "htf", "HTF", count(htf.length, "capture"), el("div.list", {}, htf.map(caprow))) : null);
 }
 
 async function showday(j, day) {
-	const r = await get("journal", {j, n: 100000});
+	const r = await journal(j);
 	const d = r.days.find((x) => x.date === day);
 	if (!d)
 		return show(el("p", {}, "No such day."));
 	show(el("h2", {}, d.label),
 		d.news.length ? el("div.chips", {}, d.news.map((x) => el("span.tag", {}, x))) : null,
-		d.chart ? shot("chart.png", {j, d: day}) : null,
+		d.chart ? [shot("chart.png", {j, d: day}),
+			el("a.chip", {href: `#chart/${j}/d/${day}/`}, "Browse the charts ›")] : null,
 		d.notes ? el("div.notes", {}, d.notes) : null,
 		d.captures.map((c) => [el("h3", {}, c.title || c.label),
 			shot("capture.png", {j, name: c.name}),
 			c.notes ? el("div.notes", {}, c.notes) : null]));
+}
+
+function tfname(tf) {
+	return tf % 60 ? "m" + tf : "h" + tf / 60;
+}
+
+// the chart of a day or week (kind "d" or "w", day its date or Monday)
+// of journal j in time frame tf ("" for the one DayJournal shows it in
+// first), with the days or weeks with candles before and after it, a
+// choice of time frame and of day or week; view only
+async function showchart(j, kind, day, tf) {
+	const r = await journal(j);
+	const days = r.days.filter((d) => d.chart).map((d) => d.date).sort();
+	const all = kind === "d" ? days : [...new Set(days.map((d) => weekof(d)[0]))].sort();
+	const k = all.indexOf(day);
+	tf = Number(tf) || r.tf[kind];
+	const to = (kind2, day2, tf2) => `#chart/${j}/${kind2}/${day2}/${tf2}`;
+	const go = (h) => el("a.chip", {href: h, onclick: (e) => { e.preventDefault(); location.replace(h); }});
+	const step = (n, text) => {
+		const x = all[k + n];
+		const a = go(x ? to(kind, x, tf) : "#");
+		a.append(text);
+		if (!x)
+			a.style.visibility = "hidden";
+		return a;
+	};
+	const pick = (text, on, h) => {
+		const a = go(h);
+		a.append(text);
+		a.classList.toggle("on", on);
+		return a;
+	};
+	const label = kind === "d" ? (r.days.find((d) => d.date === day) || {label: day}).label : weekname(day);
+	show(el("div.nav", {}, step(-1, "‹"), el("h2", {}, label), step(1, "›")),
+		el("div.chips", {}, pick("Day", kind === "d", to("d", kind === "d" ? day : days.find((d) => d >= day) || day, "")),
+			pick("Week", kind === "w", to("w", weekof(day)[0], ""))),
+		el("div.chips", {}, r.tfs.map((t) => pick(tfname(t), t === tf, to(kind, day, t)))),
+		k < 0 ? el("p", {}, "No candles then.") : shot("chart.png", {j, kind, d: day, tf}));
 }
 
 function showcapture(j, name) {
@@ -335,13 +413,14 @@ function back() {
 // ---- the part shown, from the address after #
 
 const ROUTES = [
-	[/^#?$|^#rb$/, "rb", () => showrb(false)],
+	[/^#?$|^#rb$/, "rb", () => showrb()],
 	[/^#trade\/(\d+)$/, "rb", (m) => showtrade(m[1])],
 	[/^#dj$/, "dj", () => showjournals()],
 	[/^#dj\/(\d+)$/, "dj", (m) => showjournal(m[1])],
 	[/^#day\/(\d+)\/([\d-]+)$/, "dj", (m) => showday(m[1], m[2])],
 	[/^#cap\/(\d+)\/([\w.-]+)$/, "dj", (m) => showcapture(m[1], m[2])],
 	[/^#img\/(.+)$/, null, (m) => showimage(m[1])],
+	[/^#chart\/(\d+)\/([dw])\/([\d-]+)\/(\d*)$/, "dj", (m) => showchart(m[1], m[2], m[3], m[4])],
 ];
 
 function route(ev) {

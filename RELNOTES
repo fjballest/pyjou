@@ -1,3 +1,11 @@
+	- Phone page: RoadBook's trades in months and weeks that fold, each
+	  with its trades and result (all the trades, no More trades).
+	  DayJournal's charts browsed: a day or a week, its time frame (m1
+	  to h4, those under m15 only with m1 data), ‹ › for the one
+	  before or after with candles; from a day's page (Browse the
+	  charts) or a week's group (Chart of the week). View only. Charts
+	  in lower time frames are drawn wider (4 pixels a candle, up to
+	  4000), to be zoomed in their own page.
 	- Phone page: ↻ at the top reads the page and its data again (the
 	  page kept on the Home Screen has no reload of its own).
 	- Phone page: a journal's days in months and weeks that fold
