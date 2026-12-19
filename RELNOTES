@@ -1,3 +1,4 @@
+v4.8 2026-12-19
 	- Settings ▸ Data View: the time frame a day (m5) and a week (m15)
 	  are shown in when picked coming from the other, and the hours a day
 	  is shown (18:00 the day before to 17:00 by default; a start in the
