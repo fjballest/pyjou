@@ -69,6 +69,7 @@ def main():
 		print("tradebar: already running", file=sys.stderr)
 		return
 	h = Helper(app, tell, app.quit)
+	sys.excepthook = lambda t, v, tb: h.notify(f"Something failed: {t.__name__}: {v}")	# no console to see it
 	h.start()
 	code = app.exec()
 	os._exit(code)
@@ -498,7 +499,7 @@ class Helper:
 			return
 		from PySide6.QtCore import Qt
 		from PySide6.QtGui import QPixmap
-		from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QVBoxLayout
+		from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QVBoxLayout
 		d = QDialog()
 		d.setWindowTitle("TradeBar: Phone Access")
 		d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -525,7 +526,7 @@ class Helper:
 				self.newphonekey()
 				fill()
 		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-		bb.addButton(QPushButton("New Code"), QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(renew)
+		bb.addButton("New Code", QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(renew)
 		bb.rejected.connect(d.close)
 		v.addWidget(bb)
 		fill()

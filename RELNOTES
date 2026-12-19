@@ -1,3 +1,6 @@
+	- Phone QR Code… opened nothing: making its window failed (a
+	  button added the wrong way). An error in TradeBar is shown in a
+	  window now; it has no console where it was printed.
 	- Phone Access turned on did nothing on macOS: the router was
 	  read with arp, which answers "no entry" to the programs macOS
 	  keeps out of the local network, so it went off again; it is

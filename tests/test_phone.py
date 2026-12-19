@@ -34,6 +34,7 @@ import sandbox
 import m15
 import phone
 import tradebar
+from PySide6.QtWidgets import QLabel, QPushButton
 
 # ---- home networks
 for ip, want in (("192.168.1.20", True), ("10.0.0.7", True), ("172.20.3.4", True), ("172.32.0.1", False),
@@ -197,7 +198,8 @@ phone.PORT = 0
 asked = []
 h = tradebar.Helper(app, lambda verb, args: None, app.quit, tray=False)
 h.ask = lambda text: asked.append(text) or True
-h.showqr = lambda: None
+shown = []
+h.showqr = lambda: shown.append(1)
 names = [a.text() for a in h.menu.actions()]
 check("Phone Access" in names and "Phone QR Code…" in names, "Phone Access in the menu")
 h.phonecheck()
@@ -208,6 +210,11 @@ check(h.server is not None and h.phoneline.text().startswith("Phone: on, http://
 check(s.value(tradebar.PHONEHOME) == net["router"] and s.value(tradebar.PHONEKEY), "the home network and a key kept")
 check(oct(os.stat(s.fileName()).st_mode & 0o777) == "0o600", "its settings readable by the user alone")
 check(s.fileName().startswith(sandbox.DIR), "in ~/lib/tradebar")
+check(shown, "the QR code shown when turned on")
+d = tradebar.Helper.showqr(h)
+check(d is not None and d.isVisible() and d.findChildren(QLabel) and
+	"New Code" in [b.text() for b in d.findChildren(QPushButton)], "its window, with New Code")
+d.close()
 key = s.value(tradebar.PHONEKEY)
 check(h.server.url("mac.local").endswith("/?k=" + key), "the link of the QR code has the key")
 check(not tradebar.qrimage(h.server.url("mac.local")).isNull(), "the QR code drawn")
