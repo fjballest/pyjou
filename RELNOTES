@@ -1,3 +1,17 @@
+	- The view a data chart is drawn with is decided in one place,
+	  chartview.py, with every rule in the order it applies: a view
+	  kept cut to the chart's times, the hours of a day, the day or
+	  week going on ending at its now, the margin, a change of time
+	  frame and a week from its start. They were steps spread through
+	  the window's code, each fixing the view the last one left, where
+	  the bugs of the margin at the now and of the views kept came
+	  back. Nothing changes on the charts, but for this: a day whose
+	  view kept has none of its times left is shown in its hours (it
+	  was shown whole).
+	- tests/test_chartview.py tests those rules with no window;
+	  tests/test_fuzzview.py also sets the hours of a day and the
+	  margin's share, checks them, and no longer hides an error that
+	  ends a run.
 v4.8.1 2026-12-19
 	- Data imported with candles before the first ones kept (an older
 	  CSV, an import that started later than another) could overwrite

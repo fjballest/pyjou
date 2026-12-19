@@ -739,19 +739,43 @@ ending at the day or week picked; `perioddate` is the crosshair's date and
 
 1. `renderdata` makes a `Geom` for the day or week, the time frame shown
    (`datashowntf`; `getlow` reads the lower time frame data when it is
-   under m15), the zoom of that chart (`datazooms[(kind, d, tf)]`) and the
-   width that fills the view (`datawidth`: as tall as the chart's own
-   height, as wide as the view's shape; `viewresized` draws it again 250 ms
-   after the view changes size).
+   under m15), the zoom of that chart asked for (`datazooms[(kind, d,
+   tf)]`) and the width that fills the view (`datawidth`: as tall as the
+   chart's own height, as wide as the view's shape; `viewresized` draws it
+   again 250 ms after the view changes size). The view drawn is
+   `chartview.viewfor`'s (below).
 2. `indicators.overlay` gives a painter for what the indicators on in this
    window (`windowind`) draw: the runs cached for that chart, or the last
    ones of it while a `Job` with the runs it needs goes to the `Runner`
    thread (see below). Their `reach`, the furthest time they draw at past
-   the last candle, makes room right of it (`margin`, at most `MAXMARGIN`
-   of the times shown).
+   the last candle, makes room right of it (`chartview.marginfor`, at most
+   `MAXMARGIN` of the times shown).
 3. `dataview.render` paints the candles, sessions, profile, news and
    holidays (`paintchart`) and the overlay into a `QImage` of `W`×`H`, and
    the view shows it with the chart's drawing.
+
+`chartview.py` holds every rule that moves or cuts the view a chart is
+drawn with, in the order they apply, as functions of `Geom`s and of what
+the window passes in (no widgets, no settings read there), so a new rule
+goes in one place and `tests/test_chartview.py` tests them without a
+window:
+
+1. `viewfor(mk, kept, hours, live)`: a view kept is cut to the times the
+   chart can move over (`Geom.inlim`: one kept from the continuous view,
+   shown in pages), and kept so; with none, or none of its times left, a
+   day is shown in the hours of Settings ▸ Data View (`hoursview`); the
+   day or week going on (`islive`), out of the multi-TF view, ends at its
+   now at the same scale (`liveview`), the room after it the margin.
+2. `marginfor(g, share, far, room)`: the share of the grip set by hand,
+   else what the indicators draw past the last candle; in the multi-TF
+   view and on the day going on, room after the now as in the panes.
+3. `tfview` (a change of time frame keeping the candles' width,
+   `setdatatf`) and `weekview` (a week from its start, `pickdata`).
+
+`tests/test_fuzzview.py` moves the charts at random as a user does and
+checks the view after each move: inside the times it can move over, the
+hours of a day, the day going on ending at its now, the margin's share,
+the end kept on a change of time frame.
 
 Drawings of a data chart are kept in `m15draw/` in pixels of the whole
 chart at its own width (`W0`): `g.mapped()` says the chart shown is not that
@@ -867,7 +891,7 @@ there.
 `alignpanes(key, end)` puts every pane at `multitf.view` of its time frame
 (in `datazooms`), its cut at `end` (`indcuts`, so the indicators run up to
 it), and the trade shown in `tradeshown`. The view ends at the now: the
-room after it is the margin, `multitf.margin` in `renderdata` (the share
+room after it is the margin, `multitf.margin` through `chartview.marginfor` (the share
 of the grip, `marginshare`, else `ROOM` of the times shown or the
 indicators' reach), so the now is at the grip in every pane; the cut grip
 dragged into the margin (`pullcandles`) stretches the view to the candles

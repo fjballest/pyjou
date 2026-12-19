@@ -20,6 +20,7 @@ from shiboken6 import isValid
 import m15
 from util.upath import samepath
 import autofeed
+import chartview
 import jconf
 import indicators
 import dataview
@@ -163,11 +164,9 @@ class DataModeMixin:
 			kind, d = self.datakey
 			width, height = self.datasize(kind, tf)
 			g = Geom(self.data, kind, d, tf, self.getlow() if m15.needslow(tf) else None, None, 0, width, self.continuous(), self.contn, height)
-			t1 = min(was.vt1, g.lim[1])
-			t0 = max(g.lim[0], t1 - span)
-			p = g.pricesin(t0, t1) if g.ok else None
-			if p is not None and t1 - t0 < g.lim[1] - g.lim[0] - 1e-9:	# else all of it, as always
-				self.datazooms[(kind, d, tf)] = (*p, t0, t1)
+			v = chartview.tfview(was, g, span)
+			if v is not None:	# else all of it, as always
+				self.datazooms[(kind, d, tf)] = v
 		if self.datamode:
 			self.showdata(self.datakey, force=True)
 
@@ -551,11 +550,9 @@ class DataModeMixin:
 		width, height = self.datasize("w", tf)
 		g = Geom(self.data, "w", d, tf, self.getlow() if m15.needslow(tf) else None, None, 0, width,
 			self.continuous(), self.contn, height)
-		t0, t1 = dataview.trange("w")
-		t1 = min(g.lim[1], t0 + (t1 - t0) * tf / 15)
-		p = g.pricesin(t0, t1) if g.ok else None
-		if p is not None:
-			self.datazooms[key] = (*p, t0, t1)
+		v = chartview.weekview(g, tf)
+		if v is not None:
+			self.datazooms[key] = v
 
 	def showdata(self, key, force=False):
 		"""show the chart of data row key, drawn from its candles"""
@@ -679,20 +676,21 @@ class DataModeMixin:
 		chart while the runs for it are made in the background (and it is
 		drawn again when they are done, see indicatorsdone), or as they are
 		run now with wait"""
-		view = self.datazooms.get((kind, d, tf))
+		kept = self.datazooms.get((kind, d, tf))
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
-		g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
-		v = g.inlim(view) if view is not None else self.windowview(g)
-		if v != view:	# cut to the times there are (one kept from the continuous view), or a day's hours
-			if view is not None:
-				self.datazooms[(kind, d, tf)] = v
-			view = v
-			g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
-		live = self.liveview(g, kind, d)
-		if live is not None:	# the day or week going on: up to its now, the margin after it
-			view = live
-			g = Geom(self.data, kind, d, tf, low, view, 0, width, cont, self.contn, height)
+		def mk(view, margin=0):
+			return Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+		alone = self.host is None and not self.multion()	# not a pane of the multi-TF view
+		import settingswin
+		g, keep, live = chartview.viewfor(mk, kept, settingswin.daywindow() if alone else None,
+			alone and chartview.islive(self.data, kind, d))
+		if keep != kept:	# cut to the times there are (one kept from the continuous view)
+			if keep is None:
+				self.datazooms.pop((kind, d, tf), None)
+			else:
+				self.datazooms[(kind, d, tf)] = keep
+		view = g.view()
 		cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
 		g.cut = cut
 		self.dataoverlay = None
@@ -717,22 +715,14 @@ class DataModeMixin:
 			both.reach = getattr(ov, "reach", None)
 			both.last = getattr(ov, "last", None)
 			self.dataoverlay = both
-		margin = 0
 		far = getattr(self.dataoverlay, "reach", None)
 		last = getattr(self.dataoverlay, "last", None)
 		if far is not None and cut is not None and last is not None and g.ok and g.lastend() is not None:
 			far += max(0, (g.lastend() - tf * 60) * 1000 - last)	# drawn past the last candle shown (see pine.draw.Mapper)
-		share = self.marginshare()
-		if ((self.host or self).multion() or live is not None) and g.ok:	# a pane or the day going on: room right of the now
-			import multitf
-			reach = max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1) if far is not None else 0.0
-			margin = multitf.margin(share, g.t0, g.vt1, reach)
-		elif share is not None and g.ok:	# the room right of the last candle set by hand
-			margin = dataview.marginof(share, g.t0, g.vt1)
-		elif far is not None and g.ok:	# room right of the last candle for what they draw there
-			margin = min(max(0.0, g.tx(far / 1000) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * (g.vt1 - g.t0))
+		margin = chartview.marginfor(g, self.marginshare(), far / 1000 if far is not None else None,
+			room=(self.host or self).multion() or live)
 		if margin:
-			g = Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+			g = mk(view, margin)
 			g.cut = cut
 		g.hides = hides.hiddentimes(self.datahides.get((kind, d, tf), []), g)
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
@@ -750,44 +740,6 @@ class DataModeMixin:
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
 		return img
-
-	def windowview(self, g):
-		"""the view of day chart g showing only the hours of a day set in
-		Settings ▸ Data View, out of the multi-TF view; None for all of it"""
-		import settingswin
-		if g.kind != "d" or g.periods or not g.ok or self.host is not None or self.multion():
-			return None
-		a, b = settingswin.daywindow()
-		if (a, b) == dataview.trange("d"):
-			return None
-		p = g.pricesin(a, b)
-		return None if p is None else (*p, a, b)
-
-	def liveview(self, g, kind, d):
-		"""the view of chart g of the last day (or week) of the data, out of
-		the multi-TF view, when it shows times past its last candle (the
-		now): moved to end at the now, at the same scale, so the room after
-		it is the margin, where the indicators draw past their last bar, as
-		in the panes; None when it ends at the now or before"""
-		if (self.host or self).multion() or not g.ok or g.periods or kind not in ("d", "w"):
-			return None
-		last = self.data.last()
-		if last is None or (d != last if kind == "d" else not d <= last < d + timedelta(days=7)):
-			return None
-		end = g.lastend()
-		if end is None:
-			return None
-		now = g.tx(end)
-		if now >= g.vt1 - 1e-9:
-			return None
-		span = g.vt1 - g.t0
-		t0 = max(g.lim[0], now - span)
-		if now <= t0:
-			return None
-		if g.view() is not None:	# zoomed or moved: its prices kept
-			return (g.top, g.bot, t0, now)
-		p = g.pricesin(t0, now)
-		return None if p is None else (*p, t0, now)
 
 	def crossohlc(self, p):
 		"""the prices of the candle under the crosshair at p, in the title
