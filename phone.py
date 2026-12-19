@@ -182,7 +182,10 @@ def entries(jdir):
 	return es
 
 def capturedict(e):
-	return {"name": e.name, "label": e.label(), "title": e.title, "notes": e.notes.strip()}
+	"""a capture for the page: day is the one it is placed at (a week
+	profile's Monday), none for HTF captures"""
+	return {"name": e.name, "label": e.label(), "title": e.title, "notes": e.notes.strip(),
+		"week": e.week, "day": "" if e.htf else e.groupday().isoformat()}
 
 def journalpage(jdir, n=DAYS, data=None):
 	"""the n newest days of the journal at jdir, with captures or candles,
@@ -203,7 +206,7 @@ def journalpage(jdir, n=DAYS, data=None):
 		notes = data.readnotes("d", d).strip() if data is not None else ""
 		out.append({"date": d.isoformat(), "label": f"{d:%a %d %b %Y}", "chart": d in have,
 			"news": nw.names(d), "notes": notes, "captures": [capturedict(e) for e in caps]})
-	others = [capturedict(e) for e in es if e.week or e.htf][:n]
+	others = [capturedict(e) for e in es if e.week or e.htf]
 	return {"name": os.path.basename(jdir.rstrip(os.sep)), "days": out, "more": len(days) > n,
 		"others": others}
 

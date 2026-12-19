@@ -857,7 +857,8 @@ The page has two parts. **RoadBook**: the result of today, this week,
 month and year, the trades newest first (of one type, when there are
 several: demo, real...) and each trade with its notes, features and
 images. **DayJournal**: the days of the journals opened last, newest
-first, with their news, and each day with its chart (in the time frame
+first, in months and weeks that fold (the newest open), with their news
+and week profiles, and each day with its chart (in the time frame
 days are shown in, Settings ▸ Data View), the notes of its data and its
 captures with their drawings, titles and notes; the week profiles and
 HTF captures after them. A tap on a chart or an image opens it alone,

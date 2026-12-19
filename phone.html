@@ -86,6 +86,15 @@ a.back { display: inline-block; color: var(--accent); text-decoration: none; pad
 .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; background: var(--card);
 	border-radius: 12px; padding: 10px 12px; }
 .facts .k { color: var(--dim); }
+details.fold { margin: 6px 0; }
+details.fold > summary { display: flex; justify-content: space-between; align-items: baseline;
+	padding: 8px 4px; font-weight: 600; cursor: pointer; }
+details.fold details.fold { margin-left: 10px; }
+details.fold details.fold > summary { font-weight: 500; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary > span:first-child::before { content: "▸ "; color: var(--accent); }
+details.fold[open] > summary > span:first-child::before { content: "▾ "; }
+details.fold > summary .sub { font-weight: normal; }
 button.more { width: 100%; margin: 10px 0; padding: 10px; border: 0; border-radius: 10px;
 	background: var(--card); color: var(--accent); font: inherit; }
 .err { color: var(--down); }
@@ -104,7 +113,8 @@ select { font: inherit; padding: 6px; border-radius: 8px; margin-bottom: 8px; }
 "use strict";
 const KEY = new URLSearchParams(location.search).get("k") || "";
 const main = document.getElementById("main");
-const state = {type: "", from: 0, trades: [], n: 60};	// what the lists show
+// what the lists show: RoadBook's trades; the journal shown and its groups open
+const state = {type: "", from: 0, trades: [], journal: null, open: new Set()};
 
 // the address of path on TradeBar, with the arguments in args and the key
 function url(path, args) {
@@ -212,9 +222,28 @@ async function showjournals() {
 	location.replace("#dj/" + js[0].j);
 }
 
-async function showjournal(j, more) {
-	state.n = more ? state.n + 60 : 60;
-	const [js, r] = await Promise.all([get("journals"), get("journal", {j, n: state.n})]);
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+
+// the Monday of the week of day (an ISO date), and the month the week is
+// in: its Thursday's, so most of its days are in it
+function weekof(day) {
+	const d = new Date(day + "T12:00:00Z");
+	d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+	const thu = new Date(d);
+	thu.setUTCDate(d.getUTCDate() + 3);
+	return [d.toISOString().slice(0, 10), thu.toISOString().slice(0, 7)];
+}
+
+// a group that folds: key names it in state.open (newest open at first)
+function fold(key, title, sub, kids) {
+	const d = el("details.fold", {open: state.open.has(key)},
+		el("summary", {}, el("span", {}, title), el("span.sub", {}, sub)), kids);
+	d.addEventListener("toggle", () => d.open ? state.open.add(key) : state.open.delete(key));
+	return d;
+}
+
+async function showjournal(j) {
+	const [js, r] = await Promise.all([get("journals"), get("journal", {j, n: 100000})]);
 	const pick = js.length > 1 ? el("select", {onchange: (e) => { location.hash = "#dj/" + e.target.value; }},
 		js.map((x) => el("option", {value: x.j, selected: x.j === Number(j)}, x.name))) : null;
 	const dayrow = (d) => el("a.row", {href: `#day/${j}/${d.date}`},
@@ -224,14 +253,47 @@ async function showjournal(j, more) {
 		el("span.sub", {}, (d.captures.length ? d.captures.length + "📷" : "") + (d.chart ? " 📈" : "")));
 	const caprow = (c) => el("a.row", {href: `#cap/${j}/${c.name}`},
 		el("div.main", {}, el("div", {}, c.title || c.label), el("div.sub", {}, c.notes)));
-	show(pick, el("h2", {}, r.name),
-		el("div.list", {}, r.days.map(dayrow)),
-		r.more ? el("button.more", {onclick: () => showjournal(j, true).catch(failed)}, "More days") : null,
-		r.others.length ? [el("h3", {}, "Week profiles and HTF"), el("div.list", {}, r.others.map(caprow))] : null);
+	// months, newest first, of weeks, of days; a week profile goes first in its week
+	const months = new Map();
+	const weekin = (day) => {
+		const [monday, month] = weekof(day);
+		if (!months.has(month))
+			months.set(month, new Map());
+		const ws = months.get(month);
+		if (!ws.has(monday))
+			ws.set(monday, {profiles: [], days: []});
+		return ws.get(monday);
+	};
+	for (const d of r.days)
+		weekin(d.date).days.push(d);
+	for (const c of r.others.filter((c) => c.week))
+		weekin(c.day).profiles.push(c);
+	const sorted = (m) => [...m.keys()].sort().reverse();
+	if (state.journal !== j) {	// another journal: its newest month and week open
+		state.journal = j;
+		const m = sorted(months)[0];
+		state.open = new Set(m ? [j + "/" + m, j + "/" + sorted(months.get(m))[0]] : []);
+	}
+	const count = (n, what) => n ? `${n} ${what}${n > 1 ? "s" : ""}` : "";
+	const groups = sorted(months).map((m) => {
+		const ws = months.get(m);
+		const weeks = sorted(ws).map((w) => {
+			const g = ws.get(w);
+			const caps = g.days.reduce((n, d) => n + d.captures.length, 0) + g.profiles.length;
+			return fold(j + "/" + w, "Week of " + Number(w.slice(8)) + " " + MONTHS[Number(w.slice(5, 7)) - 1].slice(0, 3),
+				[count(g.days.length, "day"), count(caps, "capture")].filter(Boolean).join(" · "),
+				el("div.list", {}, g.profiles.map(caprow), g.days.map(dayrow)));
+		});
+		const ndays = [...ws.values()].reduce((n, g) => n + g.days.length, 0);
+		return fold(j + "/" + m, MONTHS[Number(m.slice(5)) - 1] + " " + m.slice(0, 4), count(ndays, "day"), weeks);
+	});
+	const htf = r.others.filter((c) => !c.week);
+	show(pick, el("h2", {}, r.name), groups,
+		htf.length ? fold(j + "/htf", "HTF", count(htf.length, "capture"), el("div.list", {}, htf.map(caprow))) : null);
 }
 
 async function showday(j, day) {
-	const r = await get("journal", {j, n: 400});
+	const r = await get("journal", {j, n: 100000});
 	const d = r.days.find((x) => x.date === day);
 	if (!d)
 		return show(el("p", {}, "No such day."));
@@ -274,7 +336,7 @@ const ROUTES = [
 	[/^#?$|^#rb$/, "rb", () => showrb(false)],
 	[/^#trade\/(\d+)$/, "rb", (m) => showtrade(m[1])],
 	[/^#dj$/, "dj", () => showjournals()],
-	[/^#dj\/(\d+)$/, "dj", (m) => showjournal(m[1], false)],
+	[/^#dj\/(\d+)$/, "dj", (m) => showjournal(m[1])],
 	[/^#day\/(\d+)\/([\d-]+)$/, "dj", (m) => showday(m[1], m[2])],
 	[/^#cap\/(\d+)\/([\w.-]+)$/, "dj", (m) => showcapture(m[1], m[2])],
 	[/^#img\/(.+)$/, null, (m) => showimage(m[1])],

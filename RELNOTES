@@ -1,3 +1,7 @@
+	- Phone page: a journal's days in months and weeks that fold
+	  (the newest month and week open), each week with its profile;
+	  the HTF captures in a group of their own. All its days are
+	  there (no More days).
 	- Phone page: the day's chart failed in tradebar.app (it is built
 	  without mainwin, which the time frame of days was read through);
 	  a failure of a request is kept for Show Errors…. A tap on a chart,
