@@ -182,6 +182,23 @@ def htfstem(title):
 		t += "-"
 	return t
 
+def readnotes(path):
+	"""the text of the notes file at path, "" when there is none"""
+	try:
+		with open(path, encoding="utf-8") as f:
+			return f.read()
+	except FileNotFoundError:
+		return ""
+
+def readdrawing(path):
+	"""the drawing saved at path (a .drw file), or None"""
+	try:
+		with open(path, encoding="utf-8") as f:
+			d = json.load(f)
+		return d if isinstance(d, dict) else None
+	except (FileNotFoundError, ValueError):
+		return None
+
 def splitletters(entries):
 	"""tell the letter of HTF captures named by their title: htf2022rangosb
 	is the b of 2022rangos when its title says so, or when htf2022rangos is
@@ -429,11 +446,7 @@ class Journal:
 
 	# ---- notes ----
 	def readnotes(self, e):
-		try:
-			with open(self.path(e, notes=True), encoding="utf-8") as f:
-				return f.read()
-		except FileNotFoundError:
-			return ""
+		return readnotes(self.path(e, notes=True))
 
 	def settitle(self, e, title):
 		"""set the title of e, kept as the first line of its notes file"""
@@ -459,12 +472,7 @@ class Journal:
 	# ---- drawings ----
 	def readdrawing(self, e):
 		"""the drawing of e as saved, or None"""
-		try:
-			with open(self.file(e.drawname()), encoding="utf-8") as f:
-				d = json.load(f)
-			return d if isinstance(d, dict) else None
-		except (FileNotFoundError, ValueError):
-			return None
+		return readdrawing(self.file(e.drawname()))
 
 	def savedrawing(self, e, data):
 		"""write the drawing of e; None or no shapes removes the file"""

@@ -843,6 +843,37 @@ while one writes, so the menu entries of DayJournal say to try again
 later when another download is writing; each file is written whole, a
 new one put in place of the old.
 
+#### The phone, at home
+
+TradeBar can show DayJournal and RoadBook on a phone or tablet in the
+home Wi-Fi, read only, in a web page: **Phone Access** in its menu, off
+by default. Turned on, it remembers the network the Mac is in as home
+(its router) and shows **Phone QR Code…**: scan the code with the
+phone's camera and the page opens. In Safari, **Share ▸ Add to Home
+Screen** keeps it as an app, with TradeBar's icon. The menu says whether
+it is on and its address (`http://name.local:8765`).
+
+The page has two parts. **RoadBook**: the result of today, this week,
+month and year, the trades newest first (of one type, when there are
+several: demo, real...) and each trade with its notes, features and
+images. **DayJournal**: the days of the journals opened last, newest
+first, with their news, and each day with its chart (in the time frame
+days are shown in, Settings ▸ Data View), the notes of its data and its
+captures with their drawings, titles and notes; the week profiles and
+HTF captures after them.
+
+Only the home network reaches it: TradeBar listens on the Mac's address
+there alone, only while it is a private one (10.x, 172.16-31.x,
+192.168.x) and the router is the one remembered, and stops when the Mac
+joins another network (a café's Wi-Fi). Turned on in another network,
+it asks whether to make that one home. A phone is paired by the code: it
+has a key the page keeps, and anything asked without it is refused.
+**New Code** in the code's window makes another key, and the phones
+paired must scan it again. The settings, with the key, are in
+`~/lib/tradebar`, readable by you alone. The Mac must be on and TradeBar
+running; macOS may ask once (or after an install) to let TradeBar take
+connections.
+
 Another feed may quote another contract, so its prices can differ from
 those already there by a few points, and by a different amount after each
 contract roll. When the candles imported overlap the m15 data there, each

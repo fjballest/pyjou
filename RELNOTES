@@ -1,3 +1,16 @@
+	- TradeBar ▸ Phone Access (off by default): a page for the phone
+	  on the home Wi-Fi, read only, served by TradeBar (phone.py,
+	  phone.html). RoadBook: the result of today, the week, month and
+	  year, the trades and each one with its notes and images.
+	  DayJournal: the days of the recent journals, each with its chart,
+	  news, notes and captures with their drawings. TradeBar listens
+	  only on the Mac's private address in the network it was turned
+	  on in (its router), and stops in any other; a phone is paired
+	  with the QR code of Phone QR Code…, whose key the page keeps
+	  (New Code makes another). Safari's Add to Home Screen keeps it as
+	  an app. Its settings are in ~/lib/tradebar. Needs the qrcode
+	  module (requirements.txt).
+	- tests/test_phone.py.
 	- Drawing: Space held while a point is placed or dragged (the
 	  second end of a line, a t-mark line say, or a handle) keeps it
 	  level or plumb with the other point, as shift does, and no

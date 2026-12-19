@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<!--
+	TradeBar's page for the phone (phone.py serves it): RoadBook's totals
+	and trades, DayJournal's days, captures and charts, read only. One
+	page; the part shown is in the address after # (route), so the
+	Back gesture works. Every request carries the pairing key of the
+	link the page was opened with, so a page kept on the Home Screen,
+	with cookies of its own, works as well.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TradeBar">
+<meta name="color-scheme" content="light dark">
+<title>TradeBar</title>
+<style>
+:root {
+	--bg: #f4f5f8; --card: #fff; --ink: #1e1e1e; --dim: #6b7280;
+	--line: #e3e5ea; --accent: #3b4760; --up: #2e9b47; --down: #c23b3b;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		--bg: #111317; --card: #1c1f25; --ink: #e8e8ea; --dim: #9aa0aa;
+		--line: #2c3038; --accent: #9fb0d6; --up: #4cc26a; --down: #f06a6a;
+	}
+}
+* { box-sizing: border-box; }
+body {
+	margin: 0; background: var(--bg); color: var(--ink);
+	font: 16px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+	padding-bottom: env(safe-area-inset-bottom);
+}
+header {
+	position: sticky; top: 0; z-index: 1; background: var(--bg);
+	padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+	display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--line);
+}
+header a.tab {
+	flex: 1; text-align: center; padding: 8px; border-radius: 9px;
+	color: var(--accent); text-decoration: none; font-weight: 600;
+}
+header a.tab.on { background: var(--accent); color: var(--bg); }
+main { padding: 12px; max-width: 900px; margin: 0 auto; }
+h2 { font-size: 20px; margin: 4px 0 10px; }
+h3 { font-size: 15px; color: var(--dim); margin: 18px 0 6px; font-weight: 600; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.card { background: var(--card); border-radius: 12px; padding: 10px 12px; }
+.card .k { color: var(--dim); font-size: 13px; }
+.card .v { font-size: 22px; font-weight: 600; }
+.card .s { color: var(--dim); font-size: 13px; }
+.list { background: var(--card); border-radius: 12px; overflow: hidden; }
+.row {
+	display: flex; gap: 10px; align-items: center; padding: 10px 12px;
+	border-bottom: 1px solid var(--line); color: inherit; text-decoration: none;
+}
+.row:last-child { border-bottom: 0; }
+.row .main { flex: 1; min-width: 0; }
+.row .sub { color: var(--dim); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up { color: var(--up); } .down { color: var(--down); }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 10px; }
+.chip {
+	padding: 4px 10px; border-radius: 14px; background: var(--card); color: var(--accent);
+	font-size: 13px; text-decoration: none; border: 1px solid var(--line);
+}
+.chip.on { background: var(--accent); color: var(--bg); }
+.tag { font-size: 12px; padding: 1px 7px; border-radius: 9px; background: var(--line); color: var(--ink); }
+img.shot { width: 100%; border-radius: 8px; display: block; background: var(--card); margin: 6px 0; }
+.notes { white-space: pre-wrap; background: var(--card); border-radius: 12px; padding: 10px 12px; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; background: var(--card);
+	border-radius: 12px; padding: 10px 12px; }
+.facts .k { color: var(--dim); }
+button.more { width: 100%; margin: 10px 0; padding: 10px; border: 0; border-radius: 10px;
+	background: var(--card); color: var(--accent); font: inherit; }
+.err { color: var(--down); }
+select { font: inherit; padding: 6px; border-radius: 8px; margin-bottom: 8px; }
+</style>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+</head>
+<body>
+<header>
+	<a class="tab" id="tabrb" href="#rb">RoadBook</a>
+	<a class="tab" id="tabdj" href="#dj">DayJournal</a>
+</header>
+<main id="main"></main>
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("k") || "";
+const main = document.getElementById("main");
+const state = {type: "", from: 0, trades: [], n: 60};	// what the lists show
+
+// the address of path on TradeBar, with the arguments in args and the key
+function url(path, args) {
+	const q = new URLSearchParams(args || {});
+	if (KEY)
+		q.set("k", KEY);
+	return path + "?" + q.toString();
+}
+
+async function get(path, args) {
+	const r = await fetch(url(path, args));
+	if (!r.ok)
+		throw new Error(r.status + " " + (await r.text()));
+	return r.json();
+}
+
+// an element: tag with class names (tag.a.b), its properties, its children
+function el(spec, props, ...kids) {
+	const [tag, ...cls] = spec.split(".");
+	const e = document.createElement(tag);
+	if (cls.length)
+		e.className = cls.join(" ");
+	Object.assign(e, props || {});
+	e.append(...present(kids));
+	return e;
+}
+
+// kids, arrays of them made flat, without the null ones (nothing to show)
+function present(kids) {
+	return kids.flat(Infinity).filter((k) => k !== null && k !== undefined)
+		.map((k) => k instanceof Node ? k : String(k));
+}
+
+function show(...kids) {
+	main.replaceChildren(...present(kids));
+}
+
+function money(v) {
+	const s = (v > 0 ? "+" : "") + v.toLocaleString(undefined, {maximumFractionDigits: 0}) + " €";
+	return el("span." + (v > 0 ? "up" : v < 0 ? "down" : ""), {}, s);
+}
+
+function failed(x) {
+	show(el("p.err", {}, "Can't reach TradeBar: " + x.message));
+}
+
+// ---- RoadBook
+
+function card(name, t) {
+	return el("div.card", {}, el("div.k", {}, name), el("div.v", {}, money(t.euros)),
+		el("div.s", {}, `${t.n} trades · ${t.ok} won · ${t.ko} lost`));
+}
+
+function traderow(t) {
+	const sub = [t.setup, t.notes].filter(Boolean).join(" · ");
+	return el("a.row", {href: "#trade/" + t.trade},
+		el("div.main", {}, el("div", {}, `${t.date.slice(5)} ${t.timein} ${t.instrument} ${t.dir}`),
+			el("div.sub", {}, sub)),
+		money(t.euros));
+}
+
+async function showrb(more) {
+	const r = await get("rb", {type: state.type, from: more ? state.from : 0});
+	if (!r.roadbook)
+		return show(el("p", {}, "RoadBook has no roadbook open yet."));
+	state.from = (more ? state.from : 0) + r.trades.length;
+	state.trades = (more ? state.trades : []).concat(r.trades);
+	const chip = (name, v) => el("a.chip" + (state.type === v ? ".on" : ""),
+		{href: "#rb", onclick: (e) => { e.preventDefault(); state.type = v; showrb(false).catch(failed); }}, name);
+	const s = r.summary;
+	const button = r.more ? el("button.more", {onclick: () => showrb(true).catch(failed)}, "More trades") : null;
+	show(el("h2", {}, r.roadbook),
+		r.types.length > 1 ? el("div.chips", {}, chip("All", ""), r.types.map((t) => chip(t, t))) : null,
+		el("div.cards", {}, card("Today", s.today), card("This week", s.week),
+			card("This month", s.month), card("This year", s.year)),
+		el("h3", {}, "Trades"),
+		state.trades.length ? el("div.list", {}, state.trades.map(traderow)) : el("p", {}, "No trades."),
+		button);
+}
+
+async function showtrade(n) {
+	const t = await get("trade", {id: n});
+	const fact = (k, v) => v === "" || v === null || v === undefined ? [] : [el("div.k", {}, k), el("div", {}, v)];
+	const tags = t.features.concat(t.tags);
+	show(el("h2", {}, `#${t.trade} ${t.instrument} ${t.dir}`),
+		el("div.facts", {},
+			fact("Result", money(t.euros)), fact("Points", t.out), fact("Date", `${t.date} ${t.timein}–${t.timeout}`),
+			fact("Setup", t.setup), fact("Size", t.lots), fact("Stop", t.stop), fact("Target", t.tp),
+			fact("Type", t.type)),
+		tags.length ? el("div.chips", {}, tags.map((x) => el("span.tag", {}, x))) : null,
+		t.notes ? el("div.notes", {}, t.notes) : null,
+		[...Array(t.graphs).keys()].map((i) => el("img.shot", {src: url("trade.png", {id: n, i}), loading: "lazy"})));
+}
+
+// ---- DayJournal
+
+async function showjournals() {
+	const js = await get("journals");
+	if (!js.length)
+		return show(el("p", {}, "DayJournal has no journal open yet."));
+	location.replace("#dj/" + js[0].j);
+}
+
+async function showjournal(j, more) {
+	state.n = more ? state.n + 60 : 60;
+	const [js, r] = await Promise.all([get("journals"), get("journal", {j, n: state.n})]);
+	const pick = js.length > 1 ? el("select", {onchange: (e) => { location.hash = "#dj/" + e.target.value; }},
+		js.map((x) => el("option", {value: x.j, selected: x.j === Number(j)}, x.name))) : null;
+	const dayrow = (d) => el("a.row", {href: `#day/${j}/${d.date}`},
+		el("div.main", {}, el("div", {}, d.label),
+			el("div.sub", {}, [d.news.join(" "), d.captures.map((c) => c.title || c.notes).filter(Boolean)[0]]
+				.filter(Boolean).join(" · "))),
+		el("span.sub", {}, (d.captures.length ? d.captures.length + "📷" : "") + (d.chart ? " 📈" : "")));
+	const caprow = (c) => el("a.row", {href: `#cap/${j}/${c.name}`},
+		el("div.main", {}, el("div", {}, c.title || c.label), el("div.sub", {}, c.notes)));
+	show(pick, el("h2", {}, r.name),
+		el("div.list", {}, r.days.map(dayrow)),
+		r.more ? el("button.more", {onclick: () => showjournal(j, true).catch(failed)}, "More days") : null,
+		r.others.length ? [el("h3", {}, "Week profiles and HTF"), el("div.list", {}, r.others.map(caprow))] : null);
+}
+
+async function showday(j, day) {
+	const r = await get("journal", {j, n: 400});
+	const d = r.days.find((x) => x.date === day);
+	if (!d)
+		return show(el("p", {}, "No such day."));
+	show(el("h2", {}, d.label),
+		d.news.length ? el("div.chips", {}, d.news.map((x) => el("span.tag", {}, x))) : null,
+		d.chart ? el("img.shot", {src: url("chart.png", {j, d: day})}) : null,
+		d.notes ? el("div.notes", {}, d.notes) : null,
+		d.captures.map((c) => [el("h3", {}, c.title || c.label),
+			el("img.shot", {src: url("capture.png", {j, name: c.name}), loading: "lazy"}),
+			c.notes ? el("div.notes", {}, c.notes) : null]));
+}
+
+function showcapture(j, name) {
+	show(el("h2", {}, name), el("img.shot", {src: url("capture.png", {j, name})}));
+}
+
+// ---- the part shown, from the address after #
+
+const ROUTES = [
+	[/^#?$|^#rb$/, "rb", () => showrb(false)],
+	[/^#trade\/(\d+)$/, "rb", (m) => showtrade(m[1])],
+	[/^#dj$/, "dj", () => showjournals()],
+	[/^#dj\/(\d+)$/, "dj", (m) => showjournal(m[1], false)],
+	[/^#day\/(\d+)\/([\d-]+)$/, "dj", (m) => showday(m[1], m[2])],
+	[/^#cap\/(\d+)\/([\w.-]+)$/, "dj", (m) => showcapture(m[1], m[2])],
+];
+
+function route() {
+	for (const [re, tab, fn] of ROUTES) {
+		const m = location.hash.match(re);
+		if (m) {
+			document.getElementById("tabrb").classList.toggle("on", tab === "rb");
+			document.getElementById("tabdj").classList.toggle("on", tab === "dj");
+			Promise.resolve(fn(m)).catch(failed);
+			window.scrollTo(0, 0);
+			return;
+		}
+	}
+	location.replace("#rb");
+}
+
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>

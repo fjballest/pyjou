@@ -24,6 +24,12 @@
 # own, with its own bundle id, so macOS never takes it for DayJournal
 # (the helper of DayJournal 4.0-4.3 was its same app, and showed in the
 # Dock as a second one).
+# Phone Access in its menu (off by default) runs a small web server for
+# a page the phone shows on the home Wi-Fi, with RoadBook's trades and
+# DayJournal's days (phone.py): only while the Mac is in the network it
+# was turned on in, paired with the QR code Phone QR Code… shows. Its
+# settings are in ~/lib/tradebar (barsettings), readable by the user
+# alone, as they have the key.
 #
 import os
 import sys
@@ -38,6 +44,9 @@ ICONFLAG = "--icon"	# tradebar.py ICONFLAG file.icns: writes the app's icon
 # in the errors of a download that wants a login (tvfeed.errmsg, token):
 # none, a browser's session expired, a password refused
 LOGINWANTED = ("without a login", "not signed in", "login failed")
+PHONECHECK = 60		# seconds between looks at the network, Phone Access on
+PHONE, PHONEKEY, PHONEHOME = "phone", "phonekey", "phonehome"	# its settings: on, the key, the home router
+QRSCALE = 8		# pixels a square of the QR code
 
 def main():
 	import autofeed
@@ -95,16 +104,30 @@ def settings():
 	s.sync()
 	return s
 
+def barsettings():
+	"""TradeBar's own settings, ~/lib/tradebar"""
+	from util import appconf
+	return appconf.settings(appconf.libpath("tradebar"), "pyjou", "TradeBar")
+
+def recentdirs():
+	"""the journals DayJournal opened last, newest first"""
+	from util.upath import uniqpaths
+	v = settings().value("recent", [])
+	v = [v] if isinstance(v, str) else list(v or [])
+	return list(uniqpaths(p for p in v if p and os.path.isdir(p)))
+
+def roadbookdir():
+	"""the roadbook RoadBook opened last, or None"""
+	from util import appconf
+	return next((d for d in appconf.rbrecent() if d and os.path.isdir(d)), None)
+
 def journals():
 	"""the recent journals of DayJournal set to download by themselves:
 	[(dir, conf)]"""
 	import jconf
-	from util.upath import uniqpaths
 	s = settings()
-	v = s.value("recent", [])
-	v = [v] if isinstance(v, str) else list(v or [])
 	out = []
-	for d in uniqpaths(p for p in v if p and os.path.isdir(p)):
+	for d in recentdirs():
 		c = jconf.load(d, lambda sym: str(s.value("tvsymbol/" + sym, "") or ""))
 		if c.get("auto") and c.get("tvsymbol"):
 			out.append((d, c))
@@ -246,6 +269,29 @@ def askcookie():
 		return None
 	return cookie.text().strip()
 
+def qrimage(text):
+	"""the QR code of text, as a QImage"""
+	import qrcode
+	from PySide6.QtCore import Qt
+	from PySide6.QtGui import QImage, QPainter
+	qr = qrcode.QRCode(border=4)
+	qr.add_data(text)
+	qr.make(fit=True)
+	m = qr.get_matrix()
+	img = QImage(len(m) * QRSCALE, len(m) * QRSCALE, QImage.Format.Format_RGB32)
+	img.fill(Qt.GlobalColor.white)
+	p = QPainter(img)
+	for y, row in enumerate(m):
+		for x, dark in enumerate(row):
+			if dark:
+				p.fillRect(x * QRSCALE, y * QRSCALE, QRSCALE, QRSCALE, Qt.GlobalColor.black)
+	p.end()
+	return img
+
+def ison(v):
+	"""a setting read as a flag"""
+	return v in (True, "true", "1", 1)
+
 def hhmm(t):
 	return time.strftime("%H:%M", time.localtime(t))
 
@@ -273,11 +319,19 @@ class Helper:
 		self.menu = QMenu()
 		self.m1line = self.menu.addAction("m1: not downloaded yet")
 		self.newsline = self.menu.addAction("News: " + self.newsstate())
-		for a in (self.m1line, self.newsline):
+		self.phoneline = self.menu.addAction("Phone: off")
+		for a in (self.m1line, self.newsline, self.phoneline):
 			a.setEnabled(False)
 		self.menu.addSeparator()
 		self.menu.addAction("Open DayJournal", lambda: self.opened(openapp(applink.DJ, link.SERVER, "DayJournal")))
 		self.menu.addAction("Open RoadBook", lambda: self.opened(openapp(applink.RB, link.RBSERVER, "RoadBook")))
+		self.menu.addSeparator()
+		self.phoneact = self.menu.addAction("Phone Access")
+		self.phoneact.setCheckable(True)
+		self.phoneact.setChecked(ison(barsettings().value(PHONE, False)))
+		self.phoneact.toggled.connect(self.setphone)
+		self.qract = self.menu.addAction("Phone QR Code…", self.showqr)
+		self.qract.setEnabled(False)
 		self.menu.addSeparator()
 		self.menu.addAction("Download m1 Data", self.feed)
 		self.menu.addAction("Update News", lambda: self.news(True))
@@ -298,10 +352,18 @@ class Helper:
 		self.timer = QTimer()
 		self.timer.setInterval(EVERY * 1000)
 		self.timer.timeout.connect(self.tick)
+		self.server = None	# Phone Access's (phone.Server), while it runs
+		self.phonehost = None	# the name the phone reaches it by
+		self.ask = self.question	# asks yes or no (the tests answer)
+		self.phonetimer = QTimer()
+		self.phonetimer.setInterval(PHONECHECK * 1000)
+		self.phonetimer.timeout.connect(self.phonecheck)
 
 	def start(self):
 		self.timer.start()
+		self.phonetimer.start()
 		self.tick()
+		self.phonecheck()
 
 	def tick(self):
 		"""every hour: the downloads due"""
@@ -310,6 +372,8 @@ class Helper:
 
 	def close(self):
 		self.timer.stop()
+		self.phonetimer.stop()
+		self.stopphone()
 		if self.tray is not None:
 			self.tray.hide()
 			self.tray = None
@@ -345,6 +409,124 @@ class Helper:
 		mb.show()
 		mb.raise_()
 		mb.activateWindow()
+
+	def question(self, text):
+		"""whether the user says yes to text"""
+		from PySide6.QtWidgets import QMessageBox
+		yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+		return QMessageBox.question(None, "TradeBar", text, yes | no, no) == yes
+
+	def setphone(self, on):
+		"""Phone Access turned on or off: on, the network the Mac is in is
+		remembered as home, and the QR code that pairs a phone shown"""
+		import phone
+		s = barsettings()
+		if on:
+			net, home = phone.router(), s.value(PHONEHOME, "")
+			if net is None:
+				self.notify("Can't tell which network the Mac is in, so Phone Access stays off.")
+				on = False
+			elif home and net != home and not self.ask("The Mac is not in the network Phone Access "
+					"was turned on in before. Make this one home, where phones can reach TradeBar?"):
+				on = False
+			else:
+				s.setValue(PHONEHOME, net)
+				if not s.value(PHONEKEY, ""):
+					s.setValue(PHONEKEY, phone.newkey())
+		s.setValue(PHONE, on)
+		s.sync()
+		os.chmod(s.fileName(), 0o600)	# the key: the user's alone
+		if self.phoneact.isChecked() != on:
+			self.phoneact.blockSignals(True)
+			self.phoneact.setChecked(on)
+			self.phoneact.blockSignals(False)
+		self.phonecheck()
+		if on and self.server is not None:
+			self.showqr()
+
+	def phonecheck(self):
+		"""every minute: Phone Access's server running only while it is on
+		and the Mac is in the home network, listening on its address there"""
+		import phone
+		s = barsettings()
+		ip = phone.lanaddress()
+		if not ison(s.value(PHONE, False)):
+			why = "off"
+		elif ip is None or not phone.isprivate(ip):
+			why = "off, not in a home network"
+		elif phone.router() != s.value(PHONEHOME, ""):
+			why = "off, not in the home network"
+		else:
+			why = None
+		if why is not None or (self.server is not None and self.server.addr != ip):
+			self.stopphone()
+		if why is None and self.server is None:
+			try:
+				self.phonehost = phone.hostname(ip)
+				self.server = phone.Server(ip, s.value(PHONEKEY), recentdirs, roadbookdir,
+					names=(self.phonehost,))
+				self.server.start()
+			except OSError as x:
+				why = f"can't listen: {x}"
+		self.qract.setEnabled(self.server is not None)
+		self.phoneline.setText("Phone: " + (why or f"on, http://{self.phonehost}:{self.server.port}"))
+
+	def stopphone(self):
+		if self.server is not None:
+			self.server.stop()
+			self.server = None
+
+	def newphonekey(self):
+		"""a new pairing key: the phones paired must scan the code again"""
+		import phone
+		s = barsettings()
+		s.setValue(PHONEKEY, phone.newkey())
+		s.sync()
+		self.stopphone()
+		self.phonecheck()
+
+	def showqr(self):
+		"""the QR code that pairs a phone: the link to the page, with the key"""
+		if self.server is None:
+			return
+		from PySide6.QtCore import Qt
+		from PySide6.QtGui import QPixmap
+		from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QPushButton, QVBoxLayout
+		d = QDialog()
+		d.setWindowTitle("TradeBar: Phone Access")
+		d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+		v = QVBoxLayout(d)
+		text = QLabel("Scan this code with the phone's camera, on the home Wi-Fi, to open the page "
+			"with RoadBook's trades and DayJournal's days. In Safari, Share ▸ Add to Home Screen "
+			"keeps it as an app. The Mac must be on, with TradeBar running.")
+		text.setWordWrap(True)
+		v.addWidget(text)
+		code, link = QLabel(), QLabel()
+		code.setAlignment(Qt.AlignmentFlag.AlignCenter)
+		link.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+		v.addWidget(code)
+		v.addWidget(link)
+		def fill():
+			if self.server is None:
+				d.close()
+				return
+			url = self.server.url(self.phonehost)
+			code.setPixmap(QPixmap.fromImage(qrimage(url)))
+			link.setText(url)
+		def renew():
+			if self.ask("A new code unpairs the phones paired: each must scan it again. Make one?"):
+				self.newphonekey()
+				fill()
+		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+		bb.addButton(QPushButton("New Code"), QDialogButtonBox.ButtonRole.ActionRole).clicked.connect(renew)
+		bb.rejected.connect(d.close)
+		v.addWidget(bb)
+		fill()
+		d.show()
+		d.raise_()
+		d.activateWindow()
+		self.qrdialog = d	# kept while shown
+		return d
 
 	def newsstate(self):
 		import autofeed
