@@ -342,6 +342,12 @@ def writerows(dest, rows):
 			f.write("\n".join(map("%d,%.10g,%.10g,%.10g,%.10g".__mod__, map(tuple, a.tolist()))) + "\n")
 	os.replace(tmp, dest)
 
+def joined(a, b):
+	"""the candles of rows a and b, sorted by time; a's where both have one"""
+	a, b = (np.asarray(x, dtype=float).reshape(-1, 5) for x in (a, b))
+	both = np.concatenate([a, b])
+	return both[np.unique(both[:, 0], return_index=True)[1]]
+
 class Data:
 	"""the candles of time frame tf (m15 by default) kept in a journal"""
 	def __init__(self, dir, tf=15):
@@ -458,7 +464,9 @@ class Data:
 				continue
 			chunk, rows = rows[:n], rows[n:]
 			dest = path or os.path.join(self.dir, filename(sym, chunk[0][0], self.tf))
-			writerows(dest, chunk if kept is None else np.concatenate([kept, chunk]))
+			if kept is None and os.path.exists(dest):	# a file starting the same day, later: joined, not lost
+				kept = readrows(dest)
+			writerows(dest, chunk if kept is None else joined(chunk, kept))
 			kept, path = None, None
 
 	def first(self):

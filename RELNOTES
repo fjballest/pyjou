@@ -1,3 +1,14 @@
+	- Data imported with candles before the first ones kept (an older
+	  CSV, an import that started later than another) could overwrite
+	  the next data file of its time frame, losing its candles (months
+	  of m1): the last file written with them had the name of the one
+	  after it, both starting the same day. They are joined now.
+	- tests/test_fuzzdata.py: random imports into the data (after,
+	  before and inside it, replacing or not), checking the candles
+	  kept after each one; tests/test_fuzzview.py: random picks, time
+	  frames, zooms, scrolls, buttons, pages and continuous, multi-TF
+	  and sizes, checking the view after each one (python3
+	  tests/test_fuzzview.py [seed [steps]]).
 v4.8 2026-12-19
 	- Settings ▸ Data View: the time frame a day (m5) and a week (m15)
 	  are shown in when picked coming from the other, and the hours a day
