@@ -1,3 +1,6 @@
+	- TradeBar keeps the errors it tells (the last 20, with their
+	  times), and Show Errors… in its menu shows them again, after
+	  those of the last downloads.
 	- Phone QR Code… opened nothing: making its window failed (a
 	  button added the wrong way). An error in TradeBar is shown in a
 	  window now; it has no console where it was printed.

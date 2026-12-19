@@ -47,6 +47,7 @@ LOGINWANTED = ("without a login", "not signed in", "login failed")
 PHONECHECK = 60		# seconds between looks at the network, Phone Access on
 PHONE, PHONEKEY, PHONEHOME = "phone", "phonekey", "phonehome"	# its settings: on, the key, the home router
 QRSCALE = 8		# pixels a square of the QR code
+ERRMAX = 20		# errors kept for Show Errors…
 
 def main():
 	import autofeed
@@ -316,7 +317,8 @@ class Helper:
 		self.busy = set()	# "m1", "news" going on
 		self.bad = {}		# what -> the last failure told
 		self.newstried = 0
-		self.boxes = set()	# the message boxes shown (notify)
+		self.boxes = set()	# the message boxes shown (showbox)
+		self.errors = []	# the last errors told (notify), with their times
 		self.asked = False	# the login was asked for when TradingView wanted one
 		self.menu = QMenu()
 		self.m1line = self.menu.addAction("m1: not downloaded yet")
@@ -398,6 +400,12 @@ class Helper:
 			self.notify("Can't add the Share menu shortcuts. " + "; ".join(bad))
 
 	def notify(self, text):
+		"""an error told: kept for Show Errors… in the menu, and shown"""
+		self.errors = (self.errors + [f"{hhmm(time.time())} {text}"])[-ERRMAX:]
+		self.errorsact.setEnabled(True)
+		self.showbox(text)
+
+	def showbox(self, text):
 		"""text told in a window of its own, in front, not waited on: macOS
 		may have TradeBar's notifications off, and then they are never seen"""
 		print("tradebar:", text, file=sys.stderr)
@@ -616,7 +624,7 @@ class Helper:
 		line, _, bad = text.partition("\n")
 		(self.m1line if what == "m1" else self.newsline).setText(line)
 		told, self.bad[what] = self.bad.get(what), bad
-		self.errorsact.setEnabled(any(self.bad.values()))
+		self.errorsact.setEnabled(any(self.bad.values()) or bool(self.errors))
 		if what == "m1" and any(w in bad for w in LOGINWANTED) and not self.asked:	# asked once, not every hour
 			self.asked = True
 			self.login()
@@ -625,11 +633,13 @@ class Helper:
 			self.showerrors()
 
 	def showerrors(self):
-		"""the errors of the last downloads, whole: the menu says only
-		which failed, to keep it narrow"""
+		"""the errors of the last downloads, whole (the menu says only
+		which failed, to keep it narrow), and the others told lately"""
 		heads = {"m1": "Can't read the m1:", "news": "Can't read the news calendars:"}
-		text = "\n\n".join(f"{heads[w]}\n{b}" for w, b in self.bad.items() if b)
-		self.notify(text or "No errors in the last downloads.")
+		parts = [f"{heads[w]}\n{b}" for w, b in self.bad.items() if b]
+		if self.errors:
+			parts.append("Other errors:\n" + "\n".join(self.errors))
+		self.showbox("\n\n".join(parts) or "No errors.")
 
 if __name__ == "__main__":
 	main()

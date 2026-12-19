@@ -134,7 +134,7 @@ check("NQ failed" in h.m1line.text() and "daily candles" not in h.m1line.text(),
 	f"the menu says only what failed ({h.m1line.text()})")
 check(h.errorsact.isEnabled(), "and Show Errors… is on")
 shown = []
-h.notify = lambda text: shown.append(text)
+h.showbox = lambda text: shown.append(text)
 h.errorsact.trigger()
 check("daily candles" in shown[-1] and "PEPPERSTONE:GER40" in shown[-1], "Show Errors… shows them whole")
 h.feed()

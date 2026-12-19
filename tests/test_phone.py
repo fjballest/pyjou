@@ -245,6 +245,11 @@ check(len(boxes) == 1, "and it says why, in a box that stays shown")
 boxes[0].close()
 app.processEvents()
 check(not h.boxes, "a box closed is let go")
+check(h.errorsact.isEnabled() and "Can't tell which network" in h.errors[-1], "the error kept for Show Errors…")
+h.showerrors()
+boxes = [w for w in app.topLevelWidgets() if w.isVisible() and "Other errors:" in getattr(w, "text", lambda: "")()]
+check(len(boxes) == 1 and "Can't tell which network" in boxes[0].text(), "Show Errors… shows it")
+boxes[0].close()
 h.tray = None
 h.close()
 print("ALL OK")
