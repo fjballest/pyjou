@@ -11,6 +11,8 @@ import shutil
 from collections import Counter
 from datetime import date, datetime, timedelta
 
+import numpy as np
+
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
@@ -160,6 +162,68 @@ def dataspan(raw, tfs):
 	xs = sorted(hours)
 	step = min(b - a for a, b in zip(xs, xs[1:]))
 	return tf, (xs[0] - step, xs[-1] + step)
+
+PRICETEXT = re.compile(r"^(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?$")	# 27.560,00 27,560.00 27560.5
+PRICEAXIS = 0.8	# the price axis is right of this share of a capture's width
+TIMEAXIS = 0.8	# and the time axis under this share of its height
+
+def pricein(text):
+	"""the price written in text as TradingView does (27.560,00, 27,560.00), or None"""
+	m = PRICETEXT.match(text.strip())
+	if m is None:
+		return None
+	whole = float(m.group(1).replace(".", "").replace(",", ""))
+	dec = m.group(2) or ""
+	return whole + (float(dec) / 10 ** len(dec) if dec else 0)
+
+def fitline(pts):
+	"""(a, b) of the line v = a * u + b through points [(u, v)], those far
+	off it (misread) left out one by one; None without two that agree"""
+	pts = list(pts)
+	while len({u for u, _ in pts}) >= 2:
+		us, vs = np.array([u for u, _ in pts]), np.array([v for _, v in pts])
+		a, b = np.polyfit(us, vs, 1)
+		res = np.abs(vs - (a * us + b))
+		worst = int(res.argmax())
+		span = vs.max() - vs.min()
+		if res[worst] <= max(1e-9, 0.01 * span):
+			return float(a), float(b)
+		pts.pop(worst)
+	return None
+
+def axesof(raw, boxes, w, h):
+	"""(hours of x, price of y): functions mapping a point of a capture of
+	a day (w by h pixels) to its time (hours from midnight, under 0 the
+	day before; of a candle's middle) and price, fitted to the labels of
+	its time and price axes the OCR read (raw, with their boxes); either
+	is None when there aren't two that agree"""
+	times, prices = [], []
+	for (t, _), (x0, y0, x1, y1) in zip(raw or [], boxes or []):
+		x, y = (x0 + x1) / 2, (y0 + y1) / 2
+		if x > PRICEAXIS * w:
+			p = pricein(t)
+			if p is not None:
+				prices.append((y, p))
+		if y > TIMEAXIS * h:
+			m = AXISTIME.match(t.strip())
+			if m is not None and int(m.group(1)) < 24 and int(m.group(2)) < 60:
+				hr = int(m.group(1)) + int(m.group(2)) / 60
+				times.append((x, hr - 24 if hr >= 18 else hr))
+	if prices:	# not the numbers of the labels drawn there (fib levels, sizes)
+		mid = float(np.median([p for _, p in prices]))
+		prices = [(y, p) for y, p in prices if abs(p - mid) < 0.5 * mid]
+	tl = fitline(times) if len(times) >= 2 else None
+	pl = fitline(prices) if len(prices) >= 2 else None
+	hours = (lambda x, a=tl[0], b=tl[1]: a * x + b) if tl and tl[0] > 0 else None
+	price = (lambda y, a=pl[0], b=pl[1]: a * y + b) if pl and pl[0] < 0 else None
+	return hours, price
+
+def ondata(drawing, hours, price, g):
+	"""drawing (see viewer.drawingdata), made on a capture of a day whose
+	times and prices are hours and price (see axesof), moved onto the
+	data chart of that day of geometry g"""
+	import dataview
+	return dataview.movedrawing(drawing, lambda q: [round(g.X(hours(q[0]) + g.cw / 2), 1), round(g.Y(price(q[1])), 1)])
 
 def weekname(d):
 	"""the date in the name of the week profile for the week of d, or for the week

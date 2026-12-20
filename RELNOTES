@@ -1,3 +1,6 @@
+	- Data for Capture puts what is drawn on a capture of a day on its
+	  chart, not saved yet, placed by the labels of the capture's price
+	  and time axes, read by the OCR (capture.axesof, ondata).
 	- New Window ▸ Data for Capture, on a capture: a window on the data
 	  of its day or week in the time frame and hours it shows, as the
 	  OCR read them (capture.dataspan).

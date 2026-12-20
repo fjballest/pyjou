@@ -949,7 +949,10 @@ tile nearest to where it was, and the new one to the last. On a capture,
 the menu has **Data for Capture**: a new window on the data of its day or
 week, in the time frame and hours the capture shows, as read in it (the
 time frame alone in TradingView's header, and the times of its time axis);
-what was not read is as in this window. What is drawn on a chart is
+what was not read is as in this window. What is drawn on the capture of a
+day goes on its chart too, not saved yet, at the same times and prices:
+the labels of the capture's price and time axes are read again for it,
+which takes a few seconds. What is drawn on a chart is
 kept for its time frame (`d261117-m5.drw`).
 
 **File ▸ Add Chart as Capture** (⇧⌘K, **Capture** over the list) adds the

@@ -23,7 +23,7 @@ import os
 
 from PySide6.QtCore import QDate, QEvent, QObject, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (
-	QColor, QDrag, QPainter, QPalette, QPen, QPolygonF
+	QColor, QDrag, QImageReader, QPainter, QPalette, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
 	QAbstractItemView, QApplication, QCalendarWidget, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
@@ -1660,7 +1660,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		"""Data for Capture (the New Window menu, on a capture): a new window
 		with the data view of the capture's day or week, in the time frame
 		and hours it shows, as far as the OCR read them in it (else in this
-		window's, all of it)"""
+		window's, all of it). What is drawn on the capture of a day goes on
+		its chart, not saved yet, placed by the labels of its axes, read
+		now: the window, or None while they are read (capturewindow opens it)"""
 		e = self.current
 		key = self.datafor(e) if e is not None else None
 		if key is None:
@@ -1672,13 +1674,51 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			tf = self.datatf
 		self.savenotes()
 		self.view.commitedit()
-		w = mkchild(self.journal.dir, View(self.journal.dir, "data", e.name, repr(key), tf, False, dict(self.pending)),
-			self.indon)
+		drawn = self.view.drawingdata()
+		if key[0] != "d" or not drawn or not drawn.get("shapes"):
+			return self.capturewindow(e, key, tf, hours)
+		from util.ocrworker import OCRWorker
+		ocr = OCRWorker("", [(e.name, self.journal.file(e.name))], self)
+		got = []
+		def done(raw, boxes):
+			if not got:
+				got.append(True)
+				self.statusBar().clearMessage()
+				self.capturewindow(e, key, tf, hours, drawn, raw, boxes)
+		ocr.read.connect(lambda _, raw, boxes: done(raw, boxes))
+		ocr.finished.connect(lambda: done([], []))
+		self.statusBar().showMessage("Reading the axes of the capture, to place its drawings…")
+		ocr.start()
+		return None
+
+	def capturewindow(self, e, key, tf, hours, drawn=None, raw=(), boxes=()):
+		"""the window of capturedata, with drawn, the drawing of capture e,
+		on its chart, placed by its axes the OCR read (raw, boxes)"""
+		import capture
+		pending = dict(self.pending)
+		msg = ""
+		if drawn:
+			size = QImageReader(self.journal.file(e.name)).size()
+			xhours, yprice = capture.axesof(raw, boxes, size.width(), size.height())
+			low = self.getlow() if m15.needslow(tf) else None
+			g = dataview.Geom(self.data, *key, tf, low)
+			if xhours is None or yprice is None or not g.ok:
+				msg = "Couldn't read the times and prices of the capture: its drawings are not on the chart."
+			else:
+				moved = capture.ondata(drawn, xhours, yprice, g)["shapes"]
+				name = self.drawkey(key, tf)
+				own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
+				own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
+				pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
+				msg = f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart, not saved yet."
+		w = mkchild(self.journal.dir, View(self.journal.dir, "data", e.name, repr(key), tf, False, pending), self.indon)
 		w.resize(self.size())
 		w.move(self.pos() + QPoint(40, 40))
 		if hours is not None and key[0] == "d" and w.datakey == key:
 			w.showhours(key, tf, *hours)
 		w.show()
+		if msg:
+			w.statusBar().showMessage(msg, 10000)
 		return w
 
 	def newwindow(self, tf=None):
