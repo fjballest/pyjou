@@ -7,7 +7,8 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainterPath, QPen, QPol
 
 from . import runtime as R
 
-SIZES = {"tiny": 11, "small": 13, "normal": 15, "large": 20, "huge": 27, "auto": 13}
+NORMAL = 12	# pixels of size.normal text (Settings ▸ Indicators); the other sizes go with it
+SIZES = {"tiny": 11 / 15, "small": 13 / 15, "normal": 1, "large": 20 / 15, "huge": 27 / 15, "auto": 13 / 15}
 WIDTH = 1.3	# pixels of a Pine line width of 1
 STYLES = {"solid": Qt.PenStyle.SolidLine, "dashed": Qt.PenStyle.DashLine, "dotted": Qt.PenStyle.DotLine}
 
@@ -66,9 +67,15 @@ def pen(c, w, style="solid"):
 	q.setCapStyle(Qt.PenCapStyle.FlatCap)
 	return q
 
+def textpx(size):
+	"""the pixels of a Pine text size: a size name, as NORMAL is, or a number"""
+	if isinstance(size, str):
+		return max(6, round(NORMAL * SIZES.get(size, SIZES["small"])))
+	return max(8, int(size))
+
 def font(size, formatting="none"):
 	f = QFont()
-	f.setPixelSize(SIZES.get(size, 13) if isinstance(size, str) else max(8, int(size)))
+	f.setPixelSize(textpx(size))
 	if formatting and "bold" in str(formatting):
 		f.setBold(True)
 	if formatting and "italic" in str(formatting):

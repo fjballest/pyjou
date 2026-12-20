@@ -190,6 +190,22 @@ img = QImage.fromData(body)
 w = phone.chartwidth("d", phone.viewtf("d"))
 check(code == 200 and img.width() == w, "a day's chart")
 check(img.height() == phone.CHARTH, "a chart is CHARTH high, whatever its width")
+from util import appconf
+import indicators
+d = appconf.libpath("dayjournal", "indicators")
+os.makedirs(d, exist_ok=True)
+with open(os.path.join(d, "Mark.txt"), "w", encoding="utf-8") as f:
+	f.write('''//@version=6
+indicator("Mark", overlay = true)
+if barstate.islast
+    box.new(bar_index - 30, high + 1000, bar_index, low - 1000, bgcolor = color.fuchsia)
+''')
+appconf.djsettings().setValue("indicators/on", ["Mark"])
+code, _, body = fetch("/chart.png?j=0&d=2026-12-09", KEY)
+marked = QImage.fromData(body)
+check(code == 200 and marked != img, "the indicators on in DayJournal drawn on it")
+appconf.djsettings().setValue("indicators/on", [])
+check(QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09", KEY)[2]) == img, "and not, when none is on")
 check(fetch("/chart.png?j=0&d=2026-12-01", KEY)[0] == 404, "a day without candles: no chart")
 code, _, body = fetch("/chart.png?j=0&kind=w&d=2026-12-07&tf=60", KEY)
 check(code == 200 and QImage.fromData(body).width() == phone.CHARTW, "a week's chart in h1")

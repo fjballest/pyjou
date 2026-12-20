@@ -71,6 +71,21 @@ check(settingswin.lookvalue("edgewidth") == 1, "a bad value is the default")
 dlg.resetlook()
 check(dataview.UP == QColor("#2b9a4d") and dataview.FRAME and dataview.EDGE == 1 and dlg.look["edgewidth"].value() == 1
 	and dlg.look["upcolor"].color == "#2b9a4d", "Default Look puts them back")
+# the indicators' normal text and the bars they run on
+from pine import draw
+import indicators
+check(dlg.textsize.value() == settingswin.TEXTDEFAULT and draw.textpx("normal") == settingswin.TEXTDEFAULT,
+	"the indicators' normal text, 12 px by default")
+dlg.textsize.setValue(16)
+check(draw.textpx("normal") == 16 and draw.textpx("large") > 16 > draw.textpx("small") and draw.textpx(9) == 9,
+	"set, it applies at once, the other sizes going with it")
+check(settingswin.indtextsize() == 16, "and is kept")
+dlg.textsize.setValue(settingswin.TEXTDEFAULT)
+import pine
+check(dlg.bars.value() == pine.NBARS == 20000 and indicators.nbars() == 20000, "the indicators run on 20000 bars")
+dlg.bars.setValue(5000)
+check(indicators.nbars() == 5000 and indicators.Job(None, None, None, 15, 0, []).nbars == 5000, "or as many as set")
+dlg.bars.setValue(pine.NBARS)
 # Advanced: the conditions and the aliases, text files for every journal
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QGroupBox, QMessageBox, QPlainTextEdit, QPushButton

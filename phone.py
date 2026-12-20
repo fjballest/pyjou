@@ -2,7 +2,8 @@
 # Phone access: a small web server TradeBar runs when asked to (its
 # menu ▸ Phone Access, off by default), for a page the phone shows on
 # the home Wi-Fi (phone.html): RoadBook's P&L and trades, DayJournal's
-# days, captures and charts. It only reads the files the apps write.
+# days, captures and charts, with the indicators on in DayJournal. It
+# only reads the files the apps write.
 #
 # It listens on the Mac's address in the home network alone, never on
 # every interface, and TradeBar runs it only while that address is a
@@ -248,14 +249,35 @@ def chartwidth(kind, tf):
 	n = KINDS[kind] * (m15.DAYEND - m15.DAYSTART) * 60 // tf
 	return min(max(CHARTW, n * CANDLEW), CHARTMAXW)
 
-def chartpng(data, low, kind, d, tf):
+def chartindicators(data, low, kind, d, tf):
+	"""(a function painting the indicators on in DayJournal over the chart
+	of day or week (kind) d in time frame tf, with their inputs and text
+	size, or None; the margin they want right of its last candle), run
+	now: in the request's thread, as they may take some seconds"""
+	import chartview
+	import dataview
+	import indicators
+	import settingswin
+	from pine import draw
+	from util import appconf
+	indicators.setup(appconf.libpath("dayjournal", "indicators"), appconf.djsettings)
+	draw.NORMAL = settingswin.indtextsize(appconf.djsettings())
+	g = dataview.Geom(data, kind, d, tf, low, None, 0, chartwidth(kind, tf), False, None, CHARTH)
+	if not g.ok:
+		return None, 0
+	paint, _, _ = indicators.overlay(data, low, g, tf, wait=True)
+	far = getattr(paint, "reach", None)
+	return paint, chartview.marginfor(g, None, far / 1000 if far is not None else None)
+
+def chartpng(data, low, kind, d, tf, overlay=None, margin=0):
 	"""the chart of day or week (kind) d in time frame tf as PNG bytes,
-	without its profile, None without candles (in the app's thread)"""
+	without its profile, with overlay (see chartindicators) and margin
+	after its last candle, None without candles (in the app's thread)"""
 	import dataview
 	import news
 	w = chartwidth(kind, tf)
 	img = dataview.render(data, kind, d, tf=tf, low=low, profile=False, news=news.News(data.dir),
-		width=w, height=CHARTH)
+		overlay=overlay, margin=margin, width=w, height=CHARTH)
 	return pngof(img, w) if img is not None else None
 
 def daydata(jdir, tf=15):
@@ -502,7 +524,8 @@ def getchart(srv, q):
 		low = daydata(d, lows[0]) if lows else None
 		if low is None:
 			tf = 15
-	png = srv.gui.run(chartpng, data, low, kind, day, tf)
+	overlay, margin = chartindicators(data, low, kind, day, tf)
+	png = srv.gui.run(chartpng, data, low, kind, day, tf, overlay, margin)
 	return ("image/png", png) if png else None
 
 ROUTES = {

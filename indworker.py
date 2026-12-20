@@ -30,11 +30,12 @@ def dataof(dir, tf, n):
 		d = _data[(dir, tf)] = m15.Data(dir, tf)
 	return d if len(d) == n else None
 
-def run(dir, n, lowtf, nlow, tf, upto, todo, at):
+def run(dir, n, lowtf, nlow, tf, upto, todo, at, nbars=None):
 	"""the runs of todo [(name, path, run key, inputs)] on the chart of tf up
-	to upto, with the data of dir (n candles) and of its time frame lowtf
-	(nlow candles): {run key: pine.Result}, or None when the data on disk
-	isn't the one asked for (it is run in the program then)"""
+	to upto, on nbars chart bars (pine.NBARS when None), with the data of
+	dir (n candles) and of its time frame lowtf (nlow candles): {run key:
+	pine.Result}, or None when the data on disk isn't the one asked for
+	(it is run in the program then)"""
 	import pine
 	from pine import feed as pfeed
 	data = dataof(dir, 15, n)
@@ -49,7 +50,7 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at):
 		if stop.is_set():
 			break
 		if chart is None:
-			chart = feed.chart(tf, pine.NBARS)
+			chart = feed.chart(tf, nbars or pine.NBARS)
 		try:
 			with open(path, encoding="utf-8", errors="replace") as f:
 				script = pine.Script(f.read(), name)

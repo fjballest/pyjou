@@ -99,6 +99,24 @@ def setenabled(names):
 	if _settings is not None:
 		_settings().setValue("indicators/on", list(names))
 
+BARSKEY = "indicators/bars"
+BARSRANGE = (1000, 40000)	# the bars a script can be run on (TradingView keeps 5000 to 40000, by plan)
+
+def nbars():
+	"""the chart bars the scripts run on, as set (pine.NBARS by default)"""
+	import pine
+	if _settings is None:
+		return pine.NBARS
+	try:
+		n = int(_settings().value(BARSKEY, pine.NBARS))
+	except (TypeError, ValueError):
+		return pine.NBARS
+	return max(BARSRANGE[0], min(BARSRANGE[1], n))
+
+def setnbars(n):
+	if _settings is not None:
+		_settings().setValue(BARSKEY, int(n))
+
 def inputs(name):
 	"""{input key: value} of script name, where not its default"""
 	if _settings is None:
@@ -197,6 +215,7 @@ class Job:
 	"""the runs a chart needs: todo [(name, path, run key, inputs)]"""
 	def __init__(self, chart, data, low, tf, upto, todo):
 		self.chart, self.data, self.low, self.tf, self.upto, self.todo = chart, data, low, tf, upto, todo
+		self.nbars = nbars()	# the chart bars they run on
 		self.stop = threading.Event()	# set by cancel()
 
 def compute(job):
@@ -213,7 +232,7 @@ def compute(job):
 			if key in _cache:
 				continue
 		if chart is None:
-			chart = feed.chart(job.tf, pine.NBARS)
+			chart = feed.chart(job.tf, job.nbars)
 		try:
 			with open(path, encoding="utf-8", errors="replace") as f:
 				script = pine.Script(f.read(), name)
@@ -296,7 +315,7 @@ def runner():
 				import indworker
 				try:
 					f = self.pool.submit(indworker.run, d, len(job.data), job.low.tf if job.low is not None else None,
-						len(job.low) if job.low is not None else 0, job.tf, job.upto, job.todo, self.epoch.value)
+						len(job.low) if job.low is not None else 0, job.tf, job.upto, job.todo, self.epoch.value, job.nbars)
 				except Exception:	# the pool is broken: the thread from now on
 					self.pool = None
 					return False
@@ -377,6 +396,7 @@ def needed(data, low, g, tf, names=None):
 		upto = min(upto, int(g.cut))
 	chart = (id(data), g.kind, g.d, tf)
 	paths = dict(scripts())
+	n = nbars()
 	todo = []
 	for name in (enabled() if names is None else names):
 		p = paths.get(name)
@@ -388,7 +408,7 @@ def needed(data, low, g, tf, names=None):
 			continue
 		values = inputs(name)
 		key = (p, st.st_mtime, st.st_size, tf, upto, len(data), len(low) if low is not None else 0, data.symbol,
-			json.dumps(values, sort_keys=True))
+			json.dumps(values, sort_keys=True), n)
 		todo.append((name, p, key, values))
 	return chart, upto, todo
 

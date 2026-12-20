@@ -1425,6 +1425,21 @@ def fixnan(c, site, x):
 class _Sec:
 	__slots__ = ("S", "ctx", "vals", "n", "n0", "last", "_fn")
 
+def _secstate(c, site, tf):
+	"""the state of the request of time frame tf made at site: one per
+	time frame, as a call in a loop may ask for a different one each time"""
+	key = (site, tf)
+	s = c.st.get(key)
+	if s is None:
+		s = c.st[key] = _Sec()
+		s.S = RT.htf(tf)
+		s.ctx = Ctx()
+		s.vals = []
+		s.n = 0
+		s.n0 = 0
+		s.last = -2
+	return s
+
 def _swap(fn, S, k, ctx):
 	"""fn(ctx) on bar k of S, and back to the bar that was in context"""
 	ns = RT.ns
@@ -1452,15 +1467,7 @@ def request_security(c, site, symbol, timeframe, expression, gaps=False, lookahe
 	cur = tfsecs(RT.tfp)
 	if sec0 == cur:
 		return expression(c.sub(site))
-	s = c.st.get(site)
-	if s is None:
-		s = c.st[site] = _Sec()
-		s.S = RT.htf(tf)
-		s.ctx = Ctx()
-		s.vals = []
-		s.n = 0
-		s.n0 = 0
-		s.last = -2
+	s = _secstate(c, site, tf)
 	s._fn = expression
 	H = s.S
 	if H is None or not H.n:
@@ -1510,15 +1517,7 @@ def request_security_lower_tf(c, site, symbol, timeframe, expression, ignore_inv
 	if sec0 >= cur:
 		v = expression(c.sub(site))
 		return tuple(PArray([x]) for x in v) if isinstance(v, tuple) and _n else PArray([v])
-	s = c.st.get(site)
-	if s is None:
-		s = c.st[site] = _Sec()
-		s.S = RT.htf(timeframe)
-		s.ctx = Ctx()
-		s.vals = []
-		s.n = 0
-		s.n0 = 0
-		s.last = -2
+	s = _secstate(c, site, timeframe)
 	s._fn = expression
 	H = s.S
 	out = []

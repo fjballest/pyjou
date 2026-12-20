@@ -14,8 +14,8 @@ from . import runtime as R
 from .compile import compile_script, namespace
 from .parse import PineError
 
-NBARS = 5000
-LOCK = threading.RLock()	# one run at a time: the runtime is one	# the chart bars a script runs on, as TradingView keeps
+NBARS = 20000	# the chart bars a script runs on by default, as TradingView (Premium) keeps
+LOCK = threading.RLock()	# one run at a time: the runtime is one
 
 class Script:
 	"""a compiled Pine script; error is why it could not be compiled"""

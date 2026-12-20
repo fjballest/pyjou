@@ -1,8 +1,10 @@
 #
 # DayJournal ▸ Settings… (File ▸ Settings… out of macOS): the settings that
 # apply to every window and journal, in one place: how the candles are
-# drawn (colors, borders, wicks) and the frame around them, the toolbar, the captures, the roadbook of Import Operations and
-# the folders of the indicators; and those of the journal of the window,
+# drawn (colors, borders, wicks) and the frame around them, the toolbar,
+# the captures, the roadbook of Import Operations and the indicators
+# (their folders, text size and bars run on); and those of the journal of
+# the window,
 # kept in it (jconf.py): its name, symbols and whether its m1 candles are
 # downloaded from TradingView by themselves, and whether DayJournal
 # downloads them and the news dates itself, else TradeBar, the app in the
@@ -99,6 +101,18 @@ def daywindow():
 		return m15.DAYSTART, m15.DAYEND
 	return a, b
 
+# the pixels of the text of size "normal" of the indicators (pine.draw.NORMAL)
+TEXTKEY, TEXTRANGE, TEXTDEFAULT = "indtextsize", (8, 24), 12
+
+def indtextsize(s=None):
+	"""the pixels of the indicators' normal text, as set (12 by default);
+	read from settings s when given (TradeBar's, which has no mainwin)"""
+	try:
+		n = int((s or settings()).value(TEXTKEY, TEXTDEFAULT))
+	except (TypeError, ValueError):
+		return TEXTDEFAULT
+	return max(TEXTRANGE[0], min(TEXTRANGE[1], n))
+
 def wickwidth():
 	"""the width of the wicks of the candles set, 3 pixels by default"""
 	return lookvalue(WICKKEY)
@@ -112,6 +126,8 @@ def apply():
 		elif kind != "check":
 			v = float(v)
 		setattr(dataview, attr, v)
+	from pine import draw
+	draw.NORMAL = indtextsize()
 
 class SettingsDialog(QDialog):
 	def __init__(self, win):
@@ -240,11 +256,31 @@ class SettingsDialog(QDialog):
 		right.addWidget(ops)
 
 		ind = QGroupBox("Indicators")
-		f = QHBoxLayout(ind)
-		f.addWidget(QLabel("The folders the indicators are taken from"))
+		f = QFormLayout(ind)
 		folders = QPushButton("Indicator Folders…")
+		folders.setAutoDefault(False)
+		folders.setToolTip("the folders the indicators are taken from")
 		folders.clicked.connect(self.indicatorfolders)
-		f.addWidget(folders)
+		f.addRow(folders)
+		import indicators
+		self.textsize = QSpinBox()
+		self.textsize.setRange(*TEXTRANGE)
+		self.textsize.setSuffix(" px")
+		self.textsize.setValue(indtextsize())
+		self.textsize.setToolTip("the size of the indicators' text of size normal; "
+			"the other sizes (tiny, small, large, huge) go with it")
+		self.textsize.valueChanged.connect(self.settextsize)
+		f.addRow("Normal text:", self.textsize)
+		self.bars = QSpinBox()
+		self.bars.setRange(*indicators.BARSRANGE)
+		self.bars.setSingleStep(1000)
+		self.bars.setKeyboardTracking(False)	# typed: run once, when done
+		self.bars.setValue(indicators.nbars())
+		self.bars.setToolTip("how many candles of the chart the indicators run on, up to the last one shown, "
+			"as TradingView loads by plan (Basic 5000, Premium 20000): fewer is faster, "
+			"more finds older levels")
+		self.bars.valueChanged.connect(self.setbars)
+		f.addRow("Bars run on:", self.bars)
 		right.addWidget(ind)
 
 		dl = QGroupBox("Downloads")
@@ -403,6 +439,16 @@ class SettingsDialog(QDialog):
 					ow.setroadbook(d)
 				except RuntimeError:	# closed
 					pass
+
+	def settextsize(self, n):
+		settings().setValue(TEXTKEY, int(n))
+		apply()
+		self.win.redrawall()
+
+	def setbars(self, n):
+		import indicators
+		indicators.setnbars(n)
+		self.win.indicatorschanged()
 
 	def indicatorfolders(self):
 		import indicators

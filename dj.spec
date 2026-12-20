@@ -77,13 +77,14 @@ app = BUNDLE(
 
 # TradeBar: a program of its own (its own bundle id, so macOS never takes it
 # for DayJournal), in the menu bar only (LSUIElement: no Dock icon nor
-# app switcher); none of the windows' modules, OCR nor indicators
+# app switcher); none of the windows' modules nor OCR (the indicators
+# draw on the charts of Phone Access)
 if sys.platform == 'darwin':
     bar = Analysis(
         ['tradebar.py'],
         pathex=['.'],
         datas=[('phone.html', '.')],	# the page of Phone Access (phone.py)
-        excludes=['torch', 'torchvision', 'easyocr', 'cv2', 'mainwin', 'indicators', 'tradeedit'],
+        excludes=['torch', 'torchvision', 'easyocr', 'cv2', 'mainwin', 'tradeedit'],
         noarchive=False,
         optimize=0,
     )

@@ -236,6 +236,24 @@ check(labels(r)[0] == want10, "a day's high with and without lookahead, its hist
 check(labels(r)[1].split()[:2] == [R.tostring(dayhigh[3])] * 2, "on the last bar, the day so far either way")
 check(labels(r)[1].split()[2] == R.tostring(dayhigh[2]), "and the day before's high, from its history")
 
+# a request in a loop asking for another time frame each time gets each
+# one's bars (ICTcotas' FVGs of 15m, 1H, 4H drew those of 15m thrice)
+src = '''
+indicator("T")
+htf(string tf) =>
+    request.security(syminfo.tickerid, tf, time[1], lookahead = barmerge.lookahead_on)
+var tfs = array.from("60", "240", "D")
+if barstate.islast
+    string s = ""
+    for i = 0 to 2
+        s += str.tostring(htf(tfs.get(i))) + " "
+    label.new(bar_index, 0, s)
+'''
+r = run(src, S, feed)
+prev = [feed(k).t[feed(k).find(S.t[-1]) - 1] for k in (("m", 60), ("m", 240), ("D", 1))]
+check(labels(r)[0].split() == [R.tostring(float(x)) for x in prev] and len(set(prev)) == 3,
+	"a request in a loop: the time frame of each call")
+
 # on the data charts
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
