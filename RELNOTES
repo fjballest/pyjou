@@ -1,3 +1,7 @@
+	- Data for Capture reads the capture again (OCR with positions): the
+	  time frame only from TradingView's header, the hours from the
+	  labels of its time axis (the spread 0,00 or a 4h label in the chart
+	  took them before).
 	- Data for Capture puts what is drawn on a capture of a day on its
 	  chart, not saved yet, placed by the labels of the capture's price
 	  and time axes, read by the OCR (capture.axesof, ondata).

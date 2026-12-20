@@ -130,38 +130,34 @@ def htfguess(path, raw=None):
 		first = fd
 	return htf, first
 
-TFTEXT = re.compile(r"^(\d{1,3})([hH]?)$")	# a time frame alone in TradingView's header: 2, 15, 1h, 4h
+TFTEXT = re.compile(r"(?:^|[·.•-]\s*)(\d{1,3})([hH]?)(?:\s*[·.•-]|$)")	# the time frame in TradingView's header: · 2 ·, 1h
 AXISTIME = re.compile(r"^(\d{1,2})[:.;,*](\d{2})$")	# a time on the time axis, as the OCR reads it: 01:30, 01.30
+HEADER = 0.08	# TradingView's header (symbol · time frame · exchange) is above this share of a capture's height
 
-def dataspan(raw, tfs):
-	"""(the time frame in minutes, one of tfs, and the hours (h0, h1) a
-	capture of a day shows, from midnight, under 0 the day before), as
-	read by the OCR in raw ([[text, confidence]...]); either is None when
-	not found. The time frame is the one written alone most surely; the
-	hours go from a label of the time axis before the first one read to
-	one after the last one (they are evenly spaced)"""
+def tfof(raw, boxes, h, tfs):
+	"""the time frame in minutes, one of tfs, that the header of a capture
+	h pixels high names, alone (2) or in the title (Futures · 2 · CME), as
+	the OCR read it (raw, with boxes); None when not found"""
 	best, tf = 0.0, None
-	for t, conf in raw or []:
-		m = TFTEXT.match(t.strip())
-		if m is None:
+	for (t, conf), (_, y0, _, y1) in zip(raw or [], boxes or []):
+		if (y0 + y1) / 2 > HEADER * h:
 			continue
-		n = int(m.group(1)) * (60 if m.group(2) else 1)
-		if n in tfs and conf > best:
-			best, tf = conf, n
-	hours = set()
-	for t, _ in raw or []:
-		m = AXISTIME.match(t.strip())
-		if m is None:
-			continue
-		h, mi = int(m.group(1)), int(m.group(2))
-		if h < 24 and mi < 60 and mi % 5 == 0:
-			x = h + mi / 60
-			hours.add(x - 24 if x >= 18 else x)	# from 18:00 on, the trading day starts the evening before
-	if len(hours) < 2:
-		return tf, None
-	xs = sorted(hours)
-	step = min(b - a for a, b in zip(xs, xs[1:]))
-	return tf, (xs[0] - step, xs[-1] + step)
+		for m in TFTEXT.finditer(t.strip()):
+			n = int(m.group(1)) * (60 if m.group(2) else 1)
+			if n in tfs and conf > best:
+				best, tf = conf, n
+	return tf
+
+def dataspan(raw, boxes, w, h, tfs):
+	"""(the time frame in minutes, one of tfs, and the hours (h0, h1) a
+	capture of a day, w by h pixels, shows from its left edge to its price
+	axis, from midnight, under 0 the day before), as read by the OCR in
+	raw, with their boxes; either is None when not found (see tfof, axesof)"""
+	hours, _ = axesof(raw, boxes, w, h)
+	if hours is None:
+		return tfof(raw, boxes, h, tfs), None
+	axis = [x0 for (t, _), (x0, _, _, _) in zip(raw or [], boxes or []) if x0 > PRICEAXIS * w and pricein(t) is not None]
+	return tfof(raw, boxes, h, tfs), (hours(0), hours(min(axis) if axis else w))
 
 PRICETEXT = re.compile(r"^(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?$")	# 27.560,00 27,560.00 27560.5
 PRICEAXIS = 0.8	# the price axis is right of this share of a capture's width

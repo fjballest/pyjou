@@ -533,11 +533,6 @@ class Journal:
 		c = self.cache.get(e.name)
 		return c is None or c.get("mtime") != self.mtime(e)
 
-	def rawof(self, e):
-		"""what the OCR read in capture e, [[text, confidence]...], [] when not yet"""
-		c = self.cache.get(e.name)
-		return c["raw"] if c else []
-
 	def tagsof(self, e):
 		c = self.cache.get(e.name)
 		return self.withnews(e, cleantags(c["raw"]) if c else [])
