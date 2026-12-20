@@ -1289,7 +1289,12 @@ while   := 'while' expr block
 switch  := 'switch' [expr] case+
 case    := [expr] '=>' body
 block   := stmt+        # the lines under, 4 spaces (a tab) further in
-type    := name ('.' name)* ['<' type (',' type)* '>'] ['[' ']']
+type    := 'int' | 'float' | 'bool' | 'string' | 'color'
+         | 'line' | 'label' | 'box' | 'table' | 'linefill' | 'polyline'
+         | 'chart.point'
+         | 'array' '<' type '>' | 'map' '<' type ',' type '>'
+         | type '[' ']'            # an array of them
+         | name                    # a type of the script
 expr    := or ['?' expr ':' expr]
 or      := and ('or' and)*
 and     := eq ('and' eq)*
@@ -1842,52 +1847,104 @@ The same queries run from a terminal in the source folder:
 #### Grammar of queries
 
 The grammar of what the line takes, where `'x'` is the text x, `[a]` is a or nothing, `a*` none or more of a,
-`a+` one or more, `a | b` either, `( )` group and `#` starts a comment. Case is ignored. The words of a period (`day`, `asia`, `mon`, `07:00-09:00`…), what it has after a dot and the values after `is` are those of the sections above.
+`a+` one or more, `a | b` either, `( )` group and `#` starts a comment. Case is ignored. It names every word a query can use, and where;
+the sections above say what each one means.
 
 ```
-line   := name ':=' [text]      # text named, for the queries after it
-        | query
-query  := ('count' | 'list') [cond] clause*  # a path alone is what is counted
-        | 'share' cond clause*
-        | ('dist' | 'avg' | 'median' | 'min' | 'max' | 'sum') expr clause*
-clause := 'by' key [',' key]
-        | 'where' cond
-        | 'among' path
-        | 'in' span
-        | ('tf' | 'on') tf
-key    := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
-        | 'hour' | 'session' | 'macro' | expr
-span   := 'last' [number] ('day' | 'week' | 'month' | 'year') ['s']
-        | date ['..' date]
-date   := yyyy | yyyy '-' mm | yyyy '-' mm '-' dd
-tf     := number | ('m' | 'h') digits | digits ('m' | 'h')
-cond   := and ('or' and)*
-and    := not ('and' not)*
-not    := 'not' not | atom
-atom   := '(' cond ')'
-        | expr 'is' ['not'] (name | number)
-        | expr cmp expr
-        | expr 'inside' expr
-        | expr verb expr ('then' step)*
-        | expr ('then' step)+    # x then y: the period takes x, then y
-        | expr                   # a period with candles, a number not 0
-cmp    := '>=' | '<=' | '!=' | '==' | '=' | '>' | '<'
-step   := [expr] verb expr       # who did it, the one before if not said
-        | expr                   # did the same to this one
-verb   := 'takes' | 'soups' | 'touches' | 'rejects' | 'fills'
-        | 'above' | 'below' | 'closes' ('above' | 'below')
-expr   := term (('+' | '-') term)*
-term   := factor (('*' | '/') factor)*
-factor := number | '-' factor | '(' expr ')'
-        | '(' 'when' cond ')' attrs  # when its events happened
-        | path
-path   := ('prev' | 'next') [number] path
-        | (window | name) attrs
-attrs  := ('.' name)*
-window := time '-' time          # a part of the day, from 18:00 to 17:00
-time   := h[h] ':' mm | hhmm
-name   := letter (letter | digit | '_')*  # not a keyword
-text   := any characters          # a part of a query
+line    := name ':=' [text]     # names text, for the queries after it
+         | query
+query   := ('count' | 'list') [period | cond] clause*
+         | 'share' cond clause*
+         | 'dist' value clause*
+         | ('avg' | 'median' | 'min' | 'max' | 'sum') number clause*
+clause  := 'by' key [',' key]
+         | 'where' cond
+         | 'among' period         # what is counted
+         | 'in' span
+         | ('tf' | 'on') tf
+key     := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
+         | 'hour' | 'session' | 'macro' | value
+span    := 'last' [digits] ('day' | 'week' | 'month' | 'year') ['s']
+         | date ['..' date]
+date    := yyyy | yyyy '-' mm | yyyy '-' mm '-' dd
+tf      := digits | ('m' | 'h') digits | digits ('m' | 'h')  # m5, h1
+
+# periods
+period  := unit | weekday | sess | 'session' | 'macro' | monthnm
+         | hour | window
+         | ('prev' | 'next') [digits] period
+         | period '.' period      # mon.asia: the Asia of Monday
+unit    := 'year' | 'month' | 'week' | 'day'
+weekday := 'mon' | 'tue' | 'wed' | 'thu' | 'fri'
+sess    := 'asia' | 'london' | 'nyam' | 'nypm'
+monthnm := 'jan' | 'feb' | 'mar' | 'apr' | 'may' | 'jun'
+         | 'jul' | 'aug' | 'sep' | 'oct' | 'nov' | 'dec'
+hour    := 'h' digits             # h9: 09:00 to 10:00
+window  := clock '-' clock        # 08:30-10:00, from 18:00 to 17:00
+clock   := h[h] ':' mm | hhmm
+
+# gaps and fair value gaps
+zone    := [period '.'] gap
+         | period '.' ['last'] ['bull' | 'bear'] 'fvg' [fvgtf]
+         | zone '.' ('q1' | 'q2' | 'q3' | 'q4')  # a quarter, from the bottom
+gap     := 'rthog' | 'ndog' | 'nwog'
+fvgtf   := ['m'] digits | 'h' digits  # fvg5: found on m5 candles
+
+# values
+extreme := period '.' ('high' | 'low')  # a price, and when it was made
+price   := extreme ['.' 'price']
+         | period '.' ('open' | 'close' | 'mid' | 'ce' | 'dq' | 'uq')
+         | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
+           | 'settle' | 'open')   # settle, open: of a gap
+time    := extreme | (period | zone) '.' 'start'
+         | '(' 'when' events ')'  # when they happened
+number  := term (('+' | '-') term)*
+term    := factor (('*' | '/') factor)*
+factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
+         | period '.' ('range' | 'move' | 'rel' | 'swings')
+         | period '.' ['bull' | 'bear'] 'fvgs' [fvgtf]  # how many
+         | zone '.' ('size' | 'range')
+         | time '.' ('hour' | 'minute')
+value   := number
+         | time '.' ('time' | 'day' | 'session' | 'date')
+         | period '.' ('dir' | 'cond' | 'away' | 'big')
+         | zone '.' 'dir'         # up, down; of an FVG bull, bear
+         | price '.' gap          # where it is in the gap: above,
+                                  # q4 (the top quarter)...q1, below
+
+# conditions
+cond    := and ('or' and)*
+and     := not ('and' not)*
+not     := 'not' not | atom
+atom    := '(' cond ')'
+         | period                 # it has candles
+         | period 'is' ['not'] (condnm | 'up' | 'down')
+         | value 'is' ['not'] (word | digits | group)  # what it is
+         | (number | time) cmp (number | time)
+         | price 'inside' (period | zone)
+         | events
+condnm  := 'uptrend' | 'downtrend' | 'upreversal' | 'downreversal'
+         | 'consolidation' | 'chopping'  # its condition; consolidation
+                                  # is either of these two
+         | 'upaway' | 'downaway'          # trending away from its open
+         | 'upbig' | 'downbig'            # a big trend
+         | 'trend' | 'reversal' | 'trendaway' | 'bigtrend'  # either way
+group   := 'trend' | 'reversal' | 'consolidation' | 'trendaway'
+         | 'bigtrend'             # either of two, as above
+         | 'inside' | 'upper' | 'lower'  # q1-q4, q3-q4, q1-q2
+cmp     := '>=' | '<=' | '!=' | '==' | '=' | '>' | '<'
+events  := event ('then' step)*  # each after the one before
+         | extreme ('then' extreme)+  # the period takes one, then the next
+event   := period does
+step    := event | does           # by the period before
+         | level                  # the same again, to this level
+does    := ('takes' | 'soups') extreme
+         | ('above' | 'below' | 'closes' ('above' | 'below')
+           | 'touches' | 'rejects') price
+         | 'fills' zone
+level   := price | zone
+name    := letter (letter | digit | '_')*  # defined with :=
+text    := any characters             # a part of a query
 ```
 
 ### From RoadBook

@@ -36,7 +36,12 @@ while   := 'while' expr block
 switch  := 'switch' [expr] case+
 case    := [expr] '=>' body
 block   := stmt+        # the lines under, 4 spaces (a tab) further in
-type    := name ('.' name)* ['<' type (',' type)* '>'] ['[' ']']
+type    := 'int' | 'float' | 'bool' | 'string' | 'color'
+         | 'line' | 'label' | 'box' | 'table' | 'linefill' | 'polyline'
+         | 'chart.point'
+         | 'array' '<' type '>' | 'map' '<' type ',' type '>'
+         | type '[' ']'            # an array of them
+         | name                    # a type of the script
 expr    := or ['?' expr ':' expr]
 or      := and ('or' and)*
 and     := eq ('and' eq)*

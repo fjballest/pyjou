@@ -1,3 +1,7 @@
+	- The grammar of queries names the words a query can use, each
+	  where it goes: the periods (day, mon, asia, h9…), gaps and FVGs,
+	  what each has after a dot, the conditions after is, and what
+	  takes, fills and the other verbs take; Pine types are named too.
 	- The grammars of the little languages are written with their
 	  parsers (GRAMMAR in qparse.py, search.py, pine/parse.py: queries,
 	  searches, aliases.txt, the Pine understood) and shown as they are

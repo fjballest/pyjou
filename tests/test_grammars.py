@@ -11,12 +11,15 @@ top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, top)
 
 import qparse
+import query
 import search
 from pine import parse as pineparse
 
 # (what, its grammar, its tables of words)
 GRAMMARS = [
-	("queries (qparse.py)", qparse.GRAMMAR, [qparse.STATS, qparse.KEYWORDS]),
+	("queries (qparse.py)", qparse.GRAMMAR, [qparse.STATS, qparse.KEYWORDS, query.UNITS,
+		query.WEEKDAYS, query.MONTHS, query.SESSIONS, query.CONDS, query.AWAY, query.BIG,
+		query.GROUPS, query.GAPS, query.ATTRS]),
 	("searches (search.py)", search.GRAMMAR, []),
 	("aliases (search.py)", search.ALIASGRAMMAR, []),
 	("Pine (pine/parse.py)", pineparse.GRAMMAR, []),
