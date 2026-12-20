@@ -1633,7 +1633,8 @@ asia.high` is the Asia low taken first and its high later, the same day;
 is looked for. With m1 candles (`on m1`) what came first is found to the
 minute.
 
-A state is said right after the period, as you'd think it:
+A state is said right after the period, as you'd think it, or after
+`is` (`asia is trending` is `asia trending`):
 
 | State | Is |
 |---|---|
@@ -1944,7 +1945,7 @@ not     := 'not' not | atom
 atom    := '(' cond ')'
          | period                 # it has candles
          | period ['not'] state
-         | period 'is' ['not'] (condnm | 'up' | 'down')
+         | period 'is' ['not'] (condnm | state)
          | value 'is' ['not'] (word | digits | group)  # what it is
          | (number | time) cmp (number | time)
          | price 'inside' (period | zone)

@@ -1,3 +1,5 @@
+	- Queries: a state after is reads as without it: asia is
+	  trending is asia trending (it found nothing).
 	- Queries closer to the way one thinks: what is counted is
 	  said, count days, list weeks, or share/dist/avg ... of days (for
 	  days is the same); a state follows its period, asia trending, mon

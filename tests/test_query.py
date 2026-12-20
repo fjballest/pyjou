@@ -192,6 +192,9 @@ r = one("count days where day not uptrending")
 check(r.rows == [["0"]], "not before a state")
 check(one("count days where day trending").rows == one("count days where day is trend").rows,
 	"a state is what is says")
+check(one("count days where day is trending").rows == one("count days where day trending").rows,
+	"is before a state reads the same")
+check(one("count days where day is not uptrending").rows == [["0"]], "and is not")
 for old, new in (("count day takes asia.low", "count days where day takes asia.low"),
 		("list day is uptrend in 2026", "list days where day is uptrend in 2026"),
 		("count nyam is upreversal by weekday", "count where nyam is upreversal by weekday"),

@@ -84,7 +84,7 @@ not     := 'not' not | atom
 atom    := '(' cond ')'
          | period                 # it has candles
          | period ['not'] state
-         | period 'is' ['not'] (condnm | 'up' | 'down')
+         | period 'is' ['not'] (condnm | state)
          | value 'is' ['not'] (word | digits | group)  # what it is
          | (number | time) cmp (number | time)
          | price 'inside' (period | zone)
@@ -336,7 +336,7 @@ class Parser:
 			if kind not in ("word", "num"):
 				self.fail("expected what it is")
 			self.k += 1
-			return ("is", a, v, neg)
+			return ("is", a, STATES.get(v, v) if kind == "word" else v, neg)
 		for op in (">=", "<=", "!=", "==", "=", ">", "<"):
 			if self.take(op):
 				return ("cmp", "==" if op == "=" else op, a, self.expr())

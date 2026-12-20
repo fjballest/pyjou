@@ -1110,7 +1110,7 @@ not     := 'not' not | atom
 atom    := '(' cond ')'
          | period                 # it has candles
          | period ['not'] state
-         | period 'is' ['not'] (condnm | 'up' | 'down')
+         | period 'is' ['not'] (condnm | state)
          | value 'is' ['not'] (word | digits | group)  # what it is
          | (number | time) cmp (number | time)
          | price 'inside' (period | zone)
