@@ -76,10 +76,10 @@ check(r.rows[0][0] == "0%", "and none the other way")
 r = one("dist day.cond")
 got = dict((row[0], row[1]) for row in r.rows)
 check(got.get("uptrend") == n, "the days rising are uptrends")
-r = one("dist (when day takes asia.low).session")
+r = one("dist session when day takes asia.low")
 got = dict((row[0], row[1]) for row in r.rows)
 check(got.get("london") == up and got.get("none") == n - up, "Asia's low goes in London; the other days, never")
-r = one("dist (when day takes asia.high).hour tf 5")
+r = one("dist hour when day takes asia.high on m5")
 check(r.unit == "day" and j.models[5].c.tf == 5, "tf 5 takes the m5 candles")
 r = one("list day where day takes asia.low")
 check(len(r.periods) == up and all(p.kind == "day" for p in r.periods), "list gives the days")
@@ -179,11 +179,26 @@ check(r.rows[0][0] == "0%", "the gaps up of the rising days are not filled")
 r = one("share day rejects asia.high")
 check(r.rows[0][0] == f"{100 * up / n:.0f}%", "the Asia high rejected when London falls from it; taken on the rising days")
 
-# the condition of what is listed, without where
-r = one("list day is uptrend")
-check(r.n == n and r.summary().startswith(f"on {n} days"), "list day is uptrend: the days that are")
-r = one("count day takes asia.low")
-check(r.rows == [[str(up)]], "count day takes asia.low")
+# what is counted, said, and states after a period
+r = one("list days where day uptrending")
+check(r.n == n and r.summary().startswith(f"on {n} days"), "list days where day uptrending: the days that are")
+r = one("count days where day takes asia.low")
+check(r.rows == [[str(up)]], "count days where day takes asia.low")
+r = one("share mon up of weeks")
+check(r.unit == "week", "of weeks: weeks are counted")
+r = one("dist session when day takes asia.low for days")
+check(r.unit == "day" and dict((row[0], row[1]) for row in r.rows).get("london") == up, "for is of")
+r = one("count days where day not uptrending")
+check(r.rows == [["0"]], "not before a state")
+check(one("count days where day trending").rows == one("count days where day is trend").rows,
+	"a state is what is says")
+for old, new in (("count day takes asia.low", "count days where day takes asia.low"),
+		("list day is uptrend in 2026", "list days where day is uptrend in 2026"),
+		("count nyam is upreversal by weekday", "count where nyam is upreversal by weekday"),
+		("dist (when day takes asia.low).session tf 5", "dist session when day takes asia.low tf 5"),
+		("dist x.cond among week", "dist x.cond of weeks"),
+		("count days where asia trending", "count days where asia trending")):
+	check(query.fromold(old) == new, f"{old} was written {new}")
 
 # macros: :50 to :10 inside the killzones
 r = one("count macro tf 5")
@@ -346,7 +361,7 @@ win.queryact.trigger()
 app.processEvents()
 qw = win.querywin
 check(qw is not None and qw.saved.count() == len(__import__("querywin").EXAMPLES), "it opens, with examples")
-qw.edit.setEditText("dist (when day takes asia.low).session")
+qw.edit.setEditText("dist session when day takes asia.low")
 qw.run()
 app.processEvents()
 check(qw.res is not None and qw.table.rowCount() == len(qw.res.rows) and not qw.error.isVisible(), "a query shows its table")
@@ -422,3 +437,9 @@ qw.run()
 qw.showperiod(0)
 app.processEvents()
 check(win.datamode and win.datakey == ("d", qw.res.periods[0].date()), "a day of a list shows in the data view")
+
+# the examples offered are of the language
+import querywin
+for name, text in querywin.EXAMPLES:
+	query.parse(text)
+check(True, "the examples of the window read")

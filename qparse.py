@@ -16,15 +16,16 @@ from datetime import date, timedelta
 GRAMMAR = """
 line    := name ':=' [text]     # names text, for the queries after it
          | query
-query   := ('count' | 'list') [period | cond] clause*
-         | 'share' cond clause*
-         | 'dist' value clause*
-         | ('avg' | 'median' | 'min' | 'max' | 'sum') number clause*
+query   := ('count' | 'list') [units] clause*
+         | 'share' cond [over] clause*
+         | 'dist' value [over] clause*
+         | ('avg' | 'median' | 'min' | 'max' | 'sum') number [over] clause*
+over    := ('of' | 'for') units  # what it is worked out over
+units   := ('day' | 'week' | 'month' | 'year' | 'session' | 'macro') ['s']
 clause  := 'by' key [',' key]
          | 'where' cond
-         | 'among' period         # what is counted
          | 'in' span
-         | ('tf' | 'on') tf
+         | ('on' | 'tf') tf
 key     := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
          | 'hour' | 'session' | 'macro' | value
 span    := 'last' [digits] ('day' | 'week' | 'month' | 'year') ['s']
@@ -60,7 +61,6 @@ price   := extreme ['.' 'price']
          | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
            | 'settle' | 'open')   # settle, open: of a gap
 time    := extreme | (period | zone) '.' 'start'
-         | '(' 'when' events ')'  # when they happened
 number  := term (('+' | '-') term)*
 term    := factor (('*' | '/') factor)*
 factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
@@ -68,8 +68,10 @@ factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
          | period '.' ['bull' | 'bear'] 'fvgs' [fvgtf]  # how many
          | zone '.' ('size' | 'range')
          | time '.' ('hour' | 'minute')
-value   := number
+         | ('hour' | 'minute') 'when' events  # of the moment the last
+value   := number                             # of them happened
          | time '.' ('time' | 'day' | 'session' | 'date')
+         | ('time' | 'day' | 'session' | 'date') 'when' events
          | period '.' ('dir' | 'cond' | 'away' | 'big')
          | zone '.' 'dir'         # up, down; of an FVG bull, bear
          | price '.' gap          # where it is in the gap: above,
@@ -81,11 +83,19 @@ and     := not ('and' not)*
 not     := 'not' not | atom
 atom    := '(' cond ')'
          | period                 # it has candles
+         | period ['not'] state
          | period 'is' ['not'] (condnm | 'up' | 'down')
          | value 'is' ['not'] (word | digits | group)  # what it is
          | (number | time) cmp (number | time)
          | price 'inside' (period | zone)
          | events
+state   := 'trending' | 'uptrending' | 'downtrending'  # is trend...
+         | 'consolidating' | 'ranging'         # is consolidation
+         | 'choppy'                            # is chopping
+         | 'reversing' | 'upreversing' | 'downreversing'  # is reversal...
+         | 'away' | 'upaway' | 'downaway'      # is trendaway...
+         | 'big' | 'upbig' | 'downbig'         # is bigtrend...
+         | 'up' | 'down'                       # is up, is down
 condnm  := 'uptrend' | 'downtrend' | 'upreversal' | 'downreversal'
          | 'consolidation' | 'chopping'  # its condition; consolidation
                                   # is either of these two
@@ -143,7 +153,17 @@ def tokens(text):
 	return out
 
 KEYWORDS = {"by", "where", "in", "tf", "on", "and", "or", "not", "is", "then", "when", "takes", "above",
-	"below", "closes", "among", "last", "soups", "touches", "inside", "rejects", "fills"}
+	"below", "closes", "of", "for", "last", "soups", "touches", "inside", "rejects", "fills"}
+# what a query counts, after of or for: days, weeks... (the word: its unit)
+UNITWORDS = {w + s: w for w in ("year", "month", "week", "day", "session", "macro") for s in ("", "s")}
+# the states a period is in, said after it (asia trending): what is reads
+STATES = {"trending": "trend", "uptrending": "uptrend", "downtrending": "downtrend",
+	"consolidating": "consolidation", "ranging": "consolidation", "choppy": "chopping",
+	"reversing": "reversal", "upreversing": "upreversal", "downreversing": "downreversal",
+	"away": "trendaway", "upaway": "upaway", "downaway": "downaway",
+	"big": "bigtrend", "upbig": "upbig", "downbig": "downbig", "up": "up", "down": "down"}
+# what the time of an event has (session when day takes asia.low)
+TIMEATTRS = ("time", "hour", "minute", "session", "day", "date")
 VERBS = {"takes", "above", "below", "closes", "soups", "touches", "rejects", "fills"}
 
 # the tree: tuples
@@ -179,22 +199,20 @@ class Parser:
 		raise QueryError(f"{msg}, not {('“' + v + '”') if v else 'the end'}", pos)
 
 	def query(self):
-		q = {"by": [], "where": None, "in": None, "tf": None, "among": None}
+		q = {"by": [], "where": None, "in": None, "tf": None, "unit": None, "what": None}
 		kind, v, _ = self.peek()
 		if v not in STATS:
 			self.fail("a query starts with " + ", ".join(STATS))
 		self.k += 1
 		q["stat"] = v
-		if v == "share":
+		if v in ("count", "list"):
+			q["unit"] = self.unit(False)
+		elif v == "share":
 			q["what"] = self.cond()
-		elif v in ("count", "list"):
-			start = self.k
-			q["what"] = self.path() if not self.at("where", "by", "in", "tf", "on", "") else None
-			if q["what"] is not None and self.at("is", ">", "<", ">=", "<=", "=", "==", "!=", "inside", "and", "or", *VERBS):
-				self.k = start	# list day is consolidation: the condition of what is listed
-				q["where"] = self.cond()
 		else:
 			q["what"] = self.expr()
+		if q["unit"] is None and self.take("of", "for"):
+			q["unit"] = self.unit(True)
 		while self.peek()[0] != "end":
 			if self.take("by"):
 				q["by"].append(self.key())
@@ -203,17 +221,26 @@ class Parser:
 			elif self.take("where"):
 				c = self.cond()
 				q["where"] = c if q["where"] is None else ("and", q["where"], c)
-			elif self.take("among"):
-				q["among"] = self.path()
 			elif self.take("in"):
 				q["in"] = self.span()
 			elif self.take("tf", "on"):
 				q["tf"] = self.tf()
 			else:
-				self.fail("expected by, where, in or tf")
+				self.fail("expected by, where, in or on")
 		if len(q["by"]) > 2:
 			raise QueryError("at most two keys after by")
 		return q
+
+	def unit(self, need):
+		"""days, weeks...: what is counted, as its unit (day); None if
+		not said and not needed"""
+		kind, v, pos = self.peek()
+		if v in UNITWORDS and self.peek(1)[1] != ".":
+			self.k += 1
+			return UNITWORDS[v]
+		if need:
+			self.fail("expected what is counted: days, weeks, months, years, sessions or macros")
+		return None
 
 	def key(self):
 		kind, v, _ = self.peek()
@@ -288,7 +315,7 @@ class Parser:
 		return self.atom()
 
 	def atom(self):
-		if self.at("(") and not self.peek(1)[1] == "when":
+		if self.at("("):
 			save = self.k
 			self.k += 1
 			try:
@@ -300,6 +327,9 @@ class Parser:
 				pass
 			self.k = save
 		a = self.expr()
+		state = self.state()
+		if state is not None:
+			return ("is", a, state[0], state[1])
 		if self.take("is"):
 			neg = self.take("not")
 			kind, v, pos = self.peek()
@@ -317,6 +347,16 @@ class Parser:
 		if self.at("then"):
 			return self.seq(None, a)
 		return ("true", a)
+
+	def state(self):
+		"""a state said after a value (asia trending, mon not up): (what
+		is reads, negated), or None"""
+		neg = self.at("not") and self.peek(1)[1] in STATES and self.peek(1)[0] == "word"
+		kind, v, _ = self.peek(1 if neg else 0)
+		if kind != "word" or v not in STATES:
+			return None
+		self.k += 2 if neg else 1
+		return STATES[v], neg
 
 	def verb(self):
 		"""takes, soups, touches, above, below, closes above, closes below: (verb, close)"""
@@ -377,13 +417,12 @@ class Parser:
 			return ("num", float(v))
 		if self.take("-"):
 			return ("bin", "-", ("num", 0.0), self.factor())
-		if self.at("(") and self.peek(1)[1] == "when":
+		if kind == "word" and v in TIMEATTRS and self.peek(1)[1] == "when":
 			self.k += 2
-			s = self.cond()
+			s = self.atom()
 			if s[0] != "seq":
-				raise QueryError("when takes what happened: (when day takes asia.low)", pos)
-			self.need(")")
-			return ("when", s, self.attrs())
+				raise QueryError(f"when takes what happened: {v} when day takes asia.low", pos)
+			return ("when", s, [v] + self.attrs())
 		if self.take("("):
 			e = self.expr()
 			self.need(")")
@@ -427,6 +466,32 @@ class Parser:
 		else:
 			self.fail("expected a period, like day, week, asia or mon")
 		return ("path", base, self.attrs())
+
+OLDWHEN = re.compile(r"\(when\s+([^()]*?)\s*\)\.([a-z]+)")
+OLDAMONG = re.compile(r"\bamong\s+(year|month|week|day|session|macro)\b(?!\.)")
+OLDCOUNT = re.compile(r"^(count|list)\s+(?:(year|month|week|day|session|macro)\b(?!\.)\s*)?")
+CLAUSESTART = ("where", "by", "in", "tf", "on", "of", "for")
+
+def fromold(text):
+	"""a query, or part of one, written before Dec 2026 in the words of now:
+	(when e).session is session when e, among day is of days, count day
+	takes x is count days where day takes x, list day is c is list days
+	where day is c; one of now as it is"""
+	t = OLDWHEN.sub(r"\2 when \1", text)
+	t = OLDAMONG.sub(r"of \1s", t)
+	m = OLDCOUNT.match(t)
+	if m:
+		stat, unit = m.group(1), m.group(2)
+		rest = t[m.end():]
+		first = rest.split(" ", 1)[0] if rest else ""
+		if unit is None:
+			if rest and first not in CLAUSESTART and first not in UNITWORDS:
+				t = f"{stat} where {rest}"
+		elif not rest or first in CLAUSESTART:
+			t = f"{stat} {unit}s" + (" " + rest if rest else "")
+		else:
+			t = f"{stat} {unit}s where {unit} {rest}"
+	return t
 
 def parsehour(s):
 	"""09:30 or 0930 in hours"""

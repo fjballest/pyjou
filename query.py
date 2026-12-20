@@ -8,13 +8,13 @@
 # distributions or averages, by a key if asked. No widgets here; the
 # window is in querywin.py.
 #
-#	dist week.high.day where mon is uptrend
-#	dist london.cond where asia is consolidation
+#	dist week.high.day where mon uptrending
+#	dist london.cond where asia consolidating
 #	dist day.cond by month in 2025
-#	share day is consolidation by weekday
-#	share day takes asia.low then asia.high tf 5
-#	share day soups asia.high by weekday tf 5
-#	dist (when day takes asia.low).session
+#	share day consolidating by weekday
+#	share day takes asia.low then asia.high on m5
+#	share day soups asia.high by weekday on m5
+#	dist session when day takes asia.low of days
 #
 # Times are New York's, as in m15.py: a trading day from 18:00 the day
 # before to 17:00, a week from Sunday 18:00 to Friday 17:00.
@@ -28,7 +28,7 @@ import numpy as np
 
 import libfiles
 import m15
-from qparse import KEYWORDS, STATS, Parser, QueryError, parse
+from qparse import KEYWORDS, STATES, STATS, UNITWORDS, Parser, QueryError, fromold, parse
 __all__ = ["KEYWORDS", "Parser", "parse"]	# used by others, as query.parse...
 
 DAY = 86400
@@ -956,12 +956,9 @@ def wordsof(node, out=None):
 def unitof(q):
 	"""what the query counts: year, month, week or day, from the periods it
 	names: the smallest of them, a day for sessions, a week for weekdays"""
-	words = wordsof([q["what"], q["where"], q["among"]] + q["by"])
-	if q["stat"] in ("count", "list") and q["what"] is not None and q["what"][1][0] == "name" \
-			and q["what"][1][1] in UNITS and not q["what"][2]:
-		return q["what"][1][1]
-	if q["among"] is not None and q["among"][1][0] == "name" and q["among"][1][1] in UNITS:
-		return q["among"][1][1]
+	if q["unit"] is not None:
+		return q["unit"]
+	words = wordsof([q["what"], q["where"]] + q["by"])
 	if "macro" in words:
 		return "macro"
 	if "session" in words:
@@ -1299,7 +1296,7 @@ class Run:
 			if name == "quarter":
 				return f"{d.year} Q{(d.month - 1) // 3 + 1}"
 			if name == "hour":
-				raise QueryError("by hour of what? say by day.high.hour, or (when …).hour")
+				raise QueryError("by hour of what? say by day.high.hour, or hour when …")
 		v = self.node(k, u)
 		if isinstance(v, Period):
 			v = v.cond()
@@ -1316,10 +1313,6 @@ class Run:
 			self.total += 1
 			if not self.kept(u):
 				continue
-			if q["among"] is not None:
-				a = self.path(q["among"], u)
-				if not isinstance(a, Period) or a.empty():
-					continue
 			if q["where"] is not None and not self.cond(q["where"], u):
 				continue
 			keys = tuple(self.keyof(k, u) for k in q["by"])
@@ -1329,10 +1322,6 @@ class Run:
 				v = self.cond(q["what"], u)
 			elif stat in ("count", "list"):
 				v = u
-				if q["what"] is not None:
-					v = self.path(q["what"], u)
-					if not isinstance(v, Period) or v.empty():
-						continue
 			else:
 				w = q["what"]
 				v = self.node(w, u)
@@ -1529,7 +1518,7 @@ def label(n):
 	if t == "path":
 		return ".".join([baselabel(n[1])] + n[2])
 	if t == "when":
-		return "when"
+		return ".".join(n[2]) + " when " + label(n[1])
 	if t == "bin":
 		return f"{label(n[2])} {n[1]} {label(n[3])}"
 	if t == "is":
@@ -1569,7 +1558,7 @@ def readdefs(dir):
 			for line in f:
 				m = DEFRE.match(line.split("#")[0])
 				if m and m.group(2):
-					out[m.group(1)] = m.group(2)
+					out[m.group(1)] = fromold(m.group(2))
 	except OSError:
 		pass
 	return out
@@ -1583,7 +1572,7 @@ def writedefs(dir, defs):
 def reserved():
 	"""the words a definition can't take as its name"""
 	return (set(STATS) | KEYWORDS | set(UNITS) | {"session", "macro", "prev", "next", "weekday", "monthname",
-		"quarter", "hour", "among"} | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(AWAY) | set(BIG) | set(GROUPS)
+		"quarter", "hour"} | set(UNITWORDS) | set(STATES) | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(AWAY) | set(BIG) | set(GROUPS)
 		| set(GAPS) | set(ATTRS) | {"q1", "q2", "q3", "q4", "ce", "dq", "uq", "size", "settle", "time", "date", "day"})
 
 def expand(text, defs, depth=0):

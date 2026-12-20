@@ -1030,20 +1030,28 @@ them `'x'` is the text x, `[a]` is a or nothing, `a*` none or more of a,
 under [Indicators and Pine](#indicators-and-pine).
 
 Queries (`qparse.py`; `query.py` expands the names of `definitions.txt`
-first and evaluates the tree):
+first and evaluates the tree). Since Dec 2026 what is counted is said
+(`count days`, `of weeks`: `q["unit"]`, else `unitof` finds it from the
+periods named), states follow a period (`asia trending`: `STATES`, read as
+`("is", ...)`), and `hour when e` is the time of an event; the tree is the
+same as before. `qparse.fromold` writes a query of before in these words,
+and the saved queries (`querywin.readqueries`) and definitions
+(`query.readdefs`) go through it as they are read:
+
 
 ```
 line    := name ':=' [text]     # names text, for the queries after it
          | query
-query   := ('count' | 'list') [period | cond] clause*
-         | 'share' cond clause*
-         | 'dist' value clause*
-         | ('avg' | 'median' | 'min' | 'max' | 'sum') number clause*
+query   := ('count' | 'list') [units] clause*
+         | 'share' cond [over] clause*
+         | 'dist' value [over] clause*
+         | ('avg' | 'median' | 'min' | 'max' | 'sum') number [over] clause*
+over    := ('of' | 'for') units  # what it is worked out over
+units   := ('day' | 'week' | 'month' | 'year' | 'session' | 'macro') ['s']
 clause  := 'by' key [',' key]
          | 'where' cond
-         | 'among' period         # what is counted
          | 'in' span
-         | ('tf' | 'on') tf
+         | ('on' | 'tf') tf
 key     := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
          | 'hour' | 'session' | 'macro' | value
 span    := 'last' [digits] ('day' | 'week' | 'month' | 'year') ['s']
@@ -1079,7 +1087,6 @@ price   := extreme ['.' 'price']
          | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
            | 'settle' | 'open')   # settle, open: of a gap
 time    := extreme | (period | zone) '.' 'start'
-         | '(' 'when' events ')'  # when they happened
 number  := term (('+' | '-') term)*
 term    := factor (('*' | '/') factor)*
 factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
@@ -1087,8 +1094,10 @@ factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
          | period '.' ['bull' | 'bear'] 'fvgs' [fvgtf]  # how many
          | zone '.' ('size' | 'range')
          | time '.' ('hour' | 'minute')
-value   := number
+         | ('hour' | 'minute') 'when' events  # of the moment the last
+value   := number                             # of them happened
          | time '.' ('time' | 'day' | 'session' | 'date')
+         | ('time' | 'day' | 'session' | 'date') 'when' events
          | period '.' ('dir' | 'cond' | 'away' | 'big')
          | zone '.' 'dir'         # up, down; of an FVG bull, bear
          | price '.' gap          # where it is in the gap: above,
@@ -1100,11 +1109,19 @@ and     := not ('and' not)*
 not     := 'not' not | atom
 atom    := '(' cond ')'
          | period                 # it has candles
+         | period ['not'] state
          | period 'is' ['not'] (condnm | 'up' | 'down')
          | value 'is' ['not'] (word | digits | group)  # what it is
          | (number | time) cmp (number | time)
          | price 'inside' (period | zone)
          | events
+state   := 'trending' | 'uptrending' | 'downtrending'  # is trend...
+         | 'consolidating' | 'ranging'         # is consolidation
+         | 'choppy'                            # is chopping
+         | 'reversing' | 'upreversing' | 'downreversing'  # is reversal...
+         | 'away' | 'upaway' | 'downaway'      # is trendaway...
+         | 'big' | 'upbig' | 'downbig'         # is bigtrend...
+         | 'up' | 'down'                       # is up, is down
 condnm  := 'uptrend' | 'downtrend' | 'upreversal' | 'downreversal'
          | 'consolidation' | 'chopping'  # its condition; consolidation
                                   # is either of these two

@@ -1,3 +1,11 @@
+	- Queries closer to the way one thinks: what is counted is
+	  said, count days, list weeks, or share/dist/avg ... of days (for
+	  days is the same); a state follows its period, asia trending, mon
+	  up, london not consolidating (trending, uptrending, consolidating,
+	  ranging, choppy, reversing, away, big...); hour when day takes
+	  asia.low is when it happened (was (when ...).hour); on m5 for the
+	  time frame. Saved queries and definitions written before are read
+	  in the new words (qparse.fromold); among is gone (of).
 	- The grammar of queries names the words a query can use, each
 	  where it goes: the periods (day, mon, asia, h9…), gaps and FVGs,
 	  what each has after a dot, the conditions after is, and what

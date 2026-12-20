@@ -1437,15 +1437,23 @@ trades.
 in one line and answers with a table and a chart. Type the query and press
 Return or **Run**, or pick one of the list at the left:
 
-    share day takes asia.low then asia.high by weekday tf 5
+    count days where asia trending
+    list days where asia trending in 2026
+    share nyam takes london.high of days where asia ranging
+    dist week.high.day of weeks where mon uptrending
+    avg nyam.range of days by weekday in last 6 months
+    dist session when day takes asia.low for days on m5
 
-reads "of the days, the share that took the Asia low and then its high, by
-weekday, on m5 candles". A query is made of:
+The third reads "of the days where Asia was ranging, the share where New
+York's morning took London's high". A query is made of:
 
-1. a **stat**, what to work out: `count`, `share`, `dist`, `avg`…;
-2. **what it is about**: periods, and what they have or did;
-3. then, in any order, **where** (which periods count), **by** (a row for
-   each key), **in** (the dates) and **tf** (the time frame).
+1. a **stat**, what to work out: `count`, `list`, `share`, `dist`, `avg`…;
+2. for `count` and `list`, what is counted: `days`, `weeks`, `months`,
+   `years`, `sessions` or `macros`; for the others, what to work out
+   (a condition, a value, a number) and then, after `of` or `for`, what
+   it is worked out over;
+3. then, in any order, **where** (which of them count), **by** (a row for
+   each key), **in** (the dates) and **on** (the time frame).
 
 #### Periods
 
@@ -1457,7 +1465,7 @@ A period is a stretch of time with candles; the query names them:
 | `mon`, `tue`, `wed`, `thu`, `fri` | that day of the week |
 | `asia`, `london`, `nyam`, `nypm` | the sessions of a day: 20:00–00:00, 02:00–05:00, 07:00–11:30, 13:30–16:00 |
 | `session` | any of those four: each session of each day is counted, in a row, and `prev session` is the one just before (London's is Asia, Asia's the NY PM of the day before) |
-| `macro` | any of the macros, as ICTlevels has them: :50 to :10 of every hour inside the London (02:00–05:00), NY AM (07:00–11:30) and NY PM (13:30–16:00) killzones, cut at their edges. Each is named by its hour (`09:00` is 08:50–09:10), for `by macro`; `prev macro` is the one before. Use `tf 5` or `tf 1`: on m15 a macro has one or two candles |
+| `macro` | any of the macros, as ICTlevels has them: :50 to :10 of every hour inside the London (02:00–05:00), NY AM (07:00–11:30) and NY PM (13:30–16:00) killzones, cut at their edges. Each is named by its hour (`09:00` is 08:50–09:10), for `by macro`; `prev macro` is the one before. Use `on m5` or `on m1`: on m15 a macro has one or two candles |
 | `h9` | an hour of the day, 09:00–10:00 (`h20` is 20:00 the evening before) |
 | `08:30-10:00` | any window of the day (also `0830-1000`); `20:00-02:00` starts the evening before |
 | `prev day`, `next week`, `prev 2 day` | the period before or after (the London before is `prev london`) |
@@ -1465,11 +1473,11 @@ A period is a stretch of time with candles; the query names them:
 All times are New York's. A dot goes into a period: `mon.asia` is the Asia
 of Monday, `week.fri` the week's Friday.
 
-**What is counted** is the smallest of the periods named: a query about
-`asia` or `london` counts days (the Asia of each day), one about `mon`
-counts weeks, one about `week` alone counts weeks, and one about `session`
-counts sessions. `count day`, `list week`
-and `among week` say it outright.
+**What is counted** is said after `count` or `list`, or after `of` or
+`for`: `of days`, `for weeks`, `of sessions` (each session of each day).
+Left out, it is the smallest of the periods named: a query about `asia` or
+`london` counts days (the Asia of each day), one about `mon` weeks, and one
+about `session` sessions.
 
 #### What a period has
 
@@ -1590,8 +1598,9 @@ period:
 
 | Write | Yes when |
 |---|---|
-| `asia is consolidation` | Asia's condition is that; `is not` for the opposite |
-| `mon is up`, `day.dir is down` | the direction |
+| `asia consolidating`, `london not trending` | Asia's state is that (below); `not` before it for the opposite |
+| `asia is consolidation`, `asia is not consolidation` | the same, by the name of the condition |
+| `mon up`, `day.dir is down` | the direction |
 | `day.high.session is london` | any value, by its name |
 | `day.range > 300`, `nyam.high >= london.high`, `day.rel < 0.6` | a comparison: `>`, `<`, `>=`, `<=`, `=`, `!=` |
 | `day takes asia.low` | in the day, after Asia, price went below Asia's low |
@@ -1609,8 +1618,8 @@ period:
 above the level it is a support tested from above, below it a resistance.
 "Very near" is 0.02 of the average range of the days before (`near` in
 `conditions.txt`) and the bounce 0.1 of it (`bounce`); on NQ, with days of
-about 550 points in 2026, some 11 and 55 points. The time of a reject, for `(when
-…)` and `then`, is the candle that came to the level.
+about 550 points in 2026, some 11 and 55 points. The time of a reject, for `when`
+and `then`, is the candle that came to the level.
 
 `takes` goes above a high and below a low; `soups` is a take that failed:
 price went past the level, closed back on the other side, and never went
@@ -1621,17 +1630,31 @@ asia.low` looks from 00:00, when Asia is over. `then` puts things one after
 another, each after the candle of the one before: `day takes asia.low then
 asia.high` is the Asia low taken first and its high later, the same day;
 `london takes asia.high then nyam takes london.low` changes where the next
-is looked for. With m1 candles (`tf 1`) what came first is found to the
+is looked for. With m1 candles (`on m1`) what came first is found to the
 minute.
+
+A state is said right after the period, as you'd think it:
+
+| State | Is |
+|---|---|
+| `trending`, `uptrending`, `downtrending` | `is trend` (either way), `is uptrend`, `is downtrend` |
+| `consolidating`, `ranging` | `is consolidation` (consolidation or chopping) |
+| `choppy` | `is chopping` |
+| `reversing`, `upreversing`, `downreversing` | `is reversal` (either way), `is upreversal`, `is downreversal` |
+| `away`, `upaway`, `downaway` | trending away from the open: `is trendaway`, `is upaway`, `is downaway` |
+| `big`, `upbig`, `downbig` | a big trend: `is bigtrend`, `is upbig`, `is downbig` |
+| `up`, `down` | its direction: `is up`, `is down` |
 
 Conditions join with `and`, `or`, `not` and parentheses:
 
-    where asia is consolidation and not london takes asia.high
-    where (mon is uptrend or mon is upreversal) and tue is down
+    where asia consolidating and not london takes asia.high
+    where (mon uptrending or mon upreversing) and tue down
 
-`(when …)` is when the last of a `then` happened, with `.hour`, `.time`,
-`.session`, `.day`: `(when day takes asia.low).session` is the session in
-which the Asia low went; a day it didn't is counted as `none`.
+`when` gives when something happened (the last of a `then`): `time`,
+`hour`, `minute`, `session`, `day` or `date` before it says what of that
+moment: `session when day takes asia.low` is the session in which the Asia
+low went; a day it didn't is counted as `none`. What happened goes on up
+to the next `of`, `for`, `where`, `by`, `in` or `on`.
 
 #### Opening gaps
 
@@ -1697,15 +1720,16 @@ from the third candle of that FVG.
 
 | Stat | It gives |
 |---|---|
-| `count` *period* | how many there are (with where: that pass it) |
-| `list` *period* | them, one a row; clicking one shows it in the data view |
-| `list` *period condition*, `count` *period condition* | short for where: `list day is consolidation` is `list day where day is consolidation`, `count day takes asia.low` |
+| `count` *periods* | how many there are (with where: that pass it) |
+| `list` *periods* | them, one a row; clicking one shows it in the data view |
 | `share` *condition* | the part of them where it holds, in % |
 | `dist` *value* | how many had each value: conditions, days, sessions, hours; numbers in ranges |
 | `avg`, `median`, `min`, `max`, `sum` *number* | of the number, over them |
 
-#### where, by, in, tf
+#### of, where, by, in, on
 
+- **of** or **for** *periods* (`days`, `weeks`, `months`, `years`,
+  `sessions`, `macros`) says what the stat is worked out over.
 - **where** *condition* keeps the periods where it holds; the stat is over
   those only.
 - **by** *key* makes a row for each value of the key; **by** *key*, *key* a
@@ -1715,10 +1739,10 @@ from the third candle of that FVG.
   day.high.session`, `by mon.dir`.
 - **in** `2025`, `2025-03`, `2025-03-14`, `2024-03..2025-06`, `last 6
   months` (or days, weeks, years).
-- **tf** `5`, `tf m1`, `tf m2`, `tf h1` (or `on m5`): the candles the query uses,
+- **on** `m5`, `m1`, `m2`, `h1` (or `tf 5`): the candles the query uses,
   made from the lowest time frame kept in the journal that fits (m1 makes
   m2, m3 and m5; m15 makes h1). The box by **Run** sets it when the query has
-  no tf. Highs, lows, their times and what was taken are found in those
+  no time frame. Highs, lows, their times and what was taken are found in those
   candles. The data under m15 often starts later, and only the periods it
   has are counted.
 
@@ -1728,35 +1752,34 @@ from the third candle of that FVG.
     dist day.cond by weekday                          and by day of the week
     dist day.cond by monthname in 2022..2026          by month of the year
     dist week.cond by year
-    share day is consolidation by weekday             consolidating week days
-    dist week.high.day where mon is uptrend           the day of the week's high, when Monday went up
-    dist week.low.day where mon is downtrend and tue is down
-    dist london.cond where asia is consolidation      London, when Asia was quiet
+    share day consolidating by weekday                consolidating week days
+    dist week.high.day where mon uptrending           the day of the week's high, when Monday went up
+    dist week.low.day where mon downtrending and tue down
+    dist london.cond where asia consolidating         London, when Asia was quiet
     dist day.cond by asia.cond                        a grid: the day by its Asia
-    share day takes asia.low then asia.high tf 5      took Asia's low, then its high
-    share day takes asia.high then asia.low by weekday tf 5
-    dist (when day takes asia.low).session tf 5       when Asia's low goes
-    share day soups asia.low by weekday tf 5          turtle soups of the Asia low
-    dist (when day soups prev day.high).session tf 5  when the day before's high is souped
-    dist (when nyam takes london.high).time tf 1 where london is uptrend
-    share nyam takes london.high where asia is consolidation and london is uptrend
+    share day takes asia.low then asia.high on m5     took Asia's low, then its high
+    share day takes asia.high then asia.low by weekday on m5
+    dist session when day takes asia.low on m5        when Asia's low goes
+    share day soups asia.low by weekday on m5         turtle soups of the Asia low
+    dist session when day soups prev day.high on m5   when the day before's high is souped
+    dist time when nyam takes london.high on m1 where london uptrending
+    share nyam takes london.high where asia consolidating and london uptrending
     share day closes above prev day.high by weekday
     dist day.high.hour in last 12 months              the hour of the day's high
-    dist day.low.session where day is uptrend
+    dist day.low.session where day uptrending
     avg nyam.range by weekday in last 6 months
     avg day.range / prev day.range by weekday
-    dist day.swings tf 5                              how much days go back and forth
+    dist day.swings on m5                             how much days go back and forth
     dist session.cond by session                      every session, by its name
-    share session takes prev session.high by session tf 5
+    share session takes prev session.high by session on m5
     avg session.range by session, weekday
-    count day where day.rel < 0.6                     small days
-    list day where day is downreversal and asia is consolidation in 2026
-    list week where mon is upreversal and fri is uptrend
-    list day is consolidation in 2026                 the same, without where
-    count nyam is upreversal by weekday
-    dist macro.cond by macro tf 5                     how the macros go
-    share macro takes prev macro.high by macro tf 5
-    avg macro.range by macro tf 5
+    count days where day.rel < 0.6                    small days
+    list days where day downreversing and asia consolidating in 2026
+    list weeks where mon upreversing and fri uptrending
+    count days where nyam upreversing by weekday
+    dist macro.cond by macro on m5                    how the macros go
+    share macro takes prev macro.high by macro on m5
+    avg macro.range by macro on m5
 
 With the opening gaps and FVGs:
 
@@ -1765,26 +1788,26 @@ With the opening gaps and FVGs:
     dist day.close.rthog                              where days close, from their gap
     dist day.close.rthog where rthog.dir is up
     share nyam touches rthog.ce                       the gap's half way, filled in the morning
-    dist (when day touches rthog.ce).time tf 5        and when
+    dist time when day touches rthog.ce on m5         and when
     share nyam touches rthog.ce where nyam.open.rthog is above
     share day fills rthog                             the gap filled, all of it
     share nyam fills rthog by weekday
-    dist (when day fills rthog).hour tf 5             and when
+    dist hour when day fills rthog on m5              and when
     share day fills rthog where rthog.size > 100      the big ones
     share week fills nwog by year
-    share nypm fills nyam.lastbullfvg5 tf 5           the morning's last bullish FVG, filled after noon
+    share nypm fills nyam.lastbullfvg5 on m5          the morning's last bullish FVG, filled after noon
     share day touches rthog.ce where not day fills rthog
     share nyam rejects rthog.ce then fills rthog
     share nyam rejects rthog.ce by weekday            the gap's half way held
-    dist (when nyam rejects rthog.ce).time tf 5
-    share nyam rejects prev day.high tf 5             the day before's high, rejected
-    share nyam rejects asia.high then takes asia.low tf 5
+    dist time when nyam rejects rthog.ce on m5
+    share nyam rejects prev day.high on m5            the day before's high, rejected
+    share nyam rejects asia.high then takes asia.low on m5
     share week rejects nwog.ce by year
-    share nyam rejects london.lastbullfvg5.ce tf 5    London's last bullish FVG held
+    share nyam rejects london.lastbullfvg5.ce on m5   London's last bullish FVG held
     share day takes rthog.low where rthog.dir is up   the gap up filled all the way
     share asia.high inside rthog                      Asia's high within the gap
     share day closes above rthog.uq by weekday
-    dist nyam.high.rthog where nyam is uptrend        where a rising morning tops
+    dist nyam.high.rthog where nyam uptrending        where a rising morning tops
     avg ndog.size by weekday
     share day touches ndog.ce where ndog.size > 10
     dist week.close.nwog                              where weeks close, from theirs
@@ -1792,12 +1815,12 @@ With the opening gaps and FVGs:
     share mon takes nwog.high then nwog.low
     share rthog.dir is up where prev day.rthog.dir is up
     avg nyam.fvgs5                                    how many m5 FVGs in the morning
-    dist nyam.fvg5.dir where asia is consolidation    the kind of the first one
-    share nyam touches london.lastbullfvg5.ce tf 5    back to London's last bullish FVG
+    dist nyam.fvg5.dir where asia consolidating       the kind of the first one
+    share nyam touches london.lastbullfvg5.ce on m5   back to London's last bullish FVG
     share nyam takes london.lastbearfvg.high
-    dist (when nypm touches nyam.lastfvg5.ce).hour tf 5
+    dist hour when nypm touches nyam.lastfvg5.ce on m5
     avg day.fvgs by day.cond                          FVGs in trending days and the rest
-    list day where day.close inside rthog.q4 and day is uptrend in 2026
+    list days where day.close inside rthog.q4 and day uptrending in 2026
 
 
 #### Names
@@ -1807,9 +1830,9 @@ A line `name := text` gives text a name, for any query after it:
     premarket := 07:00-09:00
     dist premarket.cond
     bigday := day.range > 400
-    share nyam is uptrend where bigday
+    share nyam uptrending where bigday
     dipped := london takes asia.low
-    dist (when nyam takes asia.high).time where dipped tf 5
+    dist time when nyam takes asia.high where dipped on m5
 
 The name stands for the text as it is, in parentheses when it has more than
 one word, so it can be a period, a number or a condition. The names are
@@ -1853,15 +1876,16 @@ the sections above say what each one means.
 ```
 line    := name ':=' [text]     # names text, for the queries after it
          | query
-query   := ('count' | 'list') [period | cond] clause*
-         | 'share' cond clause*
-         | 'dist' value clause*
-         | ('avg' | 'median' | 'min' | 'max' | 'sum') number clause*
+query   := ('count' | 'list') [units] clause*
+         | 'share' cond [over] clause*
+         | 'dist' value [over] clause*
+         | ('avg' | 'median' | 'min' | 'max' | 'sum') number [over] clause*
+over    := ('of' | 'for') units  # what it is worked out over
+units   := ('day' | 'week' | 'month' | 'year' | 'session' | 'macro') ['s']
 clause  := 'by' key [',' key]
          | 'where' cond
-         | 'among' period         # what is counted
          | 'in' span
-         | ('tf' | 'on') tf
+         | ('on' | 'tf') tf
 key     := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
          | 'hour' | 'session' | 'macro' | value
 span    := 'last' [digits] ('day' | 'week' | 'month' | 'year') ['s']
@@ -1897,7 +1921,6 @@ price   := extreme ['.' 'price']
          | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
            | 'settle' | 'open')   # settle, open: of a gap
 time    := extreme | (period | zone) '.' 'start'
-         | '(' 'when' events ')'  # when they happened
 number  := term (('+' | '-') term)*
 term    := factor (('*' | '/') factor)*
 factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
@@ -1905,8 +1928,10 @@ factor  := digits ['.' digits] | '-' factor | '(' number ')' | price
          | period '.' ['bull' | 'bear'] 'fvgs' [fvgtf]  # how many
          | zone '.' ('size' | 'range')
          | time '.' ('hour' | 'minute')
-value   := number
+         | ('hour' | 'minute') 'when' events  # of the moment the last
+value   := number                             # of them happened
          | time '.' ('time' | 'day' | 'session' | 'date')
+         | ('time' | 'day' | 'session' | 'date') 'when' events
          | period '.' ('dir' | 'cond' | 'away' | 'big')
          | zone '.' 'dir'         # up, down; of an FVG bull, bear
          | price '.' gap          # where it is in the gap: above,
@@ -1918,11 +1943,19 @@ and     := not ('and' not)*
 not     := 'not' not | atom
 atom    := '(' cond ')'
          | period                 # it has candles
+         | period ['not'] state
          | period 'is' ['not'] (condnm | 'up' | 'down')
          | value 'is' ['not'] (word | digits | group)  # what it is
          | (number | time) cmp (number | time)
          | price 'inside' (period | zone)
          | events
+state   := 'trending' | 'uptrending' | 'downtrending'  # is trend...
+         | 'consolidating' | 'ranging'         # is consolidation
+         | 'choppy'                            # is chopping
+         | 'reversing' | 'upreversing' | 'downreversing'  # is reversal...
+         | 'away' | 'upaway' | 'downaway'      # is trendaway...
+         | 'big' | 'upbig' | 'downbig'         # is bigtrend...
+         | 'up' | 'down'                       # is up, is down
 condnm  := 'uptrend' | 'downtrend' | 'upreversal' | 'downreversal'
          | 'consolidation' | 'chopping'  # its condition; consolidation
                                   # is either of these two

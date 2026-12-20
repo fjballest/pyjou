@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QComp
 	QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
 
 import m15
+import qparse
 import query
 
 # the words the line offers as they are typed
@@ -20,24 +21,27 @@ ATTRWORDS = sorted(set(query.ATTRS) | {"hour", "time", "day", "session", "date",
 	"lastbearfvg", "rthog", "ndog", "nwog"} | set(query.SESSIONS) | set(query.WEEKDAYS))
 WORDS = sorted(set(query.STATS) | query.KEYWORDS | set(query.UNITS) | set(query.WEEKDAYS) | set(query.MONTHS)
 	| set(query.SESSIONS) | set(query.CONDS) | set(query.AWAY) | set(query.BIG) | set(query.GROUPS) | set(query.GAPS)
-	| {"session", "macro", "prev", "next", "weekday", "hour", "above", "below", "inside", "consolidation", "q1", "q2", "q3", "q4"})
+	| {"session", "macro", "prev", "next", "weekday", "hour", "above", "below", "inside", "consolidation", "q1", "q2", "q3", "q4"}
+	| set(query.UNITWORDS) | set(query.STATES))
 
 QUERYFILE = "queries.txt"
 BAR = "#257de0"
 EXAMPLES = [
-	("High of the week, Monday up", "dist week.high.day where mon is uptrend"),
-	("London when Asia consolidates", "dist london.cond where asia is consolidation"),
+	("Days Asia trended", "list days where asia trending"),
+	("NY AM takes London's high, Asia ranging", "share nyam takes london.high of days where asia ranging"),
+	("High of the week, Monday up", "dist week.high.day where mon uptrending"),
+	("London when Asia consolidates", "dist london.cond where asia consolidating"),
 	("Days by month", "dist day.cond by monthname in 2025"),
-	("Consolidating weekdays", "share day is consolidation by weekday"),
-	("Asia low, then its high", "share day takes asia.low then asia.high by weekday tf 5"),
-	("When the Asia low goes", "dist (when day takes asia.low).session tf 5"),
-	("Turtle soups of the Asia low", "share day soups asia.low by weekday tf 5"),
+	("Consolidating weekdays", "share day consolidating by weekday"),
+	("Asia low, then its high", "share day takes asia.low then asia.high by weekday on m5"),
+	("When the Asia low goes", "dist session when day takes asia.low on m5"),
+	("Turtle soups of the Asia low", "share day soups asia.low by weekday on m5"),
 	("Hour of the day's high", "dist day.high.hour"),
 	("NY AM range by weekday", "avg nyam.range by weekday in last 12 months"),
 	("Where days close, from the RTH gap", "dist day.close.rthog"),
 	("RTH gap CE filled in the morning", "share nyam touches rthog.ce by weekday"),
 	("NWOG CE touched in the week", "share week touches nwog.ce by year"),
-	("Back to London's last bull FVG", "share nyam touches london.lastbullfvg5.ce tf 5"),
+	("Back to London's last bull FVG", "share nyam touches london.lastbullfvg5.ce on m5"),
 	("RTH gap CE rejected", "share nyam rejects rthog.ce by weekday"),
 	("RTH gap filled", "share day fills rthog by weekday"),
 ]
@@ -52,7 +56,7 @@ def readqueries(dir):
 				if not line.strip() or line.lstrip().startswith("#") or ":" not in line:
 					continue
 				name, q = line.split(":", 1)
-				out.append((name.strip(), q.strip()))
+				out.append((name.strip(), qparse.fromold(q.strip())))
 	except OSError:
 		pass
 	return out

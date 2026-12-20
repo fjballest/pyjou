@@ -17,7 +17,8 @@ from pine import parse as pineparse
 
 # (what, its grammar, its tables of words)
 GRAMMARS = [
-	("queries (qparse.py)", qparse.GRAMMAR, [qparse.STATS, qparse.KEYWORDS, query.UNITS,
+	("queries (qparse.py)", qparse.GRAMMAR, [qparse.STATS, qparse.KEYWORDS, qparse.STATES,
+		qparse.TIMEATTRS, query.UNITS,
 		query.WEEKDAYS, query.MONTHS, query.SESSIONS, query.CONDS, query.AWAY, query.BIG,
 		query.GROUPS, query.GAPS, query.ATTRS]),
 	("searches (search.py)", search.GRAMMAR, []),
