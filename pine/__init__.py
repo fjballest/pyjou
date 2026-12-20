@@ -14,7 +14,7 @@ from . import runtime as R
 from .compile import compile_script, namespace
 from .parse import PineError
 
-NBARS = 20000	# the chart bars a script runs on by default, as TradingView (Premium) keeps
+NBARS = 5000	# the chart bars a script runs on by default, as TradingView keeps
 LOCK = threading.RLock()	# one run at a time: the runtime is one
 
 class Script:

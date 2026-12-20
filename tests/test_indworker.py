@@ -49,6 +49,9 @@ def main():
 	r = out[("k", 1)]
 	check(r.error is None and r.labels and r.S.n > 100, "a run in the worker's own data")
 	check(indworker.run(J, len(data) + 1, 1, len(low), 1, upto, todo, 0) is None, "none when the data on disk isn't the one asked for")
+	two = [("Avg", script, ("a", 1), {}), ("Long", script, ("b", 1), {})]
+	out = indworker.run(J, len(data), 1, len(low), 1, upto, two, 0, {"Avg": 50, "Long": 200})
+	check(out[("a", 1)].S.n == 50 and out[("b", 1)].S.n == 200, "each script on the bars set for it")
 	indicators.KEEP = 100
 	jobs = []
 	for tf in (1, 3, 5, 15, 60, 240):

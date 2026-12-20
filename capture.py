@@ -152,8 +152,9 @@ def tfin(texts, tfs):
 
 def titleof(raw, boxes, h):
 	"""the box of the title of the header of a capture h pixels high (the
-	longest text up there), or None"""
-	up = [(len(t), b) for (t, _), b in zip(raw or [], boxes or []) if (b[1] + b[3]) / 2 <= HEADER * h]
+	text up there with the most letters: not the prices of the last
+	candle, longer), or None"""
+	up = [(sum(c.isalpha() for c in t), b) for (t, _), b in zip(raw or [], boxes or []) if (b[1] + b[3]) / 2 <= HEADER * h]
 	return max(up)[1] if up else None
 
 def tfof(raw, boxes, h, tfs):
@@ -168,16 +169,16 @@ def tfof(raw, boxes, h, tfs):
 
 def tfstrip(raw, boxes, h):
 	"""the part of the title line of a capture h pixels high where the time
-	frame is, after the title up to the exchange, (x0, y0, x1, y1), to be
+	frame is, from the end of the title through the exchange, (x0, y0, x1, y1), to be
 	read again larger; None without a title"""
 	tb = titleof(raw, boxes, h)
 	if tb is None:
 		return None
 	th = tb[3] - tb[1]
-	after = [b[0] for (t, _), b in zip(raw, boxes) if EXCHANGE.match(t.strip()) and b[0] > tb[2]
+	after = [b[2] for (t, _), b in zip(raw, boxes) if EXCHANGE.match(t.strip()) and b[0] > tb[2]
 		and tb[1] <= (b[1] + b[3]) / 2 <= tb[3]]
-	x1 = min(after) if after else tb[2] + 6 * th
-	return tb[2] - th, max(0, tb[1] - th / 2), x1 + th / 2, tb[3] + th / 2
+	x1 = min(after) if after else tb[2] + 6 * th	# the exchange in it: the OCR reads a lone 1 better between words
+	return max(0, tb[2] - 3 * th), max(0, tb[1] - th / 2), x1 + th / 2, tb[3] + th / 2
 
 def pricein(text):
 	"""the price written in text as TradingView does (27.560,00, 27,560.00), or None"""

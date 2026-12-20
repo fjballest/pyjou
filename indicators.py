@@ -99,23 +99,48 @@ def setenabled(names):
 	if _settings is not None:
 		_settings().setValue("indicators/on", list(names))
 
-BARSKEY = "indicators/bars"
+BARSKEY, LONGKEY, LONGBARSKEY = "indicators/bars", "indicators/long", "indicators/longbars"
 BARSRANGE = (1000, 40000)	# the bars a script can be run on (TradingView keeps 5000 to 40000, by plan)
+LONG = ("NDOGs", "NWOGs")	# run on more bars by default: the gaps of weeks ago are still there
+LONGBARS = 20000
 
-def nbars():
-	"""the chart bars the scripts run on, as set (pine.NBARS by default)"""
-	import pine
+def barsset(key, default):
+	"""the number of bars of setting key, within BARSRANGE"""
 	if _settings is None:
-		return pine.NBARS
+		return default
 	try:
-		n = int(_settings().value(BARSKEY, pine.NBARS))
+		n = int(_settings().value(key, default))
 	except (TypeError, ValueError):
-		return pine.NBARS
+		return default
 	return max(BARSRANGE[0], min(BARSRANGE[1], n))
 
-def setnbars(n):
-	if _settings is not None:
-		_settings().setValue(BARSKEY, int(n))
+def longnames():
+	"""the scripts run on more bars than the others (see nbars)"""
+	if _settings is None:
+		return list(LONG)
+	v = _settings().value(LONGKEY, list(LONG))
+	if isinstance(v, str):
+		v = [v] if v else []
+	return [str(n) for n in (v or []) if n]
+
+def nbars(name=None):
+	"""the chart bars script name runs on, as set: more for those in
+	longnames (LONGBARS by default), else pine.NBARS by default"""
+	import pine
+	if name is not None and name in longnames():
+		return barsset(LONGBARSKEY, LONGBARS)
+	return barsset(BARSKEY, pine.NBARS)
+
+def setnbars(n, names=None, long=None):
+	"""the bars the scripts run on, and the names of those run on long
+	bars instead (left as they are when None)"""
+	if _settings is None:
+		return
+	_settings().setValue(BARSKEY, int(n))
+	if names is not None:
+		_settings().setValue(LONGKEY, list(names))
+	if long is not None:
+		_settings().setValue(LONGBARSKEY, int(long))
 
 def inputs(name):
 	"""{input key: value} of script name, where not its default"""
@@ -215,7 +240,7 @@ class Job:
 	"""the runs a chart needs: todo [(name, path, run key, inputs)]"""
 	def __init__(self, chart, data, low, tf, upto, todo):
 		self.chart, self.data, self.low, self.tf, self.upto, self.todo = chart, data, low, tf, upto, todo
-		self.nbars = nbars()	# the chart bars they run on
+		self.bars = {t[0]: nbars(t[0]) for t in todo}	# {name: the chart bars it runs on}
 		self.stop = threading.Event()	# set by cancel()
 
 def compute(job):
@@ -223,7 +248,6 @@ def compute(job):
 	import pine
 	from pine import feed as pfeed
 	feed = pfeed.get(job.data, job.low, job.upto)	# shared by the scripts and runs on these candles
-	chart = None
 	out = {}
 	for name, path, key, values in job.todo:
 		if job.stop.is_set():
@@ -231,8 +255,7 @@ def compute(job):
 		with _lock:
 			if key in _cache:
 				continue
-		if chart is None:
-			chart = feed.chart(job.tf, job.nbars)
+		chart = feed.chart(job.tf, job.bars.get(name, pine.NBARS))	# built once for each number of bars
 		try:
 			with open(path, encoding="utf-8", errors="replace") as f:
 				script = pine.Script(f.read(), name)
@@ -315,7 +338,7 @@ def runner():
 				import indworker
 				try:
 					f = self.pool.submit(indworker.run, d, len(job.data), job.low.tf if job.low is not None else None,
-						len(job.low) if job.low is not None else 0, job.tf, job.upto, job.todo, self.epoch.value, job.nbars)
+						len(job.low) if job.low is not None else 0, job.tf, job.upto, job.todo, self.epoch.value, job.bars)
 				except Exception:	# the pool is broken: the thread from now on
 					self.pool = None
 					return False
@@ -396,7 +419,6 @@ def needed(data, low, g, tf, names=None):
 		upto = min(upto, int(g.cut))
 	chart = (id(data), g.kind, g.d, tf)
 	paths = dict(scripts())
-	n = nbars()
 	todo = []
 	for name in (enabled() if names is None else names):
 		p = paths.get(name)
@@ -408,7 +430,7 @@ def needed(data, low, g, tf, names=None):
 			continue
 		values = inputs(name)
 		key = (p, st.st_mtime, st.st_size, tf, upto, len(data), len(low) if low is not None else 0, data.symbol,
-			json.dumps(values, sort_keys=True), n)
+			json.dumps(values, sort_keys=True), nbars(name))
 		todo.append((name, p, key, values))
 	return chart, upto, todo
 

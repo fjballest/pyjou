@@ -32,10 +32,12 @@ TFS = [1, 2, 3, 5, 15, 30, 60, 240]
 # the spread between the buy and sell buttons, labels in the chart, the
 # price axis on the right (one misread) and the time axis under it
 raw = [["Micro E-mini Nasdaq-100 Index Futures (Dec 2026)", 0.9], ["30", 0.9], ["CME", 0.9], ["2", 1.0], ["0,00", 0.9],
+	["026.434,00 H26.442,00 L26.424,50 C26.436,25 +3,00 (+0,01%)", 0.9],
 	["4h", 0.9], ["62", 0.9], ["0.705", 0.9],
 	["1.050,00", 0.9], ["1.000,00", 0.9], ["950,00", 0.9], ["1.010,00", 0.4], ["04:30", 0.9],
 	["01:00", 0.9], ["03:00", 0.9], ["05:00", 0.9], ["04:00", 0.3], ["02:00", 0.9]]
 boxes = [[10, 20, 300, 32], [310, 20, 330, 32], [340, 20, 370, 32], [60, 36, 70, 46], [150, 30, 170, 40],
+	[380, 20, 750, 32],
 	[500, 200, 520, 210], [600, 300, 620, 310], [820, 200, 850, 210],
 	[930, 95, 990, 105], [930, 295, 990, 305], [930, 495, 990, 505], [930, 30, 990, 40], [890, 575, 925, 585],
 	[80, 575, 120, 585], [480, 575, 520, 585], [880, 575, 920, 585], [100, 575, 140, 585], [300, 100, 340, 110]]
@@ -43,18 +45,19 @@ hours, price, edge = capture.axesof(raw, boxes, 1000, 600)
 check(abs(price(100) - 1050) < 1e-6 and abs(price(400) - 975) < 1e-6, "prices fitted to the labels of the price axis, a misread one left out")
 check(abs(hours(100) - 1) < 1e-6 and abs(hours(700) - 4) < 1e-6, "times to those of the time axis (not a label up in the chart)")
 check(edge == 930, "the price axis where its labels start, not a time or a fib level near it")
-check(capture.axesof(raw[8:10], boxes[8:10], 1000, 600)[0] is None, "no times without their labels")
-check(capture.axesof(raw[13:], boxes[13:], 1000, 600)[1:] == (None, 1000), "no prices without theirs, the axis at the edge")
+check(capture.axesof(raw[9:11], boxes[9:11], 1000, 600)[0] is None, "no times without their labels")
+check(capture.axesof(raw[14:], boxes[14:], 1000, 600)[1:] == (None, 1000), "no prices without theirs, the axis at the edge")
 check(capture.pricein("27.560,00") == capture.pricein("27,560.00") == 27560 and capture.pricein("27560,5") == 27560.5
 	and capture.pricein("28.UoUUO") is None, "prices as TradingView writes them")
-check(capture.tfof(raw, boxes, 600, TFS) == 30, "the time frame on the title line, not the quantity under it nor a 4h in the chart")
+check(capture.tfof(raw, boxes, 600, TFS) == 30,
+	"the time frame on the title line (not the longer prices after it), not the quantity under it nor a 4h in the chart")
 check(capture.tfof([["Micro E-mini Nasdaq-100 Index Futures (Dec 2026) . 1 . CME", 0.9]], [[10, 20, 400, 32]], 600, TFS) == 1,
 	"or joined to the title")
 noTF = raw[:1] + raw[2:]
 noTFboxes = boxes[:1] + boxes[2:]
 check(capture.tfof(noTF, noTFboxes, 600, TFS) is None, "none when the OCR missed it")
 x0, y0, x1, y1 = capture.tfstrip(noTF, noTFboxes, 600)
-check(x0 < 300 and x1 > 330 and x1 <= 346 and y0 < 20 and y1 > 32, "the strip after the title up to the exchange, read again then")
+check(x0 < 300 and 370 < x1 < 380 and y0 < 20 and y1 > 32, "the strip from the title's end through the exchange, read again then")
 check(capture.tfin([["1", 0.8]], TFS) == 1 and capture.tfin([["7", 0.8]], TFS) is None, "what it reads there")
 check(capture.tfof([], [], 600, TFS) is None and capture.tfstrip([], [], 600) is None, "nothing when nothing was read")
 
@@ -150,7 +153,7 @@ check(len(got) == 1 and (got[0]["p1"], got[0]["p2"]) == want and got[0]["color"]
 check(len((n.view.drawingdata() or {}).get("shapes", [])) == 1, "and shown")
 check(n.data.readdrawing(*key, 30) is None and "put on the chart" in n.statusBar().currentMessage(), "and says so")
 check(w.journal.readdrawing(e)["shapes"] == [line], "the capture's own drawing as it was")
-fakeocr(raw[:8] + raw[12:], boxes[:8] + boxes[12:])
+fakeocr(raw[:9] + raw[13:], boxes[:9] + boxes[13:])
 n = opened(w)
 check(not n.pending.get(n.drawkey(key, w.datatf)) and "not on the chart" in n.statusBar().currentMessage(),
 	"without a price axis, the drawings stay on the capture, as it says")

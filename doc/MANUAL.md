@@ -1212,10 +1212,11 @@ removed from the menu; take the folder out instead.
 
 An indicator is run on the candles as if the last candle shown were the
 last one: on the whole day or week, its last candle; zoomed in, the last
-one at the right edge. It runs on up to 20000 candles of the chart's time
-frame before that one (as TradingView Premium does; **Settings ▸
-Indicators ▸ Bars run on** changes it: fewer is faster, more finds older
-levels, like the NDOGs of weeks ago), with its inputs, and
+one at the right edge. It runs on up to 5000 candles of the chart's time
+frame before that one (as TradingView does; **Settings ▸ Indicators ▸
+Bars run on** changes it: fewer is faster), and those named in **More
+for** (NDOGs and NWOGs, whose gaps of weeks ago are still there) on
+20000, with its inputs, and
 the time frames it asks for (`request.security`, `request.security_lower_tf`)
 come from the journal's m15 and lower data, cut at the same candle. What
 it draws (lines, boxes, labels, tables, shapes, backgrounds) goes on the
@@ -2190,7 +2191,8 @@ settings of every window and journal, each applied at once:
 - **Indicators**: the folders the indicators are taken from (as
   Indicators ▸ Indicator Folders…), the size of their **Normal text**
   (12 pixels by default; tiny, small, large and huge go with it) and the
-  **Bars run on**, the candles of the chart they run on (20000).
+  **Bars run on**, the candles of the chart they run on (5000), and
+  **More for**, the indicators run on more (NDOGs, NWOGs, on 20000).
 - **Journal**: those of the journal of the window, kept in it: its name,
   its data symbol (when it has no data yet), its TradingView symbol, and
   whether its m1 is downloaded from TradingView by itself, every hour.

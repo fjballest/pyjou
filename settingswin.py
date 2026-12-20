@@ -271,16 +271,30 @@ class SettingsDialog(QDialog):
 			"the other sizes (tiny, small, large, huge) go with it")
 		self.textsize.valueChanged.connect(self.settextsize)
 		f.addRow("Normal text:", self.textsize)
-		self.bars = QSpinBox()
-		self.bars.setRange(*indicators.BARSRANGE)
-		self.bars.setSingleStep(1000)
-		self.bars.setKeyboardTracking(False)	# typed: run once, when done
-		self.bars.setValue(indicators.nbars())
+		self.bars, self.longbars = QSpinBox(), QSpinBox()
+		for w, n in ((self.bars, indicators.nbars()), (self.longbars, indicators.barsset(indicators.LONGBARSKEY, indicators.LONGBARS))):
+			w.setRange(*indicators.BARSRANGE)
+			w.setSingleStep(1000)
+			w.setKeyboardTracking(False)	# typed: run once, when done
+			w.setValue(n)
+			w.valueChanged.connect(self.setbars)
 		self.bars.setToolTip("how many candles of the chart the indicators run on, up to the last one shown, "
 			"as TradingView loads by plan (Basic 5000, Premium 20000): fewer is faster, "
 			"more finds older levels")
-		self.bars.valueChanged.connect(self.setbars)
 		f.addRow("Bars run on:", self.bars)
+		self.longnames = QLineEdit(", ".join(indicators.longnames()))
+		self.longnames.setToolTip("the indicators run on more bars than the others, by name, "
+			"as those drawing the gaps of weeks ago (NDOGs, NWOGs)")
+		self.longnames.editingFinished.connect(self.setbars)
+		self.longbars.setToolTip("how many candles of the chart those indicators run on")
+		row = QHBoxLayout()
+		row.setContentsMargins(0, 0, 0, 0)
+		row.addWidget(self.longnames, 1)
+		row.addWidget(QLabel("on"))
+		row.addWidget(self.longbars)
+		w = QWidget()
+		w.setLayout(row)
+		f.addRow("More for:", w)
 		right.addWidget(ind)
 
 		dl = QGroupBox("Downloads")
@@ -445,9 +459,14 @@ class SettingsDialog(QDialog):
 		apply()
 		self.win.redrawall()
 
-	def setbars(self, n):
+	def setbars(self):
+		"""the bars the indicators run on as set in the dialog, the charts drawn again with them"""
 		import indicators
-		indicators.setnbars(n)
+		names = [n.strip() for n in self.longnames.text().split(",") if n.strip()]
+		if (self.bars.value(), names, self.longbars.value()) == (indicators.nbars(), indicators.longnames(),
+				indicators.barsset(indicators.LONGBARSKEY, indicators.LONGBARS)):
+			return
+		indicators.setnbars(self.bars.value(), names, self.longbars.value())
 		self.win.indicatorschanged()
 
 	def indicatorfolders(self):

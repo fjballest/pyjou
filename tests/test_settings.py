@@ -82,10 +82,19 @@ check(draw.textpx("normal") == 16 and draw.textpx("large") > 16 > draw.textpx("s
 check(settingswin.indtextsize() == 16, "and is kept")
 dlg.textsize.setValue(settingswin.TEXTDEFAULT)
 import pine
-check(dlg.bars.value() == pine.NBARS == 20000 and indicators.nbars() == 20000, "the indicators run on 20000 bars")
-dlg.bars.setValue(5000)
-check(indicators.nbars() == 5000 and indicators.Job(None, None, None, 15, 0, []).nbars == 5000, "or as many as set")
+check(dlg.bars.value() == pine.NBARS == 5000 and indicators.nbars("FVGs") == 5000, "the indicators run on 5000 bars")
+check(indicators.nbars("NDOGs") == indicators.nbars("NWOGs") == 20000 and dlg.longnames.text() == "NDOGs, NWOGs",
+	"but for the gaps of weeks ago, on 20000")
+dlg.bars.setValue(3000)
+dlg.longnames.setText("NDOGs, FVGs")
+dlg.longnames.editingFinished.emit()
+dlg.longbars.setValue(10000)
+job = indicators.Job(None, None, None, 15, 0, [("FVGs", "", 1, {}), ("NWOGs", "", 2, {})])
+check(indicators.nbars("NWOGs") == 3000 and job.bars == {"FVGs": 10000, "NWOGs": 3000}, "as many as set, for those named")
 dlg.bars.setValue(pine.NBARS)
+dlg.longnames.setText("NDOGs, NWOGs")
+dlg.longnames.editingFinished.emit()
+dlg.longbars.setValue(indicators.LONGBARS)
 # Advanced: the conditions and the aliases, text files for every journal
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QGroupBox, QMessageBox, QPlainTextEdit, QPushButton

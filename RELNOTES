@@ -1,3 +1,6 @@
+	- Data for Capture: the title of the header is its text with most
+	  letters (not the prices after it); the strip read again takes in
+	  the exchange.
 	- Data for Capture reads the capture again (OCR with positions): the
 	  time frame only from the title line of TradingView's header (read
 	  again 3 times larger when the OCR missed a lone 1), the hours from
@@ -12,9 +15,9 @@
 	- Indicators: a request.security made in a loop, a time frame each
 	  time, gets the bars of each (ICTcotas' 15m, 1H and 4H FVGs were
 	  all those of the first time frame on).
-	- Indicators run on 20000 chart bars, as TradingView Premium, so
-	  older levels (NDOGs of weeks ago) show; Settings ▸ Indicators ▸
-	  Bars run on sets it (fewer is faster).
+	- Indicators run on 5000 chart bars (Settings ▸ Indicators ▸ Bars
+	  run on), and those listed in More for (NDOGs, NWOGs) on 20000, so
+	  their gaps of weeks ago show without slowing the others.
 	- Settings ▸ Indicators ▸ Normal text: the pixels of the indicators'
 	  text of size normal (12 by default, was 15); the other sizes go
 	  with it.
