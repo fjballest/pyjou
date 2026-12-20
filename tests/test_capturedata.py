@@ -3,8 +3,9 @@
 # Data for Capture (New Window menu, on a capture): the time frame and
 # hours a capture shows, read from what the OCR read in it (TradingView's
 # header and time axis), and a new window with the data of its day in
-# that time frame and those hours, with what was drawn on the capture
-# put on its chart by the labels of its axes.
+# that time frame and those hours; with Drawings, what was drawn on the
+# capture put on its chart by the labels of its axes; Drawings to Data
+# (in place of Capture) does that in the same window.
 #
 import os
 import sys
@@ -100,10 +101,10 @@ def fakeocr(raw, boxes, strip=None):
 		"import json, sys\nfor l in sys.stdin:\n\tr = json.loads(%r if 'day261209' in l else %r)\n"
 		"\tr['path'] = l.rstrip()\n\tprint(json.dumps(r), flush=True)" % (reply, other)])
 
-def opened(w):
+def opened(w, drawings=False):
 	"""the window Data for Capture opens from w, once the OCR is done"""
 	before = set(mainwin.windows)
-	w.capturedata()
+	w.capturedata(drawings)
 	end = time.time() + 30
 	while set(mainwin.windows) == before and time.time() < end:
 		app.processEvents()
@@ -120,7 +121,8 @@ w.show_(e, force=True)
 w.filltfwindows()
 a = next(a for a in w.newwinmenu.actions() if a.text() == "Data for Capture")
 check(a.isEnabled(), "Data for Capture in the New Window menu, on a capture")
-check([a.text() for a in w.newwinmenu.actions()] == ["Data for Capture"], "the only item there on a capture")
+check([a.text() for a in w.newwinmenu.actions()] == ["Data for Capture", "Data for Capture with Drawings"],
+	"with drawings or not, the only items there on a capture")
 fakeocr(raw, boxes)
 key = ("d", date(2026, 12, 9))
 n = opened(w)
@@ -144,6 +146,8 @@ w.journal.savedrawing(e, {"version": 1, "shapes": [line]})
 w.show_(e, force=True)
 fakeocr(raw, boxes)
 n = opened(w)
+check(not n.pending.get(n.drawkey(key, 30)), "without drawings, none on the chart")
+n = opened(w, True)
 name = n.drawkey(key, 30)
 g = mainwin.dataview.Geom(n.data, *key, 30)
 got = n.pending.get(name, {}).get("shapes", [])
@@ -154,8 +158,24 @@ check(len((n.view.drawingdata() or {}).get("shapes", [])) == 1, "and shown")
 check(n.data.readdrawing(*key, 30) is None and "put on the chart" in n.statusBar().currentMessage(), "and says so")
 check(w.journal.readdrawing(e)["shapes"] == [line], "the capture's own drawing as it was")
 fakeocr(raw[:9] + raw[13:], boxes[:9] + boxes[13:])
-n = opened(w)
+n = opened(w, True)
 check(not n.pending.get(n.drawkey(key, w.datatf)) and "not on the chart" in n.statusBar().currentMessage(),
 	"without a price axis, the drawings stay on the capture, as it says")
+
+# Drawings to Data: the same in this window, in place of Capture
+check(w.todataact.isVisible() and not w.captureact.isVisible(), "To Data on the captures, in place of Capture")
+fakeocr(raw, boxes)
+before = set(mainwin.windows)
+w.todataact.trigger()
+end = time.time() + 30
+while not w.datamode and time.time() < end:
+	app.processEvents()
+	time.sleep(0.01)
+app.processEvents()
+check(w.datamode and w.datakey == key and w.datatf == 30 and set(mainwin.windows) == before,
+	"the data of its day in this window, in its time frame")
+check(abs(w.datageom.t0 - 0.5) < 1e-6 and len(w.pending.get(w.drawkey(key, 30), {}).get("shapes", [])) == 1,
+	"its hours, with its drawing, not saved yet")
+check(not w.todataact.isVisible() and w.captureact.isVisible(), "Capture back on the data")
 print("ALL OK")
 os._exit(0)

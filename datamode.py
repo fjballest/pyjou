@@ -479,6 +479,7 @@ class DataModeMixin:
 		self.contact.setVisible(on)
 		self.multitfact.setVisible(on)
 		self.captureact.setVisible(on)
+		self.todataact.setVisible(not on)
 		self.earlieract.setEnabled(on)
 		self.lateract.setEnabled(on)
 		if hasattr(self, "indbtnact"):

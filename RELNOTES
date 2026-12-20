@@ -1,3 +1,7 @@
+	- New Window ▸ Data for Capture shows the data alone; Data for
+	  Capture with Drawings brings what is drawn on it too. To Data, in
+	  place of Capture on the captures (File ▸ Drawings to Data, ⌥⌘D),
+	  does that in the same window.
 	- Data for Capture: the title of the header is its text with most
 	  letters (not the prices after it); the strip read again takes in
 	  the exchange.

@@ -1626,11 +1626,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		m = self.newwinmenu
 		m.clear()
 		if not self.datamode:
-			a = m.addAction("Data for Capture")
-			a.setToolTip("a new window with the data of this capture's day or week, "
-				"in the time frame and hours it shows")
-			a.setEnabled(self.current is not None and not self.current.htf and self.datafor(self.current) is not None)
-			a.triggered.connect(self.capturedata)
+			on = self.current is not None and not self.current.htf and self.datafor(self.current) is not None
+			for text, drawings, tip in (("Data for Capture", False, ""),
+					("Data for Capture with Drawings", True, ", with what is drawn on it")):
+				a = m.addAction(text)
+				a.setToolTip("a new window with the data of this capture's day or week, "
+					"in the time frame and hours it shows" + tip)
+				a.setEnabled(on)
+				a.triggered.connect(lambda _=False, drawings=drawings: self.capturedata(drawings))
 			return
 		for i in range(self.tfcombo.count()):
 			t = self.tfcombo.itemData(i)
@@ -1656,23 +1659,30 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		w.raise_()
 		return w
 
-	def capturedata(self):
+	def capturedata(self, drawings=False, here=False):
 		"""Data for Capture (the New Window menu, on a capture): a new window
-		with the data view of the capture's day or week in the time frame and
-		hours it shows, with what is drawn on the capture of a day on its
-		chart, not saved yet; all placed by the capture's header and axes,
-		read now by the OCR (what isn't read is as in this window). The
-		window is made when they are read (capturewindow)"""
+		(or this one, here) with the data view of the capture's day or week
+		in the time frame and hours it shows, with drawings what is drawn on
+		the capture of a day on its chart, not saved yet; all placed by the
+		capture's header and axes, read now by the OCR (what isn't read is
+		as in this window). The window is made when they are read
+		(capturewindow)"""
 		e = self.current
-		key = self.datafor(e) if e is not None else None
+		key = self.datafor(e) if e is not None and not self.datamode else None
 		if key is None:
 			return
 		self.savenotes()
 		self.view.commitedit()
-		drawn = self.view.drawingdata()
+		drawn = self.view.drawingdata() if drawings else None
 		path = self.journal.file(e.name)
 		self.statusBar().showMessage("Reading the time frame, times and prices of the capture…")
-		self.ocrread(path, lambda raw, boxes: self.captureheader(e, key, drawn, raw, boxes))
+		self.ocrread(path, lambda raw, boxes: self.captureheader(e, key, drawn, raw, boxes, here))
+
+	def todata(self):
+		"""Drawings to Data (the button in place of Capture, on a capture):
+		the data of its day in this window, in the time frame and hours it
+		shows, with what is drawn on it (see capturedata)"""
+		self.capturedata(True, here=True)
 
 	def ocrread(self, path, fn):
 		"""read the image at path with the OCR, in the background, then call
@@ -1688,7 +1698,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		ocr.finished.connect(lambda: done([], []))
 		ocr.start()
 
-	def captureheader(self, e, key, drawn, raw, boxes):
+	def captureheader(self, e, key, drawn, raw, boxes, here=False):
 		"""capturedata, once capture e is read (raw, boxes): its time frame,
 		from its title line read again larger when it wasn't there (a lone
 		1 often isn't), then its window"""
@@ -1700,7 +1710,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		strip = capture.tfstrip(raw, boxes, h) if tf is None else None
 		if strip is None:
 			self.statusBar().clearMessage()
-			self.capturewindow(e, key, drawn, raw, boxes, tf)
+			self.capturewindow(e, key, drawn, raw, boxes, tf, here)
 			return
 		x0, y0, x1, y1 = (round(v) for v in strip)
 		img = QImage(path).copy(x0, y0, x1 - x0, y1 - y0)
@@ -1712,13 +1722,13 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		def read(sraw, _):
 			os.remove(tmp)
 			self.statusBar().clearMessage()
-			self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()))
+			self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()), here)
 		self.ocrread(tmp, read)
 
-	def capturewindow(self, e, key, drawn, raw, boxes, tf):
-		"""the window of capturedata for capture e and data row key, in time
-		frame tf (this window's when None), with drawn, the drawing of e, by
-		the axes the OCR read in it (raw, with boxes)"""
+	def capturewindow(self, e, key, drawn, raw, boxes, tf, here=False):
+		"""the window of capturedata (this one, here) for capture e and data
+		row key, in time frame tf (this window's when None), with drawn, the
+		drawing of e, by the axes the OCR read in it (raw, with boxes)"""
 		import capture
 		size = QImageReader(self.journal.file(e.name)).size()
 		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height())
@@ -1739,9 +1749,22 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 				own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
 				pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
 				msg = f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart, not saved yet."
-		win = mkchild(self.journal.dir, View(self.journal.dir, "data", e.name, repr(key), tf, False, pending), self.indon)
-		win.resize(self.size())
-		win.move(self.pos() + QPoint(40, 40))
+		if here:
+			if self.datamode or self.current is not e:	# moved on meanwhile
+				return None
+			win = self
+			self.pending = pending
+			self.datatf = tf
+			self.settfs(None, tf)
+			keep, self.keeptf = getattr(self, "keeptf", False), True	# not the time frame of Settings ▸ Data View
+			self.setdatamode(True)
+			self.keeptf = keep
+			if self.datakey != key:
+				self.pickdata(key, force=True)
+		else:
+			win = mkchild(self.journal.dir, View(self.journal.dir, "data", e.name, repr(key), tf, False, pending), self.indon)
+			win.resize(self.size())
+			win.move(self.pos() + QPoint(40, 40))
 		if hours is not None and key[0] == "d" and win.datakey == key:
 			win.showhours(key, tf, *hours)
 		win.show()

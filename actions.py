@@ -215,6 +215,11 @@ class ActionsMixin:
 		self.captureact.setIcon(glyph("camera", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.captureact.setIconText("Capture")
 		self.captureact.setVisible(False)	# in the data view
+		self.todataact = self.mkaction("Drawings to D&ata", self.todata, None, "Ctrl+Alt+D",
+			"show the data of this capture's day in the time frame and hours it shows, with what is drawn on it "
+			"(read from the capture's header and axes), not saved yet")
+		self.todataact.setIcon(glyph("todata", self.palette().color(QPalette.ColorRole.ButtonText)))
+		self.todataact.setIconText("To Data")
 		self.dataact = self.mkaction("&Data View", lambda: self.setdatamode(not self.datamode), None,
 			"Ctrl+Shift+D", "switch between the captures and the weeks and days of the m15 data, "
 			"drawn from the candles with their profiles")
@@ -282,6 +287,7 @@ class ActionsMixin:
 		self.layoutsact = tb.addWidget(self.layoutsbtn)
 		self.layoutsact.setVisible(False)	# in the multi-TF view
 		tb.addAction(self.captureact)
+		tb.addAction(self.todataact)	# in its place, on the captures
 		tb.addSeparator()
 		for a in (self.fitact, self.realact, self.zoominact, self.zoomoutact):
 			tb.addAction(a)
@@ -355,6 +361,7 @@ class ActionsMixin:
 		f.addAction(self.newsact)
 		f.addAction(self.addchartact)
 		f.addAction(self.captureact)
+		f.addAction(self.todataact)
 		f.addAction(self.reloadact)
 		f.addSeparator()
 		f.addAction(self.exportselact)
