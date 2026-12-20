@@ -883,7 +883,8 @@ days are shown in, Settings ▸ Data View), the notes of its data and its
 captures with their drawings, titles and notes; the week profiles and
 HTF captures after them. **Browse the charts** in a day's page, or **Chart of the week** in a
 week, shows a day or a week alone, in the time frame picked (m1 to h4),
-with **‹ ›** for the day or week before or after: view only. Lower
+with **‹ ›** for the day or week before or after: view only. The charts
+have the indicators on in DayJournal, with their inputs. Lower
 time frames scroll sideways to keep the candles readable. RoadBook's
 trades fold in months and weeks too, each with its result.
 A tap on a chart or an image opens it alone,
@@ -944,7 +945,11 @@ or week, to look at it in another time frame (from the multi-TF view, a
 single chart, in the time frame of the pane last selected there). Those
 made with the time frames of its button's menu (**New Window in h1**…) are
 tiled with the data windows of the journal already shown: each goes to the
-tile nearest to where it was, and the new one to the last. What is drawn on a chart is
+tile nearest to where it was, and the new one to the last. On a capture,
+the menu has **Data for Capture**: a new window on the data of its day or
+week, in the time frame and hours the capture shows, as read in it (the
+time frame alone in TradingView's header, and the times of its time axis);
+what was not read is as in this window. What is drawn on a chart is
 kept for its time frame (`d261117-m5.drw`).
 
 **File ▸ Add Chart as Capture** (⇧⌘K, **Capture** over the list) adds the
@@ -1204,8 +1209,10 @@ removed from the menu; take the folder out instead.
 
 An indicator is run on the candles as if the last candle shown were the
 last one: on the whole day or week, its last candle; zoomed in, the last
-one at the right edge. It runs on up to 5000 candles of the chart's time
-frame before that one (as TradingView does), with its default inputs, and
+one at the right edge. It runs on up to 20000 candles of the chart's time
+frame before that one (as TradingView Premium does; **Settings ▸
+Indicators ▸ Bars run on** changes it: fewer is faster, more finds older
+levels, like the NDOGs of weeks ago), with its inputs, and
 the time frames it asks for (`request.security`, `request.security_lower_tf`)
 come from the journal's m15 and lower data, cut at the same candle. What
 it draws (lines, boxes, labels, tables, shapes, backgrounds) goes on the
@@ -2178,7 +2185,9 @@ settings of every window and journal, each applied at once:
 - **Import Operations**: the roadbook the trades go to (as **Change…** in
   that window).
 - **Indicators**: the folders the indicators are taken from (as
-  Indicators ▸ Indicator Folders…).
+  Indicators ▸ Indicator Folders…), the size of their **Normal text**
+  (12 pixels by default; tiny, small, large and huge go with it) and the
+  **Bars run on**, the candles of the chart they run on (20000).
 - **Journal**: those of the journal of the window, kept in it: its name,
   its data symbol (when it has no data yet), its TradingView symbol, and
   whether its m1 is downloaded from TradingView by itself, every hour.

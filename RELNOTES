@@ -1,3 +1,6 @@
+	- New Window ▸ Data for Capture, on a capture: a window on the data
+	  of its day or week in the time frame and hours it shows, as the
+	  OCR read them (capture.dataspan).
 	- Indicators: a request.security made in a loop, a time frame each
 	  time, gets the bars of each (ICTcotas' 15m, 1H and 4H FVGs were
 	  all those of the first time frame on).

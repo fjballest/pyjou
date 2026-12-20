@@ -1626,8 +1626,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		m = self.newwinmenu
 		m.clear()
 		if not self.datamode:
-			a = m.addAction("New windows in other time frames are for the data view")
-			a.setEnabled(False)
+			a = m.addAction("Data for Capture")
+			a.setToolTip("a new window with the data of this capture's day or week, "
+				"in the time frame and hours it shows")
+			a.setEnabled(self.current is not None and not self.current.htf and self.datafor(self.current) is not None)
+			a.triggered.connect(self.capturedata)
 			return
 		for i in range(self.tfcombo.count()):
 			t = self.tfcombo.itemData(i)
@@ -1651,6 +1654,31 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		for x, r in zip(group, tileorder(at, cells)):
 			winlayout.place(x, r, scr)
 		w.raise_()
+		return w
+
+	def capturedata(self):
+		"""Data for Capture (the New Window menu, on a capture): a new window
+		with the data view of the capture's day or week, in the time frame
+		and hours it shows, as far as the OCR read them in it (else in this
+		window's, all of it)"""
+		e = self.current
+		key = self.datafor(e) if e is not None else None
+		if key is None:
+			return None
+		import capture
+		import settingswin
+		tf, hours = capture.dataspan(self.journal.rawof(e), settingswin.viewtfs())
+		if tf is None or not self.hasdatatf(tf):
+			tf = self.datatf
+		self.savenotes()
+		self.view.commitedit()
+		w = mkchild(self.journal.dir, View(self.journal.dir, "data", e.name, repr(key), tf, False, dict(self.pending)),
+			self.indon)
+		w.resize(self.size())
+		w.move(self.pos() + QPoint(40, 40))
+		if hours is not None and key[0] == "d" and w.datakey == key:
+			w.showhours(key, tf, *hours)
+		w.show()
 		return w
 
 	def newwindow(self, tf=None):

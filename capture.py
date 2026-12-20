@@ -128,6 +128,39 @@ def htfguess(path, raw=None):
 		first = fd
 	return htf, first
 
+TFTEXT = re.compile(r"^(\d{1,3})([hH]?)$")	# a time frame alone in TradingView's header: 2, 15, 1h, 4h
+AXISTIME = re.compile(r"^(\d{1,2})[:.;,*](\d{2})$")	# a time on the time axis, as the OCR reads it: 01:30, 01.30
+
+def dataspan(raw, tfs):
+	"""(the time frame in minutes, one of tfs, and the hours (h0, h1) a
+	capture of a day shows, from midnight, under 0 the day before), as
+	read by the OCR in raw ([[text, confidence]...]); either is None when
+	not found. The time frame is the one written alone most surely; the
+	hours go from a label of the time axis before the first one read to
+	one after the last one (they are evenly spaced)"""
+	best, tf = 0.0, None
+	for t, conf in raw or []:
+		m = TFTEXT.match(t.strip())
+		if m is None:
+			continue
+		n = int(m.group(1)) * (60 if m.group(2) else 1)
+		if n in tfs and conf > best:
+			best, tf = conf, n
+	hours = set()
+	for t, _ in raw or []:
+		m = AXISTIME.match(t.strip())
+		if m is None:
+			continue
+		h, mi = int(m.group(1)), int(m.group(2))
+		if h < 24 and mi < 60 and mi % 5 == 0:
+			x = h + mi / 60
+			hours.add(x - 24 if x >= 18 else x)	# from 18:00 on, the trading day starts the evening before
+	if len(hours) < 2:
+		return tf, None
+	xs = sorted(hours)
+	step = min(b - a for a, b in zip(xs, xs[1:]))
+	return tf, (xs[0] - step, xs[-1] + step)
+
 def weekname(d):
 	"""the date in the name of the week profile for the week of d, or for the week
 	starting the next Monday when d is a weekend day: the Sunday before that week"""

@@ -554,6 +554,20 @@ class DataModeMixin:
 		if v is not None:
 			self.datazooms[key] = v
 
+	def showhours(self, key, tf, h0, h1):
+		"""the chart of day key shown in tf from hour h0 to h1 (from
+		midnight, under 0 the day before), its prices fitted to them"""
+		kind, d = key
+		width, height = self.datasize(kind, tf)
+		g = Geom(self.data, kind, d, tf, self.getlow() if m15.needslow(tf) else None, None, 0, width,
+			self.continuous(), self.contn, height)
+		h0, h1 = max(h0, g.lim[0]), min(h1, g.lim[1])
+		p = g.pricesin(h0, h1) if g.ok and h1 > h0 else None
+		if p is None:
+			return
+		self.datazooms[(kind, d, tf)] = (*p, h0, h1)
+		self.showdata(key, force=True)
+
 	def showdata(self, key, force=False):
 		"""show the chart of data row key, drawn from its candles"""
 		if not self.datamode:
