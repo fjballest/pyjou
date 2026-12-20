@@ -603,9 +603,10 @@ one in `~/bin`), run in the top directory.
 
 In the PDFs, a code span naming a file or a def, class or global of the
 source links to it as an acme address relative to the PDF
-(`../journal.py:/^def monthdir[(]/`): B3 on it in apdf opens the source
-there. A name defined in several files needs its file named in the same
-paragraph or table row, or written as `module.name` or `Class.name`.
+(`../journal.py:/^def.monthdir[(]/`, with `.` for each space, as apdf
+cuts a link at a space): B3 on it in apdf opens the source there. A name
+defined in several files needs its file named in the same paragraph or
+table row, or written as `module.name` or `Class.name`.
 
 ## Where to change things
 
