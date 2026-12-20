@@ -601,6 +601,12 @@ for personal notes and is ignored by git.
 The PDFs next to these documents are made with `bin/md2pdf` (a copy of the generic
 one in `~/bin`), run in the top directory.
 
+In the PDFs, a code span naming a file or a def, class or global of the
+source links to it as an acme address relative to the PDF
+(`../journal.py:/^def monthdir[(]/`): B3 on it in apdf opens the source
+there. A name defined in several files needs its file named in the same
+paragraph or table row, or written as `module.name` or `Class.name`.
+
 ## Where to change things
 
 | To | Change |
