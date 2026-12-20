@@ -1,3 +1,8 @@
+	- The grammars of the little languages are written with their
+	  parsers (GRAMMAR in qparse.py, search.py, pine/parse.py: queries,
+	  searches, aliases.txt, the Pine understood) and shown as they are
+	  in the manual and DESIGN.md (Grammars); tests/test_grammars.py
+	  checks they agree.
 	- Thin candles (slot under 6 pixels) have wicks a third of their
 	  body in whole pixels, at least 1, so body and wick show apart (DayJournal
 	  zoomed out too, and m1/m2 on the phone). dataview.wickwidth.

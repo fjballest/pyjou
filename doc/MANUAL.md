@@ -180,6 +180,17 @@ finds *EQL*, *EQH* and *EQLs*. A wrong search turns red and its tooltip
 says why. Esc empties the box. **Days** and **Weeks** choose which kind of
 image is listed.
 
+The grammar of a search, where `'x'` is the text x, `[a]` is a or nothing, `a*` none or more of a,
+`a+` one or more, `a | b` either, `( )` group and `#` starts a comment. Case is ignored.
+
+```
+search := [or]
+or     := and ('|' and)*
+and    := not+                  # words one after another: all of them
+not    := '!' not | '(' or ')' | word
+word   := char+                 # char: any but blanks and ! | ( ); * any letters
+```
+
 ### Aliases
 
 A word can stand for others too. The file `aliases.txt` in
@@ -198,6 +209,15 @@ does: ignoring case, with an optional final `s` (`NEWS` and `new` use the
 same aliases), and `*` within an alias. Aliases go one way only: `CPI`
 finds just *CPI*, and a search word with `*` has no aliases. `#` starts a
 comment, and a word with several lines gets all of them.
+
+The grammar of a line of `aliases.txt`:
+
+```
+line   := [word ':' alias ((',' | ';') alias)*] ['#' text]  # one a line
+word   := char+                 # char: any but blanks, : and #
+alias  := (any character but , ; and #)+  # blanks around it dropped
+text   := any characters
+```
 
 **Edit ▸ Aliases…** (or **Aliases…** in the Advanced part of the
 Settings) edits the file and every window searches again; you can also edit
@@ -1241,6 +1261,56 @@ Only the part of Pine the journal's indicators use is understood: a script
 that uses something else, or fails as it runs, says why at the bottom of
 the chart and in the status bar.
 
+#### Grammar of the Pine understood
+
+The Pine the scripts can use, where `'x'` is the text x, `[a]` is a or nothing, `a*` none or more of a,
+`a+` one or more, `a | b` either, `( )` group and `#` starts a comment. Case matters. Each `stmt`, `field` and `case` is a line: a line indented 4 spaces (a tab) more than the one before starts its block, and a line inside open brackets, or after one ending in an operator or a comma, goes on with it. Of the built-ins (`ta.*`, `request.*`, `line.*`…), only those the journal's indicators use are there.
+
+```
+script  := stmt*
+stmt    := 'import' text            # left out
+         | ['export'] 'type' name field+
+         | ['export'] ['method'] name '(' [param (',' param)*] ')' '=>' body
+         | ('indicator' | 'strategy' | 'library') '(' args ')'
+         | simple
+field   := ['varip'] type name ['=' expr]
+param   := ('simple' | 'series' | 'const')* [type] name ['=' expr]
+body    := simple | block           # after => on its line, or under it
+simple  := if | for | while | switch | 'break' | 'continue'
+         | '[' name (',' name)* ']' ('=' | ':=') value
+         | ['var' | 'varip'] ('const' | 'simple' | 'series')* [type] name '=' value
+         | expr (':=' | '+=' | '-=' | '*=' | '/=' | '%=') value
+         | expr
+value   := expr | if | for | while | switch  # a block gives its last value
+if      := 'if' expr block ['else' (if | block)]  # else as far in as its if
+for     := 'for' name '=' expr 'to' expr ['by' expr] block
+         | 'for' (name | '[' name ',' name ']') 'in' expr block
+while   := 'while' expr block
+switch  := 'switch' [expr] case+
+case    := [expr] '=>' body
+block   := stmt+        # the lines under, 4 spaces (a tab) further in
+type    := name ('.' name)* ['<' type (',' type)* '>'] ['[' ']']
+expr    := or ['?' expr ':' expr]
+or      := and ('or' and)*
+and     := eq ('and' eq)*
+eq      := rel (('==' | '!=') rel)*
+rel     := add (('<' | '>' | '<=' | '>=') add)*
+add     := mul (('+' | '-') mul)*
+mul     := unary (('*' | '/' | '%') unary)*
+unary   := ('-' | '+' | 'not') unary | postfix
+postfix := primary ('.' name | '[' expr ']'
+           | ['<' type (',' type)* '>'] '(' args ')')*
+args    := [arg (',' arg)*]
+arg     := [name '='] expr          # the named ones after the others
+primary := number | string | color | 'true' | 'false' | name
+         | '(' expr ')' | '[' [expr (',' expr)*] ']'
+number  := digits ['.' digits] [('e' | 'E') ['+' | '-'] digits]
+string  := '"' char* '"' | "'" char* "'"  # \n \t \\ \" \' escape
+color   := '#' rrggbb [aa]          # aa: its opacity
+name    := (letter | '_') (letter | digit | '_')*
+comment := '//' text                # to the end of the line, anywhere
+```
+
 ### Swing times
 
 **View ▸ Swing Times…** looks at all the m15 data of the journal for the
@@ -1768,6 +1838,57 @@ many of how many: "on 60 of 256 weeks".
 The same queries run from a terminal in the source folder:
 
     python3 query.py ~/u/trade/DayJournalNQ "dist week.high.day where mon is uptrend"
+
+#### Grammar of queries
+
+The grammar of what the line takes, where `'x'` is the text x, `[a]` is a or nothing, `a*` none or more of a,
+`a+` one or more, `a | b` either, `( )` group and `#` starts a comment. Case is ignored. The words of a period (`day`, `asia`, `mon`, `07:00-09:00`…), what it has after a dot and the values after `is` are those of the sections above.
+
+```
+line   := name ':=' [text]      # text named, for the queries after it
+        | query
+query  := ('count' | 'list') [cond] clause*  # a path alone is what is counted
+        | 'share' cond clause*
+        | ('dist' | 'avg' | 'median' | 'min' | 'max' | 'sum') expr clause*
+clause := 'by' key [',' key]
+        | 'where' cond
+        | 'among' path
+        | 'in' span
+        | ('tf' | 'on') tf
+key    := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
+        | 'hour' | 'session' | 'macro' | expr
+span   := 'last' [number] ('day' | 'week' | 'month' | 'year') ['s']
+        | date ['..' date]
+date   := yyyy | yyyy '-' mm | yyyy '-' mm '-' dd
+tf     := number | ('m' | 'h') digits | digits ('m' | 'h')
+cond   := and ('or' and)*
+and    := not ('and' not)*
+not    := 'not' not | atom
+atom   := '(' cond ')'
+        | expr 'is' ['not'] (name | number)
+        | expr cmp expr
+        | expr 'inside' expr
+        | expr verb expr ('then' step)*
+        | expr ('then' step)+    # x then y: the period takes x, then y
+        | expr                   # a period with candles, a number not 0
+cmp    := '>=' | '<=' | '!=' | '==' | '=' | '>' | '<'
+step   := [expr] verb expr       # who did it, the one before if not said
+        | expr                   # did the same to this one
+verb   := 'takes' | 'soups' | 'touches' | 'rejects' | 'fills'
+        | 'above' | 'below' | 'closes' ('above' | 'below')
+expr   := term (('+' | '-') term)*
+term   := factor (('*' | '/') factor)*
+factor := number | '-' factor | '(' expr ')'
+        | '(' 'when' cond ')' attrs  # when its events happened
+        | path
+path   := ('prev' | 'next') [number] path
+        | (window | name) attrs
+attrs  := ('.' name)*
+window := time '-' time          # a part of the day, from 18:00 to 17:00
+time   := h[h] ':' mm | hhmm
+name   := letter (letter | digit | '_')*  # not a keyword
+text   := any characters          # a part of a query
+```
 
 ### From RoadBook
 

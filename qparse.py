@@ -1,13 +1,63 @@
 #
 # The language of queries (see query.py, which runs them): tokens and a
 # recursive descent Parser into tuples, the trees query.Run evaluates.
-# No candles and no widgets here.
+# No candles and no widgets here. GRAMMAR below is its grammar.
 #
 #	count day where day is uptrend
 #	share day takes asia.low then asia.high tf 5
 #
 import re
 from datetime import date, timedelta
+
+# the grammar of the language, in the notation of all the grammars: 'x'
+# is the text x, [a] is a or nothing, a* none or more of a, a+ one or
+# more, a | b either, ( ) group and # starts a comment. Case is ignored.
+# The manual and doc/DESIGN.md show it as it is here (tests/test_grammars.py).
+GRAMMAR = """
+line   := name ':=' [text]      # text named, for the queries after it
+        | query
+query  := ('count' | 'list') [cond] clause*  # a path alone is what is counted
+        | 'share' cond clause*
+        | ('dist' | 'avg' | 'median' | 'min' | 'max' | 'sum') expr clause*
+clause := 'by' key [',' key]
+        | 'where' cond
+        | 'among' path
+        | 'in' span
+        | ('tf' | 'on') tf
+key    := 'weekday' | 'month' | 'monthname' | 'year' | 'quarter'
+        | 'hour' | 'session' | 'macro' | expr
+span   := 'last' [number] ('day' | 'week' | 'month' | 'year') ['s']
+        | date ['..' date]
+date   := yyyy | yyyy '-' mm | yyyy '-' mm '-' dd
+tf     := number | ('m' | 'h') digits | digits ('m' | 'h')
+cond   := and ('or' and)*
+and    := not ('and' not)*
+not    := 'not' not | atom
+atom   := '(' cond ')'
+        | expr 'is' ['not'] (name | number)
+        | expr cmp expr
+        | expr 'inside' expr
+        | expr verb expr ('then' step)*
+        | expr ('then' step)+    # x then y: the period takes x, then y
+        | expr                   # a period with candles, a number not 0
+cmp    := '>=' | '<=' | '!=' | '==' | '=' | '>' | '<'
+step   := [expr] verb expr       # who did it, the one before if not said
+        | expr                   # did the same to this one
+verb   := 'takes' | 'soups' | 'touches' | 'rejects' | 'fills'
+        | 'above' | 'below' | 'closes' ('above' | 'below')
+expr   := term (('+' | '-') term)*
+term   := factor (('*' | '/') factor)*
+factor := number | '-' factor | '(' expr ')'
+        | '(' 'when' cond ')' attrs  # when its events happened
+        | path
+path   := ('prev' | 'next') [number] path
+        | (window | name) attrs
+attrs  := ('.' name)*
+window := time '-' time          # a part of the day, from 18:00 to 17:00
+time   := h[h] ':' mm | hhmm
+name   := letter (letter | digit | '_')*  # not a keyword
+text   := any characters          # a part of a query
+"""
 
 STATS = ["count", "share", "dist", "avg", "median", "min", "max", "sum", "list"]
 

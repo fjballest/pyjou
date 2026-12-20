@@ -6,8 +6,28 @@
 # lowercase s is optional (EQL finds EQLs) and * matches any letters within
 # a word (EQ*). An empty search matches everything. A word with aliases
 # (see parsealiases) also matches any of them, in the same way.
+# GRAMMAR and ALIASGRAMMAR below are their grammars.
 #
 import re
+
+# the grammars of searches and of the lines of aliases.txt, in the
+# notation of all the grammars: 'x' is the text x, [a] is a or nothing,
+# a* none or more of a, a+ one or more, a | b either, ( ) group and #
+# starts a comment. Case is ignored. The manual and doc/DESIGN.md show
+# them as they are here (tests/test_grammars.py).
+GRAMMAR = """
+search := [or]
+or     := and ('|' and)*
+and    := not+                  # words one after another: all of them
+not    := '!' not | '(' or ')' | word
+word   := char+                 # char: any but blanks and ! | ( ); * any letters
+"""
+ALIASGRAMMAR = """
+line   := [word ':' alias ((',' | ';') alias)*] ['#' text]  # one a line
+word   := char+                 # char: any but blanks, : and #
+alias  := (any character but , ; and #)+  # blanks around it dropped
+text   := any characters
+"""
 
 def wordre(word):
 	"""the regular expression for a word, without the word boundaries"""

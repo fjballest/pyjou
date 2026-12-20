@@ -4,9 +4,59 @@ tuples: statements and expressions whose first item is their kind.
 Lines: a line indented by a multiple of 4 spaces (a tab is 4) more than
 its block starts a block; one indented otherwise, one inside open brackets,
 one that starts with a binary operator or follows a line ending in one or
-in a comma continues the line before."""
+in a comma continues the line before. GRAMMAR below is its grammar."""
 
 import re
+
+# the grammar of the subset, in the notation of all the grammars: 'x' is
+# the text x, [a] is a or nothing, a* none or more of a, a+ one or more,
+# a | b either, ( ) group and # starts a comment. Case matters. A stmt,
+# a field and a case are each a line, by the rules of lines above. The
+# manual and doc/DESIGN.md show it as it is here (tests/test_grammars.py).
+GRAMMAR = """
+script  := stmt*
+stmt    := 'import' text            # left out
+         | ['export'] 'type' name field+
+         | ['export'] ['method'] name '(' [param (',' param)*] ')' '=>' body
+         | ('indicator' | 'strategy' | 'library') '(' args ')'
+         | simple
+field   := ['varip'] type name ['=' expr]
+param   := ('simple' | 'series' | 'const')* [type] name ['=' expr]
+body    := simple | block           # after => on its line, or under it
+simple  := if | for | while | switch | 'break' | 'continue'
+         | '[' name (',' name)* ']' ('=' | ':=') value
+         | ['var' | 'varip'] ('const' | 'simple' | 'series')* [type] name '=' value
+         | expr (':=' | '+=' | '-=' | '*=' | '/=' | '%=') value
+         | expr
+value   := expr | if | for | while | switch  # a block gives its last value
+if      := 'if' expr block ['else' (if | block)]  # else as far in as its if
+for     := 'for' name '=' expr 'to' expr ['by' expr] block
+         | 'for' (name | '[' name ',' name ']') 'in' expr block
+while   := 'while' expr block
+switch  := 'switch' [expr] case+
+case    := [expr] '=>' body
+block   := stmt+        # the lines under, 4 spaces (a tab) further in
+type    := name ('.' name)* ['<' type (',' type)* '>'] ['[' ']']
+expr    := or ['?' expr ':' expr]
+or      := and ('or' and)*
+and     := eq ('and' eq)*
+eq      := rel (('==' | '!=') rel)*
+rel     := add (('<' | '>' | '<=' | '>=') add)*
+add     := mul (('+' | '-') mul)*
+mul     := unary (('*' | '/' | '%') unary)*
+unary   := ('-' | '+' | 'not') unary | postfix
+postfix := primary ('.' name | '[' expr ']'
+           | ['<' type (',' type)* '>'] '(' args ')')*
+args    := [arg (',' arg)*]
+arg     := [name '='] expr          # the named ones after the others
+primary := number | string | color | 'true' | 'false' | name
+         | '(' expr ')' | '[' [expr (',' expr)*] ']'
+number  := digits ['.' digits] [('e' | 'E') ['+' | '-'] digits]
+string  := '"' char* '"' | "'" char* "'"  # \\n \\t \\\\ \\" \\' escape
+color   := '#' rrggbb [aa]          # aa: its opacity
+name    := (letter | '_') (letter | digit | '_')*
+comment := '//' text                # to the end of the line, anywhere
+"""
 
 class PineError(Exception):
 	def __init__(self, msg, line=None):
