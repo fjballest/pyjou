@@ -23,7 +23,7 @@ import os
 
 from PySide6.QtCore import QDate, QEvent, QObject, QFileSystemWatcher, QMimeData, QPoint, QPointF, QRect, QRectF, QSize, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import (
-	QColor, QDrag, QImageReader, QPainter, QPalette, QPen, QPolygonF
+	QColor, QDrag, QImage, QImageReader, QPainter, QPalette, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
 	QAbstractItemView, QApplication, QCalendarWidget, QCheckBox, QComboBox, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
@@ -1670,34 +1670,64 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		self.savenotes()
 		self.view.commitedit()
 		drawn = self.view.drawingdata()
+		path = self.journal.file(e.name)
+		self.statusBar().showMessage("Reading the time frame, times and prices of the capture…")
+		self.ocrread(path, lambda raw, boxes: self.captureheader(e, key, drawn, raw, boxes))
+
+	def ocrread(self, path, fn):
+		"""read the image at path with the OCR, in the background, then call
+		fn(raw, boxes) with what was read ([], [] when it couldn't)"""
 		from util.ocrworker import OCRWorker
-		ocr = OCRWorker("", [(e.name, self.journal.file(e.name))], self)
+		ocr = OCRWorker("", [(path, path)], self)
 		got = []
 		def done(raw, boxes):
 			if not got:
 				got.append(True)
-				self.statusBar().clearMessage()
-				self.capturewindow(e, key, drawn, raw, boxes)
+				fn(raw, boxes)
 		ocr.read.connect(lambda _, raw, boxes: done(raw, boxes))
 		ocr.finished.connect(lambda: done([], []))
-		self.statusBar().showMessage("Reading the time frame, times and prices of the capture…")
 		ocr.start()
 
-	def capturewindow(self, e, key, drawn, raw, boxes):
-		"""the window of capturedata for capture e and data row key, with
-		drawn, the drawing of e, by the header and axes the OCR read in it
-		(raw, with boxes)"""
+	def captureheader(self, e, key, drawn, raw, boxes):
+		"""capturedata, once capture e is read (raw, boxes): its time frame,
+		from its title line read again larger when it wasn't there (a lone
+		1 often isn't), then its window"""
 		import capture
 		import settingswin
+		path = self.journal.file(e.name)
+		h = QImageReader(path).size().height()
+		tf = capture.tfof(raw, boxes, h, settingswin.viewtfs())
+		strip = capture.tfstrip(raw, boxes, h) if tf is None else None
+		if strip is None:
+			self.statusBar().clearMessage()
+			self.capturewindow(e, key, drawn, raw, boxes, tf)
+			return
+		x0, y0, x1, y1 = (round(v) for v in strip)
+		img = QImage(path).copy(x0, y0, x1 - x0, y1 - y0)
+		img = img.scaled(img.width() * capture.STRIPZOOM, img.height() * capture.STRIPZOOM,
+			Qt.AspectRatioMode.IgnoreAspectRatio, Qt.TransformationMode.SmoothTransformation)
+		fd, tmp = tempfile.mkstemp(".png")
+		os.close(fd)
+		img.save(tmp)
+		def read(sraw, _):
+			os.remove(tmp)
+			self.statusBar().clearMessage()
+			self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()))
+		self.ocrread(tmp, read)
+
+	def capturewindow(self, e, key, drawn, raw, boxes, tf):
+		"""the window of capturedata for capture e and data row key, in time
+		frame tf (this window's when None), with drawn, the drawing of e, by
+		the axes the OCR read in it (raw, with boxes)"""
+		import capture
 		size = QImageReader(self.journal.file(e.name)).size()
-		w, h = size.width(), size.height()
-		tf, hours = capture.dataspan(raw, boxes, w, h, settingswin.viewtfs())
+		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height())
+		hours = (xhours(0), xhours(edge)) if xhours is not None else None	# from the left edge to the price axis
 		if tf is None or not self.hasdatatf(tf):
 			tf = self.datatf
 		pending = dict(self.pending)
 		msg = ""
 		if key[0] == "d" and drawn and drawn.get("shapes"):
-			xhours, yprice = capture.axesof(raw, boxes, w, h)
 			low = self.getlow() if m15.needslow(tf) else None
 			g = dataview.Geom(self.data, *key, tf, low)
 			if xhours is None or yprice is None or not g.ok:

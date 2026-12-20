@@ -132,36 +132,52 @@ def htfguess(path, raw=None):
 
 TFTEXT = re.compile(r"(?:^|[·.•-]\s*)(\d{1,3})([hH]?)(?:\s*[·.•-]|$)")	# the time frame in TradingView's header: · 2 ·, 1h
 AXISTIME = re.compile(r"^(\d{1,2})[:.;,*](\d{2})$")	# a time on the time axis, as the OCR reads it: 01:30, 01.30
+EXCHANGE = re.compile(r"^[A-Z]{2,6}$")	# the exchange after the time frame in the header: CME
 HEADER = 0.08	# TradingView's header (symbol · time frame · exchange) is above this share of a capture's height
+PRICETEXT = re.compile(r"^(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?$")	# 27.560,00 27,560.00 27560.5
+PRICEAXIS = 0.8	# the price axis is right of this share of a capture's width
+TIMEAXIS = 0.8	# and the time axis under this share of its height
+STRIPZOOM = 3	# the header strip with the time frame is read again this much larger (a lone 1 is missed)
 
-def tfof(raw, boxes, h, tfs):
-	"""the time frame in minutes, one of tfs, that the header of a capture
-	h pixels high names, alone (2) or in the title (Futures · 2 · CME), as
-	the OCR read it (raw, with boxes); None when not found"""
+def tfin(texts, tfs):
+	"""the time frame in minutes, one of tfs, written in texts [[text,
+	confidence]], alone (2) or in a title (Futures · 2 · CME), the surest; None"""
 	best, tf = 0.0, None
-	for (t, conf), (_, y0, _, y1) in zip(raw or [], boxes or []):
-		if (y0 + y1) / 2 > HEADER * h:
-			continue
+	for t, conf in texts:
 		for m in TFTEXT.finditer(t.strip()):
 			n = int(m.group(1)) * (60 if m.group(2) else 1)
 			if n in tfs and conf > best:
 				best, tf = conf, n
 	return tf
 
-def dataspan(raw, boxes, w, h, tfs):
-	"""(the time frame in minutes, one of tfs, and the hours (h0, h1) a
-	capture of a day, w by h pixels, shows from its left edge to its price
-	axis, from midnight, under 0 the day before), as read by the OCR in
-	raw, with their boxes; either is None when not found (see tfof, axesof)"""
-	hours, _ = axesof(raw, boxes, w, h)
-	if hours is None:
-		return tfof(raw, boxes, h, tfs), None
-	axis = [x0 for (t, _), (x0, _, _, _) in zip(raw or [], boxes or []) if x0 > PRICEAXIS * w and pricein(t) is not None]
-	return tfof(raw, boxes, h, tfs), (hours(0), hours(min(axis) if axis else w))
+def titleof(raw, boxes, h):
+	"""the box of the title of the header of a capture h pixels high (the
+	longest text up there), or None"""
+	up = [(len(t), b) for (t, _), b in zip(raw or [], boxes or []) if (b[1] + b[3]) / 2 <= HEADER * h]
+	return max(up)[1] if up else None
 
-PRICETEXT = re.compile(r"^(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?$")	# 27.560,00 27,560.00 27560.5
-PRICEAXIS = 0.8	# the price axis is right of this share of a capture's width
-TIMEAXIS = 0.8	# and the time axis under this share of its height
+def tfof(raw, boxes, h, tfs):
+	"""the time frame of a capture h pixels high: the one its title line
+	names (not a number under it, as the quantity to buy), as the OCR read
+	it (raw, with boxes); None when not found"""
+	tb = titleof(raw, boxes, h)
+	if tb is None:
+		return None
+	online = [r for r, b in zip(raw, boxes) if tb[1] <= (b[1] + b[3]) / 2 <= tb[3] and b[0] >= tb[0]]
+	return tfin(online, tfs)
+
+def tfstrip(raw, boxes, h):
+	"""the part of the title line of a capture h pixels high where the time
+	frame is, after the title up to the exchange, (x0, y0, x1, y1), to be
+	read again larger; None without a title"""
+	tb = titleof(raw, boxes, h)
+	if tb is None:
+		return None
+	th = tb[3] - tb[1]
+	after = [b[0] for (t, _), b in zip(raw, boxes) if EXCHANGE.match(t.strip()) and b[0] > tb[2]
+		and tb[1] <= (b[1] + b[3]) / 2 <= tb[3]]
+	x1 = min(after) if after else tb[2] + 6 * th
+	return tb[2] - th, max(0, tb[1] - th / 2), x1 + th / 2, tb[3] + th / 2
 
 def pricein(text):
 	"""the price written in text as TradingView does (27.560,00, 27,560.00), or None"""
@@ -173,46 +189,49 @@ def pricein(text):
 	return whole + (float(dec) / 10 ** len(dec) if dec else 0)
 
 def fitline(pts):
-	"""(a, b) of the line v = a * u + b through points [(u, v)], those far
-	off it (misread) left out one by one; None without two that agree"""
+	"""(a, b, those kept) of the line v = a * u + b through points [(u, v,
+	...)], those far off it (misread) left out one by one; None without
+	two that agree"""
 	pts = list(pts)
-	while len({u for u, _ in pts}) >= 2:
-		us, vs = np.array([u for u, _ in pts]), np.array([v for _, v in pts])
+	while len({q[0] for q in pts}) >= 2:
+		us, vs = np.array([q[0] for q in pts]), np.array([q[1] for q in pts])
 		a, b = np.polyfit(us, vs, 1)
 		res = np.abs(vs - (a * us + b))
 		worst = int(res.argmax())
 		span = vs.max() - vs.min()
 		if res[worst] <= max(1e-9, 0.01 * span):
-			return float(a), float(b)
+			return float(a), float(b), pts
 		pts.pop(worst)
 	return None
 
 def axesof(raw, boxes, w, h):
-	"""(hours of x, price of y): functions mapping a point of a capture of
-	a day (w by h pixels) to its time (hours from midnight, under 0 the
-	day before; of a candle's middle) and price, fitted to the labels of
-	its time and price axes the OCR read (raw, with their boxes); either
-	is None when there aren't two that agree"""
+	"""(hours of x, price of y, x where the price axis starts): functions
+	mapping a point of a capture of a day (w by h pixels) to its time
+	(hours from midnight, under 0 the day before; of a candle's middle)
+	and price, fitted to the labels of its time and price axes the OCR
+	read (raw, with their boxes); either is None when there aren't two
+	that agree, and the axis at w without one"""
 	times, prices = [], []
 	for (t, _), (x0, y0, x1, y1) in zip(raw or [], boxes or []):
 		x, y = (x0 + x1) / 2, (y0 + y1) / 2
 		if x > PRICEAXIS * w:
 			p = pricein(t)
 			if p is not None:
-				prices.append((y, p))
+				prices.append((y, p, x0))
 		if y > TIMEAXIS * h:
 			m = AXISTIME.match(t.strip())
 			if m is not None and int(m.group(1)) < 24 and int(m.group(2)) < 60:
 				hr = int(m.group(1)) + int(m.group(2)) / 60
 				times.append((x, hr - 24 if hr >= 18 else hr))
 	if prices:	# not the numbers of the labels drawn there (fib levels, sizes)
-		mid = float(np.median([p for _, p in prices]))
-		prices = [(y, p) for y, p in prices if abs(p - mid) < 0.5 * mid]
+		mid = float(np.median([q[1] for q in prices]))
+		prices = [q for q in prices if abs(q[1] - mid) < 0.5 * mid]
 	tl = fitline(times) if len(times) >= 2 else None
 	pl = fitline(prices) if len(prices) >= 2 else None
 	hours = (lambda x, a=tl[0], b=tl[1]: a * x + b) if tl and tl[0] > 0 else None
 	price = (lambda y, a=pl[0], b=pl[1]: a * y + b) if pl and pl[0] < 0 else None
-	return hours, price
+	edge = float(np.median([q[2] for q in pl[2]])) if price is not None else w
+	return hours, price, edge
 
 def ondata(drawing, hours, price, g):
 	"""drawing (see viewer.drawingdata), made on a capture of a day whose

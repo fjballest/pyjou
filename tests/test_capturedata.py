@@ -28,28 +28,35 @@ import capture
 
 TFS = [1, 2, 3, 5, 15, 30, 60, 240]
 # as the OCR reads a capture of TradingView, 1000 by 600: its header (the
-# time frame, joined to the title or alone), the spread between the buy
-# and sell buttons, labels in the chart, the price axis on the right (one
-# misread) and the time axis under it
-raw = [["Micro E-mini Nasdaq-100 Index Futures (Dec 2026) . 30 . CME", 0.9], ["0,00", 0.9], ["4h", 0.9], ["62", 0.9],
-	["1.050,00", 0.9], ["1.000,00", 0.9], ["950,00", 0.9], ["1.010,00", 0.4], ["0.705", 0.9],
+# title, the time frame, the exchange; the quantity to buy, 2, under them),
+# the spread between the buy and sell buttons, labels in the chart, the
+# price axis on the right (one misread) and the time axis under it
+raw = [["Micro E-mini Nasdaq-100 Index Futures (Dec 2026)", 0.9], ["30", 0.9], ["CME", 0.9], ["2", 1.0], ["0,00", 0.9],
+	["4h", 0.9], ["62", 0.9], ["0.705", 0.9],
+	["1.050,00", 0.9], ["1.000,00", 0.9], ["950,00", 0.9], ["1.010,00", 0.4], ["04:30", 0.9],
 	["01:00", 0.9], ["03:00", 0.9], ["05:00", 0.9], ["04:00", 0.3], ["02:00", 0.9]]
-boxes = [[10, 20, 400, 35], [150, 30, 170, 40], [500, 200, 520, 210], [600, 300, 620, 310],
-	[930, 95, 990, 105], [930, 295, 990, 305], [930, 495, 990, 505], [930, 30, 990, 40], [940, 200, 960, 210],
+boxes = [[10, 20, 300, 32], [310, 20, 330, 32], [340, 20, 370, 32], [60, 36, 70, 46], [150, 30, 170, 40],
+	[500, 200, 520, 210], [600, 300, 620, 310], [820, 200, 850, 210],
+	[930, 95, 990, 105], [930, 295, 990, 305], [930, 495, 990, 505], [930, 30, 990, 40], [890, 575, 925, 585],
 	[80, 575, 120, 585], [480, 575, 520, 585], [880, 575, 920, 585], [100, 575, 140, 585], [300, 100, 340, 110]]
-hours, price = capture.axesof(raw, boxes, 1000, 600)
+hours, price, edge = capture.axesof(raw, boxes, 1000, 600)
 check(abs(price(100) - 1050) < 1e-6 and abs(price(400) - 975) < 1e-6, "prices fitted to the labels of the price axis, a misread one left out")
 check(abs(hours(100) - 1) < 1e-6 and abs(hours(700) - 4) < 1e-6, "times to those of the time axis (not a label up in the chart)")
-check(capture.axesof(raw[4:6], boxes[4:6], 1000, 600)[0] is None, "no times without their labels")
+check(edge == 930, "the price axis where its labels start, not a time or a fib level near it")
+check(capture.axesof(raw[8:10], boxes[8:10], 1000, 600)[0] is None, "no times without their labels")
+check(capture.axesof(raw[13:], boxes[13:], 1000, 600)[1:] == (None, 1000), "no prices without theirs, the axis at the edge")
 check(capture.pricein("27.560,00") == capture.pricein("27,560.00") == 27560 and capture.pricein("27560,5") == 27560.5
 	and capture.pricein("28.UoUUO") is None, "prices as TradingView writes them")
-tf, (h0, h1) = capture.dataspan(raw, boxes, 1000, 600, TFS)
-check(tf == 30 and abs(h0 - 0.5) < 1e-9 and abs(h1 - 5.15) < 1e-9,
-	"m30, from the left edge to the price axis: not the spread (0,00) nor a 4h in the chart")
-check(capture.tfof([["Futures", 0.9], ["2", 1.0], ["CME", 1.0]], [[0, 20, 90, 30], [95, 20, 99, 30], [100, 20, 130, 30]], 600, TFS) == 2,
-	"the time frame alone in the header")
-check(capture.dataspan(raw[2:4], boxes[2:4], 1000, 600, TFS) == (None, None), "neither when not there")
-check(capture.dataspan([], [], 1000, 600, TFS) == (None, None), "nor when nothing was read")
+check(capture.tfof(raw, boxes, 600, TFS) == 30, "the time frame on the title line, not the quantity under it nor a 4h in the chart")
+check(capture.tfof([["Micro E-mini Nasdaq-100 Index Futures (Dec 2026) . 1 . CME", 0.9]], [[10, 20, 400, 32]], 600, TFS) == 1,
+	"or joined to the title")
+noTF = raw[:1] + raw[2:]
+noTFboxes = boxes[:1] + boxes[2:]
+check(capture.tfof(noTF, noTFboxes, 600, TFS) is None, "none when the OCR missed it")
+x0, y0, x1, y1 = capture.tfstrip(noTF, noTFboxes, 600)
+check(x0 < 300 and x1 > 330 and x1 <= 346 and y0 < 20 and y1 > 32, "the strip after the title up to the exchange, read again then")
+check(capture.tfin([["1", 0.8]], TFS) == 1 and capture.tfin([["7", 0.8]], TFS) is None, "what it reads there")
+check(capture.tfof([], [], 600, TFS) is None and capture.tfstrip([], [], 600) is None, "nothing when nothing was read")
 
 # the window: m15 of Wed 9 Dec 2026, and its capture
 from PySide6.QtGui import QImage
@@ -81,11 +88,14 @@ img.save(os.path.join(j, "2612", "day261209.png"))
 
 import json
 import time
-def fakeocr(raw, boxes):
-	"""the OCR process answering raw and boxes for any image"""
+def fakeocr(raw, boxes, strip=None):
+	"""the OCR process answering raw and boxes for the capture, and strip
+	(the texts read in its header's strip) for any other image"""
 	reply = json.dumps({"raw": raw, "boxes": boxes})
+	other = json.dumps({"raw": strip or [], "boxes": [[0, 0, 10, 10]] * len(strip or [])})
 	ocrworker.ocrcommand = lambda: (sys.executable, ["-c",
-		"import json, sys\nfor l in sys.stdin:\n\tr = json.loads(%r)\n\tr['path'] = l.rstrip()\n\tprint(json.dumps(r), flush=True)" % reply])
+		"import json, sys\nfor l in sys.stdin:\n\tr = json.loads(%r if 'day261209' in l else %r)\n"
+		"\tr['path'] = l.rstrip()\n\tprint(json.dumps(r), flush=True)" % (reply, other)])
 
 def opened(w):
 	"""the window Data for Capture opens from w, once the OCR is done"""
@@ -114,7 +124,12 @@ n = opened(w)
 check(n is not None and n.datamode and n.datakey == key and n.datatf == 30,
 	"a new window on the data of its day, in its time frame")
 g = n.datageom
-check(g is not None and abs(g.t0 - 0.5) < 1e-6 and abs(g.vt1 - 5.15) < 1e-6, "showing the hours it shows")
+check(g is not None and abs(g.t0 - 0.5) < 1e-6 and abs(g.vt1 - 5.15) < 1e-6, "showing the hours it shows, up to its price axis")
+fakeocr(noTF, noTFboxes, [["1", 0.7]])
+n = opened(w)
+check(n.datatf == 1 or (not n.hasdatatf(1) and n.datatf == w.datatf), "a time frame missed read again in the strip")
+fakeocr(noTF, noTFboxes, [["15", 0.7]])
+check(opened(w).datatf == 15, "m15 there")
 check(not w.datamode and w.current is e, "the capture stays in its window")
 fakeocr([], [])
 m = opened(w)
@@ -135,7 +150,7 @@ check(len(got) == 1 and (got[0]["p1"], got[0]["p2"]) == want and got[0]["color"]
 check(len((n.view.drawingdata() or {}).get("shapes", [])) == 1, "and shown")
 check(n.data.readdrawing(*key, 30) is None and "put on the chart" in n.statusBar().currentMessage(), "and says so")
 check(w.journal.readdrawing(e)["shapes"] == [line], "the capture's own drawing as it was")
-fakeocr(raw[9:], boxes[9:])
+fakeocr(raw[:8] + raw[12:], boxes[:8] + boxes[12:])
 n = opened(w)
 check(not n.pending.get(n.drawkey(key, w.datatf)) and "not on the chart" in n.statusBar().currentMessage(),
 	"without a price axis, the drawings stay on the capture, as it says")

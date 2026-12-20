@@ -1,13 +1,14 @@
 	- Data for Capture reads the capture again (OCR with positions): the
-	  time frame only from TradingView's header, the hours from the
-	  labels of its time axis (the spread 0,00 or a 4h label in the chart
-	  took them before).
+	  time frame only from the title line of TradingView's header (read
+	  again 3 times larger when the OCR missed a lone 1), the hours from
+	  the labels of its time axis up to its price axis (the spread 0,00,
+	  the quantity to buy or a 4h label in the chart took them before).
 	- Data for Capture puts what is drawn on a capture of a day on its
 	  chart, not saved yet, placed by the labels of the capture's price
 	  and time axes, read by the OCR (capture.axesof, ondata).
 	- New Window ▸ Data for Capture, on a capture: a window on the data
 	  of its day or week in the time frame and hours it shows, as the
-	  OCR read them (capture.dataspan).
+	  OCR read them (capture.tfof, axesof).
 	- Indicators: a request.security made in a loop, a time frame each
 	  time, gets the bars of each (ICTcotas' 15m, 1H and 4H FVGs were
 	  all those of the first time frame on).
