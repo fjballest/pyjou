@@ -7,7 +7,7 @@ import html
 from datetime import date, timedelta
 import os
 import sys
-from PySide6.QtCore import QDate, QPointF, QRectF, Qt, QUrl
+from PySide6.QtCore import QDate, QPointF, QRectF, QUrl
 from PySide6.QtGui import (
 	QAction, QDesktopServices, QPainter, QPalette, QPixmap
 )
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 	QApplication, QFileDialog, QLineEdit, QMenu, QMessageBox, QInputDialog
 )
 from capture import savecapture, weekname
+from util.busy import busy
 from util.drawbar import glyph
 from shiboken6 import isValid
 import m15
@@ -79,13 +80,11 @@ class DataModeMixin:
 		if self.lowdata is None and self.journal is not None:
 			low = m15.lowtfs(self.journal.dir)
 			if low:
-				QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 				try:
-					self.lowdata = m15.Data(self.journal.dir, low[0])
+					with busy():
+						self.lowdata = m15.Data(self.journal.dir, low[0])
 				except (OSError, ValueError) as x:
 					self.statusBar().showMessage(f"Can't read the {m15.tfname(low[0])} data: {x}", 5000)
-				finally:
-					QApplication.restoreOverrideCursor()
 		return self.lowdata
 
 	def settfs(self, tfs, tf):
@@ -210,11 +209,8 @@ class DataModeMixin:
 			return
 		self.view.commitedit()
 		if self.datapending:	# the indicators as they are for this chart
-			QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-			try:
+			with busy():
 				self.redrawdata(wait=True)
-			finally:
-				QApplication.restoreOverrideCursor()
 		kind, d = k
 		week = kind == "w"
 		day = weekname(d) if week else d
@@ -283,11 +279,8 @@ class DataModeMixin:
 			QMessageBox.information(host, "Take Capture", "Show a day of the data first.")
 			return None
 		path = os.path.join(tempfile.mkdtemp(prefix="dj-capture-"), "multitf.png")
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-		try:
+		with busy():
 			ok = host.savemulti(path)
-		finally:
-			QApplication.restoreOverrideCursor()
 		kind, d = k
 		day = m15.dayof(host.multiend - 1) if host.multiend else d
 		host.journal.load()
@@ -333,16 +326,14 @@ class DataModeMixin:
 		if not ok or not sym:
 			return
 		self.statusBar().showMessage(f"Downloading m1 of {sym} from TradingView…")
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		QApplication.processEvents()
 		try:
-			done = autofeed.fetch(self.journal.dir, sym, conf["symbol"], wait=False)
+			with busy():
+				done = autofeed.fetch(self.journal.dir, sym, conf["symbol"], wait=False)
 		except (OSError, ValueError) as x:
-			QApplication.restoreOverrideCursor()
 			self.statusBar().clearMessage()
 			QMessageBox.warning(self, "Download m1 from TradingView", f"Can't download {sym}: {x}")
 			return
-		QApplication.restoreOverrideCursor()
 		if sym != conf["tvsymbol"] or not jconf.exists(self.journal.dir):
 			try:
 				jconf.update(self.journal.dir, tvsymbol=sym)
@@ -413,16 +404,14 @@ class DataModeMixin:
 		msgs = []
 		for p in paths:
 			self.statusBar().showMessage(f"Importing {os.path.basename(p)}…")
-			QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 			QApplication.processEvents()
 			try:
 				offs = []
-				done = m15.importfile(self.journal.dir, p, self.data, offs, replace)
+				with busy():
+					done = m15.importfile(self.journal.dir, p, self.data, offs, replace)
 			except (OSError, ValueError) as x:
-				QApplication.restoreOverrideCursor()
 				QMessageBox.warning(self, "Import Data", f"Can't import {os.path.basename(p)}: {x}")
 				continue
-			QApplication.restoreOverrideCursor()
 			what = "added or updated" if replace else "added"
 			msgs.append(f"{os.path.basename(p)}: " + ", ".join(f"{added} {m15.tfname(tf)} candles {what}"
 				+ (f" ({skipped} already there)" if skipped else "") for tf, added, skipped in done)
@@ -849,11 +838,8 @@ class DataModeMixin:
 	def indicatorinputs(self, name, accept=None):
 		"""edit the inputs of indicator name, as TradingView does"""
 		g = self.datageom if self.datamode else None
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-		try:
+		with busy():
 			specs, title = indicators.inputsof(name, self.data, self.getlow, g, self.datashowntf if g else 15)
-		finally:
-			QApplication.restoreOverrideCursor()
 		if not specs and g is None:
 			QMessageBox.information(self, "Indicator Settings", "Show a day or week of the data first.")
 			return
@@ -920,11 +906,8 @@ class DataModeMixin:
 			w.show()
 			w.raise_()
 			return
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-		try:
+		with busy():
 			self.swingwin = patterns.PatternsWindow(self.data, self)
-		finally:
-			QApplication.restoreOverrideCursor()
 		self.swingwin.show()
 
 	def setprofilelines(self, on):

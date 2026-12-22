@@ -7,13 +7,14 @@ import os
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, QStringListModel, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QCompleter, QDialog, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QCompleter, QDialog, QHBoxLayout, QHeaderView,
 	QInputDialog, QLabel, QListWidget, QListWidgetItem, QPushButton, QSplitter, QTableWidget,
 	QTableWidgetItem, QToolTip, QVBoxLayout, QWidget)
 
 import m15
 import qparse
 import query
+from util.busy import busy
 
 # the words the line offers as they are typed
 ATTRWORDS = sorted(set(query.ATTRS) | {"hour", "time", "day", "session", "date", "minute", "ce", "dq", "uq",
@@ -432,10 +433,10 @@ class QueryWindow(QDialog):
 		if said is not None:
 			self.summary.setText(said + ", in the journal's definitions.txt")
 			return
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		try:
-			only = self.filter()
-			self.res = self.jour.run(text, self.tfbox.currentData(), only)
+			with busy():
+				only = self.filter()
+				self.res = self.jour.run(text, self.tfbox.currentData(), only)
 		except query.QueryError as e:
 			self.res = None
 			at = f" (at “{text[e.pos:e.pos + 12]}”)" if e.pos is not None and e.pos < len(text) else ""
@@ -443,8 +444,6 @@ class QueryWindow(QDialog):
 			self.error.show()
 			self.chart.set(None)
 			return
-		finally:
-			QApplication.restoreOverrideCursor()
 		self.show_(self.res, only is not None)
 
 	def show_(self, r, filtered=False):

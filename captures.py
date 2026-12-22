@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 from capture import IMAGEEXTS, CaptureDialog, injournal, isimage, safecopy, savecapture, totrash, weekname
 from journal import Journal, setdrawing
+from util.busy import busy
 from util.viewer import renderfile
 from util.upath import samepath
 from dataview import widened
@@ -454,8 +455,7 @@ class CapturesMixin:
 		(how many were written, names that could not be read)"""
 		from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 		n, bad, used = 0, [], set()
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-		try:
+		with busy():
 			with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
 				for i, e in enumerate(entries):
 					if i % 5 == 0:
@@ -485,8 +485,6 @@ class CapturesMixin:
 					used.add(arc)
 					z.writestr(arc, data)
 					n += 1
-		finally:
-			QApplication.restoreOverrideCursor()
 		return n, bad
 
 	def deletecapture(self, e=None):

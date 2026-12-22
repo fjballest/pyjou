@@ -1,3 +1,10 @@
+	- The cursor says DayJournal is busy (util/busy.py, shared with
+	  RoadBook): the busy cursor while Data for Capture and Drawings to
+	  Data read the capture and make its data view, and while a new
+	  capture's dates are read; the wait cursor while a journal opens and
+	  a trade goes to RoadBook, besides the operations that had it. The
+	  cursor is set only there now, so no error path leaves it set
+	  (Update News Dates put it back twice).
 	- Drawings brought from a capture taken before a change of contract
 	  land at the data's prices: moved by the rolls after its day, as the
 	  data was (they were the roll's 273 points low on November's).

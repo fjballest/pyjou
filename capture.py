@@ -4,6 +4,7 @@
 # let the user confirm or change it, and copy it with the right name.
 #
 import os
+from util.busy import Busy
 from util.upath import showpath
 import sys
 import re
@@ -427,6 +428,7 @@ class CaptureDialog(QDialog):
 		self.ocr.tagged.connect(self.tagged)
 		self.ocr.failed.connect(self.ocrfailed)
 		self.ocr.finished.connect(self.ocrdone)
+		self.reading = Busy(self)
 		self.ocr.start()
 
 	def setguess(self):
@@ -456,6 +458,7 @@ class CaptureDialog(QDialog):
 		self.status.setText(f"Can't read the image: {err}")
 
 	def ocrdone(self):
+		self.reading.done()
 		if self.raw is None and self.status.text().startswith("Reading"):
 			self.status.setText("The image could not be read.")
 
@@ -574,4 +577,5 @@ class CaptureDialog(QDialog):
 	def done(self, r):
 		if self.ocr is not None:
 			self.ocr.stop()
+			self.reading.done()
 		super().done(r)

@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from journal import Journal, defaultjournals, setdrawing, tradedir
 from search import Search
+from util.busy import Busy, busy
 from util.drawbar import STYLES, DrawBar, glyph
 from util.viewer import ImageView
 from weekprof import Profiles, similarity
@@ -1572,27 +1573,29 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			return
 		self.stopocr()
 		try:
-			j = Journal(showpath(path))
+			with busy():
+				j = Journal(showpath(path))
 		except OSError as e:
 			QMessageBox.warning(self, "Open Journal", f"Can't open {showpath(path)}: {e}")
 			return
-		if self.watcher.directories():
-			self.watcher.removePaths(self.watcher.directories())
-		self.journal = j
-		self.profiles = Profiles(j.dir)
-		self.watcher.addPath(j.dir)
-		addrecent(j.dir)
-		self.current = None
-		self.initialgroups()
-		self.datamode = False
-		self.view.datalike = True
-		self.datapanel.expanded = None	# the last month open
-		self.droppanes()
-		self.loaddata()
-		self.applysearch(keep=False)
-		self.jump(True)
-		self.updatetitle()
-		self.startocr()
+		with busy():	# its data and captures read
+			if self.watcher.directories():
+				self.watcher.removePaths(self.watcher.directories())
+			self.journal = j
+			self.profiles = Profiles(j.dir)
+			self.watcher.addPath(j.dir)
+			addrecent(j.dir)
+			self.current = None
+			self.initialgroups()
+			self.datamode = False
+			self.view.datalike = True
+			self.datapanel.expanded = None	# the last month open
+			self.droppanes()
+			self.loaddata()
+			self.applysearch(keep=False)
+			self.jump(True)
+			self.updatetitle()
+			self.startocr()
 		if self.host is None:
 			autofeed.feed().watch(j.dir)
 
@@ -1666,7 +1669,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		the capture of a day on its chart, not saved yet; all placed by the
 		capture's header and axes, read now by the OCR (what isn't read is
 		as in this window). The window is made when they are read
-		(capturewindow)"""
+		(capturewindow); the cursor says it is busy until then"""
 		e = self.current
 		key = self.datafor(e) if e is not None and not self.datamode else None
 		if key is None:
@@ -1676,7 +1679,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		drawn = self.view.drawingdata() if drawings else None
 		path = self.journal.file(e.name)
 		self.statusBar().showMessage("Reading the time frame, times and prices of the capture…")
-		self.ocrread(path, lambda raw, boxes: self.captureheader(e, key, drawn, raw, boxes, here))
+		wait = Busy(self)
+		def read(raw, boxes):
+			try:
+				self.captureheader(e, key, drawn, raw, boxes, here, wait)
+			except Exception:	# no window coming: not busy any more
+				wait.done()
+				raise
+		self.ocrread(path, read)
 
 	def todata(self):
 		"""Drawings to Data (the button in place of Capture, on a capture):
@@ -1698,10 +1708,10 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		ocr.finished.connect(lambda: done([], []))
 		ocr.start()
 
-	def captureheader(self, e, key, drawn, raw, boxes, here=False):
+	def captureheader(self, e, key, drawn, raw, boxes, here, wait):
 		"""capturedata, once capture e is read (raw, boxes): its time frame,
 		from its title line read again larger when it wasn't there (a lone
-		1 often isn't), then its window"""
+		1 often isn't), then its window; wait (a Busy) ends with it"""
 		import capture
 		import settingswin
 		path = self.journal.file(e.name)
@@ -1710,7 +1720,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		strip = capture.tfstrip(raw, boxes, h) if tf is None else None
 		if strip is None:
 			self.statusBar().clearMessage()
-			self.capturewindow(e, key, drawn, raw, boxes, tf, here)
+			with wait:
+				self.capturewindow(e, key, drawn, raw, boxes, tf, here)
 			return
 		x0, y0, x1, y1 = (round(v) for v in strip)
 		img = QImage(path).copy(x0, y0, x1 - x0, y1 - y0)
@@ -1720,9 +1731,10 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		os.close(fd)
 		img.save(tmp)
 		def read(sraw, _):
-			os.remove(tmp)
-			self.statusBar().clearMessage()
-			self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()), here)
+			with wait:
+				os.remove(tmp)
+				self.statusBar().clearMessage()
+				self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()), here)
 		self.ocrread(tmp, read)
 
 	def capturewindow(self, e, key, drawn, raw, boxes, tf, here=False):
@@ -1794,18 +1806,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 	def updatenews(self):
 		"""fetch the news dates again, and show them in every window"""
 		self.statusBar().showMessage("Reading the news calendars…")
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
 		QApplication.processEvents()
 		try:
-			with autofeed.locked(False):	# not while another download writes it (tradebar.py, autofeed.py)
+			with busy(), autofeed.locked(False):	# not while another download writes it (tradebar.py, autofeed.py)
 				res = news.fetch()
 		except BlockingIOError as x:
-			QApplication.restoreOverrideCursor()
 			self.statusBar().clearMessage()
 			QMessageBox.warning(self, "Update News Dates", f"Can't read them now: {x}. Try again in a while.")
 			return
-		finally:
-			QApplication.restoreOverrideCursor()
 		self.statusBar().clearMessage()
 		for w in QApplication.topLevelWidgets():
 			if isinstance(w, MainWindow):

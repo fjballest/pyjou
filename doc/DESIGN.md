@@ -73,6 +73,7 @@ shared files offer, never as an edit for one app.
 | `ocr.py`, `ocrworker.py` | OCR in a process of its own |
 | `viewer.py`, `drawing.py`, `drawbar.py` | the image view, the shapes and the drawing toolbar |
 | `winlayout.py`, `helpwin.py`, `tvops.py` | the Window menu, the user guide, TradingView's trades |
+| `busy.py` | the busy cursor: `busy()` around work that holds the app, `Busy` for work in the background (the OCR); the only code that sets it |
 
 ## Talking to RoadBook
 

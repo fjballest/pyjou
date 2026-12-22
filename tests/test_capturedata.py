@@ -63,6 +63,7 @@ check(capture.tfin([["1", 0.8]], TFS) == 1 and capture.tfin([["7", 0.8]], TFS) i
 check(capture.tfof([], [], 600, TFS) is None and capture.tfstrip([], [], 600) is None, "nothing when nothing was read")
 
 # the window: m15 of Wed 9 Dec 2026, and its capture
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
@@ -105,13 +106,17 @@ def opened(w, drawings=False):
 	"""the window Data for Capture opens from w, once the OCR is done"""
 	before = set(mainwin.windows)
 	w.capturedata(drawings)
+	c = QApplication.overrideCursor()
+	cursors.append(c is not None and c.shape() == Qt.CursorShape.BusyCursor)
 	end = time.time() + 30
 	while set(mainwin.windows) == before and time.time() < end:
 		app.processEvents()
 		time.sleep(0.01)
 	app.processEvents()
+	cursors.append(QApplication.overrideCursor() is None)
 	new = set(mainwin.windows) - before
 	return new.pop() if new else None
+cursors = []	# opened: busy while it is read, not after
 
 w = mainwin.MainWindow(j)
 w.resize(1400, 800)
@@ -139,6 +144,7 @@ check(not w.datamode and w.current is e, "the capture stays in its window")
 fakeocr([], [])
 m = opened(w)
 check(m.datakey == key and m.datatf == w.datatf, "nothing read: all its day in this window's time frame")
+check(cursors and all(cursors), "the busy cursor while the capture is read, read again or not read at all, and none after")
 
 # with a drawing on the capture: it goes on the chart
 line = {"kind": "line", "p1": [300.0, 300.0], "p2": [700.0, 100.0], "color": "#e53935", "width": 2.0}

@@ -18,13 +18,14 @@ import tempfile
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-	QAbstractItemView, QApplication, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout,
+	QAbstractItemView, QComboBox, QDialog, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout,
 	QHeaderView, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QTableWidget, QTableWidgetItem,
 	QVBoxLayout
 )
 
 import link
 from util import tvops
+from util.busy import busy
 
 HEADERS = ["#", "Date", "Dir", "In", "Out", "Entry", "Exit", "Stop", "Target", "Points", "Result", "RoadBook"]
 STOPCOL, TARGETCOL, PTSCOL, RESCOL = 7, 8, 9, 10
@@ -368,15 +369,12 @@ class OpsWindow(QDialog):
 			if start is None:
 				return
 		path = os.path.join(tempfile.mkdtemp(prefix="dj-ops-"), f"op{o.number}.png")
-		QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-		try:
+		with busy():
 			if self.shown == o.number and self.win.multion() and self.win.multiend:	# shown: the view as it is now
 				ok = self.win.savemulti(path) and os.path.exists(path)
 				self.raise_()
 			else:
 				ok = self.show1(o, capture=path) and os.path.exists(path)
-		finally:
-			QApplication.restoreOverrideCursor()
 		if not ok:
 			QMessageBox.warning(self, "Import Operations", f"No capture of trade {o.number}: is there a journal with data of "
 				f"{tvops.root(o.symbol)} that day?\n\nNothing was sent.")
@@ -385,7 +383,8 @@ class OpsWindow(QDialog):
 			settings().setValue("opssetup", setup)
 		item = dict(tvops.todict(self.local(o)), type=self.typebox.currentData(), graph=path, setup=setup or None, notes=notes or None,
 			texts=self.win.drawntexts() or None)	# for RoadBook's AutoFeatures, with the notes
-		res = link.torb([item], setup or None, self.rb)
+		with busy():
+			res = link.torb([item], setup or None, self.rb)
 		if res.get("error"):
 			QMessageBox.warning(self, "Import Operations", res["error"])
 			return
