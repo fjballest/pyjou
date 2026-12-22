@@ -1,3 +1,6 @@
+	- Drawings on a data chart are drawn only inside its plot: moved
+	  past its edges (or brought from a capture), they no longer cover
+	  the axes and margins.
 	- The cursor says DayJournal is busy (util/busy.py, shared with
 	  RoadBook): the busy cursor while Data for Capture and Drawings to
 	  Data read the capture and make its data view, and while a new

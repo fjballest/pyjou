@@ -192,6 +192,137 @@ v.scene().removeItem(hl)
 v.scene().removeItem(vl)
 w.pending = {}
 
+# ---- drawings moved past the plot are not drawn over the axes ----
+from PySide6.QtGui import QImage, QPainter
+box = RectShape(QRectF(QPointF(g.X(4), g.Y(hi)), QPointF(g.X(8), g.Y(lo))), "#e53935", 2)
+v.additem(box)
+v.undo.push(AddCmd(v.scene(), box))
+settle()
+corner = box.mapToScene(box.rect().bottomRight())
+start = vpat(corner.x() + 3, corner.y() + 3)	# by the corner, off the box: on the chart
+view0 = w.datazooms.get((*w.datakey, 15))
+QTest.mousePress(vp, L, NO, start)
+for k in range(1, 11):
+	QTest.mouseMove(vp, start + QPoint(12 * k, 6 * k))
+QTest.mouseRelease(vp, L, NO, start + QPoint(120, 60))
+settle()
+r = box.mapRectToScene(box.rect())
+check(r.right() > corner.x() + 60 and r.bottom() > corner.y() + 25,
+	"the corner went where the mouse was let go: " + str((corner, r.bottomRight())))
+check(w.datazooms.get((*w.datakey, 15)) == view0, "and the chart didn't move")
+v.undo.undo()
+v.undo.undo()
+w.pending = {}
+w.datazoom(None)
+settle()
+
+# ---- drawings shared with the time frames below ----
+g = shown(("d", day), 60)
+y = g.T + g.ph / 2
+price = g.price(y)
+t0, t1 = 3.0, 9.0
+line = LineShape(QPointF(g.X(t0), y), QPointF(g.X(t1), y), "#e53935", 2)
+v.additem(line)
+v.undo.push(AddCmd(v.scene(), line))
+settle()
+h1 = w.drawkey(("d", day), 60)
+check(h1 in w.pending, "a line drawn on h1")
+
+def lines():
+	g = w.datageom
+	return [(round(g.t(it.mapToScene(it.line().p1()).x()), 2), round(g.price(it.mapToScene(it.line().p1()).y()), 1),
+		getattr(it, "owner", None)) for it in v.shapes() if isinstance(it, LineShape)]
+
+g = shown(("d", day), 5)
+got = lines()
+check(len(got) == 1 and abs(got[0][0] - t0) < 0.05 and abs(got[0][1] - price) < 1 and got[0][2] == h1,
+	"it shows on m5, at its time and price: " + str(got))
+check(w.drawkey(("d", day), 5) not in w.pending, "the m5 chart has nothing of its own")
+g = shown(("w", mon), 15)
+got = lines()
+wt = 2 + t0 / 24	# Wednesday, in days from Monday
+check(len(got) == 1 and abs(got[0][0] - wt) < 0.01, "and on the week's m15: " + str(got))
+g = shown(("d", day), 240)
+check(not lines(), "not on h4, above it")
+g = shown(("d", day), 5)
+it = [x for x in v.shapes() if isinstance(x, LineShape)][0]
+it.setPos(it.pos() + QPointF(0, -40))	# moved up on m5
+v.undo.push(MoveCmd([(it, QPointF(0, 0), it.pos())]))
+settle()
+moved = w.datageom.price(it.mapToScene(it.line().p1()).y())
+check(w.drawkey(("d", day), 5) not in w.pending and h1 in w.pending, "moved on m5, it is still h1's")
+g = shown(("d", day), 60)
+got = lines()
+check(len(got) == 1 and abs(got[0][1] - moved) < 1 and got[0][2] is None, "on h1 it moved too: " + str((got, moved)))
+g = shown(("d", day), 5)
+v.clearall()
+settle()
+check(len(lines()) == 1, "Clear on m5 leaves h1's")
+v.scene().clearSelection()
+[x for x in v.shapes() if isinstance(x, LineShape)][0].setSelected(True)
+v.deleteselected()
+settle()
+g = shown(("d", day), 60)
+check(not lines(), "deleted on m5, it is gone from h1")
+w.pending = {}
+
+# ---- lines extended: in the plot, labels by its edges, marked on the axes ----
+g = shown(("d", day), 15)
+y = g.T + g.ph * 0.4
+hl = LineShape(QPointF(g.X(5), y), QPointF(g.X(8), y), "#2962ff", 2, label="PDH", valign="above", align="right",
+	extend=True, mark=True)
+v.additem(hl)
+d = hl.drawn()
+check(abs(d.x1() - g.L) < 0.5 and abs(d.x2() - (g.L + g.pw)) < 0.5, "extended across the plot only, not the axes: " + str(d))
+lr = hl.labelrect()
+check(lr.right() <= g.L + g.pw and lr.right() > g.L + g.pw - 10 and lr.bottom() <= y, "its label by the right edge, above it")
+tag = hl.axistag()
+check(tag is not None and tag[1] == f"{g.price(y):.2f}" and tag[0].left() >= g.L + g.pw, "its price on the price axis: " + str(tag))
+vl = LineShape(QPointF(g.X(9), g.T + 100), QPointF(g.X(9), g.T + 300), "#ff6d00", 2, label="open", valign="below",
+	align="right", extend=True, mark=True)
+v.additem(vl)
+d = vl.drawn()
+check(min(d.y1(), d.y2()) >= g.T - 0.5 and max(d.y1(), d.y2()) <= g.T + g.ph + 0.5, "a vertical one, from the top of the plot to its bottom")
+lr = vl.labelrect()
+check(lr.bottom() <= g.T + g.ph and lr.bottom() > g.T + g.ph - 10 and lr.left() > g.X(9), "its label by the bottom (Below), right of it")
+tag = vl.axistag()
+check(tag is not None and tag[1] == w.chartaxes()[2](g.X(9)) and tag[0].top() >= g.T + g.ph, "its time on the time axis: " + str(tag))
+vl.setprops({"mark": False})
+check(vl.axistag() is None and "mark" not in vl.todict() and hl.todict().get("mark"), "only when asked: kept with it")
+v.scene().removeItem(hl)
+v.scene().removeItem(vl)
+w.pending = {}
+
+# ---- drawings moved past the plot are not drawn over the axes ----
+from PySide6.QtGui import QImage, QPainter
+def magenta(it, x0, x1):
+	"""the pixels of it drawn between scene x0 and x1, across the plot"""
+	r = QRectF(x0, g.T, x1 - x0, g.ph)
+	img = QImage(int(r.width()), int(r.height()), QImage.Format.Format_RGB32)
+	img.fill(0xffffff)
+	p = QPainter(img)
+	it.paint(p, None)
+	p.end()
+	return img
+box = RectShape(QRectF(-80, 10, 160, 100), "#ff00ff", 2, fill="#ff00ff", alpha=255)
+v.additem(box)
+edge = g.L + g.pw
+box.setPos(edge, g.T)	# half of it right of the plot, over the price axis
+def drawn(x0, x1):
+	img = QImage(int(edge + 100), int(g.T + g.ph), QImage.Format.Format_RGB32)
+	img.fill(0xffffff)
+	p = QPainter(img)
+	p.translate(box.pos())
+	box.paint(p, None)
+	p.end()
+	return sum(1 for x in range(int(x0), int(x1), 2) for y in range(int(g.T), int(g.T + 110), 2)
+		if img.pixel(x, y) == 0xffff00ff)
+check(drawn(edge + 2, edge + 70) == 0 and drawn(edge - 70, edge - 2) > 100, "a box moved half off the plot: only its half inside drawn")
+saved, v.plotfn = v.plotfn, None
+check(drawn(edge + 2, edge + 70) > 100, "on a capture (no plot), all of it")
+v.plotfn = saved
+v.scene().removeItem(box)
+
 # ---- labels of rows not saved ----
 opt = QStyleOptionViewItem()
 row = next(it for it in (w.datapanel.rows.items()) if it[0] == ("d", day))[1]
