@@ -471,6 +471,7 @@ class DataModeMixin:
 		self.todataact.setVisible(not on)
 		self.earlieract.setEnabled(on)
 		self.lateract.setEnabled(on)
+		self.studyact.setEnabled(on)
 		if hasattr(self, "indbtnact"):
 			self.indbtnact.setVisible(on)
 		self.tfmenu.setEnabled(on)
@@ -600,12 +601,13 @@ class DataModeMixin:
 		if g is not None:
 			drawing = self.chartdrawing(kind, d, tf, g.unzoomed())
 		else:
-			drawing, self.datashared = self.data.readdrawing(kind, d, tf), {}
-		self.view.setimage(path, self.fromcanon(drawing))
+			drawing, self.datashared = self.studypart(self.data.readdrawing(kind, d, tf)), {}
+		study = self.studyshown()
+		self.view.setimage(path, self.fromcanon(drawing), path + "#" + study if study else None)	# its undo, the study's
 		self.sharpchart()
-		self.titlelabel.setText(f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
+		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
-			else f"Data {m15.tfname(tf)}: {dataview.datetext(d)}")
+			else f"Data {m15.tfname(tf)}: {dataview.datetext(d)}") + (f" · study {study}" if study else ""))
 		self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
 			f"journal's {m15.DRAWDIR} folder")
 		news = self.journal.news if self.journal else None

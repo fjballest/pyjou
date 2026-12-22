@@ -979,7 +979,32 @@ capture of a day before a change of contract they are moved by the rolls
 after it, as the data was (see `rolls.txt`). **To Data** (⌥⌘D, **File ▸ Drawings to Data**), the
 button in place of **Capture** on the captures, does that in the same
 window: it goes to the data view with them. What is drawn on a chart is
-kept for its time frame (`d261117-m5.drw`).
+kept for its time frame (`d261117-m5.drw`). Both first ask the study the
+drawings go to (see Studies below), offering a tag of the capture that is
+the label of a study, else the one used last; empty puts them in none.
+
+### Studies
+
+A study is a set of drawings of a data chart that go together, with a
+short label: a session (*london*, *nyam*), a trade (*trade12*), an HTF
+idea (*2022rangos*). The row of a day, a week or the HTF in the data list
+has, when its charts have studies, a chip for each on its second line,
+after a first one, *all*: a click on a chip shows that study, a click on
+*all* or on the row itself all the drawings, as before. Shown as a study,
+the chart has only its drawings, those of the lower time frames of the
+same study too, and what is drawn there is of that study; the title says
+which. The others are kept as they were. Drawings made before there were
+studies are of none: they show with all the drawings.
+
+**Edit ▸ Study…** (⌥⌘L) with drawings selected puts them in a study (the
+label typed, or one offered: those of the chart, then the ones used last);
+empty takes them out of theirs, with all the drawings shown. It can be
+undone. With none selected it shows a study of the chart, a new one when
+the label is new (it has a chip once something is drawn in it), or all the
+drawings when empty. **Drawings to Data** asks the study of the capture's
+drawings, and a trade gone to from **Import Operations** is study
+*trade* and its number: its position and its IN and OUT lines are drawn
+there, and stay there, not saved yet, when going to another trade.
 
 **File ▸ Add Chart as Capture** (⇧⌘K, **Capture** over the list) adds the
 chart shown, in its time frame, to the captures of its day (or as the week

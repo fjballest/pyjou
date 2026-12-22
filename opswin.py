@@ -7,7 +7,9 @@
 # lines at its entry and exit in the others; you can draw there too. Send
 # to RoadBook makes a capture of that view as it is then and sends it to
 # RoadBook (link.torb) with the trade, its setup and notes, written here
-# as in RoadBook's trade form. The window stays above DayJournal's.
+# as in RoadBook's trade form. What is drawn for a trade, its position
+# too, is its study, trade<its number> (studies.py), kept when going to
+# another one. The window stays above DayJournal's.
 #
 import csv
 import dataclasses
@@ -24,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 import link
+import studies
 from util import tvops
 from util.busy import busy
 
@@ -272,7 +275,8 @@ class OpsWindow(QDialog):
 		name = tvops.root(o.symbol)
 		r = {"instrument": name, "names": [o.symbol.split(":")[-1]], "at": at, "exitat": ex, "dir": o.dir,
 			"trade": o.number, "out": o.points(), "price": o.price, "exitprice": o.exitprice,
-			"sl": o.stop, "tpprice": o.target, "multitf": True, "position": True, **more}
+			"sl": o.stop, "tpprice": o.target, "multitf": True, "position": True,
+			"study": studies.tradestudy(o.number), **more}
 		return link.parse(json.dumps(r))
 
 	def keepform(self):
@@ -399,7 +403,8 @@ class OpsWindow(QDialog):
 
 	def hideEvent(self, e):
 		"""closed: the position of the trade shown leaves the chart's drawing
-		(it was only there to set its stop and target)"""
+		(it was only there to set its stop and target), unless it is in
+		the trade's study"""
 		w = self.win
 		if getattr(w, "tradeedit", None):
 			w.dropposition()

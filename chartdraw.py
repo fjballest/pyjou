@@ -3,8 +3,9 @@
 # its zoom, and shared by the charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; changed there, it changes on its own chart (a part of
-# MainWindow, mainwin.py).
+# week; changed there, it changes on its own chart. A chart can show one
+# study only, the drawings with that label (see studies.py), and the
+# others are kept as they were (a part of MainWindow, mainwin.py).
 #
 from datetime import timedelta
 
@@ -26,6 +27,24 @@ def sameshape(a, b):
 def unowned(sh):
 	"""shape sh without its owner (see viewer.ownedshape)"""
 	return {k: v for k, v in sh.items() if k != "owner"}
+
+def instudy(sh, study):
+	"""whether shape sh shows when the chart shows study (None: all its drawings)"""
+	return study is None or sh.get("study") == study
+
+def mergestudy(shapes, study, shown):
+	"""shapes with those of study replaced by shown, in their places as
+	far as they go, the rest at the end: unchanged ones stay as they were"""
+	more = iter(shown)
+	out = []
+	for sh in shapes:
+		if sh.get("study") != study:
+			out.append(sh)
+			continue
+		n = next(more, None)
+		if n is not None:
+			out.append(n)
+	return out + list(more)
 
 MARKLOOK = "t-mark"	# the saved look of a line that Mark Time and Mark Price draw with, when there is one
 MARKPLAIN = {"color": "#2962ff", "width": 1.0, "dash": "dash"}	# else theirs
@@ -110,6 +129,8 @@ class ChartDrawMixin:
 		own = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
 		own = widened(own, gu, tf)
 		self.datashared = {}
+		study = self.studyshown()
+		own = self.studypart(own)
 		shapes = list((own or {}).get("shapes", []))
 		for k, t in self.sharedcharts(kind, d, tf):
 			n = self.drawkey(k, t)
@@ -120,7 +141,7 @@ class ChartDrawMixin:
 			if not g.ok:
 				continue
 			src = widened(src, g, t)
-			mine = [sh for sh in src["shapes"] if self.isshared(sh)]
+			mine = [sh for sh in src["shapes"] if self.isshared(sh) and instudy(sh, study)]
 			if not mine:
 				continue
 			moved = [{**sh, "owner": n} for sh in sharedrawing({"shapes": mine}, g, gu)["shapes"]]
@@ -129,6 +150,17 @@ class ChartDrawMixin:
 		if not shapes:
 			return own
 		return {**(own or {"version": DRAWVERSION}), "shapes": shapes}
+
+	def studypart(self, own):
+		"""the part of drawing own (the chart's own, as kept) the chart
+		shows: that of the study shown (see studyshown), else all; all its
+		shapes are kept in studyall for keepshared"""
+		self.studyall = list((own or {}).get("shapes", []))
+		study = self.studyshown()
+		if study is None:
+			return own
+		shapes = [sh for sh in self.studyall if instudy(sh, study)]
+		return {**own, "shapes": shapes} if shapes else None
 
 	def isshared(self, sh):
 		"""whether shape sh shows on the charts that share its own: not the
@@ -139,22 +171,27 @@ class ChartDrawMixin:
 		"""drawing data of the chart shown, as kept, without the shapes of
 		the charts it shares (see chartdrawing): those changed here go back
 		to their own charts, pending. Its own drawing, and the names of the
-		charts changed"""
+		charts changed. Shown with a study, its own new ones are of that study,
+		and those of the others stay as they were"""
 		shared = getattr(self, "datashared", {})
 		shapes = (data or {}).get("shapes", [])
 		own = [unowned(sh) for sh in shapes if sh.get("owner") not in shared]
+		study = self.studyshown()
+		if study is not None:
+			own = mergestudy(getattr(self, "studyall", []), study, [sh if sh.get("study") else {**sh, "study": study} for sh in own])
 		changed = []
 		gu = self.datageom.unzoomed() if shared else None
 		for n, (k, t, g, src, moved) in list(shared.items()):
 			now = [sh for sh in shapes if sh.get("owner") == n]
 			if M.samedrawing({"shapes": now}, {"shapes": moved}):
 				continue
-			mine = [sh for sh in src["shapes"] if self.isshared(sh)]
+			mine = [sh for sh in src["shapes"] if self.isshared(sh) and instudy(sh, study)]
 			back = []
 			for sh in now:
 				i = next((i for i, m in enumerate(moved) if sameshape(sh, m)), None)
 				back.append(mine[i] if i is not None else sharedrawing({"shapes": [unowned(sh)]}, gu, g)["shapes"][0])
-			kept = {**src, "shapes": [sh for sh in src["shapes"] if not self.isshared(sh)] + back, "width": g.W0}
+			kept = {**src, "shapes": [sh for sh in src["shapes"] if not (self.isshared(sh) and instudy(sh, study))] + back,
+				"width": g.W0}
 			saved = self.data.readdrawing(*k, t)
 			if saved:
 				saved = {**widened(saved, g, t), "width": g.W0}
@@ -164,7 +201,7 @@ class ChartDrawMixin:
 				self.pending[n] = kept
 			shared[n] = (k, t, g, kept, now)
 			changed.append(n)
-		return ({**data, "shapes": own} if own else None), changed
+		return ({**(data or {"version": DRAWVERSION}), "shapes": own} if own else None), changed
 
 	def sharedchanged(self, names):
 		"""the drawings of the charts names were changed in this pane of

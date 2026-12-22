@@ -9,7 +9,7 @@ import os
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
 	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
@@ -1297,6 +1297,32 @@ def drawpts(painter, box, kind, pts, pal, selected=False, upto=None):
 		painter.drawPolyline(line)
 	painter.restore()
 
+CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between two
+ALLCHIP = "all"	# the chip of all the drawings of a chart
+
+def profilewidth(kind, r):
+	"""the pixels the profile takes at the right of a row of rect r, with its margins"""
+	return 0 if kind == "h" else min(110, r.width() // 2) + 8
+
+def studychips(r, fm, kind, labels):
+	"""[(label, QRectF)] of the chips of the studies labels of a row of
+	rect r (font metrics fm, kind its key's), on its second line, the
+	first (label None) for all its drawings: those that fit, left of its
+	profile; none without labels"""
+	if not labels:
+		return []
+	h = fm.height() + 2
+	y = r.top() + r.height() / 2 + 1
+	x, right = r.left() + 4, r.right() - profilewidth(kind, r)
+	got = []
+	for label in [None] + list(labels):
+		w = fm.horizontalAdvance(label or ALLCHIP) + 2 * CHIPPAD
+		if x + w > right:
+			break
+		got.append((label, QRectF(x, y, w, h)))
+		x += w + CHIPGAP
+	return got
+
 class DataDelegate(QStyledItemDelegate):
 	"""a row of the data list, with its profile at the right"""
 	def __init__(self, panel):
@@ -1316,6 +1342,8 @@ class DataDelegate(QStyledItemDelegate):
 		if key and hasattr(win, "isdataunsaved"):
 			mainwin.unsavedlabel(opt, win.isdataunsaved(*key))
 		mainwin.closedlabel(opt, index, self.panel.tree)
+		if self.panel.studiesof(key):	# its label on the first line, the chips on the second
+			opt.displayAlignment = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
 
 	def paint(self, painter, option, index):
 		super().paint(painter, option, index)
@@ -1324,20 +1352,41 @@ class DataDelegate(QStyledItemDelegate):
 		if hasattr(win, "isdataunsaved") and mainwin.holds(index, lambda i: bool(i.data(KEYROLE)) and win.isdataunsaved(*i.data(KEYROLE))):
 			opt = QStyleOptionViewItem(option)
 			self.initStyleOption(opt, index)
+			if self.panel.studiesof(index.data(KEYROLE)):	# by the label, on the first line
+				opt.rect = QRect(opt.rect.left(), opt.rect.top(), opt.rect.width(), opt.fontMetrics.height() + 4)
 			mainwin.unsaveddot(painter, opt)
 		key = index.data(KEYROLE)
 		data = self.panel.data
 		if not key or data is None:
 			return
+		self.paintchips(painter, option, key)
 		kind, d = key
 		if kind == "h":	# all the data: no profile
 			return
 		pts = data.profile(kind, d)
 		r = option.rect
-		w = min(110, r.width() // 2)
+		w = profilewidth(kind, r) - 8
 		box = QRectF(r.right() - w - 4, r.top() + 3, w, r.height() - 6)
 		if pts and box.height() >= 6:
 			drawpts(painter, box, kind, pts, option.palette, bool(option.state & QStyle.StateFlag.State_Selected))
+
+	def paintchips(self, painter, option, key):
+		"""the chips of the studies of row key (see studychips), the one shown filled"""
+		chips = studychips(QRectF(option.rect), option.fontMetrics, key[0], self.panel.studiesof(key))
+		if not chips:
+			return
+		pal = option.palette
+		cur = self.panel.studyat(key)
+		painter.save()
+		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+		for label, box in chips:
+			on = cur is not None and cur[0] == label
+			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight if on else QPalette.ColorRole.Mid), 1))
+			painter.setBrush(pal.color(QPalette.ColorRole.Highlight) if on else Qt.BrushStyle.NoBrush)
+			painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
+			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if on else QPalette.ColorRole.Text))
+			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label or ALLCHIP)
+		painter.restore()
 
 GROUPROLE = Qt.ItemDataRole.UserRole + 11	# ("m", year, month) of a month group
 
@@ -1345,7 +1394,7 @@ class DataPanel(QWidget):
 	"""the weeks of the data, each with its days, in month groups, and
 	their profiles; the Weeks and Days boxes leave out either, and the
 	groups open and close as in the list of captures"""
-	picked = Signal(str, object)	# kind, date
+	picked = Signal(str, object, object)	# kind, date, study (None: all the drawings)
 
 	def __init__(self, win):
 		super().__init__()
@@ -1355,6 +1404,7 @@ class DataPanel(QWidget):
 		self.groups = {}	# ("m", y, m) and ("w", date) -> the item that holds others
 		self.expanded = None	# keys of the groups open; None: the last ones
 		self.match = None	# fn(kind, date) of the rows the search shows; None: all
+		self.chipdown = False	# a press on a chip, whose release is eaten
 		lay = QVBoxLayout(self)
 		lay.setContentsMargins(0, 0, 0, 0)
 		self.info = QLabel()
@@ -1390,6 +1440,7 @@ class DataPanel(QWidget):
 		self.tree.itemClicked.connect(self.clicked)
 		self.tree.itemExpanded.connect(lambda it: self.groupopen(it, True))
 		self.tree.itemCollapsed.connect(lambda it: self.groupopen(it, False))
+		self.tree.viewport().installEventFilter(self)
 		lay.addWidget(withrail(self.tree), 1)
 		self.updateallbtn()
 
@@ -1563,7 +1614,48 @@ class DataPanel(QWidget):
 			walk(self.tree.topLevelItem(n))
 		return out
 
+	def studiesof(self, key):
+		"""the labels of the studies of the charts of row key"""
+		if not key or key[0] not in ("d", "w", "h") or self.data is None or not hasattr(self.win, "chartstudies"):
+			return []
+		return self.win.chartstudies(*key)
+
+	def studyat(self, key):
+		"""(study,) the window shows of row key (study None: all), or None when it isn't shown"""
+		win = self.win
+		if key is None or getattr(win, "datakey", None) != key or not hasattr(win, "studyshown"):
+			return None
+		return (win.studyshown(),)
+
+	def chipat(self, pos):
+		"""(key, study) of the chip of a study at viewport point pos, or None"""
+		idx = self.tree.indexAt(pos)
+		key = idx.data(KEYROLE) if idx.isValid() else None
+		if not key:
+			return None
+		r = QRectF(self.tree.visualRect(idx))
+		for label, box in studychips(r, QFontMetricsF(self.tree.font()), key[0], self.studiesof(key)):
+			if box.contains(QPointF(pos)):
+				return key, label
+		return None
+
+	def eventFilter(self, obj, ev):
+		"""a click on a study's chip shows its row with that study"""
+		t = ev.type()
+		if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+			hit = self.chipat(ev.position().toPoint())
+			if hit is not None:
+				self.chipdown = True
+				self.select(hit[0])
+				self.picked.emit(hit[0][0], hit[0][1], hit[1])
+				return True
+		elif t in (QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick) and self.chipdown:
+			self.chipdown = t != QEvent.Type.MouseButtonRelease
+			return True
+		return super().eventFilter(obj, ev)
+
 	def select(self, key):
+		self.tree.viewport().update()	# its chips
 		it = self.rows.get(key)
 		self.tree.blockSignals(True)
 		if it is None:
@@ -1585,6 +1677,10 @@ class DataPanel(QWidget):
 		"""a click on a closed month or week opens it and goes to its first
 		row (the week, for a week), as if it had been open; on an open
 		month it closes it"""
+		key = it.data(0, KEYROLE) if it is not None else None
+		if key and self.studyat(key) not in (None, (None,)):
+			self.picked.emit(*key, None)	# the row shown with a study: all its drawings
+			return
 		if it is None or not it.childCount():
 			return
 		if it.isExpanded():
@@ -1602,4 +1698,4 @@ class DataPanel(QWidget):
 	def changed(self, it, _prev):
 		key = it.data(0, KEYROLE) if it is not None else None
 		if key:
-			self.picked.emit(*key)
+			self.picked.emit(*key, None)

@@ -348,6 +348,12 @@ def joined(a, b):
 	both = np.concatenate([a, b])
 	return both[np.unique(both[:, 0], return_index=True)[1]]
 
+def studiesof(drawing):
+	"""the labels of the studies of drawing (see viewer.drawingdata): the
+	"study" of its shapes, the drawings that go together (a session, a
+	trade) on a data chart"""
+	return {str(sh["study"]) for sh in (drawing or {}).get("shapes", []) if sh.get("study")}
+
 class Data:
 	"""the candles of time frame tf (m15 by default) kept in a journal"""
 	def __init__(self, dir, tf=15):
@@ -700,6 +706,21 @@ class Data:
 				if tf is not None:
 					tfs.append(tf)
 		return sorted(tfs)
+
+	def studies(self, kind, d, tf=15):
+		"""the labels of the studies drawn on the chart of day or week d
+		in tf (see studiesof), read again when its file changes"""
+		p = self.drawpath(kind, d, tf)
+		try:
+			mt = os.stat(p).st_mtime_ns
+		except OSError:
+			return set()
+		if not hasattr(self, "_studies"):
+			self._studies = {}
+		got = self._studies.get(p)
+		if got is None or got[0] != mt:
+			got = self._studies[p] = (mt, studiesof(self.readdrawing(kind, d, tf)))
+		return got[1]
 
 	def savedrawing(self, kind, d, data, tf=15):
 		"""keep what is drawn on the chart of day or week d; nothing removes it"""

@@ -712,8 +712,10 @@ for _ in range(20):
 	time.sleep(0.1)
 ow.close()
 app.processEvents()
-check(not any(k.startswith(mainwin.DRAWPFX) for k in w.pending) and w.tradeedit is None
-	and not [it for it in m1.view.shapes() if isinstance(it, TradeShape)], "closed, the position leaves no drawing to save")
+left = [sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX) for sh in v.get("shapes", [])]
+check(w.tradeedit is None and left and all(str(sh.get("study", "")).startswith("trade") for sh in left),
+	"closed, what is left to save is in the studies of the trades: " + str(sorted({sh.get("study") for sh in left})))
+w.pending = {}
 # indicators changed (on, off or their inputs): the panes are drawn again too
 check(w.multion(), "the multi-TF view still on")
 drawn = []

@@ -117,6 +117,7 @@ def opened(w, drawings=False):
 	new = set(mainwin.windows) - before
 	return new.pop() if new else None
 cursors = []	# opened: busy while it is read, not after
+mainwin.MainWindow.asklabel = lambda self, *a, **k: ""	# the study of the drawings brought: none
 
 w = mainwin.MainWindow(j)
 w.resize(1400, 800)
@@ -140,7 +141,7 @@ n = opened(w)
 check(n.datatf == 1 or (not n.hasdatatf(1) and n.datatf == w.datatf), "a time frame missed read again in the strip")
 fakeocr(noTF, noTFboxes, [["15", 0.7]])
 check(opened(w).datatf == 15, "m15 there")
-check(not w.datamode and w.current is e, "the capture stays in its window")
+check(not w.datamode and w.current is not None and w.current.name == e.name, "the capture stays in its window")
 fakeocr([], [])
 m = opened(w)
 check(m.datakey == key and m.datatf == w.datatf, "nothing read: all its day in this window's time frame")
@@ -218,6 +219,7 @@ w.data.rolls = []
 check(w.todataact.isVisible() and not w.captureact.isVisible(), "To Data on the captures, in place of Capture")
 fakeocr(raw, boxes)
 before = set(mainwin.windows)
+w.asklabel = lambda *a, **k: "london"
 w.todataact.trigger()
 end = time.time() + 30
 while not w.datamode and time.time() < end:
@@ -228,6 +230,18 @@ check(w.datamode and w.datakey == key and w.datatf == 30 and set(mainwin.windows
 	"the data of its day in this window, in its time frame")
 check(abs(w.datageom.t0 - 0.5) < 1e-6 and len(w.pending.get(w.drawkey(key, 30), {}).get("shapes", [])) == 1,
 	"its hours, with its drawing, not saved yet")
+check([s.get("study") for s in w.pending[w.drawkey(key, 30)]["shapes"]] == ["london"] and w.studyshown() == "london",
+	"in the study asked, shown")
 check(not w.todataact.isVisible() and w.captureact.isVisible(), "Capture back on the data")
+asked = []
+w.asklabel = lambda *a, **k: asked.append(a) and None
+w.pending = {}
+w.setdatamode(False)
+w.show_(e, force=True)
+w.todataact.trigger()
+for _ in range(50):
+	app.processEvents()
+	time.sleep(0.01)
+check(asked and not w.datamode and QApplication.overrideCursor() is None, "the study not given (cancelled), nothing brought")
 print("ALL OK")
 os._exit(0)

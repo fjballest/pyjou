@@ -138,6 +138,10 @@ class ActionsMixin:
 			"scale one of two charts of a capture vertically, so its price levels match the other one")
 		self.cropact = self.mkaction("Cro&p Panel…", self.croppanel, None, "Ctrl+Alt+C",
 			"cut the capture shown to a rectangle dragged on it, its drawings kept where they are on the charts")
+		self.studyact = self.mkaction("Stud&y…", self.askstudy, None, "Ctrl+Alt+L",
+			"put the drawings selected on the data chart in a study (london, nyam, trade12…), or, with none selected, "
+			"show one study of the chart, or all its drawings")
+		self.studyact.setEnabled(False)	# in the data view
 		self.matchact = self.mkaction("&Match Week…", self.matchweek, None, "Ctrl+Shift+M",
 			"compare the week profile shown, a week in progress, with the same days of the other weeks, and list the closest")
 		self.resetprofact = self.mkaction("Find the Data Profile Again", self.resetprofile, None, None,
@@ -385,6 +389,7 @@ class ActionsMixin:
 		e.addAction(self.copyimgact)
 		e.addAction(self.scaleact)
 		e.addAction(self.cropact)
+		e.addAction(self.studyact)
 		e.addAction(self.matchact)
 		e.addAction(self.matchdayact)
 		e.addAction(self.adjustact)

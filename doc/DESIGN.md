@@ -18,6 +18,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `datamode.py` | `DataModeMixin`: the data view, data loaded and imported, the charts drawn, indicators, the strategy tester, queries and swing times |
 | `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
 | `chartdraw.py` | `ChartDrawMixin`: the drawings of the data charts, as kept whatever the zoom, and shared with the lower time frames |
+| `studies.py` | `StudiesMixin`: the studies of the data charts, drawings labelled to show apart (sessions, trades), picked by the chips of the data list |
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
 | `winsets.py` | `WinSetsMixin`: window configurations, the windows open saved under a name and gone back to |
 | `panes.py` | `PanesMixin`: the multi-TF view, its panes made, laid out, kept in sync and captured |
@@ -835,6 +836,22 @@ on the item: `ownedshape`, `owneddict`, and `clearall` leaves those).
 they changed, moved back onto its chart, pending there; `sharedchanged`
 redraws the other panes of the multi-TF view that show them
 (`reloaddrawing`). Trade marks (`isshared`) are not shared.
+
+Studies (`studies.py`) are a `study` label on the shapes, kept on the
+item as the owner is (`util/viewer.py` `KEPTKEYS`), so the files stay as
+they were and old drawings are of none. The window's `datastudy` is
+`(key, label)` and holds while that row is shown (`studyshown`; a pane
+asks its host). `chartdrawing` shows only that study's own shapes and
+shared ones (`studypart`, `instudy`), keeping all of them in `studyall`;
+`keepshared` labels the new ones and puts the study's back in their places
+(`mergestudy`), so a study shown and left unchanged is the same drawing.
+Its undo history is its own (`setimage` key `path#study`). The data list
+draws the chips (`dataview.studychips`, `DataDelegate.paintchips`) from
+`chartstudies`, the saved ones (`Data.studies`, cached by the file's time)
+and the pending ones; `DataPanel.eventFilter` takes a click on one and
+`picked` carries the study. `opswin` asks for `study` *trade*N in its
+requests; `gototrade` sets it, `addtradeshape` labels the position and
+`dropposition` keeps what has a study.
 
 Hidden parts (`hides.py`): `datahides[(kind, d, tf)]` holds
 `[from, to, hidden]` in UTC seconds, per window, for the session.

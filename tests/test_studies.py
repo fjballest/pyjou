@@ -1,0 +1,262 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_studies.py
+# studies on the data charts (studies.py): a chart shows one study, or
+# all its drawings; what is drawn there is of that study, the others
+# stay as they were; shared with the time frames below by study; Study…
+# puts the drawings selected in one; the rows of the data list (days,
+# weeks, HTF) have a chip for each study, to show it; a trade gone to
+# with a study keeps its position there.
+#
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+import time
+from datetime import date
+
+import numpy as np
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QFontMetricsF
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+app = QApplication.instance() or QApplication([])
+import m15
+import mainwin
+import sandbox  # noqa: F401 (settings and sockets of its own)
+import dataview
+import studies
+from chartdraw import mergestudy
+from util.drawing import AddCmd, LineShape, RectShape
+
+# ---- labels ----
+check(sorted(["trade10", "nyam", "trade2", "London"], key=studies.studykey) == ["London", "nyam", "trade2", "trade10"],
+	"labels sorted as people do")
+check(studies.cleanlabel("  ny  am ") == "ny-am" and studies.cleanlabel("") == ""
+	and len(studies.cleanlabel("x" * 50)) == studies.STUDYMAX, "a label: words joined, short")
+check(m15.studiesof({"shapes": [{"study": "a"}, {}, {"study": "b"}, {"study": "a"}]}) == {"a", "b"} and m15.studiesof(None) == set(),
+	"the studies of a drawing")
+a, b, c = {"k": 1}, {"k": 2, "study": "s"}, {"k": 3}
+check(mergestudy([a, b, c], "s", [b]) == [a, b, c], "a study shown again unchanged keeps its place")
+check(mergestudy([a, b, c], "s", []) == [a, c] and mergestudy([a, c], "s", [b]) == [a, c, b],
+	"deleted, it goes; drawn, at the end")
+
+# m15 of two weeks, whole days
+j = tempfile.mkdtemp()
+src = tempfile.mkdtemp()
+rng = np.random.default_rng(5)
+rows = []
+p = 1000.0
+mon = date(2026, 11, 30)
+for day in range(12):
+	if day % 7 in (5, 6):
+		continue
+	for k in range(92):
+		t = int(m15.daystart([m15.Data.dayn(mon) + day])[0]) + k * 900
+		o = p
+		p = round(p + rng.normal(0, 2), 2)
+		rows.append((t, o, max(o, p) + 1, min(o, p) - 1, p))
+with open(os.path.join(src, "MNQ.m15.csv"), "w") as f:
+	f.write("time,open,high,low,close\n")
+	for r in rows:
+		f.write("%d,%g,%g,%g,%g\n" % r)
+m15.importfile(j, os.path.join(src, "MNQ.m15.csv"))
+day = date(2026, 12, 2)	# a Wednesday
+key = ("d", day)
+
+def settle():
+	for _ in range(20):
+		app.processEvents()
+		time.sleep(0.02)
+
+w = mainwin.MainWindow(j)
+w.resize(1500, 850)
+w.show()
+w.setdatamode(True)
+v = w.view
+
+def shown(k, tf, study=None):
+	w.datatf = tf
+	w.pickstudy(k, study)
+	w.showdata(k, force=True)
+	settle()
+	return w.datageom
+
+def draw(g, t, kind="line"):
+	y = g.T + g.ph / 2
+	if kind == "line":
+		it = LineShape(QPointF(g.X(t), y), QPointF(g.X(t + 2), y), "#e53935", 2)
+	else:
+		it = RectShape(QRectF(QPointF(g.X(t), y - 20), QPointF(g.X(t + 2), y + 20)), "#2962ff", 2)
+	v.additem(it)
+	v.undo.push(AddCmd(v.scene(), it))
+	settle()
+	return it
+
+def kinds():
+	return sorted((x.kind, getattr(x, "study", None) or "") for x in v.shapes())
+
+def pend(k, tf):
+	return w.pending.get(w.drawkey(k, tf), {}).get("shapes", [])
+
+# ---- a study shown: only its drawings; what is drawn there is of it ----
+g = shown(key, 15)
+draw(g, 3, "rect")
+check(kinds() == [("rect", "")] and not w.chartstudies(*key), "a box with no study, the day has none")
+g = shown(key, 15, "london")
+check(w.studyshown() == "london" and not v.shapes() and "study london" in w.titlelabel.text(),
+	"shown as london: none of the others, the title says so")
+draw(g, 5)
+got = pend(key, 15)
+check(sorted((s["kind"], s.get("study", "")) for s in got) == [("line", "london"), ("rect", "")],
+	"the line drawn is london's, the box is kept: " + str(got))
+check(w.chartstudies(*key) == ["london"], "the day has study london, not saved yet")
+v.undo.undo()
+settle()
+check([s["kind"] for s in pend(key, 15)] == ["rect"], "undone, only the box")
+v.undo.redo()
+settle()
+check(w.savedrawings() and w.data.studies("d", day, 15) == {"london"}, "saved, its file has it")
+g = shown(key, 15, None)
+check(kinds() == [("line", "london"), ("rect", "")], "all the drawings: both, the line still london's")
+v.scene().clearSelection()
+[x for x in v.shapes() if x.kind == "line"][0].setPos(QPointF(0, -30))
+v.drawchanged.emit()
+settle()
+check([s.get("study") for s in pend(key, 15) if s["kind"] == "line"] == ["london"], "moved there, it stays london's")
+w.pending = {}
+g = shown(key, 15, "nyam")
+check(not v.shapes(), "nyam: nothing yet")
+draw(g, 7, "rect")
+g = shown(key, 15, "london")
+check(kinds() == [("line", "london")], "london: its line only")
+v.clearall()
+settle()
+check(sorted(s.get("study", "") for s in pend(key, 15)) == ["", "nyam"], "Clear takes london's only")
+w.pending = {}
+
+# ---- shared with the time frames below, by study ----
+g = shown(key, 60, "london")
+draw(g, 4)
+g = shown(key, 5, "london")
+owners = lambda: sorted(getattr(x, "owner", "") for x in v.shapes() if x.kind == "line")
+check(owners() == [w.drawkey(key, 15), w.drawkey(key, 60)], "london's m15 and h1 lines on m5 as london: " + str(owners()))
+g = shown(key, 5, "nyam")
+check(not owners(), "not as nyam")
+g = shown(key, 5, None)
+check(any(getattr(x, "owner", None) == w.drawkey(key, 60) for x in v.shapes()), "and with all the drawings")
+g = shown(key, 5, "london")
+it = [x for x in v.shapes() if getattr(x, "owner", "") == w.drawkey(key, 60)][0]
+it.setPos(it.pos() + QPointF(0, -40))
+v.drawchanged.emit()
+settle()
+h1 = pend(key, 60)
+check(len(h1) == 1 and h1[0].get("study") == "london" and w.drawkey(key, 5) not in w.pending,
+	"moved on m5, h1's line moved, still london's")
+w.pending = {}
+
+# ---- Study…: the drawings selected put in a study ----
+g = shown(key, 15, None)
+asked = []
+def answer(label):
+	def ask(title, text, labels, first=""):
+		asked.append((text, labels, first))
+		return label
+	w.asklabel = ask
+answer("asia")
+box = [x for x in v.shapes() if x.kind == "rect" and not getattr(x, "study", None)][0]
+v.scene().clearSelection()
+box.setSelected(True)
+w.studyact.trigger()
+settle()
+check(asked and "london" in asked[-1][1] and "selected" in asked[-1][0], "asked, the day's studies offered: " + str(asked[-1]))
+check([s.get("study") for s in pend(key, 15) if s["kind"] == "rect" and s.get("study") != "nyam"] == ["asia"],
+	"the box is asia's now")
+check(studies.recentstudies()[0] == "asia", "the label used last offered first next time")
+v.undo.undo()
+settle()
+check(w.drawkey(key, 15) not in w.pending, "undone, as saved")
+v.scene().clearSelection()
+answer("nyam")
+w.studyact.trigger()
+settle()
+check(w.studyshown() == "nyam", "with none selected, it shows the study asked")
+answer("")
+w.studyact.trigger()
+settle()
+check(w.studyshown() is None, "empty: all the drawings")
+w.pending = {}
+
+# ---- the chips of the list ----
+g = shown(key, 15, "nyam")
+draw(g, 7, "rect")
+w.savedrawings()
+panel = w.datapanel
+labels = panel.studiesof(key)
+check(labels == ["london", "nyam"], "the day's row has its studies: " + str(labels))
+it = panel.rows[key]
+panel.tree.scrollToItem(it)
+settle()
+r = QRectF(panel.tree.visualRect(panel.tree.indexFromItem(it)))
+chips = dataview.studychips(r, QFontMetricsF(panel.tree.font()), "d", labels)
+check([c[0] for c in chips] == [None, "london", "nyam"] and all(c[1].bottom() <= r.bottom() + 1 for c in chips),
+	"a chip for all of them and one for each, on its second line: " + str(chips))
+vp = panel.tree.viewport()
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[2][1].center().toPoint())
+settle()
+check(w.datakey == key and w.studyshown() == "nyam" and panel.studyat(key) == ("nyam",), "a click on nyam's chip shows it")
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[0][1].center().toPoint())
+settle()
+check(w.studyshown() is None and panel.studyat(key) == (None,), "the first, all the drawings")
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[1][1].center().toPoint())
+settle()
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, (r.topRight() + QPointF(-30, 5)).toPoint())
+settle()
+check(w.studyshown() is None, "a click on the row off its chips, all of them")
+check(not panel.studiesof(("d", date(2026, 12, 3))), "a day with none has no chips")
+other = ("d", date(2026, 12, 3))
+g = shown(key, 15, "london")
+w.pickstudy(other, None)
+settle()
+check(w.datakey == other and w.studyshown() is None, "another day: all its drawings")
+w.pickstudy(key, None)
+settle()
+check(w.studyshown() is None and len(kinds()) == 3, "back: all of them again: " + str(kinds()))
+
+# ---- HTF and weeks too ----
+hk = next(k for k in panel.keys() if k[0] == "h")
+g = shown(hk, m15.WEEKLY, "2022rangos")
+draw(g, 0.5, "rect")
+check(w.chartstudies(*hk) == ["2022rangos"] and panel.studiesof(hk) == ["2022rangos"], "the HTF chart has its studies")
+wk = ("w", mon)
+g = shown(wk, 15, "weekly")
+draw(g, 1)
+check("weekly" in panel.studiesof(wk), "and a week's")
+w.pending = {}
+
+# ---- a trade with a study: its position kept in it ----
+g = shown(key, 15, None)
+t0 = int(m15.daystart([m15.Data.dayn(day)])[0]) + 30 * 900
+r = {"at": t0, "exitat": t0 + 1800, "dir": 1, "trade": 7, "price": 1000.0, "exitprice": 1004.0, "sl": 990.0,
+	"tpprice": 1010.0, "study": studies.tradestudy(7), "names": []}
+w.gototrade(r)
+settle()
+check(w.studyshown() == "trade7", "a trade gone to with its study shows it")
+pos = [s for s in pend(key, w.datashowntf) if s["kind"] == "trade"]
+check(len(pos) == 1 and pos[0].get("study") == "trade7", "its position is trade7's: " + str(pos))
+w.tradeedit = (w, pos[0].get("label") or "")
+w.dropposition()
+check([s["kind"] for s in pend(key, w.datashowntf)].count("trade") == 1, "going to another trade keeps it there")
+w.pending = {}
+print("ALL OK")
+os._exit(0)

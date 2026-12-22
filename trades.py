@@ -53,6 +53,9 @@ class TradesMixin:
 			info["sl"] = info["sl"] if info["sl"] is not None else sl
 			info["tp"] = info["tp"] if info["tp"] is not None else tp
 		d = m15.dayof(at)
+		import studies
+		study = studies.cleanlabel(r.get("study")) if not r.get("edit") else ""
+		self.datastudy = (("d", d), study) if study else None	# what is drawn for it goes in its study, if it has one
 		shown = getattr(self, "tradeshown", None)
 		minute = lambda t: int(t) // 60 if t else None	# RoadBook sends its times to the minute
 		this = (("d", d), minute(r["at"]), minute(r.get("exitat")))
@@ -148,13 +151,16 @@ class TradesMixin:
 		info: across at its entry and exit prices, labelled IN and OUT on the
 		right, and, in the panes without its position, up and down at its
 		entry and exit times; drawings as any other (Clear takes them away,
-		as dropposition does)"""
+		as dropposition does). Those of the trade there already go first"""
 		from util.drawing import LineShape
 		ed = getattr(self, "tradeedit", None)
 		for _, w in self.multiwins():
 			g = w.datageom
 			if g is None or not g.ok or w.datakey is None or not w.view.hasimage():
 				continue
+			for it in w.view.shapes():	# of the trade, in its study, shown again
+				if getattr(it, "kind", "") == "line" and getattr(it, "label", None) in self.TRADELINES and not getattr(it, "owner", None):
+					w.view.scene().removeItem(it)
 			for at, price, label, col in ((info["at"], info["price"], "IN", "#2962ff"),
 					(info.get("exitat"), info.get("exitprice"), "OUT", "#ff6d00")):
 				if at is None:
@@ -171,7 +177,9 @@ class TradesMixin:
 
 	def dropposition(self):
 		"""take the position of the trade shown (editposition) out of the
-		drawing it is in; its stop and target were kept by then"""
+		drawing it is in, and the lines of marktrade, unless they are in a
+		study (the trade's, see studies.py); its stop and target were kept
+		by then"""
 		ed = getattr(self, "tradeedit", None)
 		self.tradeedit = None
 		if not ed:
@@ -179,8 +187,9 @@ class TradesMixin:
 		w, label = ed
 		for name in [n for n in self.pending if n.startswith(M.DRAWPFX) and isinstance(self.pending[n], dict)]:
 			dr = self.pending[name]
-			shapes = [x for x in dr.get("shapes", []) if not (x.get("kind") == "trade" and (x.get("label") or "") == label)
-				and not (x.get("kind") == "line" and x.get("label") in self.TRADELINES)]
+			shapes = [x for x in dr.get("shapes", []) if x.get("study") or not (
+				(x.get("kind") == "trade" and (x.get("label") or "") == label)
+				or (x.get("kind") == "line" and x.get("label") in self.TRADELINES))]
 			if len(shapes) != len(dr.get("shapes", [])):
 				kind, d, tf = (name[len(M.DRAWPFX):].split(":") + ["15"])[:3]
 				saved = self.data.readdrawing(kind, date.fromisoformat(d), int(tf)) if self.data is not None else None
@@ -248,6 +257,9 @@ class TradesMixin:
 		drawing = dict(drawing or {"version": 1, "shapes": []})
 		shapes = [sh for sh in drawing.get("shapes", []) if not (sh.get("kind") == "trade" and sh.get("label") == label)]
 		shapes.append(TradeShape([QPointF(*q) for q in pts], label).todict())
+		study = self.studyshown()
+		if study:
+			shapes[-1]["study"] = study
 		drawing["shapes"] = shapes
 		if tf < 15 or self.host is not None or self.multion():
 			drawing["width"] = g.W0

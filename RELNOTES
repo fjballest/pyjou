@@ -1,3 +1,12 @@
+	- Studies on the data charts: drawings labelled to go together
+	  (london, nyam, trade12, an HTF idea). The data list shows a chip
+	  for each study of a day, week or the HTF on its row; a click shows
+	  that study alone (drawing there adds to it), "all" or the row all
+	  the drawings. Edit ▸ Study… (⌥⌘L) puts the drawings selected in a
+	  study, or shows one. Drawings to Data asks the study the capture's
+	  drawings go to. A trade gone to from Import Operations is study
+	  trade<number>: its position and lines stay there when going to the
+	  next one. Old drawings are of no study and show as before.
 	- Data for Capture with Drawings (and To Data) on a capture without
 	  a price axis places the drawings by its candles: their highs and
 	  lows matched to the data's, at the times of its time axis.

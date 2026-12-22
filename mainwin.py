@@ -56,6 +56,7 @@ from panes import PanesMixin
 from datanav import DataNavMixin
 from chartdraw import ChartDrawMixin
 from hides import HidesMixin
+from studies import StudiesMixin
 from captures import CapturesMixin
 from trades import TradesMixin
 from capturelist import CaptureListMixin
@@ -1128,7 +1129,7 @@ def mkchild(path, view, indon):
 	w.updatetitle()
 	return w
 
-class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
+class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, WinSetsMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
 		"""a window on journal path (the last one used without it),
@@ -1288,7 +1289,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		cl.addLayout(kinds)
 		cl.addWidget(withrail(self.list), 1)
 		self.datapanel = DataPanel(self)
-		self.datapanel.picked.connect(lambda kind, d: self.pickdata((kind, d)))
+		self.datapanel.picked.connect(lambda kind, d, study: self.pickstudy((kind, d), study))
 		self.leftstack = QStackedWidget()
 		self.leftstack.addWidget(caps)
 		self.leftstack.addWidget(self.datapanel)
@@ -1669,7 +1670,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		the capture of a day on its chart, not saved yet; all placed by the
 		capture's header and axes, read now by the OCR (what isn't read is
 		as in this window). The window is made when they are read
-		(capturewindow); the cursor says it is busy until then"""
+		(capturewindow); the cursor says it is busy until then. The study
+		the drawings go to is asked first (see studies.py)"""
 		e = self.current
 		key = self.datafor(e) if e is not None and not self.datamode else None
 		if key is None:
@@ -1677,12 +1679,17 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		self.savenotes()
 		self.view.commitedit()
 		drawn = self.view.drawingdata() if drawings else None
+		study = None
+		if key[0] == "d" and drawn and drawn.get("shapes"):
+			study = self.askcapturestudy(e, key)
+			if study is None:
+				return
 		path = self.journal.file(e.name)
 		self.statusBar().showMessage("Reading the time frame, times and prices of the capture…")
 		wait = Busy(self)
 		def read(raw, boxes):
 			try:
-				self.captureheader(e, key, drawn, raw, boxes, here, wait)
+				self.captureheader(e, key, drawn, raw, boxes, here, wait, study)
 			except Exception:	# no window coming: not busy any more
 				wait.done()
 				raise
@@ -1708,10 +1715,25 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		ocr.finished.connect(lambda: done([], []))
 		ocr.start()
 
-	def captureheader(self, e, key, drawn, raw, boxes, here, wait):
+	def askcapturestudy(self, e, key):
+		"""the study the drawings of capture e go to on data row key, asked:
+		"" for none, None if cancelled. First offered, a tag of e that is
+		the label of a study, else the one used last"""
+		import studies
+		labels = self.studylabels(key)
+		tags = {t.lower() for t in e.tags}
+		first = next((x for x in labels if x.lower() in tags), labels[0] if labels else "")
+		label = self.asklabel("Drawings to Data", "Study the drawings go to (empty: none):",
+			self.studylabels(key, first) + [""], first)
+		if label:
+			studies.usedstudy(label)
+		return label
+
+	def captureheader(self, e, key, drawn, raw, boxes, here, wait, study=""):
 		"""capturedata, once capture e is read (raw, boxes): its time frame,
 		from its title line read again larger when it wasn't there (a lone
-		1 often isn't), then its window; wait (a Busy) ends with it"""
+		1 often isn't), then its window, the drawings in study; wait (a
+		Busy) ends with it"""
 		import capture
 		import settingswin
 		path = self.journal.file(e.name)
@@ -1721,7 +1743,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		if strip is None:
 			self.statusBar().clearMessage()
 			with wait:
-				self.capturewindow(e, key, drawn, raw, boxes, tf, here)
+				self.capturewindow(e, key, drawn, raw, boxes, tf, here, study)
 			return
 		x0, y0, x1, y1 = (round(v) for v in strip)
 		img = QImage(path).copy(x0, y0, x1 - x0, y1 - y0)
@@ -1734,13 +1756,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			with wait:
 				os.remove(tmp)
 				self.statusBar().clearMessage()
-				self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()), here)
+				self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()), here, study)
 		self.ocrread(tmp, read)
 
-	def capturewindow(self, e, key, drawn, raw, boxes, tf, here=False):
+	def capturewindow(self, e, key, drawn, raw, boxes, tf, here=False, study=""):
 		"""the window of capturedata (this one, here) for capture e and data
 		row key, in time frame tf (this window's when None), with drawn, the
-		drawing of e, by the axes the OCR read in it (raw, with boxes)"""
+		drawing of e, by the axes the OCR read in it (raw, with boxes), in
+		study (showing it; "": none)"""
 		import capture
 		size = QImageReader(self.journal.file(e.name)).size()
 		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height())
@@ -1767,11 +1790,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 				msg = "Couldn't read the times and prices of the capture: its drawings are not on the chart."
 			else:
 				moved = capture.ondata(drawn, xhours, price, g)["shapes"]
+				if study:
+					moved = [{**sh, "study": study} for sh in moved]
 				name = self.drawkey(key, tf)
 				own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
 				own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
 				pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
-				msg = f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}, not saved yet."
+				msg = (f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}"
+					+ (f", study {study}" if study else "") + ", not saved yet.")
 		if here:
 			if self.datamode or self.current is not e:	# moved on meanwhile
 				return None
@@ -1788,6 +1814,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			win = mkchild(self.journal.dir, View(self.journal.dir, "data", e.name, repr(key), tf, False, pending), self.indon)
 			win.resize(self.size())
 			win.move(self.pos() + QPoint(40, 40))
+		if study and win.datakey == key:
+			win.pickstudy(key, study)
 		if hours is not None and key[0] == "d" and win.datakey == key:
 			win.showhours(key, tf, *hours)
 		win.show()
