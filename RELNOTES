@@ -1,3 +1,11 @@
+	- A study picked is shown in its time frame (the lowest it has
+	  drawings in); in the multi-TF view the lowest pane goes there.
+	  The right button on a data row: New Study…, and on a chip show,
+	  rename or remove it. Edit ▸ Captures to Studies… puts the drawings
+	  of the captures of the days as studies (london, nyam, nypm by their
+	  order, or their titles). Study to Capture and All Studies to
+	  Captures… add captures of studies, titled as them.
+	- Data charts: smaller axis labels, more price levels and times.
 	- Studies on the list: Del removes the study shown (its drawings,
 	  not saved yet), a chip dragged reorders them (kept per day), the
 	  mouse held on a chip renames it, a click on a row's ✎ hides or

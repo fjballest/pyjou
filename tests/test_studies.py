@@ -86,8 +86,11 @@ w.setdatamode(True)
 v = w.view
 
 def shown(k, tf, study=None):
+	"""chart k in tf, with study (not in the study's time frame, as picking it does)"""
 	w.datatf = tf
-	w.pickstudy(k, study)
+	w.pickdata(k)
+	w.datastudy = (k, study) if study else None
+	w.datatf = tf
 	w.showdata(k, force=True)
 	settle()
 	return w.datageom
@@ -363,6 +366,50 @@ check(not panel.chipsof(key) and panel.studiesof(key), "a click on it hides its 
 QTest.mouseClick(vp, L, NO, mk)
 settle()
 check(panel.chipsof(key), "another shows them again")
+w.pending = {}
+
+# ---- a study shown in its time frame; the right button on a row; studies to captures ----
+g = shown(key, 15, None)
+g = shown(key, 60, "hourly")
+draw(g, 6)
+w.savedrawings()
+g = shown(key, 15, None)
+check(w.tfofstudy(key, "hourly") == 60, "a study drawn on h1 is seen whole there")
+w.pickstudy(key, "hourly")
+settle()
+check(w.datatf == 60 and w.studyshown() == "hourly", "picked, the chart goes to h1")
+w.pickstudy(key, None)
+settle()
+menus = []
+def fakeexec(m, at):
+	menus.append([x.text() for x in m.actions()])
+	pick = next((x for x in m.actions() if x.text() == menus_pick[0]), None)
+	if pick is not None:
+		pick.trigger()
+menus_pick = ["New Study…"]
+panel.popup = fakeexec
+w.asklabel = lambda *a, **k: "fromrow"
+it = panel.rows[("d", date(2026, 12, 3))]
+panel.tree.scrollToItem(it)
+settle()
+panel.rowmenu(panel.tree.visualRect(panel.tree.indexFromItem(it)).center())
+settle()
+check(menus and "New Study…" in menus[-1] and w.datakey == ("d", date(2026, 12, 3)) and w.studyshown() == "fromrow",
+	"the right button on a day: New Study… there: " + str(menus[-1]))
+c = chipsnow()
+menus_pick[0] = ""
+panel.rowmenu(c["hourly"].center().toPoint())
+check(menus[-1][:3] == ["Show hourly", "Rename…", "Remove hourly"], "on a chip: show, rename, remove it: " + str(menus[-1]))
+w.pickstudy(key, "hourly")
+settle()
+n0 = len(w.journal.entries)
+name = w.studytocapture()
+check(name and len(w.journal.entries) == n0 + 1 and w.journal.find(name).title == "hourly", "Study to Capture: a capture titled hourly")
+check(w.studytocapture() is None, "not twice")
+w.askyes = lambda *a: True
+names = w.studiestocaptures()
+check(len(names) >= 1 and "hourly" not in [w.journal.find(n).title for n in names], "All Studies to Captures: the others: " + str(names))
+check(w.datakey == key and w.studyshown() == "hourly", "and back where it was")
 w.pending = {}
 print("ALL OK")
 os._exit(0)

@@ -243,5 +243,23 @@ for _ in range(50):
 	app.processEvents()
 	time.sleep(0.01)
 check(asked and not w.datamode and QApplication.overrideCursor() is None, "the study not given (cancelled), nothing brought")
+
+# Captures to Studies: the captures with drawings of the days, each as a study, by its place in its day
+w.asktext = lambda *a, **k: "london, nyam"
+w.setdatamode(True)
+w.capturestudies()
+end = time.time() + 30
+while QApplication.overrideCursor() is not None and time.time() < end:
+	app.processEvents()
+	time.sleep(0.01)
+app.processEvents()
+got = [sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX) for sh in v.get("shapes", [])]
+check(len(got) == 1 and got[0].get("study") == "london" and w.chartstudies(*key) == ["london"],
+	"Captures to Studies: the day's capture, its first, as london: " + str(got))
+w.capturestudies()
+app.processEvents()
+check(QApplication.overrideCursor() is None and len([sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX)
+	for sh in v.get("shapes", [])]) == 1, "not again: london is there")
+w.pending = {}
 print("ALL OK")
 os._exit(0)

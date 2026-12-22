@@ -10,10 +10,14 @@
 # kept in the journal), and the mouse held on one renames it (a part of
 # MainWindow, mainwin.py).
 #
+import contextlib
 import re
 
 from PySide6.QtGui import QAction, QUndoCommand
-from PySide6.QtWidgets import QInputDialog
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+from util.busy import Busy
 
 import m15
 
@@ -23,6 +27,9 @@ STUDYMAX = 24	# the characters of a study's label, at most
 RECENTKEY = "studies"	# the setting with the labels used last, most recent first
 RECENTMAX = 12	# the labels kept there
 TRADESTUDY = "trade"	# a trade's study: trade<its number>
+CAPTURESTUDIES = "london, nyam, nypm"	# the studies of a day's captures, by their order (Captures to Studies)
+CAPSTUDIESKEY = "capturestudies"	# the setting with those typed last
+CAPTURESTUDY = "capture"	# the study of a capture past those: capture<its place>
 
 def studykey(label):
 	"""to sort labels as people do: trade2 before trade10"""
@@ -48,6 +55,15 @@ def usedstudy(label):
 def tradestudy(n):
 	"""the study of trade number n"""
 	return f"{TRADESTUDY}{n}"
+
+def isofrow(e, key):
+	"""whether capture e is one of data row key: of its day, its week, or the HTF"""
+	kind, d = key
+	if kind == "h":
+		return e.htf
+	if kind == "w":
+		return e.week and e.weekmonday() == d
+	return not e.week and not e.htf and e.day == d
 
 class StudyCmd(QUndoCommand):
 	"""drawings put in a study (None: in none)"""
@@ -165,6 +181,31 @@ class StudiesMixin:
 			for _, w in host.multiwins():
 				if w is not host and w.datakey is not None:
 					w.showdata(w.datakey, force=True)
+		if study:
+			host.studytf(key, study)
+
+	def tfofstudy(self, key, study):
+		"""the time frame study of row key is seen whole in: the lowest it
+		has drawings in (those above show there too), or None"""
+		tfs = [tf for tf, dr in self.chartdrawings(*key).items()
+			if any(sh.get("study") == study for sh in dr.get("shapes", []))]
+		return min(tfs) if tfs else None
+
+	def studytf(self, key, study):
+		"""show study of row key in its time frame (see tfofstudy): the
+		chart's, or, in the multi-TF view, the lowest pane's, unless a pane
+		has it"""
+		host = self.host or self
+		tf = host.tfofstudy(key, study)
+		if tf is None or key[0] == "h" or not host.hasdatatf(tf):
+			return
+		if host.multion():
+			wins = [w for _, w in host.multiwins()]
+			if all(w.datatf != tf for w in wins):
+				host.setpanetf(min(wins, key=lambda w: w.datatf), tf)
+		elif tf != host.datatf:
+			host.setdatatf(tf)
+			host.settfs(None, tf)
 
 	def asklabel(self, title, text, labels, first=""):
 		"""a study's label, asked (labels offered, first shown); None if cancelled"""
@@ -249,6 +290,9 @@ class StudiesMixin:
 		add(put, "New Study…", host.putnewstudy)
 		if not shown:
 			add(put, "No Study", lambda: host.putinstudy(""))
+		m.addSeparator()
+		for a in (host.studycapact, host.allstudycapact, host.capstudiesact):
+			m.addAction(a)
 
 	def putnewstudy(self):
 		"""put the drawings selected in a new study, its label asked"""
@@ -262,6 +306,135 @@ class StudiesMixin:
 		if label:
 			usedstudy(label)
 			self.pickstudy(key, label)
+
+	def asktext(self, title, text, value):
+		"""a line of text, asked; None if cancelled"""
+		got, ok = QInputDialog.getText(self, title, text, text=value)
+		return got if ok else None
+
+	def askyes(self, title, text):
+		"""whether the user says yes to text"""
+		qm = QMessageBox
+		return qm.question(self, title, text, qm.StandardButton.Yes | qm.StandardButton.Cancel) == qm.StandardButton.Yes
+
+	def capturestudies(self):
+		"""Edit ▸ Captures to Studies…: the drawings of the captures of the
+		days shown in the list put on the data of their days, each as a
+		study: its title, if it has one, else by its place in its day, the
+		labels asked (CAPTURESTUDIES; capture<n> past them). A capture
+		whose study the day has already is left out. Each is read by the
+		OCR, one after the other; not saved yet"""
+		host = self.host or self
+		if host.journal is None or host.data is None or not len(host.data):
+			return
+		host.view.commitedit()
+		was = str(M.settings().value(CAPSTUDIESKEY, CAPTURESTUDIES) or CAPTURESTUDIES)
+		text = host.asktext("Captures to Studies", "The studies of the 1st, 2nd, 3rd… capture of a day "
+			"(one with a title goes to that study):", was)
+		if text is None:
+			return
+		M.settings().setValue(CAPSTUDIESKEY, text)
+		labels = [cleanlabel(x) for x in text.split(",") if cleanlabel(x)]
+		days = set(host.data.days())
+		byday = {}
+		for e in host.shown:
+			if not e.week and not e.htf and e.day in days and (host.drawingof(e) or {}).get("shapes"):
+				byday.setdefault(e.day, []).append(e)
+		jobs = []
+		for day, es in sorted(byday.items()):
+			key = ("d", day)
+			have = set(host.chartstudies(*key))
+			for i, e in enumerate(sorted(es, key=lambda e: e.name)):
+				label = cleanlabel(e.title) or (labels[i] if i < len(labels) else f"{CAPTURESTUDY}{i + 1}")
+				if label not in have:
+					jobs.append((e, key, label))
+					have.add(label)
+		if not jobs:
+			host.statusBar().showMessage("No captures with drawings to bring (or their studies are there)", 6000)
+			return
+		host.studyjobs(jobs)
+
+	def studyjobs(self, jobs):
+		"""put the drawings of the captures of jobs [(capture, data row, study)]
+		on their charts, one after the other (see capturestudies)"""
+		host = self.host or self
+		total, got, days = len(jobs), [0, 0], set()
+		wait = Busy(host)
+		def finish():
+			wait.done()
+			host.updatetitle()
+			host.datapanel.tree.viewport().update()
+			if host.datamode and host.datakey is not None:
+				host.showdata(host.datakey, force=True)
+			host.statusBar().showMessage(f"{got[0]} drawing{'s' if got[0] != 1 else ''} of {got[1]} capture"
+				f"{'s' if got[1] != 1 else ''} put in studies of {len(days)} day{'s' if len(days) != 1 else ''}, "
+				f"not saved yet" + (f"; {total - got[1]} couldn't be read" if got[1] < total else ""), 10000)
+		def step():
+			if not jobs:
+				finish()
+				return
+			e, key, label = jobs.pop(0)
+			host.statusBar().showMessage(f"Reading {e.name} for study {label} ({total - len(jobs)} of {total})…")
+			def read(raw, boxes):
+				def put(tf):
+					_, _, _, n = host.capturemoves(e, key, host.drawingof(e), raw, boxes, tf, label, host.pending)
+					if n:
+						got[0] += n
+						got[1] += 1
+						days.add(key)
+					QTimer.singleShot(0, step)
+				try:
+					host.captureheader(e, raw, boxes, contextlib.nullcontext(), put)
+				except Exception:	# no more: not busy any more
+					wait.done()
+					raise
+			host.ocrread(host.journal.file(e.name), read)
+		step()
+
+	def capturestudy(self, key, label):
+		"""a capture of study label of data row key, as shown in its time
+		frame (see studytf), titled label; its name, or None. Not when that
+		day has a capture with that title already"""
+		host = self.host or self
+		host.pickstudy(key, label)
+		host.journal.load()
+		if any(e.title == label and isofrow(e, key) for e in host.journal.entries):
+			return None
+		name = host.takecapture()
+		e = host.journal.find(name) if name else None
+		if e is not None:
+			host.journal.settitle(e, label)
+			host.applysearch()
+		return name
+
+	def studytocapture(self):
+		"""Study to Capture: a capture of the study shown"""
+		host = self.host or self
+		study = host.studyshown()
+		if not host.datamode or study is None:
+			host.statusBar().showMessage("Show a study first (a chip in the list, or the Study button)", 6000)
+			return None
+		name = host.capturestudy(host.datakey, study)
+		if name is None:
+			host.statusBar().showMessage(f"That day has a capture of {study} already", 6000)
+		return name
+
+	def studiestocaptures(self):
+		"""All Studies to Captures: a capture of every study of the days,
+		weeks and HTF shown in the list, but those with one already"""
+		host = self.host or self
+		if not host.datamode:
+			return []
+		todo = [(k, s) for k in host.datapanel.keys() if k[0] in ("d", "w", "h") for s in host.chartstudies(*k)]
+		if not todo or not host.askyes("All Studies to Captures", f"Add a capture of each of the {len(todo)} "
+				"studies of the list, but those with one already?"):
+			return []
+		back = host.datakey, host.studyshown()
+		names = [n for n in (host.capturestudy(k, s) for k, s in todo) if n]
+		if back[0] is not None:
+			host.pickstudy(*back)
+		host.statusBar().showMessage(f"Added {len(names)} capture{'s' if len(names) != 1 else ''} of studies", 8000)
+		return names
 
 	def askstudy(self):
 		"""Study…: with drawings selected on the chart, put them in a study

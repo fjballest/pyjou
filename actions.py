@@ -142,6 +142,15 @@ class ActionsMixin:
 			"put the drawings selected on the data chart in a study (london, nyam, trade12…), or, with none selected, "
 			"show one study of the chart, or all its drawings")
 		self.studyact.setEnabled(False)	# in the data view
+		self.capstudiesact = self.mkaction("Captures to Studies…", self.capturestudies, None, None,
+			"put the drawings of the captures of the days in the list on their data, each as a study: "
+			"london, nyam, nypm… by their order in the day, or the capture's title")
+		self.studycapact = self.mkaction("Study to Capture", self.studytocapture, None, None,
+			"add a capture of the study shown, in its time frame, titled as the study")
+		self.allstudycapact = self.mkaction("All Studies to Captures…", self.studiestocaptures, None, None,
+			"add a capture of every study of the days, weeks and HTF in the list, but those with one already")
+		for a in (self.studycapact, self.allstudycapact):
+			a.setEnabled(False)	# in the data view
 		self.selallact = self.mkaction("Select &All Drawings", self.selectalldrawings, None, "Ctrl+A",
 			"select every drawing of the chart or capture shown (in the multi-TF view, of the pane last used)")
 		self.matchact = self.mkaction("&Match Week…", self.matchweek, None, "Ctrl+Shift+M",
@@ -404,6 +413,9 @@ class ActionsMixin:
 		e.addAction(self.scaleact)
 		e.addAction(self.cropact)
 		e.addAction(self.studyact)
+		e.addAction(self.studycapact)
+		e.addAction(self.allstudycapact)
+		e.addAction(self.capstudiesact)
 		e.addAction(self.matchact)
 		e.addAction(self.matchdayact)
 		e.addAction(self.adjustact)

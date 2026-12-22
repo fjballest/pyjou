@@ -1012,6 +1012,24 @@ undone. With none selected it shows a study of the chart, a new one when
 the label is new (it has a chip once something is drawn in it), or all the
 drawings when empty.
 
+Picking a study shows it in its time frame, the lowest one it has
+drawings in (those of the time frames above show there too); in the
+multi-TF view, the lowest pane goes to it, unless a pane has it already.
+The right button on a row offers **New Study…** there, and on a chip,
+showing, renaming or removing that study.
+
+**Edit ▸ Captures to Studies…** puts the drawings of the captures of the
+days in the list (as the search leaves it) on the data of their days, each
+as a study: the 1st capture of a day as *london*, the 2nd as *nyam*, the
+3rd as *nypm* (the labels asked, those typed last next time; *capture4*
+and so on past them), or, when a capture has a title, as that. A study the
+day has already is left out, so it can be run again. Each capture is read
+by the OCR, one after the other, and nothing is saved until **Save**.
+**Edit ▸ Study to Capture** adds a capture of the study shown, in its time
+frame, titled as the study; **All Studies to Captures…** does it for every
+study of the list, but those with such a capture already. The three are in
+the **Study** button's menu too.
+
 On the list, **Del** (or ⌫) removes the study shown, with its drawings in
 every time frame, not saved until **Save**. A chip dragged left or right
 moves the study among the others (the order is kept in `m15draw`, as

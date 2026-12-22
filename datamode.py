@@ -202,7 +202,8 @@ class DataModeMixin:
 
 	def addchart(self):
 		"""add the chart of the data view, as drawn in its time frame, to the
-		captures, with its drawing (which can still be edited there)"""
+		captures, with its drawing (which can still be edited there); its
+		name, or None"""
 		k = self.datakey if self.datamode else None
 		if k is None or self.journal is None or not self.datapath or not self.view.hasimage():
 			QMessageBox.information(self, "Add Chart as Capture", "Show a day or week of the data first.")
@@ -236,6 +237,7 @@ class DataModeMixin:
 		self.applysearch()
 		self.startocr()
 		self.statusBar().showMessage(f"Added {name} to the captures", 5000)
+		return name
 
 	def drawntexts(self):
 		"""the texts of the drawings of the multi-TF view (or of the chart):
@@ -472,6 +474,8 @@ class DataModeMixin:
 		self.earlieract.setEnabled(on)
 		self.lateract.setEnabled(on)
 		self.studyact.setEnabled(on)
+		self.studycapact.setEnabled(on)
+		self.allstudycapact.setEnabled(on)
 		self.studybtnact.setVisible(on)
 		if hasattr(self, "indbtnact"):
 			self.indbtnact.setVisible(on)

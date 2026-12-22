@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
-	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QApplication, QLineEdit, QTreeWidgetItem, QVBoxLayout, QWidget
+	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QApplication, QLineEdit, QTreeWidgetItem, QVBoxLayout, QWidget, QMenu
 )
 
 import numpy as np
@@ -772,6 +772,10 @@ def periodaxis(p, g, grid, axis):
 	f.setBold(False)
 	p.setFont(f)
 
+AXISPX = 13	# pixels of the labels of the axes
+PRICELEVELS = 24	# the price levels on the price axis, about
+TIMELABELS, TIMELABELW = 24, 50	# the labels on the time axis at most, and the pixels of chart each needs
+
 def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, overlay=None):
 	"""paint the chart of geometry g with painter p, in its coordinates
 	(the image's pixels); clip, a QRectF, leaves out the candles off it;
@@ -785,13 +789,13 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	slot = g.slot()	# pixels per candle
 
 	f = QFont()
-	f.setPixelSize(15)
+	f.setPixelSize(AXISPX)
 	p.setFont(f)
 	grid = QColor(235, 237, 240)
 	axis = QColor(120, 123, 134)
 
 	# price levels
-	step = nicestep(top - bot, 10)
+	step = nicestep(top - bot, PRICELEVELS)
 	v = (bot // step + 1) * step
 	while v < top:
 		y = Y(v)
@@ -805,7 +809,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.save()
 	p.setClipRect(QRectF(L, T, pw, ph + B))
 	hours = (t1 - t0) * (1 if kind == "d" else 24)	# hours shown
-	most = max(3, min(14, int(pw / 75)))	# labels on the time axis, fewer on a narrow chart
+	most = max(3, min(TIMELABELS, int(pw / TIMELABELW)))	# labels on the time axis, fewer on a narrow chart
 	step = next((h for h in (0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48, 72) if hours / h <= most), 96)
 	if g.periods:
 		periodaxis(p, g, grid, axis)
@@ -853,6 +857,8 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 						day = sd + timedelta(days=k)
 						p.drawText(QRectF(a, T + ph + 6, b - a, 20), Qt.AlignmentFlag.AlignCenter, f"{day:%a %d}")
 	p.restore()
+	f.setPixelSize(15)	# the rest as before
+	p.setFont(f)
 
 	p.save()
 	right = X(g.vt1)
@@ -1458,6 +1464,8 @@ class DataPanel(QWidget):
 		self.tree.itemCollapsed.connect(lambda it: self.groupopen(it, False))
 		self.tree.viewport().installEventFilter(self)
 		self.tree.installEventFilter(self)
+		self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+		self.tree.customContextMenuRequested.connect(self.rowmenu)
 		lay.addWidget(withrail(self.tree), 1)
 		self.updateallbtn()
 
@@ -1679,6 +1687,31 @@ class DataPanel(QWidget):
 		x0 = r.left() + fm.horizontalAdvance(opt.text[:i]) + 2	# the text's margin
 		x1 = x0 + fm.horizontalAdvance(STUDIESMARK)
 		return key if x0 - 3 <= pos.x() <= x1 + 3 and pos.y() <= r.top() + fm.height() + 4 else None
+
+	def rowmenu(self, pos):
+		"""the right button on a row: New Study… there; on a study's chip,
+		show, rename or remove it"""
+		idx = self.tree.indexAt(pos)
+		key = idx.data(KEYROLE) if idx.isValid() else None
+		if not key or key[0] not in ("d", "w", "h") or not hasattr(self.win, "newstudy"):
+			return
+		hit = self.chipat(pos)
+		label = hit[1] if hit is not None else None
+		m = QMenu(self.tree)
+		if label is not None:
+			m.addAction(f"Show {label}", lambda: (self.select(key), self.picked.emit(key[0], key[1], label)))
+			m.addAction("Rename…", lambda: self.editchip(key, label))
+			m.addAction(f"Remove {label}", lambda: self.win.removestudy(key, label))
+			m.addSeparator()
+		m.addAction("New Study…", lambda: self.win.newstudy(key))
+		if self.studiesof(key):
+			m.addAction("Show Studies" if key in self.chipshidden else "Hide Studies", lambda: self.togglestudies(key))
+		self.popup(m, self.tree.viewport().mapToGlobal(pos))
+		m.deleteLater()
+
+	def popup(self, m, at):
+		"""menu m shown at global point at, till something is picked (the tests put their own)"""
+		m.exec(at)
 
 	def togglestudies(self, key):
 		"""show or hide the chips of the studies of row key"""

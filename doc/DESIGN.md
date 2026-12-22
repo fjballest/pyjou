@@ -857,6 +857,12 @@ order in the list is `Data.studyorder` (`d261117.studies`). The list's
 `eventFilter` tells a click on a chip from a drag (`dropindex`, a line
 where it goes) and from the mouse held (`HOLDMS`, `editchip`), takes Del,
 and a click on the row's `STUDIESMARK` (`markat`) hides its chips.
+`pickstudy` goes to the study's time frame (`tfofstudy`, `studytf`).
+Captures to Studies (`capturestudies`, `studyjobs`) runs the OCR of each
+capture in turn through `captureheader`, which ends in a function given,
+and `capturemoves`, the part of Data for Capture that puts a capture's
+drawings on a day's chart; `capturestudy` makes the captures of studies
+(`takecapture`, titled with `Journal.settitle`).
 
 Hidden parts (`hides.py`): `datahides[(kind, d, tf)]` holds
 `[from, to, hidden]` in UTC seconds, per window, for the session.

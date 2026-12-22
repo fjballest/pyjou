@@ -1689,7 +1689,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		wait = Busy(self)
 		def read(raw, boxes):
 			try:
-				self.captureheader(e, key, drawn, raw, boxes, here, wait, study)
+				self.captureheader(e, raw, boxes, wait,
+					lambda tf: self.capturewindow(e, key, drawn, raw, boxes, tf, here, study))
 			except Exception:	# no window coming: not busy any more
 				wait.done()
 				raise
@@ -1729,11 +1730,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			studies.usedstudy(label)
 		return label
 
-	def captureheader(self, e, key, drawn, raw, boxes, here, wait, study=""):
+	def captureheader(self, e, raw, boxes, wait, then):
 		"""capturedata, once capture e is read (raw, boxes): its time frame,
 		from its title line read again larger when it wasn't there (a lone
-		1 often isn't), then its window, the drawings in study; wait (a
-		Busy) ends with it"""
+		1 often isn't), then then(tf) (None if not read) inside wait (a
+		Busy, that ends with it, or another context)"""
 		import capture
 		import settingswin
 		path = self.journal.file(e.name)
@@ -1743,7 +1744,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		if strip is None:
 			self.statusBar().clearMessage()
 			with wait:
-				self.capturewindow(e, key, drawn, raw, boxes, tf, here, study)
+				then(tf)
 			return
 		x0, y0, x1, y1 = (round(v) for v in strip)
 		img = QImage(path).copy(x0, y0, x1 - x0, y1 - y0)
@@ -1756,7 +1757,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			with wait:
 				os.remove(tmp)
 				self.statusBar().clearMessage()
-				self.capturewindow(e, key, drawn, raw, boxes, capture.tfin(sraw, settingswin.viewtfs()), here, study)
+				then(capture.tfin(sraw, settingswin.viewtfs()))
 		self.ocrread(tmp, read)
 
 	def capturewindow(self, e, key, drawn, raw, boxes, tf, here=False, study=""):
@@ -1764,40 +1765,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		row key, in time frame tf (this window's when None), with drawn, the
 		drawing of e, by the axes the OCR read in it (raw, with boxes), in
 		study (showing it; "": none)"""
-		import capture
-		size = QImageReader(self.journal.file(e.name)).size()
-		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height())
-		hours = (xhours(0), xhours(edge)) if xhours is not None else None	# from the left edge to the price axis
-		if tf is None or not self.hasdatatf(tf):
-			tf = self.datatf
 		pending = dict(self.pending)
-		msg = ""
-		if key[0] == "d" and drawn and drawn.get("shapes"):
-			low = self.getlow() if m15.needslow(tf) else None
-			g = dataview.Geom(self.data, *key, tf, low)
-			how = ""
-			if yprice is not None:
-				# TradingView shows the prices as they were then; the data was
-				# moved at the changes of contract after the day (see rollover.py)
-				shift = self.data.backadjustment(int(m15.daystart([self.data.dayn(key[1])])[0]))
-				price = lambda y: yprice(y) + shift
-			elif xhours is not None and g.ok:	# no price axis: its candles matched to the data's
-				price, _ = capture.bycandles(self.journal.file(e.name), raw, boxes, xhours, g.bars)
-				how = ", placed by its candles"
-			else:
-				price = None
-			if xhours is None or price is None or not g.ok:
-				msg = "Couldn't read the times and prices of the capture: its drawings are not on the chart."
-			else:
-				moved = capture.ondata(drawn, xhours, price, g)["shapes"]
-				if study:
-					moved = [{**sh, "study": study} for sh in moved]
-				name = self.drawkey(key, tf)
-				own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
-				own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
-				pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
-				msg = (f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}"
-					+ (f", study {study}" if study else "") + ", not saved yet.")
+		tf, hours, msg, _ = self.capturemoves(e, key, drawn, raw, boxes, tf, study, pending)
 		if here:
 			if self.datamode or self.current is not e:	# moved on meanwhile
 				return None
@@ -1822,6 +1791,45 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		if msg:
 			win.statusBar().showMessage(msg, 10000)
 		return win
+
+	def capturemoves(self, e, key, drawn, raw, boxes, tf, study, pending):
+		"""drawn, the drawing of capture e, put on the chart of data row key
+		(a day's) in pending, in study ("": none), by the axes the OCR read
+		in it (raw, with boxes), in time frame tf (this window's when None):
+		(tf, the hours e shows or None, what was done, the drawings put)"""
+		import capture
+		size = QImageReader(self.journal.file(e.name)).size()
+		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height())
+		hours = (xhours(0), xhours(edge)) if xhours is not None else None	# from the left edge to the price axis
+		if tf is None or not self.hasdatatf(tf):
+			tf = self.datatf
+		if key[0] != "d" or not drawn or not drawn.get("shapes"):
+			return tf, hours, "", 0
+		low = self.getlow() if m15.needslow(tf) else None
+		g = dataview.Geom(self.data, *key, tf, low)
+		how = ""
+		if yprice is not None:
+			# TradingView shows the prices as they were then; the data was
+			# moved at the changes of contract after the day (see rollover.py)
+			shift = self.data.backadjustment(int(m15.daystart([self.data.dayn(key[1])])[0]))
+			price = lambda y: yprice(y) + shift
+		elif xhours is not None and g.ok:	# no price axis: its candles matched to the data's
+			price, _ = capture.bycandles(self.journal.file(e.name), raw, boxes, xhours, g.bars)
+			how = ", placed by its candles"
+		else:
+			price = None
+		if xhours is None or price is None or not g.ok:
+			return tf, hours, "Couldn't read the times and prices of the capture: its drawings are not on the chart.", 0
+		moved = capture.ondata(drawn, xhours, price, g)["shapes"]
+		if study:
+			moved = [{**sh, "study": study} for sh in moved]
+		name = self.drawkey(key, tf)
+		own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
+		own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
+		pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
+		msg = (f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}"
+			+ (f", study {study}" if study else "") + ", not saved yet.")
+		return tf, hours, msg, len(moved)
 
 	def newwindow(self, tf=None):
 		"""another window, on the same journal and image, a bit lower and to
