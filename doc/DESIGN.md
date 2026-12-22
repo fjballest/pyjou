@@ -851,7 +851,12 @@ draws the chips (`dataview.studychips`, `DataDelegate.paintchips`) from
 and the pending ones; `DataPanel.eventFilter` takes a click on one and
 `picked` carries the study. `opswin` asks for `study` *trade*N in its
 requests; `gototrade` sets it, `addtradeshape` labels the position and
-`dropposition` keeps what has a study.
+`dropposition` keeps what has a study. Removing and renaming a study go
+through `restudy` (every time frame's drawing of the row, pending); its
+order in the list is `Data.studyorder` (`d261117.studies`). The list's
+`eventFilter` tells a click on a chip from a drag (`dropindex`, a line
+where it goes) and from the mouse held (`HOLDMS`, `editchip`), takes Del,
+and a click on the row's `STUDIESMARK` (`markat`) hides its chips.
 
 Hidden parts (`hides.py`): `datahides[(kind, d, tf)]` holds
 `[from, to, hidden]` in UTC seconds, per window, for the session.

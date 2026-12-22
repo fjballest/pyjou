@@ -722,6 +722,32 @@ class Data:
 			got = self._studies[p] = (mt, studiesof(self.readdrawing(kind, d, tf)))
 		return got[1]
 
+	def studyorderpath(self, kind, d):
+		"""the file with the order of the studies of day or week d, as
+		the data list shows them: d261117.studies, a label a line"""
+		return os.path.join(self.dir, DRAWDIR, f"{kind}{d:%y%m%d}.studies")
+
+	def studyorder(self, kind, d):
+		"""the labels of the studies of day or week d in the order put by hand"""
+		try:
+			with open(self.studyorderpath(kind, d), encoding="utf-8") as f:
+				return [l.strip() for l in f if l.strip()]
+		except OSError:
+			return []
+
+	def savestudyorder(self, kind, d, labels):
+		"""keep the order of the studies of day or week d; none removes it"""
+		p = self.studyorderpath(kind, d)
+		if not labels:
+			if os.path.exists(p):
+				os.remove(p)
+			return
+		os.makedirs(os.path.dirname(p), exist_ok=True)
+		tmp = p + ".tmp"
+		with open(tmp, "w", encoding="utf-8") as f:
+			f.write("".join(l + "\n" for l in labels))
+		os.replace(tmp, p)
+
 	def savedrawing(self, kind, d, data, tf=15):
 		"""keep what is drawn on the chart of day or week d; nothing removes it"""
 		p = self.drawpath(kind, d, tf)

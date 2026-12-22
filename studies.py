@@ -5,8 +5,10 @@
 # in the data list has a chip for each, to show it. Study… (Edit menu)
 # puts the drawings selected in a study, or shows another one; Drawings
 # to Data asks which study the capture's go to; a trade gone to from
-# Import Operations is study trade<its number> (a part of MainWindow,
-# mainwin.py).
+# Import Operations is study trade<its number>. On the list, Del removes
+# the study shown, a chip dragged moves it among the others (the order is
+# kept in the journal), and the mouse held on one renames it (a part of
+# MainWindow, mainwin.py).
 #
 import re
 
@@ -82,7 +84,76 @@ class StudiesMixin:
 		got = set()
 		for tf in set(self.data.drawntfs(kind, d)) | set(pend):
 			got |= m15.studiesof(pend[tf]) if tf in pend else self.data.studies(kind, d, tf)
-		return sorted(got, key=studykey)
+		order = [x for x in self.data.studyorder(kind, d) if x in got]	# as put by hand, the new ones after
+		return order + sorted(got - set(order), key=studykey)
+
+	def chartdrawings(self, kind, d):
+		"""{tf: drawing} of the charts of day or week d (or the HTF), not
+		saved or as saved"""
+		pfx = M.DRAWPFX + f"{kind}:{d.isoformat()}:"
+		got = {int(n[len(pfx):]): v for n, v in self.pending.items() if n.startswith(pfx)}
+		for tf in self.data.drawntfs(kind, d):
+			if tf not in got:
+				got[tf] = self.data.readdrawing(kind, d, tf)
+		return {tf: v for tf, v in got.items() if v}
+
+	def restudy(self, key, fn):
+		"""the shapes of the charts of row key in every time frame made
+		fn(shape) (None: gone), not saved yet; how many changed. The charts
+		shown are shown again"""
+		host = self.host or self
+		n = 0
+		for tf, dr in host.chartdrawings(*key).items():
+			shapes, changed = [], 0
+			for sh in dr.get("shapes", []):
+				new = fn(sh)
+				changed += new != sh
+				if new is not None:
+					shapes.append(new)
+			if changed:
+				host.pending[host.drawkey(key, tf)] = {**dr, "shapes": shapes}
+				n += changed
+		if n and host.datakey == key:
+			for w in ([x for _, x in host.multiwins()] if host.multion() else [host]):
+				if w.datakey is not None:
+					w.showdata(w.datakey, force=True)
+		host.updatetitle()
+		host.datapanel.tree.viewport().update()
+		return n
+
+	def removestudy(self, key, label):
+		"""remove study label of row key: its drawings, in every time frame, not saved yet"""
+		host = self.host or self
+		n = host.restudy(key, lambda sh: None if sh.get("study") == label else sh)
+		if host.datastudy == (key, label):
+			host.pickstudy(key, None)
+		host.statusBar().showMessage(f"Study {label} removed, {n} drawing{'s' if n != 1 else ''}: "
+			"not saved yet (close without saving to keep it)", 8000)
+		return n
+
+	def renamestudy(self, key, old, new):
+		"""study old of row key called new (joined to it, if there is one), not saved yet"""
+		host = self.host or self
+		new = cleanlabel(new)
+		if not new or new == old:
+			return 0
+		order = host.data.studyorder(*key)
+		if old in order:
+			order = [new if x == old else x for x in order]
+			host.data.savestudyorder(*key, list(dict.fromkeys(order)))
+		if host.datastudy == (key, old):
+			host.datastudy = (key, new)
+		n = host.restudy(key, lambda sh: {**sh, "study": new} if sh.get("study") == old else sh)
+		usedstudy(new)
+		return n
+
+	def movestudy(self, key, label, at):
+		"""study label of row key moved to place at among the others in the list"""
+		host = self.host or self
+		order = [x for x in host.chartstudies(*key) if x != label]
+		order.insert(max(0, min(at, len(order))), label)
+		host.data.savestudyorder(*key, order)
+		host.datapanel.tree.viewport().update()
 
 	def pickstudy(self, key, study):
 		"""data row key picked by hand, to show study (None: all its drawings)"""

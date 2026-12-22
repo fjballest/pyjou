@@ -9,10 +9,10 @@ import os
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import (
-	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
+	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QApplication, QLineEdit, QTreeWidgetItem, QVBoxLayout, QWidget
 )
 
 import numpy as np
@@ -1297,6 +1297,8 @@ def drawpts(painter, box, kind, pts, pal, selected=False, upto=None):
 		painter.drawPolyline(line)
 	painter.restore()
 
+HOLDMS = 600	# the mouse held this long on a chip edits its label
+STUDIESMARK = "✎"	# the mark of a row drawn on: a click shows or hides its studies
 CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between two
 ALLCHIP = "all"	# the chip of all the drawings of a chart
 
@@ -1342,7 +1344,7 @@ class DataDelegate(QStyledItemDelegate):
 		if key and hasattr(win, "isdataunsaved"):
 			mainwin.unsavedlabel(opt, win.isdataunsaved(*key))
 		mainwin.closedlabel(opt, index, self.panel.tree)
-		if self.panel.studiesof(key):	# its label on the first line, the chips on the second
+		if self.panel.chipsof(key):	# its label on the first line, the chips on the second
 			opt.displayAlignment = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
 
 	def paint(self, painter, option, index):
@@ -1352,7 +1354,7 @@ class DataDelegate(QStyledItemDelegate):
 		if hasattr(win, "isdataunsaved") and mainwin.holds(index, lambda i: bool(i.data(KEYROLE)) and win.isdataunsaved(*i.data(KEYROLE))):
 			opt = QStyleOptionViewItem(option)
 			self.initStyleOption(opt, index)
-			if self.panel.studiesof(index.data(KEYROLE)):	# by the label, on the first line
+			if self.panel.chipsof(index.data(KEYROLE)):	# by the label, on the first line
 				opt.rect = QRect(opt.rect.left(), opt.rect.top(), opt.rect.width(), opt.fontMetrics.height() + 4)
 			mainwin.unsaveddot(painter, opt)
 		key = index.data(KEYROLE)
@@ -1372,9 +1374,10 @@ class DataDelegate(QStyledItemDelegate):
 
 	def paintchips(self, painter, option, key):
 		"""the chips of the studies of row key (see studychips), the one shown filled"""
-		chips = studychips(QRectF(option.rect), option.fontMetrics, key[0], self.panel.studiesof(key))
+		chips = studychips(QRectF(option.rect), option.fontMetrics, key[0], self.panel.chipsof(key))
 		if not chips:
 			return
+		drop = self.panel.dragto if self.panel.chipdown and self.panel.chipdown[0] == key else None
 		pal = option.palette
 		cur = self.panel.studyat(key)
 		painter.save()
@@ -1386,6 +1389,11 @@ class DataDelegate(QStyledItemDelegate):
 			painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
 			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if on else QPalette.ColorRole.Text))
 			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label or ALLCHIP)
+		if drop is not None:	# where the chip dragged goes
+			rest = [b for l, b in chips[1:] if l != self.panel.chipdown[1]]
+			x = rest[drop].left() - CHIPGAP / 2 if drop < len(rest) else (rest[-1].right() + CHIPGAP / 2 if rest else chips[0][1].right() + CHIPGAP / 2)
+			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight), 2))
+			painter.drawLine(QPointF(x, chips[0][1].top()), QPointF(x, chips[0][1].bottom()))
 		painter.restore()
 
 GROUPROLE = Qt.ItemDataRole.UserRole + 11	# ("m", year, month) of a month group
@@ -1404,7 +1412,15 @@ class DataPanel(QWidget):
 		self.groups = {}	# ("m", y, m) and ("w", date) -> the item that holds others
 		self.expanded = None	# keys of the groups open; None: the last ones
 		self.match = None	# fn(kind, date) of the rows the search shows; None: all
-		self.chipdown = False	# a press on a chip, whose release is eaten
+		self.chipdown = None	# (key, study, where) of a press on a chip, till let go
+		self.dragto = None	# the place a chip dragged goes to among the others, while dragged
+		self.eatmouse = False	# the release after the mouse held on a chip is eaten
+		self.chipeditor = None	# the box editing a study's label, while it is edited
+		self.chipshidden = set()	# the rows whose chips are hidden (a click on their ✎)
+		self.holdtimer = QTimer(self)
+		self.holdtimer.setSingleShot(True)
+		self.holdtimer.setInterval(HOLDMS)
+		self.holdtimer.timeout.connect(self.held)
 		lay = QVBoxLayout(self)
 		lay.setContentsMargins(0, 0, 0, 0)
 		self.info = QLabel()
@@ -1441,6 +1457,7 @@ class DataPanel(QWidget):
 		self.tree.itemExpanded.connect(lambda it: self.groupopen(it, True))
 		self.tree.itemCollapsed.connect(lambda it: self.groupopen(it, False))
 		self.tree.viewport().installEventFilter(self)
+		self.tree.installEventFilter(self)
 		lay.addWidget(withrail(self.tree), 1)
 		self.updateallbtn()
 
@@ -1620,6 +1637,10 @@ class DataPanel(QWidget):
 			return []
 		return self.win.chartstudies(*key)
 
+	def chipsof(self, key):
+		"""the labels of the chips of row key: its studies, unless hidden"""
+		return [] if key in self.chipshidden else self.studiesof(key)
+
 	def studyat(self, key):
 		"""(study,) the window shows of row key (study None: all), or None when it isn't shown"""
 		win = self.win
@@ -1634,25 +1655,143 @@ class DataPanel(QWidget):
 		if not key:
 			return None
 		r = QRectF(self.tree.visualRect(idx))
-		for label, box in studychips(r, QFontMetricsF(self.tree.font()), key[0], self.studiesof(key)):
+		for label, box in studychips(r, QFontMetricsF(self.tree.font()), key[0], self.chipsof(key)):
 			if box.contains(QPointF(pos)):
 				return key, label
 		return None
 
+	def markat(self, pos):
+		"""the key of the row whose ✎ (drawn on, with studies) is at viewport point pos, or None"""
+		idx = self.tree.indexAt(pos)
+		key = idx.data(KEYROLE) if idx.isValid() else None
+		if not key or not self.studiesof(key):
+			return None
+		opt = QStyleOptionViewItem()
+		opt.initFrom(self.tree)
+		opt.rect = self.tree.visualRect(idx)
+		self.tree.itemDelegate().initStyleOption(opt, idx)
+		st = self.tree.style()
+		r = st.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, self.tree)
+		i = opt.text.find(STUDIESMARK)
+		if i < 0:
+			return None
+		fm = QFontMetricsF(opt.font)
+		x0 = r.left() + fm.horizontalAdvance(opt.text[:i]) + 2	# the text's margin
+		x1 = x0 + fm.horizontalAdvance(STUDIESMARK)
+		return key if x0 - 3 <= pos.x() <= x1 + 3 and pos.y() <= r.top() + fm.height() + 4 else None
+
+	def togglestudies(self, key):
+		"""show or hide the chips of the studies of row key"""
+		(self.chipshidden.discard if key in self.chipshidden else self.chipshidden.add)(key)
+		self.tree.viewport().update()
+
 	def eventFilter(self, obj, ev):
-		"""a click on a study's chip shows its row with that study"""
+		"""on a study's chip: a click shows its row with that study, a drag
+		moves it among the others, the mouse held there renames it; a click
+		on the ✎ of a row with studies shows or hides its chips; Del on the
+		list removes the study shown"""
 		t = ev.type()
-		if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
-			hit = self.chipat(ev.position().toPoint())
-			if hit is not None:
-				self.chipdown = True
-				self.select(hit[0])
-				self.picked.emit(hit[0][0], hit[0][1], hit[1])
+		E = QEvent.Type
+		if obj is self.chipeditor:
+			if t == E.KeyPress and ev.key() == Qt.Key.Key_Escape:
+				obj.escape()
 				return True
-		elif t in (QEvent.Type.MouseButtonRelease, QEvent.Type.MouseButtonDblClick) and self.chipdown:
-			self.chipdown = t != QEvent.Type.MouseButtonRelease
+			return super().eventFilter(obj, ev)
+		if obj is self.tree:
+			if t in (E.ShortcutOverride, E.KeyPress) and ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+				cur = self.tree.currentItem()
+				key = cur.data(0, KEYROLE) if cur is not None else None
+				shown = self.studyat(key)
+				if shown is not None and shown[0] is not None:
+					ev.accept()
+					if t == E.KeyPress:
+						self.win.removestudy(key, shown[0])
+					return True
+			return super().eventFilter(obj, ev)
+		if t == E.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+			pos = ev.position().toPoint()
+			mk = self.markat(pos)
+			if mk is not None:
+				self.togglestudies(mk)
+				return True
+			hit = self.chipat(pos)
+			if hit is not None:
+				self.chipdown = (hit[0], hit[1], pos)
+				self.dragto = None
+				if hit[1] is not None:
+					self.holdtimer.start()
+				return True
+		elif t == E.MouseMove and self.chipdown:
+			key, label, at = self.chipdown
+			pos = ev.position().toPoint()
+			if self.dragto is None and label is not None and (pos - at).manhattanLength() >= QApplication.startDragDistance():
+				self.holdtimer.stop()
+				self.dragto = 0
+			if self.dragto is not None:
+				self.dragto = self.dropindex(key, pos.x())
+				self.tree.viewport().update()
+			return True
+		elif t == E.MouseButtonRelease and self.chipdown:
+			self.holdtimer.stop()
+			key, label, _ = self.chipdown
+			self.chipdown = None
+			if self.dragto is not None:
+				at, self.dragto = self.dragto, None
+				self.win.movestudy(key, label, at)
+			else:
+				self.select(key)
+				self.picked.emit(key[0], key[1], label)
+			return True
+		elif t in (E.MouseButtonRelease, E.MouseButtonDblClick) and self.eatmouse:
+			self.eatmouse = t != E.MouseButtonRelease
 			return True
 		return super().eventFilter(obj, ev)
+
+	def dropindex(self, key, x):
+		"""the place among the studies of row key (not counting the one
+		dragged) for a chip let go at viewport x"""
+		chips = studychips(QRectF(self.tree.visualRect(self.tree.indexFromItem(self.rows[key]))),
+			QFontMetricsF(self.tree.font()), key[0], self.chipsof(key))[1:]
+		dragged = self.chipdown[1] if self.chipdown else None
+		return sum(1 for label, box in chips if label != dragged and box.center().x() < x)
+
+	def held(self):
+		"""the mouse held on a chip: its label edited there"""
+		if not self.chipdown or self.chipdown[1] is None:
+			return
+		key, label, _ = self.chipdown
+		self.chipdown = None
+		self.eatmouse = True
+		self.editchip(key, label)
+
+	def editchip(self, key, label):
+		"""edit the label of study label of row key on its chip: Return renames it, Esc leaves it"""
+		box = next((b for l, b in studychips(QRectF(self.tree.visualRect(self.tree.indexFromItem(self.rows[key]))),
+			QFontMetricsF(self.tree.font()), key[0], self.chipsof(key)) if l == label), None)
+		if box is None:
+			return
+		ed = QLineEdit(label, self.tree.viewport())
+		ed.setFrame(True)
+		ed.setGeometry(box.adjusted(-2, -2, 60, 2).toRect())
+		ed.selectAll()
+		self.chipeditor = ed
+		done = []
+		def finish(keep):
+			if done:
+				return
+			done.append(True)
+			text = ed.text()
+			self.chipeditor = None
+			ed.deleteLater()
+			if keep and text.strip() and text.strip() != label:
+				self.win.renamestudy(key, label, text)
+			self.tree.setFocus()
+		ed.returnPressed.connect(lambda: finish(True))
+		ed.editingFinished.connect(lambda: finish(True))
+		ed.installEventFilter(self)
+		ed.escape = lambda: finish(False)
+		ed.show()
+		ed.setFocus()
 
 	def select(self, key):
 		self.tree.viewport().update()	# its chips

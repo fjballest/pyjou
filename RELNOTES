@@ -1,3 +1,7 @@
+	- Studies on the list: Del removes the study shown (its drawings,
+	  not saved yet), a chip dragged reorders them (kept per day), the
+	  mouse held on a chip renames it, a click on a row's ✎ hides or
+	  shows its studies.
 	- A Study button on the toolbar in the data view: shows all the
 	  drawings or one study (checked), starts a new one, and puts the
 	  drawings selected in a study. Edit ▸ Select All Drawings (⌘A).

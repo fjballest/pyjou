@@ -1010,7 +1010,17 @@ label typed, or one offered: those of the chart, then the ones used last);
 empty takes them out of theirs, with all the drawings shown. It can be
 undone. With none selected it shows a study of the chart, a new one when
 the label is new (it has a chip once something is drawn in it), or all the
-drawings when empty. **Drawings to Data** asks the study of the capture's
+drawings when empty.
+
+On the list, **Del** (or ⌫) removes the study shown, with its drawings in
+every time frame, not saved until **Save**. A chip dragged left or right
+moves the study among the others (the order is kept in `m15draw`, as
+`d261117.studies`). The mouse held on a chip edits its label there:
+Return renames the study (into another one, if it has that label), Esc
+leaves it. A click on the ✎ of a row with studies hides its chips, or
+shows them again.
+
+**Drawings to Data** asks the study of the capture's
 drawings, and a trade gone to from **Import Operations** is study
 *trade* and its number: its position and its IN and OUT lines are drawn
 there, and stay there, not saved yet, when going to another trade.

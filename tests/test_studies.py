@@ -296,5 +296,73 @@ check(w.studyshown() == "asia" and not v.shapes(), "New Study… shows an empty 
 w.pending = {}
 w.setdatamode(False)
 check(not w.studybtnact.isVisible(), "no Study button on the captures")
+
+# ---- on the list: Del removes a study, a drag moves it, the mouse held renames it, ✎ hides them ----
+w.setdatamode(True)
+g = shown(key, 15, None)
+w.pending = {}
+L, NO = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+def chipsnow():
+	panel.tree.scrollToItem(panel.rows[key])
+	settle()
+	r = QRectF(panel.tree.visualRect(panel.tree.indexFromItem(panel.rows[key])))
+	return dict(dataview.studychips(r, QFontMetricsF(panel.tree.font()), "d", panel.chipsof(key)))
+check(w.chartstudies(*key) == ["london", "nyam"], "london and nyam, sorted")
+c = chipsnow()
+a, b = c["london"].center().toPoint(), c["nyam"].center().toPoint()
+QTest.mousePress(vp, L, NO, a)
+for k in range(1, 9):
+	QTest.mouseMove(vp, a + (b - a) * k / 8 + QPointF(25, 0).toPoint())
+QTest.mouseRelease(vp, L, NO, b + QPointF(25, 0).toPoint())
+settle()
+check(w.chartstudies(*key) == ["nyam", "london"] and w.data.studyorder(*key) == ["nyam", "london"]
+	and w.studyshown() is None, "london dragged past nyam: after it, kept in the journal, nothing picked")
+c = chipsnow()
+QTest.mousePress(vp, L, NO, c["london"].center().toPoint())
+time.sleep(dataview.HOLDMS / 1000 + 0.2)
+settle()
+ed = panel.chipeditor
+check(ed is not None and ed.isVisible() and ed.text() == "london", "the mouse held on london: its label edited there")
+QTest.mouseRelease(vp, L, NO, c["london"].center().toPoint())
+ed.setText("ldn open")
+QTest.keyClick(ed, Qt.Key.Key_Return)
+settle()
+check(w.chartstudies(*key) == ["nyam", "ldn-open"] and panel.chipeditor is None, "renamed, in its place: " + str(w.chartstudies(*key)))
+check(w.studyshown() is None, "and not picked")
+c = chipsnow()
+QTest.mousePress(vp, L, NO, c["nyam"].center().toPoint())
+time.sleep(dataview.HOLDMS / 1000 + 0.2)
+settle()
+QTest.mouseRelease(vp, L, NO, c["nyam"].center().toPoint())
+QTest.keyClick(panel.chipeditor, Qt.Key.Key_Escape)
+settle()
+check(w.chartstudies(*key) == ["nyam", "ldn-open"], "Esc leaves it as it was")
+QTest.mouseClick(vp, L, NO, c["nyam"].center().toPoint())
+settle()
+check(w.studyshown() == "nyam", "a click shows it")
+n0 = len(w.chartdrawings(*key)[15]["shapes"])
+panel.tree.setFocus()
+QTest.keyClick(panel.tree, Qt.Key.Key_Backspace)
+settle()
+check(w.chartstudies(*key) == ["ldn-open"] and w.studyshown() is None and len(w.chartdrawings(*key)[15]["shapes"]) < n0,
+	"Del removes it, its drawings too, all the drawings shown")
+w.pending = {}
+w.datapanel.mark()
+settle()
+it = panel.rows[key]
+mk = None
+r = panel.tree.visualRect(panel.tree.indexFromItem(it))
+for x in range(r.left(), r.right()):
+	if panel.markat(QPointF(x, r.top() + 8).toPoint()) == key:
+		mk = QPointF(x + 2, r.top() + 8).toPoint()
+		break
+check(mk is not None, "the ✎ of the day, found")
+QTest.mouseClick(vp, L, NO, mk)
+settle()
+check(not panel.chipsof(key) and panel.studiesof(key), "a click on it hides its chips")
+QTest.mouseClick(vp, L, NO, mk)
+settle()
+check(panel.chipsof(key), "another shows them again")
+w.pending = {}
 print("ALL OK")
 os._exit(0)
