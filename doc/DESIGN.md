@@ -648,6 +648,22 @@ the base go through the same map) and saved, and calls `endscale(keep)`, which p
 the original back otherwise. `hint` tells the window what to do next, for
 the status bar. Esc or the right button cancel (`cancelscale`).
 
+## Cropping a panel
+
+`ImageView.startcrop(done)` (Edit ▸ Crop Panel, and the gear's menu, as
+Scale Panel) puts the view in another mode of its own, `cropper`, which
+takes the mouse like `scaler` does: `{"rect", "drag", "done"}`. A press
+(`croppress`) near an edge or corner of the rectangle (`cropedges`, within
+`CROPREACH` screen pixels) drags those edges, inside it moves it, elsewhere
+starts a new one; `cropmove` sets the cursor from `CROPCURSORS` and keeps
+the move inside the image. A release with a rectangle under `CROPMIN`
+pixels was a click: no rectangle. `drawcropper` dims what is cut. A double
+click or Return (`cropdone`) calls `done(croprect())`, the rectangle in
+image pixels, unless there is none or it is the whole image;
+`MainWindow.panelcropped` asks, cuts the pixmap, moves the drawings by the
+rectangle's top left (`movedrawing`: every point of every shape) and writes
+both through `replacecapture`, as `panelscaled` does, then `endcrop`.
+
 ## The user guide
 
 `helpwin.py` (the same in RoadBook) shows `doc/MANUAL.md` (`guidepath`:

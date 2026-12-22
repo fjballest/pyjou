@@ -17,6 +17,7 @@ from weekprof import dayprofile, matches, partial
 from weekedit import ProfileEditor
 from shiboken6 import isValid
 from util.upath import showpath
+from util.viewer import movedrawing
 
 import mainwin as M
 
@@ -721,28 +722,63 @@ class CaptureListMixin:
 			self.view.endscale(False)
 			return
 		what = {"left": "the left chart", "right": "the right chart"}.get(side, "the image")
-		ok = QMessageBox.question(self, "Scale Panel",
-			f"Scale {what} ×{f:.3f} and replace {e.name} with the result?",
-			QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-			QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+		ok = self.askreplace("Scale Panel", f"Scale {what} ×{f:.3f} and replace {e.name} with the result?")
 		drawing = self.view.scaledrawing() if ok else None	# its drawings follow the chart
-		if ok and not img.save(self.journal.path(e), "PNG"):
-			QMessageBox.warning(self, "Scale Panel", f"Can't write {e.name}")
-			ok = False
+		ok = ok and self.replacecapture(e, img, drawing, "Scale Panel")
 		self.view.endscale(ok)
 		if ok:
-			if drawing:
-				try:
-					self.journal.savedrawing(e, drawing)
-					self.pending.pop(e.name, None)
-				except OSError as x:
-					self.pending[e.name] = drawing
-					self.statusBar().showMessage(f"Can't save the drawing of {e.name}: {x}", 5000)
-				setdrawing(e, drawing)
-				self.view.setimage(self.journal.path(e), drawing)
-				self.refreshitem(e)
-				self.updatetitle()
-			self.statusBar().showMessage(f"{e.name} scaled", 3000)
+			self.showreplaced(e, drawing, "scaled")
+
+	def croppanel(self):
+		"""cut the capture shown to a rectangle (see ImageView.startcrop)"""
+		if self.current is not None:
+			self.view.startcrop(self.panelcropped)
+
+	def panelcropped(self, r):
+		"""the rectangle r to keep was picked: cut the capture to it if the user says so"""
+		e = self.current
+		if e is None or self.journal is None:
+			self.view.endcrop()
+			return
+		ok = self.askreplace("Crop Panel", f"Keep {r.width()}×{r.height()} at {r.x()},{r.y()} and replace "
+			f"{e.name} with it?")
+		img = self.view.pixitem.pixmap().toImage().copy(r)
+		drawing = self.view.drawingdata()
+		if drawing:	# its drawings stay on the same candles
+			drawing = movedrawing(drawing, -r.x(), -r.y())
+		ok = ok and self.replacecapture(e, img, drawing, "Crop Panel")
+		self.view.endcrop()
+		if ok:
+			self.showreplaced(e, drawing, "cropped")
+
+	def askreplace(self, title, question):
+		"""whether the user says yes to replacing the capture"""
+		return QMessageBox.question(self, title, question,
+			QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+			QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
+
+	def replacecapture(self, e, img, drawing, title):
+		"""write img over capture e's PNG and save its drawing; False when
+		the image can't be written"""
+		if not img.save(self.journal.path(e), "PNG"):
+			QMessageBox.warning(self, title, f"Can't write {e.name}")
+			return False
+		if drawing:
+			try:
+				self.journal.savedrawing(e, drawing)
+				self.pending.pop(e.name, None)
+			except OSError as x:
+				self.pending[e.name] = drawing
+				self.statusBar().showMessage(f"Can't save the drawing of {e.name}: {x}", 5000)
+			setdrawing(e, drawing)
+		return True
+
+	def showreplaced(self, e, drawing, how):
+		"""show capture e again, as written by replacecapture"""
+		self.view.setimage(self.journal.path(e), self.drawingof(e))
+		self.refreshitem(e)
+		self.updatetitle()
+		self.statusBar().showMessage(f"{e.name} {how}", 3000)
 
 	def osview(self):
 		if self.current is not None or (self.datamode and self.view.hasimage()):

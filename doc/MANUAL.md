@@ -406,6 +406,21 @@ cancels. The drawings on the chart scaled, above the line, move and scale
 with it, so they stay on the same prices; the others stay where they are.
 They are saved with the image.
 
+### Cropping a capture
+
+**Edit ▸ Crop Panel…** (⌥⌘C) cuts the capture shown to a rectangle, to keep
+one chart of a capture with two, or to drop the borders of the screen.
+Drag the rectangle to keep: what is outside it is dimmed. Drag its edges or
+corners to change it, inside it to move it, or outside it for a new one;
+the status bar says its size. Double click or Return when done: DayJournal
+asks whether to replace the image with what is inside the rectangle. Yes
+saves it over the capture's PNG, No leaves it as it was. Esc, or the right
+button, cancels. The drawings move with the charts, so they stay on the
+same prices and times; those outside the rectangle are kept, out of sight.
+
+**Scale Panel** and **Crop Panel** are in the gear's menu too, below
+**Match Week**.
+
 **View ▸ Toolbar** shows the buttons of the toolbars with their icons and
 text, their icons only, or their text only, in every window; the choice is
 remembered. It applies to the drawing tools too, each with its own icon (an

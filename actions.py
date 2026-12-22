@@ -136,6 +136,8 @@ class ActionsMixin:
 			"save the captures shown, as the search and the Days and Weeks boxes leave them, as PNGs with their drawings in a zip file")
 		self.scaleact = self.mkaction("Scale &Panel…", self.scalepanel, None, "Ctrl+Shift+S",
 			"scale one of two charts of a capture vertically, so its price levels match the other one")
+		self.cropact = self.mkaction("Cro&p Panel…", self.croppanel, None, "Ctrl+Alt+C",
+			"cut the capture shown to a rectangle dragged on it, its drawings kept where they are on the charts")
 		self.matchact = self.mkaction("&Match Week…", self.matchweek, None, "Ctrl+Shift+M",
 			"compare the week profile shown, a week in progress, with the same days of the other weeks, and list the closest")
 		self.resetprofact = self.mkaction("Find the Data Profile Again", self.resetprofile, None, None,
@@ -296,9 +298,13 @@ class ActionsMixin:
 		for a in (self.swingact, self.testeract, self.queryact, self.matchdayact, self.matchact):
 			self.toolsmenu.addAction(a)
 		self.toolsmenu.addSeparator()
+		self.toolsmenu.addAction(self.scaleact)	# on the captures
+		self.toolsmenu.addAction(self.cropact)
+		self.toolsmenu.addSeparator()
 		self.toolsmenu.addAction(self.tvdataact)
 		self.toolsact = QAction(glyph("gear", self.palette().color(QPalette.ColorRole.ButtonText)), "Tools", self)
-		self.toolsact.setToolTip("Swing Times, Strategy Tester, Queries, Match Day, Match Week and Download m1 from TradingView")
+		self.toolsact.setToolTip("Swing Times, Strategy Tester, Queries, Match Day, Match Week, Scale Panel, Crop Panel "
+			"and Download m1 from TradingView")
 		self.toolsact.setMenu(self.toolsmenu)
 		tb.addAction(self.toolsact)
 		w = tb.widgetForAction(self.toolsact)
@@ -378,6 +384,7 @@ class ActionsMixin:
 		e.addAction(self.askdelact)
 		e.addAction(self.copyimgact)
 		e.addAction(self.scaleact)
+		e.addAction(self.cropact)
 		e.addAction(self.matchact)
 		e.addAction(self.matchdayact)
 		e.addAction(self.adjustact)

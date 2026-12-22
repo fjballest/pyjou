@@ -1,3 +1,7 @@
+	- Edit ▸ Crop Panel… (⌥⌘C) cuts the capture shown to a rectangle
+	  dragged on it, its drawings moved with the charts. Scale Panel
+	  and Crop Panel are in the gear's menu too.
+	- Scale Panel moves the trades drawn on the chart scaled too.
 v4.8.2 2026-12-20
 	- New Window ▸ Data for Capture shows the data alone; Data for
 	  Capture with Drawings brings what is drawn on it too. To Data, in
