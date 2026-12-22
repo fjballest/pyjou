@@ -971,7 +971,9 @@ labels of its time axis. What was not read is as in this window. **Data
 for Capture with Drawings** also puts what is drawn on the capture of a
 day on its chart, not saved yet, at the same times and prices, placed by
 the labels of its time and price axes (a capture without its price axis
-keeps them to itself). **To Data** (⌥⌘D, **File ▸ Drawings to Data**), the
+keeps them to itself). TradingView shows the prices as they were, so on a
+capture of a day before a change of contract they are moved by the rolls
+after it, as the data was (see `rolls.txt`). **To Data** (⌥⌘D, **File ▸ Drawings to Data**), the
 button in place of **Capture** on the captures, does that in the same
 window: it goes to the data view with them. What is drawn on a chart is
 kept for its time frame (`d261117-m5.drw`).

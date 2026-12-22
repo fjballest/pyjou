@@ -162,6 +162,25 @@ n = opened(w, True)
 check(not n.pending.get(n.drawkey(key, w.datatf)) and "not on the chart" in n.statusBar().currentMessage(),
 	"without a price axis, the drawings stay on the capture, as it says")
 
+# a capture of a day before a change of contract: TradingView's prices
+# were those of the old contract, the data's were moved by the roll
+roll = int(m15.daystart([m15.Data.dayn(date(2026, 12, 15))])[0])
+m15.writerolls(j, [(roll, 273.0)])
+w.data.rolls = m15.readrolls(j)	# as a window reading the data now
+fakeocr(raw, boxes)
+n = opened(w, True)
+got = n.pending.get(n.drawkey(key, 30), {}).get("shapes", [])
+g = mainwin.dataview.Geom(n.data, *key, 30)
+check(len(got) == 1 and got[0]["p1"][1] == round(g.Y(1273), 1) and got[0]["p2"][1] == round(g.Y(1323), 1),
+	"its prices moved by the rolls after its day, as the data was")
+m15.writerolls(j, [(int(m15.daystart([m15.Data.dayn(date(2026, 12, 9))])[0]), 273.0)])
+w.data.rolls = m15.readrolls(j)
+n = opened(w, True)
+got = n.pending.get(n.drawkey(key, 30), {}).get("shapes", [])
+check(len(got) == 1 and got[0]["p1"][1] == round(g.Y(1000), 1), "not by a roll at the start of its day")
+os.remove(os.path.join(j, m15.ROLLFILE))
+w.data.rolls = []
+
 # Drawings to Data: the same in this window, in place of Capture
 check(w.todataact.isVisible() and not w.captureact.isVisible(), "To Data on the captures, in place of Capture")
 fakeocr(raw, boxes)

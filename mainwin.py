@@ -1743,7 +1743,10 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 			if xhours is None or yprice is None or not g.ok:
 				msg = "Couldn't read the times and prices of the capture: its drawings are not on the chart."
 			else:
-				moved = capture.ondata(drawn, xhours, yprice, g)["shapes"]
+				# TradingView shows the prices as they were then; the data was
+				# moved at the changes of contract after the day (see rollover.py)
+				shift = self.data.backadjustment(int(m15.daystart([self.data.dayn(key[1])])[0]))
+				moved = capture.ondata(drawn, xhours, lambda y: yprice(y) + shift, g)["shapes"]
 				name = self.drawkey(key, tf)
 				own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
 				own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
