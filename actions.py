@@ -142,6 +142,8 @@ class ActionsMixin:
 			"put the drawings selected on the data chart in a study (london, nyam, trade12…), or, with none selected, "
 			"show one study of the chart, or all its drawings")
 		self.studyact.setEnabled(False)	# in the data view
+		self.selallact = self.mkaction("Select &All Drawings", self.selectalldrawings, None, "Ctrl+A",
+			"select every drawing of the chart or capture shown (in the multi-TF view, of the pane last used)")
 		self.matchact = self.mkaction("&Match Week…", self.matchweek, None, "Ctrl+Shift+M",
 			"compare the week profile shown, a week in progress, with the same days of the other weeks, and list the closest")
 		self.resetprofact = self.mkaction("Find the Data Profile Again", self.resetprofile, None, None,
@@ -292,6 +294,17 @@ class ActionsMixin:
 		self.layoutsbtn.setMenu(self.layoutsmenu)
 		self.layoutsact = tb.addWidget(self.layoutsbtn)
 		self.layoutsact.setVisible(False)	# in the multi-TF view
+		self.studybtn = QToolButton(tb)	# the studies of the chart, in the data view
+		self.studybtn.setToolTip("the studies of the chart: show one or all its drawings, start one, "
+			"or put the drawings selected in one")
+		self.studybtn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+		self.studybtn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+		self.studymenu = QMenu(self.studybtn)
+		self.studymenu.aboutToShow.connect(lambda: self.fillstudies(self.studymenu))
+		self.studybtn.setMenu(self.studymenu)
+		self.studybtn.setText("Study: all")
+		self.studybtnact = tb.addWidget(self.studybtn)
+		self.studybtnact.setVisible(False)	# in the data view
 		tb.addAction(self.captureact)
 		tb.addAction(self.todataact)	# in its place, on the captures
 		tb.addSeparator()
@@ -383,6 +396,7 @@ class ActionsMixin:
 		e.addAction(self.undoact)
 		e.addAction(self.redoact)
 		e.addAction(self.delact)
+		e.addAction(self.selallact)
 		e.addSeparator()
 		e.addAction(self.delcapact)
 		e.addAction(self.askdelact)

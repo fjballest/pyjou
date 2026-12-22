@@ -472,6 +472,7 @@ class DataModeMixin:
 		self.earlieract.setEnabled(on)
 		self.lateract.setEnabled(on)
 		self.studyact.setEnabled(on)
+		self.studybtnact.setVisible(on)
 		if hasattr(self, "indbtnact"):
 			self.indbtnact.setVisible(on)
 		self.tfmenu.setEnabled(on)
@@ -626,6 +627,8 @@ class DataModeMixin:
 		self.notes.blockSignals(False)
 		self.notes.setEnabled(True)
 		self.datapanel.select(key)
+		if self.host is None:
+			self.studybtn.setText(f"Study: {study or 'all'}")
 		if kind != "h":
 			self.calendar.blockSignals(True)
 			self.calendar.setSelectedDate(QDate(d.year, d.month, d.day))

@@ -10,7 +10,7 @@
 #
 import re
 
-from PySide6.QtGui import QUndoCommand
+from PySide6.QtGui import QAction, QUndoCommand
 from PySide6.QtWidgets import QInputDialog
 
 import m15
@@ -108,31 +108,105 @@ class StudiesMixin:
 				got.append(x)
 		return got
 
+	def studypane(self):
+		"""the window whose drawings Study… and Select All work on: the
+		pane last used in the multi-TF view, else this one"""
+		host = self.host or self
+		return getattr(host, "selected", host) if host.multion() else host
+
+	def selecteddrawings(self):
+		w = self.studypane()
+		return [it for it in w.view.scene().selectedItems() if it is not w.view.pixitem and hasattr(it, "todict")]
+
+	def selectalldrawings(self):
+		"""Select All Drawings: every drawing of the chart or capture shown"""
+		v = self.studypane().view
+		if v.drawing is not None or not v.hasimage():
+			return
+		for it in v.shapes():
+			if hasattr(it, "todict"):
+				it.setSelected(True)
+
+	def putinstudy(self, label):
+		"""put the drawings selected in study label ("" none), as one undo step"""
+		host = self.host or self
+		sel = self.selecteddrawings()
+		shown = host.studyshown()
+		if not sel:
+			return
+		if not label and shown:
+			host.statusBar().showMessage(f"Shown as {shown}, a drawing is of a study: "
+				"pick all the drawings to take them out of it", 6000)
+			return
+		usedstudy(label)
+		self.studypane().view.undo.push(StudyCmd(sel, label or None))
+		what = f"in study {label}" if label else "out of their study"
+		host.statusBar().showMessage(f"{len(sel)} drawing{'s' if len(sel) > 1 else ''} put {what}"
+			+ (", shown till the chart is shown again" if shown and label != shown else ""), 6000)
+
+	def fillstudies(self, m):
+		"""the menu of the Study button: all the drawings, the chart's
+		studies (the one shown checked), a new one, and where to put the
+		drawings selected"""
+		host = self.host or self
+		m.clear()
+		if not host.datamode or host.datakey is None:
+			return
+		key = host.datakey
+		shown = host.studyshown()
+		own = host.chartstudies(*key)
+		if shown and shown not in own:
+			own.append(shown)
+		def add(menu, text, fn, checked=None):
+			a = QAction(text, menu)
+			if checked is not None:
+				a.setCheckable(True)
+				a.setChecked(checked)
+			a.triggered.connect(lambda _=False: fn())
+			menu.addAction(a)
+			return a
+		add(m, "All Drawings", lambda: host.pickstudy(key, None), shown is None)
+		for x in own:
+			add(m, x, lambda x=x: host.pickstudy(key, x), x == shown)
+		add(m, "New Study…", lambda: host.newstudy(key))
+		m.addSeparator()
+		sel = self.selecteddrawings()
+		put = m.addMenu(f"Put {len(sel)} Selected In" if sel else "Put Selected In")
+		put.setEnabled(bool(sel))
+		for x in host.studylabels(key):
+			add(put, x, lambda x=x: host.putinstudy(x))
+		add(put, "New Study…", host.putnewstudy)
+		if not shown:
+			add(put, "No Study", lambda: host.putinstudy(""))
+
+	def putnewstudy(self):
+		"""put the drawings selected in a new study, its label asked"""
+		label = self.asklabel("New Study", "Label of the study of the drawings selected:", [""])
+		if label:
+			self.putinstudy(label)
+
+	def newstudy(self, key):
+		"""show a new study of chart key, its label asked: empty till something is drawn"""
+		label = self.asklabel("New Study", "Label of the study (london, nyam, trade12…):", [""])
+		if label:
+			usedstudy(label)
+			self.pickstudy(key, label)
+
 	def askstudy(self):
 		"""Study…: with drawings selected on the chart, put them in a study
 		(asked; none takes them out of theirs when all the drawings are
 		shown); without, show a study of the chart (a new one is empty till
 		something is drawn), or all its drawings"""
 		host = self.host or self
-		w = getattr(host, "selected", host) if host.multion() else host	# the pane last used
-		if not host.datamode or host.datakey is None or not w.view.hasimage():
+		if not host.datamode or host.datakey is None or not self.studypane().view.hasimage():
 			return
 		shown = host.studyshown()
-		sel = [it for it in w.view.scene().selectedItems() if it is not w.view.pixitem and hasattr(it, "todict")]
+		sel = self.selecteddrawings()
 		if sel:
 			label = host.asklabel("Study", f"Study of the {len(sel)} drawing{'s' if len(sel) > 1 else ''} selected "
 				"(empty: none):", [""] + host.studylabels(host.datakey), shown or "")
-			if label is None:
-				return
-			if not label and shown:
-				host.statusBar().showMessage(f"Shown as {shown}, a drawing is of a study: "
-					"pick all the drawings (the row) to take them out of it", 6000)
-				return
-			usedstudy(label)
-			w.view.undo.push(StudyCmd(sel, label or None))
-			what = f"in study {label}" if label else "out of their study"
-			host.statusBar().showMessage(f"{len(sel)} drawing{'s' if len(sel) > 1 else ''} put {what}"
-				+ (", shown till the chart is shown again" if shown and label != shown else ""), 6000)
+			if label is not None:
+				host.putinstudy(label)
 			return
 		label = host.asklabel("Study", "Study to show (empty: all the drawings):",
 			[""] + host.studylabels(host.datakey), shown or "")

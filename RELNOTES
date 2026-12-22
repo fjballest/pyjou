@@ -1,3 +1,6 @@
+	- A Study button on the toolbar in the data view: shows all the
+	  drawings or one study (checked), starts a new one, and puts the
+	  drawings selected in a study. Edit ▸ Select All Drawings (⌘A).
 	- Studies on the data charts: drawings labelled to go together
 	  (london, nyam, trade12, an HTF idea). The data list shows a chip
 	  for each study of a day, week or the HTF on its row; a click shows

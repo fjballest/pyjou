@@ -258,5 +258,43 @@ w.tradeedit = (w, pos[0].get("label") or "")
 w.dropposition()
 check([s["kind"] for s in pend(key, w.datashowntf)].count("trade") == 1, "going to another trade keeps it there")
 w.pending = {}
+
+# ---- ⌘A and the Study button of the toolbar ----
+g = shown(key, 15, None)
+check(w.studybtnact.isVisible() and w.studybtn.text() == "Study: all", "the Study button, on the data, says all")
+v.scene().clearSelection()
+w.selallact.trigger()
+n = len(v.shapes())
+check(n >= 3 and len(v.scene().selectedItems()) == n, "Select All Drawings selects every one")
+check(w.selallact.shortcut().toString() == "Ctrl+A", "with ⌘A")
+v.scene().clearSelection()
+m = w.studymenu
+w.fillstudies(m)
+texts = [a.text() for a in m.actions()]
+check(texts[:4] == ["All Drawings", "london", "nyam", "New Study…"] and m.actions()[0].isChecked(),
+	"the menu: all of them (checked), the chart's studies, a new one: " + str(texts))
+put = next(a.menu() for a in m.actions() if a.menu() is not None)
+check(not put.isEnabled(), "putting in a study needs drawings selected")
+next(a for a in m.actions() if a.text() == "nyam").trigger()
+settle()
+check(w.studyshown() == "nyam" and w.studybtn.text() == "Study: nyam", "picked there, nyam shown, the button says so")
+w.fillstudies(m)
+check(next(a for a in m.actions() if a.text() == "nyam").isChecked(), "and checked")
+w.selallact.trigger()
+w.fillstudies(m)
+put = next(a.menu() for a in m.actions() if a.menu() is not None)
+check(put.isEnabled() and "No Study" not in [a.text() for a in put.actions()], "with some selected: put them in one (not in none, as nyam)")
+next(a for a in put.actions() if a.text() == "london").trigger()
+settle()
+check(all(sh.get("study") in ("london", None) for sh in pend(key, 15)) and pend(key, 15), "nyam's put in london")
+v.undo.undo()
+settle()
+w.asklabel = lambda *a, **k: "asia"
+next(a for a in m.actions() if a.text() == "New Study…").trigger()
+settle()
+check(w.studyshown() == "asia" and not v.shapes(), "New Study… shows an empty one")
+w.pending = {}
+w.setdatamode(False)
+check(not w.studybtnact.isVisible(), "no Study button on the captures")
 print("ALL OK")
 os._exit(0)

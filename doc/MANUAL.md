@@ -996,6 +996,15 @@ same study too, and what is drawn there is of that study; the title says
 which. The others are kept as they were. Drawings made before there were
 studies are of none: they show with all the drawings.
 
+The **Study** button on the toolbar, in the data view, says the study
+shown (*Study: all* for all the drawings). Its menu shows all the
+drawings or one of the chart's studies (the one shown is checked), starts
+a **New Study…** (empty till something is drawn in it), and puts the
+drawings selected in a study (**Put Selected In**: one of the chart's or
+of the ones used last, a new one, or none when all are shown). **Edit ▸
+Select All Drawings** (⌘A) selects every drawing of the chart (in the
+multi-TF view, of the pane last used) or of the capture shown.
+
 **Edit ▸ Study…** (⌥⌘L) with drawings selected puts them in a study (the
 label typed, or one offered: those of the chart, then the ones used last);
 empty takes them out of theirs, with all the drawings shown. It can be
