@@ -857,7 +857,10 @@ order in the list is `Data.studyorder` (`d261117.studies`). The list's
 `eventFilter` tells a click on a chip from a drag (`dropindex`, a line
 where it goes) and from the mouse held (`HOLDMS`, `editchip`), takes Del,
 and a click on the row's `STUDIESMARK` (`markat`) hides its chips.
-`pickstudy` goes to the study's time frame (`tfofstudy`, `studytf`).
+`pickstudy` goes to the study's time frame (`tfofstudy`, `studytf`) and
+times (`studyspan`, `studytimes`, setting `datazooms`). The **Studies**
+box (`STUDIESKEY`) says whether rows show their chips; `chipsflipped` are
+the rows a click on ✎ turned the other way (`chipsshown`).
 Captures to Studies (`capturestudies`, `studyjobs`) runs the OCR of each
 capture in turn through `captureheader`, which ends in a function given,
 and `capturemoves`, the part of Data for Capture that puts a capture's

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from util.busy import Busy
 
+import dataview
 import m15
 
 import mainwin as M
@@ -29,6 +30,8 @@ RECENTMAX = 12	# the labels kept there
 TRADESTUDY = "trade"	# a trade's study: trade<its number>
 CAPTURESTUDIES = "london, nyam, nypm"	# the studies of a day's captures, by their order (Captures to Studies)
 CAPSTUDIESKEY = "capturestudies"	# the setting with those typed last
+STUDYPAD = 0.15	# of the times of a study's drawings, shown before and after them
+STUDYMIN = 6	# candles shown at least before and after them
 CAPTURESTUDY = "capture"	# the study of a capture past those: capture<its place>
 
 def studykey(label):
@@ -183,6 +186,7 @@ class StudiesMixin:
 					w.showdata(w.datakey, force=True)
 		if study:
 			host.studytf(key, study)
+			host.studytimes(key, study)
 
 	def tfofstudy(self, key, study):
 		"""the time frame study of row key is seen whole in: the lowest it
@@ -206,6 +210,52 @@ class StudiesMixin:
 		elif tf != host.datatf:
 			host.setdatatf(tf)
 			host.settfs(None, tf)
+
+	def studyspan(self, study):
+		"""(t0, t1), the times of this window's chart the drawings of study
+		shown on it take, or None"""
+		g = self.datageom
+		data = self.view.drawingdata()
+		if g is None or not g.ok or not data:
+			return None
+		xs = []
+		mine = {**data, "shapes": [sh for sh in data["shapes"] if sh.get("study") == study]}
+		dataview.movedrawing(mine, lambda q: (xs.append(q[0]), q)[1])
+		if not xs:
+			return None
+		return g.t(min(xs)), g.t(max(xs))
+
+	def studytimes(self, key, study):
+		"""the times of the drawings of study of row key shown: on the
+		chart, or, in the multi-TF view, on the pane of the study's time
+		frame (the lowest of them), its now moved past them when they go
+		on after it"""
+		host = self.host or self
+		w = host
+		if host.multion():
+			tf = host.tfofstudy(key, study)
+			wins = sorted((x for _, x in host.multiwins()), key=lambda x: x.datatf)
+			w = next((x for x in wins if x.datatf == tf), wins[0])
+		span = w.studyspan(study)
+		g = w.datageom
+		if span is None or w.datakey is None:
+			return
+		t0, t1 = span
+		pad = max((t1 - t0) * STUDYPAD, STUDYMIN * w.datatf / 60 * (1 if w.datakey[0] == "d" else 1 / 24))
+		t0, t1 = t0 - pad, t1 + pad
+		if host.multion() and key[0] == "d" and host.multiend is not None and g.utcat(t1) > host.multiend:	# no candles there yet
+			host.alignpanes(key, int(g.utcat(t1)))
+			g = w.datageom
+			span = w.studyspan(study)
+			if span is None:
+				return
+		lo, hi = g.lim
+		t0, t1 = max(t0, lo), min(t1, hi)
+		p = g.pricesin(t0, t1) if t1 > t0 else None
+		if p is None:
+			return
+		w.datazooms[(*w.datakey, w.datashowntf)] = (*p, t0, t1)
+		w.showdata(w.datakey, force=True)
 
 	def asklabel(self, title, text, labels, first=""):
 		"""a study's label, asked (labels offered, first shown); None if cancelled"""

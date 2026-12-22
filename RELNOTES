@@ -1,3 +1,7 @@
+	- A study picked is scrolled to the times of its drawings (on the
+	  chart, or the multi-TF pane of its time frame, moving the now past
+	  them if needed). A Studies box by Days and Weeks shows or hides the
+	  chips of every row (kept); ✎ flips one row.
 	- A study picked is shown in its time frame (the lowest it has
 	  drawings in); in the multi-TF view the lowest pane goes there.
 	  The right button on a data row: New Study…, and on a chip show,

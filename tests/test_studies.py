@@ -37,7 +37,9 @@ import sandbox  # noqa: F401 (settings and sockets of its own)
 import dataview
 import studies
 from chartdraw import mergestudy
+from util import ocrworker
 from util.drawing import AddCmd, LineShape, RectShape
+ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])	# captures added: no OCR
 
 # ---- labels ----
 check(sorted(["trade10", "nyam", "trade2", "London"], key=studies.studykey) == ["London", "nyam", "trade2", "trade10"],
@@ -411,5 +413,32 @@ names = w.studiestocaptures()
 check(len(names) >= 1 and "hourly" not in [w.journal.find(n).title for n in names], "All Studies to Captures: the others: " + str(names))
 check(w.datakey == key and w.studyshown() == "hourly", "and back where it was")
 w.pending = {}
+
+# ---- a study picked: the chart shows its times ----
+g = shown(key, 15, "early")
+y = g.T + g.ph / 2
+it = LineShape(QPointF(g.X(1), y), QPointF(g.X(2), y), "#e53935", 2)
+v.additem(it)
+v.undo.push(AddCmd(v.scene(), it))
+settle()
+g = shown(key, 15, None)
+w.showhours(key, 15, 10, 14)	# the afternoon
+settle()
+check(w.datageom.t0 >= 9.9, "shown from 10:00")
+w.pickstudy(key, "early")
+settle()
+g = w.datageom
+check(g.t0 <= 1 and g.vt1 >= 2 and g.vt1 - g.t0 < 6, "picked, its times are shown: " + str((g.t0, g.vt1)))
+w.pending = {}
+
+# ---- the Studies box: every row's chips shown or hidden, a row's ✎ flips it ----
+check(panel.studiesbox.isChecked() and panel.chipsof(key), "Studies checked: the chips shown")
+panel.studiesbox.setChecked(False)
+check(not panel.chipsof(key) and panel.studiesof(key), "unchecked: hidden")
+panel.togglestudies(key)
+check(panel.chipsof(key) and panel.chipsflipped == {key}, "a row's ✎: shown there only")
+check(mainwin.settings().value(dataview.STUDIESKEY) in (False, "false"), "kept for next time")
+panel.studiesbox.setChecked(True)
+check(panel.chipsof(key) and not panel.chipsflipped, "checked again: all shown, none flipped")
 print("ALL OK")
 os._exit(0)

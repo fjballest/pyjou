@@ -1013,8 +1013,14 @@ the label is new (it has a chip once something is drawn in it), or all the
 drawings when empty.
 
 Picking a study shows it in its time frame, the lowest one it has
-drawings in (those of the time frames above show there too); in the
-multi-TF view, the lowest pane goes to it, unless a pane has it already.
+drawings in (those of the time frames above show there too), scrolled to
+the times of its drawings (a *nyam* study shows New York's morning, though
+the chart was on London's); in the multi-TF view, the lowest pane goes to
+that time frame, unless a pane has it already, and that pane is the one
+scrolled (the multi-TF view's now moves past the drawings when they are
+after it). The **Studies** box over the list, by **Days** and **Weeks**,
+shows the chips of every row or hides them (kept for next time); a click
+on a row's ✎ does the other for that row only.
 The right button on a row offers **New Study…** there, and on a chip,
 showing, renaming or removing that study.
 
@@ -1035,8 +1041,7 @@ every time frame, not saved until **Save**. A chip dragged left or right
 moves the study among the others (the order is kept in `m15draw`, as
 `d261117.studies`). The mouse held on a chip edits its label there:
 Return renames the study (into another one, if it has that label), Esc
-leaves it. A click on the ✎ of a row with studies hides its chips, or
-shows them again.
+leaves it.
 
 **Drawings to Data** asks the study of the capture's
 drawings, and a trade gone to from **Import Operations** is study

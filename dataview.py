@@ -1303,6 +1303,7 @@ def drawpts(painter, box, kind, pts, pal, selected=False, upto=None):
 		painter.drawPolyline(line)
 	painter.restore()
 
+STUDIESKEY = "datastudies"	# the setting: the studies of the rows shown (the Studies box)
 HOLDMS = 600	# the mouse held this long on a chip edits its label
 STUDIESMARK = "✎"	# the mark of a row drawn on: a click shows or hides its studies
 CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between two
@@ -1422,7 +1423,7 @@ class DataPanel(QWidget):
 		self.dragto = None	# the place a chip dragged goes to among the others, while dragged
 		self.eatmouse = False	# the release after the mouse held on a chip is eaten
 		self.chipeditor = None	# the box editing a study's label, while it is edited
-		self.chipshidden = set()	# the rows whose chips are hidden (a click on their ✎)
+		self.chipsflipped = set()	# the rows whose chips are not as the Studies box says (a click on their ✎)
 		self.holdtimer = QTimer(self)
 		self.holdtimer.setSingleShot(True)
 		self.holdtimer.setInterval(HOLDMS)
@@ -1451,6 +1452,13 @@ class DataPanel(QWidget):
 			b.setChecked(True)
 			b.toggled.connect(lambda _=False: self.refill())
 			kinds.addWidget(b)
+		import mainwin
+		self.studiesbox = QCheckBox("Studies")
+		self.studiesbox.setToolTip("the studies of the rows shown under them, or hidden (a click on a row's ✎ "
+			"shows or hides those of that row only)")
+		self.studiesbox.setChecked(mainwin.settings().value(STUDIESKEY, True) not in (False, "false"))
+		self.studiesbox.toggled.connect(self.setstudiesshown)
+		kinds.addWidget(self.studiesbox)
 		kinds.addStretch()
 		lay.addLayout(kinds)
 		self.tree = QTreeWidget()
@@ -1647,7 +1655,18 @@ class DataPanel(QWidget):
 
 	def chipsof(self, key):
 		"""the labels of the chips of row key: its studies, unless hidden"""
-		return [] if key in self.chipshidden else self.studiesof(key)
+		return self.studiesof(key) if self.chipsshown(key) else []
+
+	def chipsshown(self, key):
+		"""whether the chips of row key are shown: as the Studies box says, unless flipped"""
+		return self.studiesbox.isChecked() != (key in self.chipsflipped)
+
+	def setstudiesshown(self, on):
+		"""the Studies box: the chips of every row shown (on) or hidden, kept for next time"""
+		self.chipsflipped = set()
+		import mainwin
+		mainwin.settings().setValue(STUDIESKEY, bool(on))
+		self.tree.viewport().update()
 
 	def studyat(self, key):
 		"""(study,) the window shows of row key (study None: all), or None when it isn't shown"""
@@ -1705,7 +1724,7 @@ class DataPanel(QWidget):
 			m.addSeparator()
 		m.addAction("New Study…", lambda: self.win.newstudy(key))
 		if self.studiesof(key):
-			m.addAction("Show Studies" if key in self.chipshidden else "Hide Studies", lambda: self.togglestudies(key))
+			m.addAction("Hide Studies" if self.chipsshown(key) else "Show Studies", lambda: self.togglestudies(key))
 		self.popup(m, self.tree.viewport().mapToGlobal(pos))
 		m.deleteLater()
 
@@ -1715,7 +1734,7 @@ class DataPanel(QWidget):
 
 	def togglestudies(self, key):
 		"""show or hide the chips of the studies of row key"""
-		(self.chipshidden.discard if key in self.chipshidden else self.chipshidden.add)(key)
+		(self.chipsflipped.discard if key in self.chipsflipped else self.chipsflipped.add)(key)
 		self.tree.viewport().update()
 
 	def eventFilter(self, obj, ev):
