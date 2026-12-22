@@ -71,6 +71,17 @@ os.utime(fetched, (old, old))
 check(autofeed.newsdue(date(2027, 6, 1), n, fetched), "due when last read a month ago")
 check(autofeed.newsdue(date(2027, 6, 1), n, os.path.join(sandbox.DIR, "none.txt")), "due when never read")
 
+# ---- no hourly m1 at night, on weekends, on holidays the markets close
+from datetime import datetime
+check(tradebar.isquiet(datetime(2026, 12, 22, 12, 0)) is None, "a Tuesday at noon: downloaded")
+check(tradebar.isquiet(datetime(2026, 12, 22, 23, 0)) == "night", "at 23:00: night")
+check(tradebar.isquiet(datetime(2026, 12, 23, 6, 59)) == "night", "at 06:59: night")
+check(tradebar.isquiet(datetime(2026, 12, 23, 7, 0)) is None, "at 07:00: downloaded")
+check(tradebar.isquiet(datetime(2026, 12, 26, 12, 0)) == "weekend", "a Saturday: weekend")
+check(tradebar.isquiet(datetime(2026, 12, 25, 12, 0)) == "holiday", "Christmas: holiday")
+check(tradebar.isquiet(datetime(2026, 11, 27, 12, 0)) is None, "Black Friday (early close): downloaded")
+check(tradebar.isquiet(datetime(2027, 1, 18, 12, 0)) == "holiday", "MLK day: holiday")
+
 # ---- the journals it downloads
 J1, J2, J3 = (tempfile.mkdtemp(prefix=f"DayJournal{x}") for x in ("NQ", "ES", "DAX"))
 jconf.save(J1, {"name": "NQ", "symbol": "MNQ", "tvsymbol": "CME_MINI:MNQ1!", "auto": True})

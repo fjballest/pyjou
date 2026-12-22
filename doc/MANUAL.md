@@ -843,7 +843,10 @@ TradeBar is a small app of its own, `tradebar.app` next to DayJournal in
 the menu bar (a candle and an arrow down) and no window nor Dock icon.
 It opens DayJournal and RoadBook and keeps the data up to date while it
 runs, also with DayJournal closed: every hour it downloads the m1 of the
-recent journals set to download by themselves, open or not, and the news
+recent journals set to download by themselves, open or not (not at night,
+23:00 to 07:00 local time, on Saturdays and Sundays, nor on the holidays
+the US markets are closed all day; the first download after gets what was
+missed, and **Download m1 Data** works at any time), and the news
 dates (as **File ▸ Update News Dates**) when those known for a report
 run out within a week, or were last read a month ago (trying once a day
 at most). The DayJournal running reads the data and news again when it

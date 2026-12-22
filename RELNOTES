@@ -2,6 +2,11 @@
 	  dragged on it, its drawings moved with the charts. Scale Panel
 	  and Crop Panel are in the gear's menu too.
 	- Scale Panel moves the trades drawn on the chart scaled too.
+	- TradeBar doesn't download the m1 by itself at night (23:00 to 07:00
+	  local time), on weekends or on the holidays the US markets are
+	  closed all day (news.CLOSED: early closes still download); the
+	  first download after gets what was missed. Download m1 Data works
+	  at any time.
 v4.8.2 2026-12-20
 	- New Window ▸ Data for Capture shows the data alone; Data for
 	  Capture with Drawings brings what is drawn on it too. To Data, in
