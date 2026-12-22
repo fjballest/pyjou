@@ -7,7 +7,8 @@
 #	python3 tradebar.py --icon tradebar.icns	(its icon, writeicon)
 #
 # Every hour it downloads the m1 of the recent journals of DayJournal set
-# to download by themselves (jconf.py), as autofeed.py does, and it reads
+# to download by themselves (jconf.py), as autofeed.py does, but not at
+# night, on weekends or market holidays (isquiet), and it reads
 # the news calendars again (news.fetch) when they are due
 # (autofeed.newsdue), trying at most once a day. Only one download writes
 # at a time (autofeed.locked), and the files are replaced whole, so the
@@ -38,6 +39,7 @@ import time
 from datetime import date
 
 EVERY = 3600		# seconds between m1 downloads
+NIGHT = (23, 7)		# local hours with no m1 downloads by themselves: from, to
 SERVER = "tradebar"	# its socket (util/applink.py): one TradeBar running
 APP = "tradebar"	# its program, tradebar.app on macOS
 ICONFLAG = "--icon"	# tradebar.py ICONFLAG file.icns: writes the app's icon
@@ -294,6 +296,23 @@ def ison(v):
 	"""a setting read as a flag"""
 	return v in (True, "true", "1", 1)
 
+def isquiet(now=None):
+	"""whether the hourly m1 download is skipped at local time now (a
+	datetime): at night (NIGHT), on weekends and on the holidays the
+	markets are closed (news.News.closed). The first one after it gets
+	what was missed: TradingView sends three or four days of m1"""
+	import news
+	from datetime import datetime
+	now = now or datetime.now()
+	start, end = NIGHT
+	if now.hour >= start or now.hour < end:
+		return "night"
+	if now.weekday() >= 5:
+		return "weekend"
+	if news.News().closed(now.date()):
+		return "holiday"
+	return None
+
 def hhmm(t):
 	return time.strftime("%H:%M", time.localtime(t))
 
@@ -372,8 +391,9 @@ class Helper:
 		self.phonecheck()
 
 	def tick(self):
-		"""every hour: the downloads due"""
-		self.feed()
+		"""every hour: the downloads due; no m1 when quiet (isquiet)"""
+		if not isquiet():
+			self.feed()
 		self.news(False)
 
 	def close(self):

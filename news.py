@@ -69,6 +69,10 @@ HOLIDAYS = {
 	"BlackFriday": "BlkFri", "ChristmasEve": "XmEve", "July3": "Jul3", "NewYearsEve": "NYEve",
 	"Mourning": "Mourn", "EarlyClose": "Early", "Hday": "Hday",
 }
+# the holidays the markets are closed all day (the others close early,
+# or only the banks)
+CLOSED = {"NewYear", "MLKDay", "PresidentsDay", "GoodFriday", "MemorialDay", "Juneteenth",
+	"IndependenceDay", "LaborDay", "Thanksgiving", "Christmas", "Mourning"}
 # days the markets closed, or closed early, out of the rules
 SPECIAL = {"2025-01-09": "Mourning", "2018-12-05": "Mourning"}
 FETCHEDHOL = None	# the holidays fetch writes (next to FETCHED when not set)
@@ -223,6 +227,10 @@ class News:
 	def holiday(self, d):
 		"""the name of the holiday of day d, or None"""
 		return self.hol.get(d)
+
+	def closed(self, d):
+		"""whether the markets are closed all day d for a holiday (CLOSED)"""
+		return self.hol.get(d) in CLOSED
 
 	def inweek(self, monday, chart=False):
 		"""the news of the week of monday: [(date, hour, name)]; with chart, as chart gives them"""
