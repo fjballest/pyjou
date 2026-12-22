@@ -970,8 +970,11 @@ week, in the time frame and hours the capture shows, read in it when picked
 labels of its time axis. What was not read is as in this window. **Data
 for Capture with Drawings** also puts what is drawn on the capture of a
 day on its chart, not saved yet, at the same times and prices, placed by
-the labels of its time and price axes (a capture without its price axis
-keeps them to itself). TradingView shows the prices as they were, so on a
+the labels of its time and price axes. On a capture without its price
+axis, the prices are found matching its candles to the data's (the highs
+and lows of its wicks, at the times of its time axis), and the status bar
+says so; one without its time axis, or whose candles don't match, keeps
+them to itself. TradingView shows the prices as they were, so on a
 capture of a day before a change of contract they are moved by the rolls
 after it, as the data was (see `rolls.txt`). **To Data** (⌥⌘D, **File ▸ Drawings to Data**), the
 button in place of **Capture** on the captures, does that in the same

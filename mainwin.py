@@ -1752,18 +1752,26 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, HidesMixin, PanesM
 		if key[0] == "d" and drawn and drawn.get("shapes"):
 			low = self.getlow() if m15.needslow(tf) else None
 			g = dataview.Geom(self.data, *key, tf, low)
-			if xhours is None or yprice is None or not g.ok:
-				msg = "Couldn't read the times and prices of the capture: its drawings are not on the chart."
-			else:
+			how = ""
+			if yprice is not None:
 				# TradingView shows the prices as they were then; the data was
 				# moved at the changes of contract after the day (see rollover.py)
 				shift = self.data.backadjustment(int(m15.daystart([self.data.dayn(key[1])])[0]))
-				moved = capture.ondata(drawn, xhours, lambda y: yprice(y) + shift, g)["shapes"]
+				price = lambda y: yprice(y) + shift
+			elif xhours is not None and g.ok:	# no price axis: its candles matched to the data's
+				price, _ = capture.bycandles(self.journal.file(e.name), raw, boxes, xhours, g.bars)
+				how = ", placed by its candles"
+			else:
+				price = None
+			if xhours is None or price is None or not g.ok:
+				msg = "Couldn't read the times and prices of the capture: its drawings are not on the chart."
+			else:
+				moved = capture.ondata(drawn, xhours, price, g)["shapes"]
 				name = self.drawkey(key, tf)
 				own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
 				own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
 				pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
-				msg = f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart, not saved yet."
+				msg = f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}, not saved yet."
 		if here:
 			if self.datamode or self.current is not e:	# moved on meanwhile
 				return None

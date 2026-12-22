@@ -168,6 +168,33 @@ n = opened(w, True)
 check(not n.pending.get(n.drawkey(key, w.datatf)) and "not on the chart" in n.statusBar().currentMessage(),
 	"without a price axis, the drawings stay on the capture, as it says")
 
+# no price axis, but its candles drawn: the prices are theirs, matched to the data's
+from PySide6.QtGui import QColor, QPainter
+g = mainwin.dataview.Geom(w.data, *key, 30)
+wall, o, hi, lo, c, zero = g.bars
+Y = lambda p: 300 - 4 * (p - 1000)	# the capture's scale, unknown to it
+img = QImage(1000, 600, QImage.Format.Format_RGB32)
+img.fill(0xffffff)
+pt = QPainter(img)
+for t, oo, h, l, cc in zip((wall - zero) / 3600, o, hi, lo, c):
+	x = round(100 + (t - 1) * 200)	# where hours puts it
+	if 0 < x < 930:
+		col = QColor("#089981" if cc >= oo else "#f23645")
+		pt.fillRect(x, round(Y(h)), 1, round(Y(l) - Y(h)) + 1, col)
+		pt.fillRect(x - 5, round(Y(max(oo, cc))), 11, round(abs(Y(oo) - Y(cc))) + 1, col)
+pt.fillRect(0, 250, 1000, 2, QColor("#2962ff"))	# a line across, as an indicator's
+pt.end()
+img.save(os.path.join(j, "2612", "day261209.png"))
+fakeocr(raw[:9] + raw[13:], boxes[:9] + boxes[13:])
+n = opened(w, True)
+got = n.pending.get(n.drawkey(key, 30), {}).get("shapes", [])
+g = mainwin.dataview.Geom(n.data, *key, 30)
+ys = [g.price(q[1]) for q in (got[0]["p1"], got[0]["p2"])] if got else []
+check(len(got) == 1 and abs(ys[0] - (1000 - 0 / 4)) < 0.5 and abs(ys[1] - (1000 + 200 / 4)) < 0.5
+	and "by its candles" in n.statusBar().currentMessage(), "its line at the prices of the candles under it: " + str(ys))
+img.fill(0xffffff)
+img.save(os.path.join(j, "2612", "day261209.png"))
+
 # a capture of a day before a change of contract: TradingView's prices
 # were those of the old contract, the data's were moved by the roll
 roll = int(m15.daystart([m15.Data.dayn(date(2026, 12, 15))])[0])

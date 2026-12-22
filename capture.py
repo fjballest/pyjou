@@ -139,6 +139,11 @@ PRICETEXT = re.compile(r"^(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?$")	# 27.
 PRICEAXIS = 0.8	# the price axis is right of this share of a capture's width
 TIMEAXIS = 0.8	# and the time axis under this share of its height
 STRIPZOOM = 3	# the header strip with the time frame is read again this much larger (a lone 1 is missed)
+INK = 40	# a pixel this far (in any of r, g, b) from the colour most seen around it in its row is drawn on (a candle)
+INKBLOCK = 200	# the colour around a pixel: that most seen in its row in blocks this wide
+INKGAP = 2	# pixels of a candle's run that may be missing (a wick's antialiasing)
+MATCHED = 0.5	# the share of candle ends that must fit the price scale found, for it to be taken
+MATCHPX = 2	# how far (pixels) an end may be off the scale and still fit it
 
 def tfin(texts, tfs):
 	"""the time frame in minutes, one of tfs, written in texts [[text,
@@ -234,6 +239,89 @@ def axesof(raw, boxes, w, h):
 	price = (lambda y, a=pl[0], b=pl[1]: a * y + b) if pl and pl[0] < 0 else None
 	edge = float(np.median([q[2] for q in pl[2]])) if price is not None else w
 	return hours, price, edge
+
+def inkof(img):
+	"""a mask of the pixels of img (h by w by 3, uint8) unlike the colour
+	most seen around them in their row: candles, text, vertical lines; not
+	the background, nor boxes or horizontal lines across it"""
+	h, w = img.shape[:2]
+	a = img.astype(np.int16)
+	code = (a[:, :, 0] >> 3 << 10) | (a[:, :, 1] >> 3 << 5) | (a[:, :, 2] >> 3)
+	bg = np.empty_like(a)
+	for x in range(0, w, INKBLOCK):
+		for y in range(h):
+			vals, counts = np.unique(code[y, x:x + INKBLOCK], return_counts=True)
+			m = vals[counts.argmax()]
+			bg[y, x:x + INKBLOCK] = (m >> 10 << 3) + 4, (m >> 5 & 31) << 3 | 4, (m & 31) << 3 | 4
+	return np.abs(a - bg).max(axis=2) > INK
+
+def runof(col):
+	"""(top, bottom) of the longest run of True in col (gaps of INKGAP
+	bridged), or None"""
+	ys = np.flatnonzero(col)
+	if not len(ys):
+		return None
+	cuts = np.flatnonzero(np.diff(ys) > INKGAP + 1)
+	starts, ends = np.r_[0, cuts + 1], np.r_[cuts, len(ys) - 1]
+	k = int(np.argmax(ys[ends] - ys[starts]))
+	return int(ys[starts[k]]), int(ys[ends[k]])
+
+def candlefit(img, xs, hi, lo, top, bottom):
+	"""price of y for a capture without a price axis: the scale that puts
+	candles with highs hi and lows lo, centred at xs (pixels of img, h by
+	w by 3), where their wicks are drawn between rows top and bottom.
+	(price fn, share of candle ends that fit it), or (None, 0)"""
+	ink = inkof(img[top:bottom])
+	w = ink.shape[1]
+	xs = np.asarray(xs, dtype=float)
+	keep = (xs >= 1) & (xs < w - 1)
+	xs, hi, lo = xs[keep], np.asarray(hi, dtype=float)[keep], np.asarray(lo, dtype=float)[keep]
+	if len(xs) < 2:
+		return None, 0
+	# the centres the time axis gives may be a pixel or two off: the shift
+	# that puts most ink under them (wicks, in the middle of their bodies)
+	step = (xs[-1] - xs[0]) / max(1, len(xs) - 1)
+	shifts = np.arange(-step / 2, step / 2 + 0.25, 0.5)
+	inside = lambda d: np.clip(np.rint(xs + d).astype(int), 0, w - 1)
+	dx = max(shifts, key=lambda d: ink[:, inside(d)].sum())
+	pts = []
+	for x, h, l in zip(inside(dx), hi, lo):
+		r = runof(ink[:, x])
+		if r is not None:
+			pts += [(h, r[0] + top), (l, r[1] + top)]
+	if len(pts) < 4:
+		return None, 0
+	p, y = np.array(pts).T
+	ok = np.ones(len(p), dtype=bool)
+	for _ in range(10):	# least squares, the ends far off it (text, lines) left out
+		a, b = np.polyfit(p[ok], y[ok], 1)
+		res = np.abs(y - (a * p + b))
+		new = res <= max(MATCHPX, 3 * float(np.median(res[ok])))
+		if (new == ok).all() or new.sum() < 4:
+			break
+		ok = new
+	fit = float((res <= MATCHPX).mean())
+	if a >= 0 or fit < MATCHED:
+		return None, fit
+	return (lambda y, a=float(a), b=float(b): (y - b) / a), fit
+
+def bycandles(path, raw, boxes, hours, bars):
+	"""price of y for the capture at path without a price axis, by
+	matching its candles to bars (wall, o, h, l, c, zero: those of its day
+	in its time frame, as m15.Data.bars), placed by hours (see axesof);
+	the plot between the header and the labels of the time axis (raw,
+	boxes, as the OCR read them). (price fn, share of candle ends that
+	fit), or (None, 0)"""
+	from PIL import Image
+	with Image.open(path) as im:
+		img = np.asarray(im.convert("RGB"))
+	h = img.shape[0]
+	axis = [b[1] for (t, _), b in zip(raw or [], boxes or []) if b[1] > TIMEAXIS * h and AXISTIME.match(t.strip())]
+	top, bottom = int(HEADER * h), int(min(axis, default=h))
+	wall, o, hi, lo, c, zero = bars
+	a, b = hours(1) - hours(0), hours(0)
+	xs = ((wall - zero) / 3600 - b) / a
+	return candlefit(img, xs, hi, lo, top, bottom)
 
 def ondata(drawing, hours, price, g):
 	"""drawing (see viewer.drawingdata), made on a capture of a day whose

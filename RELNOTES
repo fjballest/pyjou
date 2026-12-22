@@ -1,3 +1,6 @@
+	- Data for Capture with Drawings (and To Data) on a capture without
+	  a price axis places the drawings by its candles: their highs and
+	  lows matched to the data's, at the times of its time axis.
 	- Drawings on a data chart are drawn only inside its plot: moved
 	  past its edges (or brought from a capture), they no longer cover
 	  the axes and margins.
