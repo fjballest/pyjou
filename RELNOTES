@@ -1,3 +1,5 @@
+	- A capture taken from the data view (Capture, Add Chart as
+	  Capture) flashes the window white, as a phone's camera does.
 	- Reload Indicators (Ind menu, View ▸ Indicators) runs all the
 	  indicators again, read from their files as they are now.
 	- Shift-click on a drawing adds it to those selected (util, shared

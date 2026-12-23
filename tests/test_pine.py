@@ -333,6 +333,15 @@ check(not w.datapending, "a capture waits for the runs")
 w.journal.load()
 caps = [e for e in w.journal.entries if e.day == date(2026, 11, 4)]
 check(caps and hasfuchsia(QImage(w.journal.path(caps[-1]))), "Add Chart as Capture keeps what the indicators drew")
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
+def flashes():
+	return [c for c in w.findChildren(QWidget) if isinstance(c.graphicsEffect(), QGraphicsOpacityEffect) and c.isVisible()]
+check(len(flashes()) == 1 and flashes()[0].geometry() == w.rect(), "the window flashes, as a camera, when it is taken")
+end = time.time() + 3
+while flashes() and time.time() < end:
+	app.processEvents()
+	time.sleep(0.01)
+check(not flashes(), "and the flash is gone")
 del w.datazooms[(key[0], key[1], w.datashowntf)]
 w.showdata(key, force=True)
 settle(w)

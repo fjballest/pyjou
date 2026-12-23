@@ -7,12 +7,12 @@ import html
 from datetime import date, timedelta
 import os
 import sys
-from PySide6.QtCore import QDate, QPointF, QRectF, QUrl
+from PySide6.QtCore import QDate, QPointF, QPropertyAnimation, QRectF, Qt, QUrl
 from PySide6.QtGui import (
 	QAction, QDesktopServices, QPainter, QPalette, QPixmap
 )
 from PySide6.QtWidgets import (
-	QApplication, QFileDialog, QLineEdit, QMenu, QMessageBox, QInputDialog
+	QApplication, QFileDialog, QGraphicsOpacityEffect, QLineEdit, QMenu, QMessageBox, QInputDialog, QWidget
 )
 from capture import savecapture, weekname
 from util.busy import busy
@@ -30,6 +30,27 @@ from dataview import ChartItem, Geom, render
 import tempfile
 
 import mainwin as M
+
+
+FLASHMS = 300	# how long the flash of a capture taken lasts
+
+def flash(win):
+	"""a white flash over win fading away, as a phone's camera does, to say
+	a capture was taken"""
+	w = QWidget(win)
+	w.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+	w.setStyleSheet("background: white")
+	w.setGeometry(win.rect())
+	fx = QGraphicsOpacityEffect(w)
+	w.setGraphicsEffect(fx)
+	w.show()
+	w.raise_()
+	a = QPropertyAnimation(fx, b"opacity", w)
+	a.setDuration(FLASHMS)
+	a.setStartValue(0.9)
+	a.setEndValue(0.0)
+	a.finished.connect(w.deleteLater)
+	a.start()
 
 class DataModeMixin:
 	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
@@ -237,6 +258,7 @@ class DataModeMixin:
 		self.applysearch()
 		self.startocr()
 		self.statusBar().showMessage(f"Added {name} to the captures", 5000)
+		flash(self.window())
 		return name
 
 	def drawntexts(self):
@@ -298,6 +320,7 @@ class DataModeMixin:
 		host.applysearch()
 		host.startocr()
 		host.statusBar().showMessage(f"Added {name} to the captures", 5000)
+		flash(host)
 		return name
 
 	def choosedata(self):

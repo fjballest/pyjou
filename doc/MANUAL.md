@@ -1053,7 +1053,8 @@ there, and stay there, not saved yet, when going to another trade.
 **File ▸ Add Chart as Capture** (⇧⌘K, **Capture** over the list) adds the
 chart shown, in its time frame, to the captures of its day (or as the week
 profile of its week), with what is drawn on it, which can still be edited
-there.
+there. The window flashes white when it is taken, as a phone's camera does
+(**Take Capture** of the multi-TF view too).
 
 ### Candle prices
 
