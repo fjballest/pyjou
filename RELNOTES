@@ -1,3 +1,7 @@
+	- Queries: list day soups x is list day where day soups x (a
+	  condition after what count or list count), and limit is the
+	  high or the low: list day soups premarket.limit is a soup of
+	  either; time when day takes asia.limit, the first taken.
 	- Queries: premarket, a gap from the low to the high of 07:00 to
 	  09:00 (premarketstart, premarketend in conditions.txt), with
 	  high, low, ce, q1..q4, open, close, dir: list day where

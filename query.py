@@ -1104,7 +1104,7 @@ class Run:
 		if t == "path":
 			return self.path(n, u)
 		if t == "when":
-			tm = self.seq(n[1], u)
+			tm = self.happened(n[1], u)
 			return self.attrs(tm, n[2], u) if tm is not None else None
 		raise QueryError("a value was expected")
 
@@ -1127,6 +1127,8 @@ class Run:
 		for a in names:
 			if v is None:
 				return None
+			if a == "limit":
+				raise QueryError("limit is the high or the low, for what happened or a condition: day soups asia.limit")
 			if a in GAPS and not isinstance(v, (Period, Zone)) and num(v) is not None:
 				g = self.m.gap(a, self.dayof(u, a)) if u is not None else None	# where the price is, in the gap
 				v = g.where(num(v)) if g is not None else None
@@ -1216,6 +1218,14 @@ class Run:
 		if isinstance(v, (int, float)) and re.fullmatch(r"\d+(\.\d+)?", val):
 			return float(v) == float(val)
 		return s == val
+
+	def happened(self, n, u):
+		"""the time of events n, or of the first of an or of them (a
+		limit: the high or the low), or None"""
+		if n[0] == "or":
+			ts = [t for t in (self.happened(n[1], u), self.happened(n[2], u)) if t is not None]
+			return min(ts, key=lambda t: t.k) if ts else None
+		return self.seq(n, u)
 
 	def seq(self, n, u):
 		"""the time of the last of the events of n, each after the one
@@ -1592,7 +1602,7 @@ def reserved():
 	"""the words a definition can't take as its name"""
 	return (set(STATS) | KEYWORDS | set(UNITS) | {"session", "macro", "prev", "next", "weekday", "monthname",
 		"quarter", "hour"} | set(UNITWORDS) | set(STATES) | set(WEEKDAYS) | set(MONTHS) | set(SESSIONS) | set(CONDS) | set(AWAY) | set(BIG) | set(GROUPS)
-		| set(GAPS) | set(ATTRS) | {"q1", "q2", "q3", "q4", "ce", "dq", "uq", "size", "settle", "time", "date", "day"})
+		| set(GAPS) | set(ATTRS) | {"limit", "q1", "q2", "q3", "q4", "ce", "dq", "uq", "size", "settle", "time", "date", "day"})
 
 def expand(text, defs, depth=0):
 	"""text with each name defined replaced by what it stands for, in

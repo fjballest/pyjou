@@ -17,7 +17,7 @@ import query
 from util.busy import busy
 
 # the words the line offers as they are typed
-ATTRWORDS = sorted(set(query.ATTRS) | {"hour", "time", "day", "session", "date", "minute", "ce", "dq", "uq",
+ATTRWORDS = sorted(set(query.ATTRS) | {"hour", "limit", "time", "day", "session", "date", "minute", "ce", "dq", "uq",
 	"size", "settle", "q1", "q2", "q3", "q4", "fvg", "fvgs", "bullfvg", "bearfvg", "lastfvg", "lastbullfvg",
 	"lastbearfvg"} | set(query.GAPS) | set(query.SESSIONS) | set(query.WEEKDAYS))
 WORDS = sorted(set(query.STATS) | query.KEYWORDS | set(query.UNITS) | set(query.WEEKDAYS) | set(query.MONTHS)

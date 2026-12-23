@@ -1097,7 +1097,7 @@ and the saved queries (`querywin.readqueries`) and definitions
 ```
 line    := name ':=' [text]     # names text, for the queries after it
          | query
-query   := ('count' | 'list') [units] clause*
+query   := ('count' | 'list') [units] [cond] clause*  # where cond
          | 'share' cond [over] clause*
          | 'dist' value [over] clause*
          | ('avg' | 'median' | 'min' | 'max' | 'sum') number [over] clause*
@@ -1136,10 +1136,11 @@ gap     := 'rthog' | 'ndog' | 'nwog' | 'premarket'  # premarket: its range
 fvgtf   := ['m'] digits | 'h' digits  # fvg5: found on m5 candles
 
 # values
-extreme := period '.' ('high' | 'low')  # a price, and when it was made
+extreme := period '.' ('high' | 'low' | 'limit')  # a price, and when it
+                                  # was made; limit: the high or the low
 price   := extreme ['.' 'price']
          | period '.' ('open' | 'close' | 'mid' | 'ce' | 'dq' | 'uq')
-         | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
+         | zone '.' ('high' | 'low' | 'limit' | 'ce' | 'mid' | 'dq' | 'uq'
            | 'settle' | 'open')   # settle, open: of a gap
 time    := extreme | (period | zone) '.' 'start'
 number  := term (('+' | '-') term)*
@@ -1199,6 +1200,14 @@ does    := ('takes' | 'soups') extreme
 level   := price | zone
 name    := letter (letter | digit | '_')*  # defined with :=
 text    := any characters             # a part of a query
+
+# shorthands
+# list day soups x        is  list day where day soups x: a cond after
+#                             units starting with what follows a period
+#                             (a verb, a state, is) is about them
+# day soups asia.limit    is  day soups asia.high or day soups asia.low:
+#                             each limit in an atom is the high or the low
+# time when day takes asia.limit   the first of them that happened
 ```
 
 ## Indicators and Pine

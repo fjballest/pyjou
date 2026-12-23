@@ -1761,6 +1761,12 @@ Conditions join with `and`, `or`, `not` and parentheses:
     where asia consolidating and not london takes asia.high
     where (mon uptrending or mon upreversing) and tue down
 
+`limit` is the high or the low: `day soups asia.limit` is `day soups
+asia.high or day soups asia.low`. Each limit in a condition is either one
+(two of them make four ways, all with `or`); `time when day takes
+asia.limit` is the first one taken. It is for what happened and for
+conditions only: `dist asia.limit` says to pick one.
+
 `when` gives when something happened (the last of a `then`): `time`,
 `hour`, `minute`, `session`, `day` or `date` before it says what of that
 moment: `session when day takes asia.low` is the session in which the Asia
@@ -1805,8 +1811,7 @@ rthog.ce` looks from 09:30, `day takes nwog.high` from the open of the
 week, `day takes premarket.high` from 09:00.
 
     list day where 09:00-09:30 takes premarket.high   its high taken before 09:30
-    share day soups premarket.high or day soups premarket.low
-                                                      a turtle soup of either side
+    list day soups premarket.limit                    a turtle soup of either side
 
 #### Fair value gaps
 
@@ -1841,6 +1846,11 @@ from the third candle of that FVG.
 | `share` *condition* | the part of them where it holds, in % |
 | `dist` *value* | how many had each value: conditions, days, sessions, hours; numbers in ranges |
 | `avg`, `median`, `min`, `max`, `sum` *number* | of the number, over them |
+
+A condition right after what `count` or `list` count is a `where`, and
+when it goes on as from a period (a verb, a state, `is`) it is about
+them: `list day soups asia.high` is `list days where day soups
+asia.high`, `count days trending` is `count days where day trending`.
 
 #### of, where, by, in, on
 
@@ -1992,7 +2002,7 @@ the sections above say what each one means.
 ```
 line    := name ':=' [text]     # names text, for the queries after it
          | query
-query   := ('count' | 'list') [units] clause*
+query   := ('count' | 'list') [units] [cond] clause*  # where cond
          | 'share' cond [over] clause*
          | 'dist' value [over] clause*
          | ('avg' | 'median' | 'min' | 'max' | 'sum') number [over] clause*
@@ -2031,10 +2041,11 @@ gap     := 'rthog' | 'ndog' | 'nwog' | 'premarket'  # premarket: its range
 fvgtf   := ['m'] digits | 'h' digits  # fvg5: found on m5 candles
 
 # values
-extreme := period '.' ('high' | 'low')  # a price, and when it was made
+extreme := period '.' ('high' | 'low' | 'limit')  # a price, and when it
+                                  # was made; limit: the high or the low
 price   := extreme ['.' 'price']
          | period '.' ('open' | 'close' | 'mid' | 'ce' | 'dq' | 'uq')
-         | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
+         | zone '.' ('high' | 'low' | 'limit' | 'ce' | 'mid' | 'dq' | 'uq'
            | 'settle' | 'open')   # settle, open: of a gap
 time    := extreme | (period | zone) '.' 'start'
 number  := term (('+' | '-') term)*
@@ -2094,6 +2105,14 @@ does    := ('takes' | 'soups') extreme
 level   := price | zone
 name    := letter (letter | digit | '_')*  # defined with :=
 text    := any characters             # a part of a query
+
+# shorthands
+# list day soups x        is  list day where day soups x: a cond after
+#                             units starting with what follows a period
+#                             (a verb, a state, is) is about them
+# day soups asia.limit    is  day soups asia.high or day soups asia.low:
+#                             each limit in an atom is the high or the low
+# time when day takes asia.limit   the first of them that happened
 ```
 
 ### From RoadBook

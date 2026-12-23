@@ -16,7 +16,7 @@ from datetime import date, timedelta
 GRAMMAR = """
 line    := name ':=' [text]     # names text, for the queries after it
          | query
-query   := ('count' | 'list') [units] clause*
+query   := ('count' | 'list') [units] [cond] clause*  # where cond
          | 'share' cond [over] clause*
          | 'dist' value [over] clause*
          | ('avg' | 'median' | 'min' | 'max' | 'sum') number [over] clause*
@@ -55,10 +55,11 @@ gap     := 'rthog' | 'ndog' | 'nwog' | 'premarket'  # premarket: its range
 fvgtf   := ['m'] digits | 'h' digits  # fvg5: found on m5 candles
 
 # values
-extreme := period '.' ('high' | 'low')  # a price, and when it was made
+extreme := period '.' ('high' | 'low' | 'limit')  # a price, and when it
+                                  # was made; limit: the high or the low
 price   := extreme ['.' 'price']
          | period '.' ('open' | 'close' | 'mid' | 'ce' | 'dq' | 'uq')
-         | zone '.' ('high' | 'low' | 'ce' | 'mid' | 'dq' | 'uq'
+         | zone '.' ('high' | 'low' | 'limit' | 'ce' | 'mid' | 'dq' | 'uq'
            | 'settle' | 'open')   # settle, open: of a gap
 time    := extreme | (period | zone) '.' 'start'
 number  := term (('+' | '-') term)*
@@ -118,6 +119,14 @@ does    := ('takes' | 'soups') extreme
 level   := price | zone
 name    := letter (letter | digit | '_')*  # defined with :=
 text    := any characters             # a part of a query
+
+# shorthands
+# list day soups x        is  list day where day soups x: a cond after
+#                             units starting with what follows a period
+#                             (a verb, a state, is) is about them
+# day soups asia.limit    is  day soups asia.high or day soups asia.low:
+#                             each limit in an atom is the high or the low
+# time when day takes asia.limit   the first of them that happened
 """
 
 STATS = ["count", "share", "dist", "avg", "median", "min", "max", "sum", "list"]
@@ -207,6 +216,7 @@ class Parser:
 		q["stat"] = v
 		if v in ("count", "list"):
 			q["unit"] = self.unit(False)
+			q["where"] = self.listcond(q["unit"])
 		elif v == "share":
 			q["what"] = self.cond()
 		else:
@@ -230,6 +240,17 @@ class Parser:
 		if len(q["by"]) > 2:
 			raise QueryError("at most two keys after by")
 		return q
+
+	def listcond(self, unit):
+		"""the cond after count or list [units], or None: list day soups
+		x is list day where day soups x"""
+		if self.peek()[0] == "end" or self.at(*CLAUSESTART):
+			return None
+		kind, v, pos = self.peek()
+		if unit is not None and (self.at("is", "not", "then", *VERBS) or (kind == "word" and v in STATES)):
+			self.k -= 1
+			self.toks[self.k] = ("word", unit, self.toks[self.k][2])	# days: the unit, as a period
+		return self.cond()
 
 	def unit(self, need):
 		"""days, weeks...: what is counted, as its unit (day); None if
@@ -329,23 +350,23 @@ class Parser:
 		a = self.expr()
 		state = self.state()
 		if state is not None:
-			return ("is", a, state[0], state[1])
+			return withlimits(("is", a, state[0], state[1]))
 		if self.take("is"):
 			neg = self.take("not")
 			kind, v, pos = self.peek()
 			if kind not in ("word", "num"):
 				self.fail("expected what it is")
 			self.k += 1
-			return ("is", a, STATES.get(v, v) if kind == "word" else v, neg)
+			return withlimits(("is", a, STATES.get(v, v) if kind == "word" else v, neg))
 		for op in (">=", "<=", "!=", "==", "=", ">", "<"):
 			if self.take(op):
-				return ("cmp", "==" if op == "=" else op, a, self.expr())
+				return withlimits(("cmp", "==" if op == "=" else op, a, self.expr()))
 		if self.take("inside"):
-			return ("inside", a, self.expr())
+			return withlimits(("inside", a, self.expr()))
 		if self.at(*VERBS):
-			return self.seq(a)
+			return withlimits(self.seq(a))
 		if self.at("then"):
-			return self.seq(None, a)
+			return withlimits(self.seq(None, a))
 		return ("true", a)
 
 	def state(self):
@@ -420,7 +441,7 @@ class Parser:
 		if kind == "word" and v in TIMEATTRS and self.peek(1)[1] == "when":
 			self.k += 2
 			s = self.atom()
-			if s[0] != "seq":
+			if not isevents(s):
 				raise QueryError(f"when takes what happened: {v} when day takes asia.low", pos)
 			return ("when", s, [v] + self.attrs())
 		if self.take("("):
@@ -466,6 +487,34 @@ class Parser:
 		else:
 			self.fail("expected a period, like day, week, asia or mon")
 		return ("path", base, self.attrs())
+
+def withlimits(n):
+	"""atom n with its limits (asia.limit) each the high or the low: n
+	if it has none, else the or of every way of picking them"""
+	vs = ways(n)
+	return vs[0] if len(vs) == 1 else orof(vs)
+
+def ways(n):
+	"""every version of tree n, each limit in it the high or the low"""
+	if isinstance(n, tuple) and n and n[0] == "path" and "limit" in n[2]:
+		k = n[2].index("limit")
+		return [v for side in ("high", "low") for v in ways(("path", n[1], n[2][:k] + [side] + n[2][k + 1:]))]
+	if not isinstance(n, (tuple, list)):
+		return [n]
+	out = [[]]
+	for x in n:
+		out = [w + [y] for w in out for y in ways(x)]
+	return [type(n)(w) for w in out]
+
+def orof(ns):
+	a = ns[0]
+	for b in ns[1:]:
+		a = ("or", a, b)
+	return a
+
+def isevents(n):
+	"""whether n is what happened: a seq, or the or of seqs (limits)"""
+	return n[0] == "seq" or (n[0] == "or" and isevents(n[1]) and isevents(n[2]))
 
 OLDWHEN = re.compile(r"\(when\s+([^()]*?)\s*\)\.([a-z]+)")
 OLDAMONG = re.compile(r"\bamong\s+(year|month|week|day|session|macro)\b(?!\.)")
