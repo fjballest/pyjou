@@ -2,7 +2,8 @@
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_indmenu.py
 # the Ind menu of the drawing bar: indicators on or off in each window,
 # the menu open while clicking, settings on a right click; Show Indicators
-# at its top hides them all and shows them again; the bar's icons.
+# at its top hides them all and shows them again; Reload Indicators
+# reads them again from their files; the bar's icons.
 #
 import os
 import sys
@@ -130,6 +131,22 @@ check([a.text() for a in w.indmenu.actions() if a.isCheckable() and a.isChecked(
 w.indmenu.actions()[0].setChecked(False)
 check(not w.isindshown() and w.shownind() == [], "which hides them too")
 w.indmenu.actions()[0].setChecked(True)
+
+# Reload Indicators: the scripts read again from their files, edited since
+p = indicators.importedpath("Bind")
+st = os.stat(p)
+with open(p, "w") as f:
+	f.write('indicator("Bknd", overlay = true)\nlabel.new(bar_index, high, "Bknd")\n')
+os.utime(p, (st.st_atime, st.st_mtime))	# even when the edit didn't change its time or size
+check(drawn() == ["Bind"], "an edit unseen while its run is kept")
+check("&Reload Indicators" in [a.text() for a in w.indmenu.actions()], "Reload Indicators in View ▸ Indicators")
+m.popup(w.indbtn.mapToGlobal(QPoint(0, w.indbtn.height())))
+app.processEvents()
+reload = next(a for a in m.actions() if a.text() == "Reload Indicators")
+reload.trigger()
+settle()
+check(drawn() == ["Bknd"] and "read again" in w.statusBar().currentMessage(), "Reload Indicators (Ind menu too) runs them as they are now")
+m.hide()
 w2.close()
 print("ALL OK")
 os._exit(0)

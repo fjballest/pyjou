@@ -1037,7 +1037,10 @@ class IndMenu(QMenu):
 			a.setCheckable(True)
 			a.setChecked(name in on)
 			a.setData(name)
-		if not have:
+		if have:
+			self.addSeparator()
+			self.addAction("Reload Indicators", self.win.reloadindicators)
+		else:
 			a = self.addAction("No indicators: View ▸ Indicators ▸ Import Indicators…")
 			a.setEnabled(False)
 

@@ -1,3 +1,5 @@
+	- Reload Indicators (Ind menu, View ▸ Indicators) runs all the
+	  indicators again, read from their files as they are now.
 	- Shift-click on a drawing adds it to those selected (util, shared
 	  with RoadBook). Select All Drawings (⌘A) takes only those in view.
 	- A study picked is scrolled to the times of its drawings (on the

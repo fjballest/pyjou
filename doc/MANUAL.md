@@ -1302,7 +1302,9 @@ look for indicators in (a folder of Pine scripts kept elsewhere, say):
 those folders are looked for first, in the order listed (**Up** and
 **Down** change it), then the imported ones, and the first one found of a
 name is the one used. So editing a script in its own folder is enough, even
-if an older copy of it was imported. Indicators of those folders are not
+if an older copy of it was imported. **Reload Indicators**, at the end of the
+**Ind** menu and in **View ▸ Indicators**, runs them all again, read from
+their files now, so the charts show the edits made to them at once. Indicators of those folders are not
 removed from the menu; take the folder out instead.
 
 An indicator is run on the candles as if the last candle shown were the

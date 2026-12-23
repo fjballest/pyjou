@@ -458,6 +458,13 @@ def cancel():
 	if _runner is not None:
 		_runner.cancel()
 
+def reload():
+	"""forget the runs made, so the scripts are read again from their
+	files and run anew (the last runs stay on the charts until then)"""
+	cancel()
+	with _lock:
+		_cache.clear()
+
 def results(data, low, g, tf, wait=True, run=True, names=None):
 	"""(the runs of the scripts that are on for the chart of geometry g,
 	whether some are still to come): [pine.Result]. Without wait the

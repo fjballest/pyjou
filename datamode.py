@@ -820,6 +820,7 @@ class DataModeMixin:
 			a.setCheckable(True)
 			a.setChecked(self.isindshown())
 			a.toggled.connect(self.setindshown)
+			m.addAction("&Reload Indicators", self.reloadindicators)
 			m.addSeparator()
 		for name, _ in have:
 			a = m.addAction(name)
@@ -977,6 +978,12 @@ class DataModeMixin:
 		"""draw the data charts again with the indicators on now (and their
 		inputs), in every window and in the panes of their multi-TF views"""
 		self.redrawall()
+
+	def reloadindicators(self):
+		"""run the indicators again, read from their files (edited since)"""
+		indicators.reload()
+		self.indicatorschanged()
+		self.statusBar().showMessage("Indicators read again from their files", 5000)
 
 	def importindicators(self):
 		paths, _ = QFileDialog.getOpenFileNames(self, "Import Indicators", os.path.expanduser("~"),
