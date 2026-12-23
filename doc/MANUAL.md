@@ -1692,7 +1692,8 @@ each journal had its own, and the first one opened moves it there. It has them a
 `back` (0.5, *b* for a consolidation) and `reverse` (0.67, *b* for a
 reversal the other way), and `swing` (0.5), the size of the swings counted
 by `swings`, with `chop` (4) and `wicks` (0.55) for chopping. It also has `near` (0.02) and `bounce` (0.1) for `rejects`,
-as parts of the average range of a day, and those of trending away. A
+as parts of the average range of a day, those of trending away, and
+the hours of the `premarket` gap (7 and 9). A
 line left out takes its default, and the ones not understood are said
 when saving. A change is used by the next query.
 
@@ -1776,6 +1777,7 @@ TradingView is needed):
 | `rthog` | the close at 16:15 of the day before (the last candle before it) and the open at 09:30 |
 | `ndog` | the close before 17:00 of the day before and the open at 18:00; there is none on Mondays |
 | `nwog` | Friday's close before 17:00 and the open of the week, Sunday 18:00 |
+| `premarket` | the low and the high of the premarket, 07:00 to 09:00 (`premarketstart`, `premarketend` in `conditions.txt`); it has `open`, `close` and `dir` (`up` when it closes above its open) in place of `settle` and `open` |
 
 They are of the day being counted: `rthog`, `prev day.rthog`,
 `mon.rthog`, `week.nwog`. A query about `nwog` alone counts weeks. A gap
@@ -1800,7 +1802,11 @@ mornings opening over it. `inside` stands for any of the quarters,
 
 A level of a gap is looked for after the gap is made: `day touches
 rthog.ce` looks from 09:30, `day takes nwog.high` from the open of the
-week.
+week, `day takes premarket.high` from 09:00.
+
+    list day where 09:00-09:30 takes premarket.high   its high taken before 09:30
+    share day soups premarket.high or day soups premarket.low
+                                                      a turtle soup of either side
 
 #### Fair value gaps
 
@@ -1937,7 +1943,7 @@ With the opening gaps and FVGs:
 
 A line `name := text` gives text a name, for any query after it:
 
-    premarket := 07:00-09:00
+    early := 07:00-09:00
     dist premarket.cond
     bigday := day.range > 400
     share nyam uptrending where bigday
@@ -2021,7 +2027,7 @@ clock   := h[h] ':' mm | hhmm
 zone    := [period '.'] gap
          | period '.' ['last'] ['bull' | 'bear'] 'fvg' [fvgtf]
          | zone '.' ('q1' | 'q2' | 'q3' | 'q4')  # a quarter, from the bottom
-gap     := 'rthog' | 'ndog' | 'nwog'
+gap     := 'rthog' | 'ndog' | 'nwog' | 'premarket'  # premarket: its range
 fvgtf   := ['m'] digits | 'h' digits  # fvg5: found on m5 candles
 
 # values

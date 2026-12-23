@@ -78,6 +78,8 @@ DEFAULTS = {
 	"bigpull": 0.4,		# ...pulling back at most this much from the extreme made so far...
 	"bigback": 0.25,	# ...closing at most this far from the extreme it ends at...
 	"bigsize": 1.0,		# ...with a range at least this many times the average of the days before
+	"premarketstart": 7,	# the premarket range: from this hour (New York)...
+	"premarketend": 9,	# ...to this one
 }
 AWAYTF = 5	# the candles trending away is found on, when there are (minutes)
 CONDFILE = libfiles.CONDFILE	# in ~/lib/dayjournal, for every journal (Settings ▸ Advanced)
@@ -116,6 +118,8 @@ CONDHELP = """# the thresholds of the conditions of queries (View ▸ Queries), 
 #	pulled back at most bigpull from the extreme made so far, closed at
 #	most bigback from the extreme it went to, and its range was at least
 #	bigsize times the average of the days before (1 is as large)
+# premarketstart, premarketend: the hours (New York, 9.5 is 09:30) of the
+#	premarket range, the premarket gap: from its low to its high
 """
 
 def defaulttext():
@@ -408,7 +412,8 @@ def show(v):
 	return str(v)
 
 class Zone:
-	"""a range of prices: an opening gap (rthog, ndog, nwog), an FVG, or a
+	"""a range of prices: an opening gap (rthog, ndog, nwog), the premarket
+	range, an FVG, or a
 	quadrant of one; s and e, the wall times it is from (e, when it was
 	made: what takes it is looked for after)"""
 	def __init__(self, kind, low, high, s, e, model, **more):
@@ -460,7 +465,7 @@ class Zone:
 		raise QueryError(f"a {self.kind} has no {a}: it has high, low, ce, dq, uq, q1…q4, size, start"
 			+ "".join(", " + k for k in self.more))
 
-GAPS = ("rthog", "ndog", "nwog")
+GAPS = ("rthog", "ndog", "nwog", "premarket")
 RTHCLOSE, RTHOPEN = 16.25, 9.5	# the settlement and the open of the regular session, hours of the day
 FVGRE = re.compile(r"(last)?(bull|bear)?fvg(s)?(?:_?(m?\d+|h\d+))?$")
 
@@ -531,7 +536,8 @@ class Model:
 		nwog), or None: rthog from the close at 16:15 of the day before to
 		the open at 09:30; ndog from the close before 17:00 the day before to
 		the open at 18:00 (none on Mondays: that is the nwog); nwog from
-		Friday's close to the open of the week"""
+		Friday's close to the open of the week; premarket from the low to
+		the high of the hours premarketstart to premarketend"""
 		if kind == "nwog":
 			n = n - (n + 3) % 7
 		key = (kind, n)
@@ -540,6 +546,8 @@ class Model:
 		return self.gaps[key]
 
 	def findgap(self, kind, n):
+		if kind == "premarket":
+			return self.premarket(n)
 		c = self.fine()
 		i = c.dayindex.get(n)
 		if kind == "nwog" and i is None:	# the week's first day with candles
@@ -567,6 +575,17 @@ class Model:
 		e = int(c.wall[o])
 		return Zone(kind, min(settle, op), max(settle, op), int(c.wall[k]), e, self,
 			settle=settle, open=op, dir="up" if op >= settle else "down")
+
+	def premarket(self, n):
+		"""the premarket range of day n as a gap, or None"""
+		p = self.window(n, "premarket", self.th["premarketstart"], self.th["premarketend"])
+		hi, lo = p.high(), p.low()
+		if hi is None or lo is None:
+			return None
+		c = self.c
+		op, cl = float(c.o[p.i]), float(c.c[p.j - 1])
+		return Zone("premarket", lo.price, hi.price, p.s, p.e, self,
+			open=op, close=cl, dir="up" if cl >= op else "down")
 
 	# fair value gaps
 	def fvglist(self, p, tf, kind=None):
@@ -963,9 +982,9 @@ def unitof(q):
 		return "macro"
 	if "session" in words:
 		return "session"
-	if "nwog" in words and not words & ({"day", "rthog", "ndog", "window", "hour"} | set(SESSIONS)):
+	if "nwog" in words and not words & ({"day", "rthog", "ndog", "premarket", "window", "hour"} | set(SESSIONS)):
 		return "week" if not words & {"month", "year"} else ("month" if "month" in words else "year")
-	if words & (set(SESSIONS) | {"window", "hour", "rthog", "ndog"}):
+	if words & (set(SESSIONS) | {"window", "hour", "rthog", "ndog", "premarket"}):
 		# a session named as mon.asia keeps to the week
 		if "day" in words or not words & set(WEEKDAYS):
 			return "day"

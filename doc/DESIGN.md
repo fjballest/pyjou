@@ -1132,7 +1132,7 @@ clock   := h[h] ':' mm | hhmm
 zone    := [period '.'] gap
          | period '.' ['last'] ['bull' | 'bear'] 'fvg' [fvgtf]
          | zone '.' ('q1' | 'q2' | 'q3' | 'q4')  # a quarter, from the bottom
-gap     := 'rthog' | 'ndog' | 'nwog'
+gap     := 'rthog' | 'ndog' | 'nwog' | 'premarket'  # premarket: its range
 fvgtf   := ['m'] digits | 'h' digits  # fvg5: found on m5 candles
 
 # values

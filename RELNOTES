@@ -1,3 +1,7 @@
+	- Queries: premarket, a gap from the low to the high of 07:00 to
+	  09:00 (premarketstart, premarketend in conditions.txt), with
+	  high, low, ce, q1..q4, open, close, dir: list day where
+	  09:00-09:30 takes premarket.high.
 	- A capture taken from the data view (Capture, Add Chart as
 	  Capture) flashes the window white, as a phone's camera does.
 	- Reload Indicators (Ind menu, View ▸ Indicators) runs all the
