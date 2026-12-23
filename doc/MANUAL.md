@@ -1002,8 +1002,10 @@ drawings or one of the chart's studies (the one shown is checked), starts
 a **New Study…** (empty till something is drawn in it), and puts the
 drawings selected in a study (**Put Selected In**: one of the chart's or
 of the ones used last, a new one, or none when all are shown). **Edit ▸
-Select All Drawings** (⌘A) selects every drawing of the chart (in the
-multi-TF view, of the pane last used) or of the capture shown.
+Select All Drawings** (⌘A) selects every drawing in view on the chart
+(in the multi-TF view, of the pane last used) or on the capture shown,
+not those scrolled out of it; a shift-click on a drawing adds it to those
+selected.
 
 **Edit ▸ Study…** (⌥⌘L) with drawings selected puts them in a study (the
 label typed, or one offered: those of the chart, then the ones used last);

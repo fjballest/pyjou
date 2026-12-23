@@ -281,13 +281,15 @@ class StudiesMixin:
 		return [it for it in w.view.scene().selectedItems() if it is not w.view.pixitem and hasattr(it, "todict")]
 
 	def selectalldrawings(self):
-		"""Select All Drawings: every drawing of the chart or capture shown"""
+		"""Select All Drawings: every drawing of the chart or capture shown
+		that is in view (not those scrolled out of it)"""
 		v = self.studypane().view
 		if v.drawing is not None or not v.hasimage():
 			return
+		seen = v.mapToScene(v.viewport().rect()).boundingRect()
 		for it in v.shapes():
 			if hasattr(it, "todict"):
-				it.setSelected(True)
+				it.setSelected(it.isVisible() and it.sceneBoundingRect().intersects(seen))
 
 	def putinstudy(self, label):
 		"""put the drawings selected in study label ("" none), as one undo step"""

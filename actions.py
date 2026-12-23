@@ -152,7 +152,7 @@ class ActionsMixin:
 		for a in (self.studycapact, self.allstudycapact):
 			a.setEnabled(False)	# in the data view
 		self.selallact = self.mkaction("Select &All Drawings", self.selectalldrawings, None, "Ctrl+A",
-			"select every drawing of the chart or capture shown (in the multi-TF view, of the pane last used)")
+			"select every drawing in view on the chart or capture shown (in the multi-TF view, of the pane last used)")
 		self.matchact = self.mkaction("&Match Week…", self.matchweek, None, "Ctrl+Shift+M",
 			"compare the week profile shown, a week in progress, with the same days of the other weeks, and list the closest")
 		self.resetprofact = self.mkaction("Find the Data Profile Again", self.resetprofile, None, None,
