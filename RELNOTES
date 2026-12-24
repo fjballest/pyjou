@@ -1,7 +1,3 @@
-	- Drawings to Data on a capture DayJournal drew (its title says
-	  New York time) puts the drawings where they were, not half a
-	  candle to the right: its time labels are at the candles' starts,
-	  TradingView's at their middles.
 	- Parts of a data chart hidden (Hide Portion) are kept like its
 	  drawings: saved with them, in the study shown when hidden (shown,
 	  removed and renamed with it). A capture of the chart keeps them

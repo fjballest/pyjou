@@ -1827,7 +1827,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			price = None
 		if xhours is None or price is None or not g.ok:
 			return tf, hours, "Couldn't read the times and prices of the capture: its drawings are not on the chart.", 0
-		moved = capture.ondata(drawn, xhours, price, g, not capture.isownchart(raw))["shapes"]
+		moved = capture.ondata(drawn, xhours, price, g)["shapes"]
 		if study:
 			moved = [{**sh, "study": study} for sh in moved]
 		name = self.drawkey(key, tf)

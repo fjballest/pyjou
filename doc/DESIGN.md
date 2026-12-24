@@ -876,9 +876,7 @@ the study shown, `sethides` puts them in `pending` (`withhides`), and
 `Data.savedrawing`, `studiesof` and `restudy` (remove, rename) count
 them. `addchart` copies the hidden ones, without study, into the
 capture's drawing (`capturedrawing` keeps them through its edits, crops
-and scales); `capturemoves` (which tells DayJournal's own charts by
-their title, `capture.isownchart`: labels at candle starts, so `ondata`
-adds no half candle) gives them to `capture.axesof` as `hidden`,
+and scales); `capturemoves` gives them to `capture.axesof` as `hidden`,
 which fits the time labels with them out (`dataview.squeezed`, the
 same as `Geom.shown`), and puts them on the chart in the study.
 `renderdata` sets `Geom.hides`, the hidden ones in `t`; `Geom.X` and `t`

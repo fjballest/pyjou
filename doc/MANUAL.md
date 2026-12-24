@@ -989,10 +989,7 @@ and lows of its wicks, at the times of its time axis), and the status bar
 says so; one without its time axis, or whose candles don't match, keeps
 them to itself. TradingView shows the prices as they were, so on a
 capture of a day before a change of contract they are moved by the rolls
-after it, as the data was (see `rolls.txt`). On a capture of a chart
-DayJournal drew (its title says New York time) the time labels are where
-candles start, not at their middles as on TradingView's, and the
-drawings are placed so. **To Data** (⌥⌘D, **File ▸ Drawings to Data**), the
+after it, as the data was (see `rolls.txt`). **To Data** (⌥⌘D, **File ▸ Drawings to Data**), the
 button in place of **Capture** on the captures, does that in the same
 window: it goes to the data view with them. What is drawn on a chart is
 kept for its time frame (`d261117-m5.drw`). Both first ask the study the
