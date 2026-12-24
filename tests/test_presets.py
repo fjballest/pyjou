@@ -282,7 +282,7 @@ def editline(dl):
 	def form(f):
 		check(not f.namebox.isVisibleTo(f) and f.extend is not None, "the line form, without Save as")
 		f.dash.setCurrentIndex(f.dash.findData("dot"))
-		f.extend.setChecked(True)
+		f.extend.setCurrentIndex(f.extend.findData("across"))
 		f.accept()
 	later(form)
 	dl.edit()
@@ -290,7 +290,7 @@ def editline(dl):
 later(editline)
 bar.editsaved("line")
 pdl = drawbar.savedshapes("line")["PDL"]
-check(pdl["dash"] == "dot" and pdl["extend"] is True and pdl["label"] == "PDH", "the saved line changed, its label kept")
+check(pdl["dash"] == "dot" and pdl["extend"] == "across" and pdl["label"] == "PDH", "the saved line changed, its label kept")
 def editfiblevels(dl):
 	check(dl.list.item(0).text() == "OTE (built-in)" and dl.names() == ["Mine"], "the built-in sets listed first, then the saved")
 	dl.select("Mine")

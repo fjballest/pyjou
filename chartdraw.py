@@ -72,7 +72,7 @@ class ChartDrawMixin:
 			a, b = QPointF(g.L + g.pw * 0.25, q.y()), QPointF(g.L + g.pw * 0.75, q.y())
 		d = dict(marklook())
 		color, width = d.pop("color", MARKPLAIN["color"]), float(d.pop("width", MARKPLAIN["width"]))
-		d.update(extend=True, mark=True)
+		d.update(extend="across", mark=True)
 		it = LineShape(a, b, color, width, **d)
 		v.additem(it)
 		v.undo.push(AddCmd(v.scene(), it))
