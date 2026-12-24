@@ -215,7 +215,8 @@ def fitline(pts):
 def axesof(raw, boxes, w, h, hidden=()):
 	"""(hours of x, price of y, x where the price axis starts): functions
 	mapping a point of a capture of a day (w by h pixels) to its time
-	(hours from midnight, under 0 the day before; of a candle's middle)
+	(hours from midnight, under 0 the day before; of a candle's middle on
+	TradingView's, of its start on DayJournal's: see isownchart)
 	and price, fitted to the labels of its time and price axes the OCR
 	read (raw, with their boxes); either is None when there aren't two
 	that agree, and the axis at w without one. hidden, [(h0, h1)] in
@@ -327,12 +328,22 @@ def bycandles(path, raw, boxes, hours, bars):
 	xs = ((wall - zero) / 3600 - b) / a
 	return candlefit(img, xs, hi, lo, top, bottom)
 
-def ondata(drawing, hours, price, g):
+OWNTITLE = "new york time"	# in the title of a chart of DayJournal: Wed 26-12-09 (New York time)
+
+def isownchart(raw):
+	"""whether a capture, as the OCR read it (raw), is a chart DayJournal
+	drew: its time labels are where candles start, not at their middles
+	as TradingView puts them"""
+	return any(OWNTITLE in t.casefold() for t, _ in raw or [])
+
+def ondata(drawing, hours, price, g, mid=True):
 	"""drawing (see viewer.drawingdata), made on a capture of a day whose
 	times and prices are hours and price (see axesof), moved onto the
-	data chart of that day of geometry g"""
+	data chart of that day of geometry g; mid, whether hours are those
+	of the candles' middles (TradingView's), not of where they start"""
 	import dataview
-	return dataview.movedrawing(drawing, lambda q: [round(g.X(hours(q[0]) + g.cw / 2), 1), round(g.Y(price(q[1])), 1)])
+	half = g.cw / 2 if mid else 0
+	return dataview.movedrawing(drawing, lambda q: [round(g.X(hours(q[0]) + half), 1), round(g.Y(price(q[1])), 1)])
 
 def weekname(d):
 	"""the date in the name of the week profile for the week of d, or for the week
