@@ -1,6 +1,9 @@
 	- A line extends before its points (left, or up when vertical),
 	  after them (right, or down) or across: its form has Extend:
 	  No / Before / After / Across. Lines saved extended stay across.
+	- Indicators: a box or line extended right (a 1PFVG) made days
+	  before the times shown goes across the chart again; zoomed in,
+	  it stopped part way (once at 18:00).
 	- Parts of a data chart hidden (Hide Portion) are kept like its
 	  drawings: saved with them, in the study shown when hidden (shown,
 	  removed and renamed with it). A capture of the chart keeps them

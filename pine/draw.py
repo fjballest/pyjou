@@ -82,10 +82,17 @@ def font(size, formatting="none"):
 		f.setItalic(True)
 	return f
 
+def far(big, *cs):
+	"""how far to go from points of coordinates cs to get big past the
+	chart, wherever they are: points of a zoomed-in chart can be far off
+	its edges (a box made days before the time shown)"""
+	return big + max(abs(c) for c in cs)
+
 def extended(x1, y1, x2, y2, ext, big):
 	dx, dy = x2 - x1, y2 - y1
 	if dx == 0 and dy == 0:
 		return x1, y1, x2, y2
+	big = far(big, x1, y1, x2, y2)
 	n = math.hypot(dx, dy)
 	ux, uy = dx / n * big, dy / n * big
 	if ext in ("r", "b"):
@@ -167,10 +174,11 @@ def box(p, g, m, b, big):
 	y1, y2 = m.Y(b.top), m.Y(b.bottom)
 	if None in (x1, x2, y1, y2):
 		return
+	reach = far(big, x1, x2)
 	if b.extend in ("r", "b"):
-		x2 = max(x1, x2) + big
+		x2 = max(x1, x2) + reach
 	if b.extend in ("l", "b"):
-		x1 = min(x1, x2) - big
+		x1 = min(x1, x2) - reach
 	r = QRectF(QPointF(min(x1, x2), min(y1, y2)), QPointF(max(x1, x2), max(y1, y2)))
 	fill = qcolor(b.bgcolor)
 	edge = qcolor(b.border_color)
