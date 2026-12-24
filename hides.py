@@ -5,8 +5,10 @@
 # after what is left of it, with a dashed line where it was. Its handle
 # on the time axis hides it or shows it again (a click), or forgets it (a
 # right click, or Del with the mouse on it). Each chart, in each time
-# frame, has its own, for as long as the window is open (a part of
-# MainWindow, mainwin.py).
+# frame, has its own, kept like its drawings: in its drawing file, under
+# "hides", not saved till the drawings are, each in the study shown when
+# it was made (shown with it, or with all the drawings). A part of
+# MainWindow, mainwin.py.
 #
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QAction, QCursor
@@ -15,14 +17,33 @@ from PySide6.QtWidgets import QMenu
 import numpy as np
 
 import dataview
+import mainwin as M
+from util.drawing import DRAWVERSION
 
 MINPICK = 3	# pixels of the chart a part to hide takes at least
 
+HIDESKEY = "hides"	# where a drawing keeps them: [{"from": UTC s, "to": UTC s, "hidden": bool, "study": label}]
+
+def hidesof(drawing):
+	"""the parts of a chart hidden, or that can be, kept in drawing (see
+	HIDESKEY); "study" only when made in one"""
+	return list((drawing or {}).get(HIDESKEY, []))
+
+def withhides(drawing, hides):
+	"""drawing with hides kept in it (none: without the key); None when it
+	has nothing then"""
+	d = {k: v for k, v in (drawing or {}).items() if k != HIDESKEY}
+	if hides:
+		d[HIDESKEY] = list(hides)
+	if not d.get("shapes") and not hides:
+		return None
+	return {"version": DRAWVERSION, "shapes": [], **d}
+
 def hiddentimes(hides, g):
-	"""the times of chart g of hides [[s0, s1, hidden]] (UTC seconds) that
-	are hidden, as Geom.hides wants them: [(t0, t1)], sorted, apart"""
+	"""the times of chart g of hides (see HIDESKEY) that are hidden, as
+	Geom.hides wants them: [(t0, t1)], sorted, apart"""
 	got = []
-	for a, b in sorted((g.tx(s0), g.tx(s1)) for s0, s1, on in hides if on):
+	for a, b in sorted((g.tx(h["from"]), g.tx(h["to"])) for h in hides if h["hidden"]):
 		if got and a <= got[-1][1]:
 			got[-1] = (got[-1][0], max(got[-1][1], b))
 		else:
@@ -46,12 +67,38 @@ class HidesMixin:
 	def hideskey(self):
 		return (*self.datakey, self.datashowntf)
 
+	def charthides(self, kind, d, tf):
+		"""the parts hidden, or that can be, of the chart of day or week d
+		in tf, of every study: not saved yet, or as saved"""
+		name = self.drawkey((kind, d), tf)
+		return hidesof(self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf))
+
+	def shownhides(self, kind, d, tf):
+		"""those of them the chart shows: of the study shown, or all"""
+		study = self.studyshown()
+		return [h for h in self.charthides(kind, d, tf) if study is None or h.get("study") == study]
+
+	def sethides(self, hides):
+		"""the parts hidden of the chart shown are hides (of every study),
+		not saved yet (or back as saved); it is drawn again"""
+		key, tf = self.datakey, self.datashowntf
+		name = self.drawkey(key, tf)
+		saved = self.data.readdrawing(*key, tf)
+		now = withhides(self.pending[name] if name in self.pending else saved, hides)
+		if M.samedrawing(now, saved):
+			self.pending.pop(name, None)
+		else:
+			self.pending[name] = now
+		self.updatetitle()
+		self.datapanel.tree.viewport().update()
+		self.showdata(self.datakey, force=True)
+
 	def chartcuts(self):
 		"""the times of the chart shown hidden, or that can be: [(t0, t1, hidden)]"""
 		g = self.datageom
 		if g is None or self.datakey is None:
 			return []
-		return [(g.tx(s0), g.tx(s1), on) for s0, s1, on in self.datahides.get(self.hideskey(), [])]
+		return [(g.tx(h["from"]), g.tx(h["to"]), h["hidden"]) for h in self.shownhides(*self.hideskey())]
 
 	def showcuts(self, pick=None):
 		"""the handles of the times hidden, and the part being picked, on the chart"""
@@ -81,17 +128,13 @@ class HidesMixin:
 
 	def hidetoggle(self, i):
 		"""hide time i of the chart shown, or show it again"""
-		h = self.datahides[self.hideskey()][i]
-		h[2] = not h[2]
-		self.showdata(self.datakey, force=True)
+		h = self.shownhides(*self.hideskey())[i]
+		self.sethides([{**x, "hidden": not x["hidden"]} if x is h else x for x in self.charthides(*self.hideskey())])
 
 	def hideend(self, i):
 		"""forget time i of the chart shown: drawn as always again"""
-		hs = self.datahides[self.hideskey()]
-		del hs[i]
-		if not hs:
-			del self.datahides[self.hideskey()]
-		self.showdata(self.datakey, force=True)
+		h = self.shownhides(*self.hideskey())[i]
+		self.sethides([x for x in self.charthides(*self.hideskey()) if x is not h])
 
 	def hidepicked(self, x):
 		"""the part to hide picked, from where it started to x"""
@@ -103,8 +146,11 @@ class HidesMixin:
 		x0, x1 = sorted((h["x"], x))
 		x0, x1 = max(x0, g.L), min(x1, g.L + g.pw)
 		a, b = candlespan(g, g.t(x0), g.t(x1))
-		self.datahides.setdefault(self.hideskey(), []).append([g.utcat(a), g.utcat(b), True])
-		self.showdata(self.datakey, force=True)
+		h = {"from": g.utcat(a), "to": g.utcat(b), "hidden": True}
+		study = self.studyshown()
+		if study is not None:
+			h["study"] = study
+		self.sethides(self.charthides(*self.hideskey()) + [h])
 
 	def hidemenu(self, ev):
 		"""the right button on the chart: Hide Portion, to pick a part to

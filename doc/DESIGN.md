@@ -867,8 +867,18 @@ and `capturemoves`, the part of Data for Capture that puts a capture's
 drawings on a day's chart; `capturestudy` makes the captures of studies
 (`takecapture`, titled with `Journal.settitle`).
 
-Hidden parts (`hides.py`): `datahides[(kind, d, tf)]` holds
-`[from, to, hidden]` in UTC seconds, per window, for the session.
+Hidden parts (`hides.py`): kept in the chart's drawing, under
+`HIDESKEY` (`"hides"`): `{"from", "to", "hidden", "study"}`, UTC
+seconds, `study` when made in one. `charthides` reads them as the
+drawings are read (pending, else the file), `shownhides` keeps those of
+the study shown, `sethides` puts them in `pending` (`withhides`), and
+`drawchanged` keeps them when the shapes change; `samedrawing`,
+`Data.savedrawing`, `studiesof` and `restudy` (remove, rename) count
+them. `addchart` copies the hidden ones, without study, into the
+capture's drawing (`capturedrawing` keeps them through its edits, crops
+and scales); `capturemoves` gives them to `capture.axesof` as `hidden`,
+which fits the time labels with them out (`dataview.squeezed`, the
+same as `Geom.shown`), and puts them on the chart in the study.
 `renderdata` sets `Geom.hides`, the hidden ones in `t`; `Geom.X` and `t`
 then go through `shown`/`unshown`, which take out the hidden times before
 `t`, so everything drawn with them (candles, indicators, drawings) is cut

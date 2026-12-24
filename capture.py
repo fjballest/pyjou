@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from journal import capturename, htfstem, parsename
+import dataview
 from util.ocrworker import OCRWorker
 
 IMAGEEXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff")
@@ -211,13 +212,16 @@ def fitline(pts):
 		pts.pop(worst)
 	return None
 
-def axesof(raw, boxes, w, h):
+def axesof(raw, boxes, w, h, hidden=()):
 	"""(hours of x, price of y, x where the price axis starts): functions
 	mapping a point of a capture of a day (w by h pixels) to its time
 	(hours from midnight, under 0 the day before; of a candle's middle)
 	and price, fitted to the labels of its time and price axes the OCR
 	read (raw, with their boxes); either is None when there aren't two
-	that agree, and the axis at w without one"""
+	that agree, and the axis at w without one. hidden, [(h0, h1)] in
+	hours, are the times cut out of it (a chart with parts hidden, see
+	hides.py): the times are fitted as drawn, with them out"""
+	cuts = [(a, b, 0) for a, b in sorted(hidden) if b > a]
 	times, prices = [], []
 	for (t, _), (x0, y0, x1, y1) in zip(raw or [], boxes or []):
 		x, y = (x0 + x1) / 2, (y0 + y1) / 2
@@ -229,13 +233,13 @@ def axesof(raw, boxes, w, h):
 			m = AXISTIME.match(t.strip())
 			if m is not None and int(m.group(1)) < 24 and int(m.group(2)) < 60:
 				hr = int(m.group(1)) + int(m.group(2)) / 60
-				times.append((x, hr - 24 if hr >= 18 else hr))
+				times.append((x, dataview.squeezed(hr - 24 if hr >= 18 else hr, cuts)))
 	if prices:	# not the numbers of the labels drawn there (fib levels, sizes)
 		mid = float(np.median([q[1] for q in prices]))
 		prices = [q for q in prices if abs(q[1] - mid) < 0.5 * mid]
 	tl = fitline(times) if len(times) >= 2 else None
 	pl = fitline(prices) if len(prices) >= 2 else None
-	hours = (lambda x, a=tl[0], b=tl[1]: a * x + b) if tl and tl[0] > 0 else None
+	hours = (lambda x, a=tl[0], b=tl[1]: dataview.unsqueezed(a * x + b, cuts)) if tl and tl[0] > 0 else None
 	price = (lambda y, a=pl[0], b=pl[1]: a * y + b) if pl and pl[0] < 0 else None
 	edge = float(np.median([q[2] for q in pl[2]])) if price is not None else w
 	return hours, price, edge

@@ -89,6 +89,25 @@ def gripx(g):
 	"""where the margin's grip is: x of the last time shown before the margin"""
 	return g.X(g.vt1)
 
+def squeezed(t, cuts):
+	"""t less what the times cuts [(t0, t1, width)] before it lose of
+	theirs, drawn width wide: where it is drawn (see Geom.squeezes); a
+	number or an array"""
+	v = t
+	for a, b, w in cuts:
+		v = v - (np.clip(t, a, b) - a) * (1 - w / (b - a))
+	return v
+
+def unsqueezed(v, cuts):
+	"""the t drawn at v (see squeezed): the end of a time hidden there"""
+	for a, b, w in cuts:
+		if v < a:
+			break
+		if v < a + w:
+			return a + (v - a) * (b - a) / w
+		v += b - a - w
+	return v
+
 def perioddate(g, t):
 	"""the date of the candle at t of chart g of days, weeks or months, as
 	the crosshair says it: Mon 24-10-14, Wk 24-10-14, 24-10"""
@@ -682,20 +701,11 @@ class Geom:
 		theirs (see squeezes): where it is drawn, as if the hidden times
 		were cut out and the times after them put right after those before;
 		a number or an array"""
-		v = t
-		for a, b, w in self.squeezes():
-			v = v - (np.clip(t, a, b) - a) * (1 - w / (b - a))
-		return v
+		return squeezed(t, self.squeezes())
 
 	def unshown(self, v):
 		"""the t drawn at v (see shown): the end of a time hidden there"""
-		for a, b, w in self.squeezes():
-			if v < a:
-				break
-			if v < a + w:
-				return a + (v - a) * (b - a) / w
-			v += b - a - w
-		return v
+		return unsqueezed(v, self.squeezes())
 
 	def ishidden(self, t):
 		"""whether time t is not drawn (see hides)"""

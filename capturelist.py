@@ -723,7 +723,7 @@ class CaptureListMixin:
 			return
 		what = {"left": "the left chart", "right": "the right chart"}.get(side, "the image")
 		ok = self.askreplace("Scale Panel", f"Scale {what} ×{f:.3f} and replace {e.name} with the result?")
-		drawing = self.view.scaledrawing() if ok else None	# its drawings follow the chart
+		drawing = self.capturedrawing(e, self.view.scaledrawing()) if ok else None	# its drawings follow the chart
 		ok = ok and self.replacecapture(e, img, drawing, "Scale Panel")
 		self.view.endscale(ok)
 		if ok:
@@ -746,6 +746,7 @@ class CaptureListMixin:
 		drawing = self.view.drawingdata()
 		if drawing:	# its drawings stay on the same candles
 			drawing = movedrawing(drawing, -r.x(), -r.y())
+		drawing = self.capturedrawing(e, drawing)
 		ok = ok and self.replacecapture(e, img, drawing, "Crop Panel")
 		self.view.endcrop()
 		if ok:

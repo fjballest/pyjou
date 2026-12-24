@@ -233,7 +233,9 @@ def samedrawing(a, b, tol=0.5):
 	"""whether drawings a and b (see viewer.drawingdata) are the same, but for
 	the rounding of their points after being mapped to a zoomed chart and
 	back (a tenth of a pixel); nothing drawn is the same as no drawing"""
-	if not (a or {}).get("shapes") and not (b or {}).get("shapes"):
+	def empty(d):
+		return not (d or {}).get("shapes") and not (d or {}).get("hides")
+	if empty(a) and empty(b):
 		return True
 	def same(x, y):
 		if isinstance(x, (int, float)) and isinstance(y, (int, float)) and not isinstance(x, bool) and not isinstance(y, bool):
@@ -1184,7 +1186,6 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		self.datadir = tempfile.mkdtemp(prefix="dj-data-")	# where its charts are drawn
 		self.datageom = None	# the Geom of the chart shown
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
-		self.datahides = {}		# (kind, date, tf) -> [[UTC from, to, hidden]], its times cut out (hides.py)
 		self.hiding = None		# while the end of a part to hide is picked (see hidemouse)
 		if view is None and host is None:
 			view = savedview()
@@ -1618,7 +1619,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		self.applysearch()
 		e = self.current
 		if e is not None and (self.journal.mtime(e) != before or
-				(e.name not in self.pending and self.journal.readdrawing(e) != self.view.drawingdata())):
+				(e.name not in self.pending and self.journal.readdrawing(e) != self.capturedrawing(e))):
 			# the image or its drawing changed on disk (in another window);
 			# otherwise keep its drawing and undo
 			self.show_(e, force=True)
@@ -1681,7 +1682,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			return
 		self.savenotes()
 		self.view.commitedit()
-		drawn = self.view.drawingdata() if drawings else None
+		drawn = self.capturedrawing(e) if drawings else None
 		study = None
 		if key[0] == "d" and drawn and drawn.get("shapes"):
 			study = self.askcapturestudy(e, key)
@@ -1801,15 +1802,18 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		in it (raw, with boxes), in time frame tf (this window's when None):
 		(tf, the hours e shows or None, what was done, the drawings put)"""
 		import capture
-		size = QImageReader(self.journal.file(e.name)).size()
-		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height())
-		hours = (xhours(0), xhours(edge)) if xhours is not None else None	# from the left edge to the price axis
+		import hides
 		if tf is None or not self.hasdatatf(tf):
 			tf = self.datatf
-		if key[0] != "d" or not drawn or not drawn.get("shapes"):
-			return tf, hours, "", 0
 		low = self.getlow() if m15.needslow(tf) else None
 		g = dataview.Geom(self.data, *key, tf, low)
+		cut = hides.hidesof(drawn) if key[0] == "d" and g.ok else []	# the parts it has hidden (see addchart)
+		size = QImageReader(self.journal.file(e.name)).size()
+		xhours, yprice, edge = capture.axesof(raw, boxes, size.width(), size.height(),
+			[(g.tx(h["from"]), g.tx(h["to"])) for h in cut if h["hidden"]])
+		hours = (xhours(0), xhours(edge)) if xhours is not None else None	# from the left edge to the price axis
+		if key[0] != "d" or not drawn or not drawn.get("shapes"):
+			return tf, hours, "", 0
 		how = ""
 		if yprice is not None:
 			# TradingView shows the prices as they were then; the data was
@@ -1828,8 +1832,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			moved = [{**sh, "study": study} for sh in moved]
 		name = self.drawkey(key, tf)
 		own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
-		own = dataview.widened(own, g, tf) or {**drawn, "shapes": []}
-		pending[name] = {**own, "shapes": own["shapes"] + moved, "width": g.W0}
+		own = dataview.widened(own, g, tf) or {"version": drawn.get("version", 1), "shapes": []}
+		had = hides.hidesof(own)
+		more = [{**h, "study": study} if study else h for h in cut]	# hidden on the chart too, in the study
+		more = [h for h in more if h not in had]
+		pending[name] = hides.withhides({**own, "shapes": own["shapes"] + moved, "width": g.W0}, had + more)
 		msg = (f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}"
 			+ (f", study {study}" if study else "") + ", not saved yet.")
 		return tf, hours, msg, len(moved)

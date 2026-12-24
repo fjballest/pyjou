@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 from util.busy import Busy
 
 import dataview
+import hides
 import m15
 
 import mainwin as M
@@ -123,14 +124,16 @@ class StudiesMixin:
 		host = self.host or self
 		n = 0
 		for tf, dr in host.chartdrawings(*key).items():
-			shapes, changed = [], 0
-			for sh in dr.get("shapes", []):
-				new = fn(sh)
-				changed += new != sh
-				if new is not None:
-					shapes.append(new)
+			changed, now = 0, {}
+			for part in ("shapes", "hides"):	# its drawings, and its parts hidden (hides.py)
+				now[part] = []
+				for sh in dr.get(part, []):
+					new = fn(sh)
+					changed += new != sh
+					if new is not None:
+						now[part].append(new)
 			if changed:
-				host.pending[host.drawkey(key, tf)] = {**dr, "shapes": shapes}
+				host.pending[host.drawkey(key, tf)] = hides.withhides({**dr, "shapes": now["shapes"]}, now["hides"])
 				n += changed
 		if n and host.datakey == key:
 			for w in ([x for _, x in host.multiwins()] if host.multion() else [host]):

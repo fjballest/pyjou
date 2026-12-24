@@ -19,6 +19,7 @@ from util.busy import busy
 from util.viewer import renderfile
 from util.upath import samepath
 from dataview import widened
+import hides
 
 import mainwin as M
 
@@ -35,6 +36,7 @@ class CapturesMixin:
 			g = self.datageom
 			data, changed = self.keepshared(self.tocanon(self.view.drawingdata()))	# kept as on the whole chart
 			saved = self.data.readdrawing(*k, tf)
+			data = hides.withhides(data, self.charthides(*k, tf))	# its parts hidden, kept with it
 			if data and g is not None and (tf < 15 or self.host is not None or self.multion()):	# so it isn't taken for one of the wider charts of before (a pane is never one)
 				data = {**data, "width": g.W0}
 				if saved and "width" not in saved:
@@ -53,7 +55,7 @@ class CapturesMixin:
 		e = self.current
 		if self.view.loading or e is None or self.journal is None or not self.view.hasimage():
 			return
-		data = self.view.drawingdata()
+		data = self.capturedrawing(e)
 		if data == self.journal.readdrawing(e):
 			self.pending.pop(e.name, None)	# back as saved
 		else:
@@ -61,6 +63,14 @@ class CapturesMixin:
 		setdrawing(e, data)
 		self.refreshitem(e)
 		self.updatetitle()
+
+	def capturedrawing(self, e, data=None):
+		"""the drawing of capture e as the view has it (or data, one made
+		from it), with the parts hidden of the chart it was taken from,
+		kept in its file (see hides.py, addchart)"""
+		if data is None:
+			data = self.view.drawingdata()
+		return hides.withhides(data, hides.hidesof(self.drawingof(e)))
 
 	def drawingof(self, e):
 		"""the drawing of e: the one not saved yet, or the one in its file"""

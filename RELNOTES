@@ -1,3 +1,8 @@
+	- Parts of a data chart hidden (Hide Portion) are kept like its
+	  drawings: saved with them, in the study shown when hidden (shown,
+	  removed and renamed with it). A capture of the chart keeps them
+	  hidden, and Drawings to Data reads its time axis with them out
+	  and hides them on the chart again, in the drawings' study.
 	- Data charts draw the hour the market is closed (17:00 to 18:00
 	  between two days, in weeks and the continuous view) two candles
 	  wide under a light band, not a whole hour. Drawings, indicators,
