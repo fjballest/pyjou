@@ -100,7 +100,7 @@ class DataNavMixin:
 				if not dx and not dy:
 					return True
 				cur = self.pendinggeom(g)
-				dt = -dx / s / g.pw * (cur.vt1 - cur.t0)
+				dt = cur.drawnby(-dx / s / g.pw * cur.drawnspan())
 				dp = dy / s / g.ph * (cur.top - cur.bot)
 				if dx and time.monotonic() < getattr(self, "edgequiet", 0):
 					return True	# the rest of the scroll that went to another chart
@@ -483,7 +483,7 @@ class DataNavMixin:
 			return False
 		if (inc.x() and not stuck(h, inc.x())) or (inc.y() and not stuck(v, inc.y())):
 			return False	# the image scrolls first, as far as it goes
-		dt = -dx / g.slot() * g.cw
+		dt = g.drawnby(-dx / g.slot() * g.cw)
 		dp = dy / g.ph * (g.top - g.bot)
 		w0, w1 = g.whole[2], g.whole[3]
 		past = max(w0 - (g.t0 + dt), (g.vt1 + dt) - w1, 0) / (g.t1 - g.t0) * g.pw * s	# pixels dragged past its start or end

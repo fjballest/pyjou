@@ -71,15 +71,19 @@ MINW, MAXW = 1000, 4000	# the widths a chart can take to fill its window
 MAXMARGIN = 0.25	# of the times shown, at most, kept right of the last candle for what indicators draw there
 CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has around its own
 WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
+NIGHTCANDLES = 2	# the candles' width at most the hour the market is closed (17:00 to 18:00) is drawn
+GAPCOLOR = QColor(235, 237, 240)	# the band over that hour, squeezed
+SQUEEZEFIT = 6	# the steps that find where a view starts for a time to be drawn so far across (see startat)
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
 ROLLSIZE = 15	# the side of the mark of a change of contract, pixels
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
-def marginof(share, t0, vt1):
-	"""the margin (in t) that takes share of the width of a chart showing t0 to vt1"""
+def marginof(share, span):
+	"""the margin (in t) that takes share of the width of a chart whose
+	times before it take span (in t, as drawn: see Geom.drawnspan)"""
 	share = min(max(float(share), 0.0), MAXSHARE)
-	return share * (vt1 - t0) / (1 - share)
+	return share * span / (1 - share)
 
 def gripx(g):
 	"""where the margin's grip is: x of the last time shown before the margin"""
@@ -209,9 +213,47 @@ class Geom:
 		self.vt1 = self.t1
 		self.cut = None	# the UTC time (s) the indicators run up to, set by hand (None: the last candle shown)
 		self.hides = []	# the times not drawn, as cut out of the chart: [(t0, t1)], sorted and apart (see shown)
+		self.gaps = []	# the times drawn narrower: [(t0, t1, width in t)], sorted and apart (see squeezenights)
 		if margin > 0:
-			self.margin = min(float(margin), marginof(MAXSHARE, self.t0, self.t1))
+			self.margin = min(float(margin), marginof(MAXSHARE, self.t1 - self.t0))
 			self.t1 = self.vt1 + self.margin
+
+	def squeezenights(self):
+		"""draw the hours the market is closed, 17:00 to 18:00 between two
+		trading days, NIGHTCANDLES candles wide at most, not a whole hour:
+		only on screen, as drawings are kept on the whole chart without it"""
+		if self.periods or self.kind not in ("d", "w"):
+			return
+		hour = 1 if self.kind == "d" else 1 / 24	# t an hour
+		ks = sorted(k for k, _, _ in self.segs) or [0]
+		days = [k * 24 for k in ks] if self.kind == "d" else [k * WEEKPER + j for k in ks for j in range(5)]
+		a, b = m15.DAYEND * hour, (m15.DAYSTART + 24) * hour	# 17:00 and 18:00 from a day's start
+		keep = min(b - a, NIGHTCANDLES * self.cw)
+		self.gaps = [(n + a, n + b, keep) for n in days[:-1]] if keep < b - a else []
+		if self.margin > 0:	# as wide as asked for, a night in it or not
+			self.margin = min(self.margin, marginof(MAXSHARE, self.drawnspan()))
+			self.t1 = self.unshown(self.shown(self.vt1) + self.margin)
+
+	def startat(self, t, fx, full):
+		"""the start of a view full long (in t) where time t is drawn fx
+		across it: t - fx * full, or, with times squeezed in it, where
+		it is so as drawn"""
+		t0 = t - fx * full
+		for _ in range(SQUEEZEFIT):	# how far across t is depends on what is squeezed in it
+			if not self.squeezes():
+				break
+			drawn = self.shown(t0 + full) - self.shown(t0)
+			t0 = self.unshown(self.shown(t) - fx * drawn)
+		return t0
+
+	def drawnby(self, dv):
+		"""the dt that moves the view dv as drawn (in t): over a squeezed
+		night as fast as over the candles"""
+		return self.unshown(self.shown(self.t0) + dv) - self.t0
+
+	def drawnspan(self):
+		"""the t from t0 to vt1 as drawn: less the times hidden or squeezed"""
+		return self.shown(self.vt1) - self.shown(self.t0)
 
 	def per(self):
 		"""the t from one day or week to the next in the continuous view: a
@@ -275,7 +317,7 @@ class Geom:
 	def mapped(self):
 		"""whether its points aren't those of the whole day or week"""
 		return (self.view() is not None or self.margin > 0 or self.W != self.W0 or self.H != self.H0
-			or bool(self.hides))
+			or bool(self.hides) or bool(self.gaps))
 
 	def when(self, x, y):
 		"""the time (hours since day 1, New York clock) and price at point x, y"""
@@ -476,7 +518,7 @@ class Geom:
 		g.top, g.bot, g.t0, g.t1 = self.whole
 		g.vt1, g.margin = g.t1, 0
 		g.W, g.H = g.W0, g.H0
-		g.hides = []
+		g.hides, g.gaps = [], []
 		g.pw, g.ph = g.W - g.L - g.R, g.H - g.T - g.B
 		return g
 
@@ -496,8 +538,8 @@ class Geom:
 			w0, w1 = self.lim
 			least = 10 if self.periods else (0.5 if self.kind == "d" else 2 / 24)	# ten candles, half an hour, two hours
 			span = max(least, min(span, w1 - w0))
-			k = (at - t0) / (t1 - t0)
-			t0 = at - k * span
+			k = (self.shown(at) - self.shown(t0)) / (self.shown(t1) - self.shown(t0))	# as far across as drawn
+			t0 = self.startat(at, k, span)
 			t0 = min(max(t0, w0), w1 - span)
 			t1 = t0 + span
 		v = (top, bot, t0, t1)
@@ -623,21 +665,36 @@ class Geom:
 			return "c"
 		return None
 
+	def squeezes(self):
+		"""the times drawn narrower than others: [(t0, t1, width in t)],
+		sorted and apart; those hidden (see hides) 0 wide, and the gaps
+		(see squeezenights) not in them"""
+		of = getattr(self, "_squeezeof", None)	# the lists they were made of: made again when either is another
+		if of is None or of[0] is not self.hides or of[1] is not self.gaps:
+			hs = [(a, b, 0) for a, b in self.hides]
+			gs = [gp for gp in self.gaps if not any(a < gp[1] and gp[0] < b for a, b in self.hides)]
+			self._squeezed = sorted(hs + gs)
+			self._squeezeof = (self.hides, self.gaps)
+		return self._squeezed
+
 	def shown(self, t):
-		"""t less the hidden times before it (see hides): where it is drawn,
-		as if they were cut out and the times after them put right after
-		those before; a number or an array"""
+		"""t less the hidden times before it and what the gaps lose of
+		theirs (see squeezes): where it is drawn, as if the hidden times
+		were cut out and the times after them put right after those before;
+		a number or an array"""
 		v = t
-		for a, b in self.hides:
-			v = v - (np.clip(t, a, b) - a)
+		for a, b, w in self.squeezes():
+			v = v - (np.clip(t, a, b) - a) * (1 - w / (b - a))
 		return v
 
 	def unshown(self, v):
 		"""the t drawn at v (see shown): the end of a time hidden there"""
-		for a, b in self.hides:
+		for a, b, w in self.squeezes():
 			if v < a:
 				break
-			v += b - a
+			if v < a + w:
+				return a + (v - a) * (b - a) / w
+			v += b - a - w
 		return v
 
 	def ishidden(self, t):
@@ -649,7 +706,7 @@ class Geom:
 		return self.cw / (self.shown(self.t1) - self.shown(self.t0)) * self.pw
 
 	def X(self, t):
-		if self.hides:
+		if self.squeezes():
 			v0 = self.shown(self.t0)
 			return self.L + (self.shown(t) - v0) / (self.shown(self.t1) - v0) * self.pw
 		return self.L + (t - self.t0) / (self.t1 - self.t0) * self.pw
@@ -658,7 +715,7 @@ class Geom:
 		return self.T + (self.top - p) / (self.top - self.bot) * self.ph
 
 	def t(self, x):
-		if self.hides:
+		if self.squeezes():
 			v0 = self.shown(self.t0)
 			return self.unshown(v0 + (x - self.L) / self.pw * (self.shown(self.t1) - v0))
 		return self.t0 + (x - self.L) / self.pw * (self.t1 - self.t0)
@@ -714,13 +771,16 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	upto a UTC time (s) the candles starting at or after it are left out at
 	(the "now" of the multi-TF view), geom the caller's Geom of the same
 	chart, told where the title has the prices (ohlcbox, see ohlctag),
-	whose times hidden are not drawn (see Geom.hides)"""
+	whose times hidden are not drawn (see Geom.hides) and gaps drawn
+	narrower (see Geom.squeezenights)"""
 	g = Geom(data, kind, d, tf, low, view, margin, width, cont, contn, height)
 	if not g.ok:
 		return None
 	if geom is not None:
 		geom.ohlcbox = None
-		g.hides = geom.hides	# its times hidden
+		g.hides = geom.hides	# its times hidden, and its nights drawn narrower as there
+		if geom.gaps:
+			g.squeezenights()
 	g.cut = cut
 	g.sessions = sessions
 	g.upto = upto
@@ -829,8 +889,12 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 					label = f"{sd:%a %d}" if sd is not None else ""
 				if kind == "w" and hh == 0:
 					label = f"{g.dayat(h / 24):%a %d}"
+				if X((h + step) * perh) - x < TIMELABELW * 0.8:	# the next one right after it, past a gap: that one
+					label = ""
 				p.drawText(QRectF(x - 40, T + ph + 6, 80, 20), Qt.AlignmentFlag.AlignCenter, label)
 			h += step
+	for a, b, _ in g.gaps:	# the hours closed, squeezed: a band
+		p.fillRect(QRectF(QPointF(X(a), T), QPointF(X(b), T + ph)), GAPCOLOR)
 	if g.periods:
 		pass
 	elif kind == "d":

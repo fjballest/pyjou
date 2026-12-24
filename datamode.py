@@ -716,7 +716,9 @@ class DataModeMixin:
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
 		def mk(view, margin=0):
-			return Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+			g = Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+			g.squeezenights()
+			return g
 		alone = self.host is None and not self.multion()	# not a pane of the multi-TF view
 		import settingswin
 		g, keep, live = chartview.viewfor(mk, kept, settingswin.daywindow() if alone else None,

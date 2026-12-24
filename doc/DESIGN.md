@@ -879,6 +879,20 @@ event filter, takes the second click, the clicks on a handle and the
 right button (`hidemenu`; a pane adds `addhideitem` to its layout menu).
 `Geom.slot()` is the pixels of a candle, with the hidden times out.
 
+Nights (`Geom.squeezenights`, called by `renderdata`'s `mk` and the
+phone's `chartpng`): `Geom.gaps` holds `(t0, t1, width)` for each
+17:00 to 18:00 between two days of the chart, drawn `NIGHTCANDLES`
+candles wide. `squeezes` merges them with the hidden times (width 0;
+a night inside a hidden time is left out), and `shown`/`unshown` squeeze
+each by its width, so `X` and `t` still map both ways. A `Geom` is made
+without them and `unzoomed` drops them: drawings are kept, and shared,
+on the whole chart as before (no file changes), and moved onto the
+squeezed one by `fromcanon` as for a zoom (`mapped`). Views stay in `t`;
+what goes by pixels works as drawn: the margin (`marginof` of
+`drawnspan`, `t1` put back after a night by `squeezenights`), drags and
+the wheel (`drawnby`), zooms and the panes moved to a time (`startat`).
+`render` squeezes its own `Geom` when the one it is given does.
+
 The wheel on a chart (`wheelzone`) scales the prices near the left and
 right edges and the times near the top and bottom, zooms both at the
 center and pans elsewhere; each makes a new view (`Geom.zoomed`,

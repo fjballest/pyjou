@@ -773,6 +773,13 @@ shaded, with dashed lines at its ends) or hides it again; a right click
 on it, or Del with the mouse on it, forgets it. Each chart, in each time
 frame, has its own hidden parts, for as long as the window is open.
 
+The hour the market is closed, from 17:00 to 18:00 between two trading
+days (in a week, and in the continuous view of days), is drawn two
+candles wide, not a whole hour, under a light grey band, so the days
+don't look apart; in h1 and above the hour is a candle or less, drawn as
+it is. Drawings and indicators keep their times: what is drawn on that
+hour is squeezed with it.
+
 **Edit ▸ Adjust Profile…** (⇧⌘R) on the chart of a day or week of the data
 adjusts its profile as on a week capture: drag its points, click a segment
 to add one, right click one to remove it, double click or Return to keep

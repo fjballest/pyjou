@@ -97,7 +97,7 @@ g = mk(None)
 check(chartview.marginfor(g) == 0, "no margin asked for: none")
 m = chartview.marginfor(g, 0.2)
 check(abs(m / (g.vt1 - g.t0 + m) - 0.2) < 1e-9, "the share set by hand")
-check(abs(chartview.marginfor(g, 0.9) - dataview.marginof(dataview.MAXSHARE, g.t0, g.vt1)) < EPS, "at most MAXSHARE")
+check(abs(chartview.marginfor(g, 0.9) - dataview.marginof(dataview.MAXSHARE, g.vt1 - g.t0)) < EPS, "at most MAXSHARE")
 far = g.utcat(g.vt1 + 1)
 check(abs(chartview.marginfor(g, None, far) - (1 + 3 * g.cw)) < 1e-6, "what the indicators draw past the last candle")
 check(abs(chartview.marginfor(g, None, g.utcat(g.vt1 + 100)) - dataview.MAXMARGIN * (g.vt1 - g.t0)) < 1e-6,

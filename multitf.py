@@ -469,10 +469,11 @@ def weekdays(monday, d):
 	"""the trading days from monday to day d, d not counted"""
 	return sum(1 for k in range((d - monday).days) if (monday + timedelta(days=k)).weekday() < 5)
 
-def margin(share, t0, t1, reach=0.0):
-	"""the room right of the now of a pane showing t0 to t1 (its now): the
-	share of its width set by hand (dataview.marginof), or else ROOM, or
-	more for what the indicators draw there (reach, in t)"""
+def margin(share, span, reach=0.0):
+	"""the room right of the now of a pane whose times up to its now take
+	span (as drawn, see Geom.drawnspan): the share of its width set by
+	hand (dataview.marginof), or else ROOM, or more for what the
+	indicators draw there (reach, in t)"""
 	if share is not None:
-		return dataview.marginof(share, t0, t1)
-	return max(ROOM * (t1 - t0), min(reach, dataview.MAXMARGIN * (t1 - t0)))
+		return dataview.marginof(share, span)
+	return max(ROOM * span, min(reach, dataview.MAXMARGIN * span))
