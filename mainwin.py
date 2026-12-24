@@ -1832,11 +1832,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			moved = [{**sh, "study": study} for sh in moved]
 		name = self.drawkey(key, tf)
 		own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
-		own = dataview.widened(own, g, tf) or {"version": drawn.get("version", 1), "shapes": []}
+		own = dataview.fitted(own, g, tf) or {"version": drawn.get("version", 1), "shapes": []}
 		had = hides.hidesof(own)
 		more = [{**h, "study": study} if study else h for h in cut]	# hidden on the chart too, in the study
 		more = [h for h in more if h not in had]
-		pending[name] = hides.withhides({**own, "shapes": own["shapes"] + moved, "width": g.W0}, had + more)
+		pending[name] = dataview.keptas(hides.withhides({**own, "shapes": own["shapes"] + moved}, had + more), g)
 		msg = (f"{len(moved)} drawing{'s' if len(moved) != 1 else ''} of the capture put on the chart{how}"
 			+ (f", study {study}" if study else "") + ", not saved yet.")
 		return tf, hours, msg, len(moved)

@@ -10,7 +10,7 @@
 from datetime import timedelta
 
 import m15
-from dataview import Geom, mapdrawing, sharedrawing, widened
+from dataview import Geom, fitted, mapdrawing, sharedrawing
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
@@ -127,7 +127,7 @@ class ChartDrawMixin:
 		shapes as moved here)"""
 		name = self.drawkey((kind, d), tf)
 		own = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
-		own = widened(own, gu, tf)
+		own = fitted(own, gu, tf)
 		self.datashared = {}
 		study = self.studyshown()
 		own = self.studypart(own)
@@ -140,7 +140,7 @@ class ChartDrawMixin:
 			g = Geom(self.data, *k, t, self.getlow() if m15.needslow(t) else None)
 			if not g.ok:
 				continue
-			src = widened(src, g, t)
+			src = fitted(src, g, t)
 			mine = [sh for sh in src["shapes"] if self.isshared(sh) and instudy(sh, study)]
 			if not mine:
 				continue
@@ -190,11 +190,8 @@ class ChartDrawMixin:
 			for sh in now:
 				i = next((i for i, m in enumerate(moved) if sameshape(sh, m)), None)
 				back.append(mine[i] if i is not None else sharedrawing({"shapes": [unowned(sh)]}, gu, g)["shapes"][0])
-			kept = {**src, "shapes": [sh for sh in src["shapes"] if not (self.isshared(sh) and instudy(sh, study))] + back,
-				"width": g.W0}
-			saved = self.data.readdrawing(*k, t)
-			if saved:
-				saved = {**widened(saved, g, t), "width": g.W0}
+			kept = {**src, "shapes": [sh for sh in src["shapes"] if not (self.isshared(sh) and instudy(sh, study))] + back}
+			saved = fitted(self.data.readdrawing(*k, t), g, t)
 			if M.samedrawing(kept, saved):
 				self.pending.pop(n, None)
 			else:

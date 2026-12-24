@@ -1298,22 +1298,47 @@ class ChartItem(QGraphicsPixmapItem):
 
 def oldwidth(kind, tf):
 	"""the width of the charts of the lower time frames before they were all
-	the same size: what is drawn on them is moved from it (see widened)"""
+	the same size: what is drawn on them is moved from it (see fitted)"""
 	W, L, R = (1800 if kind == "d" else 2400), 16, 100
 	n = (m15.DAYEND - m15.DAYSTART) * 60 / tf * (1 if kind == "d" else 5)
 	return int(min(9000, max(W, L + R + n * (4 if kind == "d" else 2))))
 
-def widened(data, g, tf):
-	"""a drawing saved on a chart of time frame tf that was wider (see
-	oldwidth), moved to the chart of g; as it is when it says its width"""
-	if not data or not data.get("shapes") or "width" in data:
+def keptas(data, g):
+	"""drawing data of the whole chart of g as kept: saying its width and
+	its frame (prices and times), so it can be fitted (see fitted) to the
+	chart of another width, or of a day that went on, its prices wider"""
+	if not data:
 		return data
-	W = oldwidth(g.kind, tf)
-	if W == g.W:
-		return data
+	return {**data, "width": g.W0, "frame": [round(float(v), 6) for v in g.whole]}
+
+def framed(data, g, tf):
+	"""the whole chart drawing data of chart g in time frame tf was kept
+	on: one wider before (see oldwidth) when it doesn't say its width, its
+	prices and times those of its frame when it says it (see keptas)"""
 	old = copy.copy(g)
-	old.W, old.pw = W, W - g.L - g.R
-	return mapdrawing(data, old, g)
+	if "width" not in data:
+		old.W = oldwidth(g.kind, tf)
+	old.W0, old.H0 = old.W, old.H
+	old.pw = old.W - g.L - g.R
+	frame = data.get("frame")
+	if frame and len(frame) == 4 and frame[0] > frame[1] and frame[3] > frame[2]:
+		old.top, old.bot, old.t0, old.t1 = (float(v) for v in frame)
+		old.vt1, old.margin = old.t1, 0
+	old.hides, old.gaps = [], []
+	return old
+
+def fitted(data, g, tf):
+	"""drawing data kept on a chart of time frame tf (see keptas) moved to
+	the whole chart of g, as it is now: the same prices and times, though
+	the day went on and its prices are wider, or the chart was wider;
+	saying its width and frame. As it is when they are the same"""
+	if not data:
+		return data
+	g = g.unzoomed()
+	old = framed(data, g, tf)
+	same = old.W == g.W and all(abs(float(a) - float(b)) < 1e-6
+		for a, b in zip((old.top, old.bot, old.t0, old.t1), g.whole))
+	return keptas(data if same else mapdrawing(data, old, g), g)
 
 def movedrawing(data, mp):
 	"""drawing data (see viewer.drawingdata) with each point [x, y] moved

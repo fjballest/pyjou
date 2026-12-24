@@ -18,7 +18,7 @@ from journal import Journal, setdrawing
 from util.busy import busy
 from util.viewer import renderfile
 from util.upath import samepath
-from dataview import widened
+from dataview import fitted, keptas
 import hides
 
 import mainwin as M
@@ -37,10 +37,9 @@ class CapturesMixin:
 			data, changed = self.keepshared(self.tocanon(self.view.drawingdata()))	# kept as on the whole chart
 			saved = self.data.readdrawing(*k, tf)
 			data = hides.withhides(data, self.charthides(*k, tf))	# its parts hidden, kept with it
-			if data and g is not None and (tf < 15 or self.host is not None or self.multion()):	# so it isn't taken for one of the wider charts of before (a pane is never one)
-				data = {**data, "width": g.W0}
-				if saved and "width" not in saved:
-					saved = {**widened(saved, g.unzoomed(), tf), "width": g.W0}
+			if g is not None:	# saying the chart it is on, so it isn't moved when the day goes on (see fitted)
+				data = keptas(data, g.unzoomed())
+				saved = fitted(saved, g, tf)
 			if M.samedrawing(data, saved):
 				if self.pending.pop(name, None) is not None:
 					changed.append(name)
