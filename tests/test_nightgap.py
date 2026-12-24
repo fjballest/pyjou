@@ -5,6 +5,8 @@
 # in the week chart and in the continuous day view; times and places
 # still map both ways, drawings are kept as on the whole chart without it,
 # a time hidden by hand over it wins, and the axis labels don't overlap
+# (and an indicator's box extended right, made days before the times
+# shown, still goes right across them)
 #
 import os
 import sys
@@ -124,6 +126,27 @@ check(len(gwc.gaps) == 5 * len(gwc.segs) - 1, "the continuous week view: the wee
 gp = Geom(data, "w", wk, m15.DAILY)
 gp.squeezenights()
 check(not gp.gaps, "none in charts of days")
+
+# ---- a box extended right, made days before the times shown ----
+from PySide6.QtGui import QImage, QPainter, QColor
+from pine import draw
+from pine.runtime import Box
+gc = Geom(data, "d", day, 15, cont=True)
+gc = Geom(data, "d", day, 15, view=(gc.top, gc.bot, 10, 12), cont=True)	# two hours of it, zoomed in
+gc.squeezenights()
+mon = int(m15.daystart([m15.Data.dayn(wk)])[0])
+top, bot = gc.top - (gc.top - gc.bot) * 0.2, gc.top - (gc.top - gc.bot) * 0.3
+bx = Box(left=(mon + 15 * 3600) * 1000, right=(mon + 16 * 3600) * 1000, top=top, bottom=bot, extend="r", xloc="bt",
+	bgcolor=(255, 0, 0, 0), border_width=0)
+check(gc.X(gc.tx(bx.right / 1000)) < -4 * (gc.W + gc.H), "its end is far left of the chart")
+img = QImage(gc.W, gc.H, QImage.Format.Format_RGB32)
+img.fill(QColor("white"))
+pa = QPainter(img)
+draw.box(pa, gc, draw.Mapper(gc, None, 15), bx, 4 * (gc.W + gc.H))
+pa.end()
+y = int(gc.Y((top + bot) / 2))
+check(all(img.pixelColor(int(x), y).red() > 200 and img.pixelColor(int(x), y).green() < 50
+	for x in (gc.L + 5, gc.L + gc.pw / 2, gc.L + gc.pw - 5)), "it still goes right across the chart")
 
 # ---- in the window ----
 def settle():
