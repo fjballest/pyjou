@@ -351,8 +351,9 @@ def joined(a, b):
 def studiesof(drawing):
 	"""the labels of the studies of drawing (see viewer.drawingdata): the
 	"study" of its shapes, the drawings that go together (a session, a
-	trade) on a data chart"""
-	return {str(sh["study"]) for sh in (drawing or {}).get("shapes", []) if sh.get("study")}
+	trade) on a data chart, and of its parts hidden (see hides.py)"""
+	d = drawing or {}
+	return {str(sh["study"]) for sh in d.get("shapes", []) + d.get("hides", []) if sh.get("study")}
 
 class Data:
 	"""the candles of time frame tf (m15 by default) kept in a journal"""
@@ -751,7 +752,7 @@ class Data:
 	def savedrawing(self, kind, d, data, tf=15):
 		"""keep what is drawn on the chart of day or week d; nothing removes it"""
 		p = self.drawpath(kind, d, tf)
-		if not data or not data.get("shapes"):
+		if not data or not (data.get("shapes") or data.get("hides")):	# its parts hidden too (hides.py)
 			if os.path.exists(p):
 				os.remove(p)
 			return

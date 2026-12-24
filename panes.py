@@ -698,7 +698,7 @@ class PanesMixin:
 			span, pspan = cur.vt1 - cur.t0, cur.top - cur.bot
 			full = span + w.datageom.margin	# the times across the pane, its margin's too
 			w0, w1 = cur.lim
-			t0 = min(max(t - fx * full, w0), max(w0, w1 - span))
+			t0 = min(max(cur.startat(t, fx, full), w0), max(w0, w1 - span))
 			top = price + fy * pspan
 			w.setdataview((top, top - pspan, t0, t0 + span))
 			if w.datageom is not None:

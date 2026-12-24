@@ -475,9 +475,10 @@ class Journal:
 		return readdrawing(self.file(e.drawname()))
 
 	def savedrawing(self, e, data):
-		"""write the drawing of e; None or no shapes removes the file"""
+		"""write the drawing of e; None or no shapes (nor parts hidden of
+		the chart it was taken from, see hides.py) removes the file"""
 		p = self.file(e.drawname())
-		if not data or not data.get("shapes"):
+		if not data or not (data.get("shapes") or data.get("hides")):
 			if os.path.exists(p):
 				os.remove(p)
 		else:

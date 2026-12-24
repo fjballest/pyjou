@@ -202,7 +202,7 @@ class Fuzz:
 			good &= check(g.t0 >= g.lim[0] - EPS and g.vt1 <= g.lim[1] + EPS, f"{where}: {name}: {v} past the times it has")
 			share = win.marginshare()
 			if share is not None and not g.periods:	# the grip set by hand: that share of the width
-				got = (g.t1 - g.vt1) / (g.t1 - g.t0)
+				got = (g.X(g.t1) - g.X(g.vt1)) / g.pw	# as drawn: nights squeezed
 				good &= check(abs(got - min(share, dataview.MAXSHARE)) < 1e-6,
 					f"{where}: {name}: margin {got:.4g}, not {share}")
 			key = win.datakey

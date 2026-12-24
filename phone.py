@@ -276,8 +276,10 @@ def chartpng(data, low, kind, d, tf, overlay=None, margin=0):
 	import dataview
 	import news
 	w = chartwidth(kind, tf)
+	g = dataview.Geom(data, kind, d, tf, low, None, margin, w, False, None, CHARTH)
+	g.squeezenights()	# as the app shows it
 	img = dataview.render(data, kind, d, tf=tf, low=low, profile=False, news=news.News(data.dir),
-		overlay=overlay, margin=margin, width=w, height=CHARTH)
+		overlay=overlay, margin=margin, width=w, height=CHARTH, geom=g)
 	return pngof(img, w) if img is not None else None
 
 def daydata(jdir, tf=15):

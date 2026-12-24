@@ -867,8 +867,18 @@ and `capturemoves`, the part of Data for Capture that puts a capture's
 drawings on a day's chart; `capturestudy` makes the captures of studies
 (`takecapture`, titled with `Journal.settitle`).
 
-Hidden parts (`hides.py`): `datahides[(kind, d, tf)]` holds
-`[from, to, hidden]` in UTC seconds, per window, for the session.
+Hidden parts (`hides.py`): kept in the chart's drawing, under
+`HIDESKEY` (`"hides"`): `{"from", "to", "hidden", "study"}`, UTC
+seconds, `study` when made in one. `charthides` reads them as the
+drawings are read (pending, else the file), `shownhides` keeps those of
+the study shown, `sethides` puts them in `pending` (`withhides`), and
+`drawchanged` keeps them when the shapes change; `samedrawing`,
+`Data.savedrawing`, `studiesof` and `restudy` (remove, rename) count
+them. `addchart` copies the hidden ones, without study, into the
+capture's drawing (`capturedrawing` keeps them through its edits, crops
+and scales); `capturemoves` gives them to `capture.axesof` as `hidden`,
+which fits the time labels with them out (`dataview.squeezed`, the
+same as `Geom.shown`), and puts them on the chart in the study.
 `renderdata` sets `Geom.hides`, the hidden ones in `t`; `Geom.X` and `t`
 then go through `shown`/`unshown`, which take out the hidden times before
 `t`, so everything drawn with them (candles, indicators, drawings) is cut
@@ -878,6 +888,20 @@ picked (`cuts`, `pick`, `painthides`). `hidemouse`, first in the view's
 event filter, takes the second click, the clicks on a handle and the
 right button (`hidemenu`; a pane adds `addhideitem` to its layout menu).
 `Geom.slot()` is the pixels of a candle, with the hidden times out.
+
+Nights (`Geom.squeezenights`, called by `renderdata`'s `mk` and the
+phone's `chartpng`): `Geom.gaps` holds `(t0, t1, width)` for each
+17:00 to 18:00 between two days of the chart, drawn `NIGHTCANDLES`
+candles wide. `squeezes` merges them with the hidden times (width 0;
+a night inside a hidden time is left out), and `shown`/`unshown` squeeze
+each by its width, so `X` and `t` still map both ways. A `Geom` is made
+without them and `unzoomed` drops them: drawings are kept, and shared,
+on the whole chart as before (no file changes), and moved onto the
+squeezed one by `fromcanon` as for a zoom (`mapped`). Views stay in `t`;
+what goes by pixels works as drawn: the margin (`marginof` of
+`drawnspan`, `t1` put back after a night by `squeezenights`), drags and
+the wheel (`drawnby`), zooms and the panes moved to a time (`startat`).
+`render` squeezes its own `Geom` when the one it is given does.
 
 The wheel on a chart (`wheelzone`) scales the prices near the left and
 right edges and the times near the top and bottom, zooms both at the

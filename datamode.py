@@ -250,7 +250,9 @@ class DataModeMixin:
 			drawing = self.view.drawingdata()	# with those of the charts it shares, as its own
 			if drawing:
 				drawing = {**drawing, "shapes": [{k: v for k, v in sh.items() if k != "owner"} for sh in drawing["shapes"]]}
-			if drawing and drawing.get("shapes"):
+			cut = [{k: v for k, v in h.items() if k != "study"} for h in self.shownhides(*k, self.datashowntf) if h["hidden"]]
+			drawing = hides.withhides(drawing, cut)	# its parts hidden, so Drawings to Data reads its time axis
+			if drawing:
 				self.journal.savedrawing(self.journal.find(name), drawing)
 		except OSError as x:
 			QMessageBox.warning(self, "Add Chart as Capture", f"Can't add it: {x}")
@@ -716,7 +718,9 @@ class DataModeMixin:
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
 		def mk(view, margin=0):
-			return Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+			g = Geom(self.data, kind, d, tf, low, view, margin, width, cont, self.contn, height)
+			g.squeezenights()
+			return g
 		alone = self.host is None and not self.multion()	# not a pane of the multi-TF view
 		import settingswin
 		g, keep, live = chartview.viewfor(mk, kept, settingswin.daywindow() if alone else None,
@@ -760,7 +764,7 @@ class DataModeMixin:
 		if margin:
 			g = mk(view, margin)
 			g.cut = cut
-		g.hides = hides.hiddentimes(self.datahides.get((kind, d, tf), []), g)
+		g.hides = hides.hiddentimes(self.shownhides(kind, d, tf), g)
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
 			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes

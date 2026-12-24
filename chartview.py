@@ -76,11 +76,11 @@ def marginfor(g, share=None, far=None, room=False):
 		return 0
 	if room:
 		reach = max(0.0, g.tx(far) + 3 * g.cw - g.vt1) if far is not None else 0.0
-		return multitf.margin(share, g.t0, g.vt1, reach)
+		return multitf.margin(share, g.drawnspan(), reach)
 	if share is not None:
-		return dataview.marginof(share, g.t0, g.vt1)
+		return dataview.marginof(share, g.drawnspan())
 	if far is not None:
-		return min(max(0.0, g.tx(far) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * (g.vt1 - g.t0))
+		return min(max(0.0, g.tx(far) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * g.drawnspan())
 	return 0
 
 def tfview(was, g, span):

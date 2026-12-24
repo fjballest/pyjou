@@ -771,7 +771,20 @@ run on all the candles; only the drawing leaves them out. A round handle
 on the time axis, at the cut, shows the part again (a click: it is
 shaded, with dashed lines at its ends) or hides it again; a right click
 on it, or Del with the mouse on it, forgets it. Each chart, in each time
-frame, has its own hidden parts, for as long as the window is open.
+frame, has its own hidden parts, kept like its drawings: saved with them
+(until then the row is dark blue), and in the study shown when the part
+was hidden, so they show with that study, or with all the drawings, and
+go or are renamed with it. A capture of the chart (Add Chart as Capture,
+Study to Capture) has them hidden too, and keeps them, so Drawings to
+Data reads its time axis with them out and hides them on the chart again,
+in the study the drawings go to.
+
+The hour the market is closed, from 17:00 to 18:00 between two trading
+days (in a week, and in the continuous view of days), is drawn two
+candles wide, not a whole hour, under a light grey band, so the days
+don't look apart; in h1 and above the hour is a candle or less, drawn as
+it is. Drawings and indicators keep their times: what is drawn on that
+hour is squeezed with it.
 
 **Edit ▸ Adjust Profile…** (⇧⌘R) on the chart of a day or week of the data
 adjusts its profile as on a week capture: drag its points, click a segment
