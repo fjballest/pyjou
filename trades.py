@@ -4,6 +4,7 @@
 #
 from datetime import date
 from PySide6.QtCore import QPointF
+import dataview
 import m15
 
 import mainwin as M
@@ -254,14 +255,12 @@ class TradesMixin:
 		label = info.get("label") or ""
 		name = self.drawkey(key, tf)
 		drawing = self.pending[name] if name in self.pending else self.data.readdrawing(*key, tf)
-		drawing = dict(drawing or {"version": 1, "shapes": []})
+		drawing = dict(dataview.fitted(drawing, g, tf) or {"version": 1, "shapes": []})
 		shapes = [sh for sh in drawing.get("shapes", []) if not (sh.get("kind") == "trade" and sh.get("label") == label)]
 		shapes.append(TradeShape([QPointF(*q) for q in pts], label).todict())
 		study = self.studyshown()
 		if study:
 			shapes[-1]["study"] = study
 		drawing["shapes"] = shapes
-		if tf < 15 or self.host is not None or self.multion():
-			drawing["width"] = g.W0
-		self.pending[name] = drawing
+		self.pending[name] = dataview.keptas(drawing, g)
 		self.updatetitle()

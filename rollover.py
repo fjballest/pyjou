@@ -7,14 +7,13 @@
 # the profiles adjusted by hand. The rolls are kept (m15.readrolls) for
 # the charts to mark them and for the prices of the trades before them.
 #
-import copy
 import os
 import re
 from datetime import date
 
 import m15
 import query
-from dataview import Geom, movedrawing, oldwidth
+from dataview import Geom, framed, keptas, movedrawing
 
 DRAWNAME = re.compile(r"([a-z])(\d{6})(?:-(\w+))?$")	# d261117, d261117-m5
 PROFNAME = re.compile(r"([a-z])(\d{6})\.prof$")
@@ -96,18 +95,14 @@ def moved(dr, g1, g2, t, delta):
 	"""drawing dr of chart g1 on chart g2, the same chart with the candles
 	before t moved by delta: each shape moved with the candles of its first
 	point, so a level drawn over the roll stays level"""
-	g = g1
-	if "width" not in dr and oldwidth(g1.kind, g1.tf) != g1.W:	# kept on a wider chart (see dataview.widened)
-		g = copy.copy(g1)
-		g.W = oldwidth(g1.kind, g1.tf)
-		g.pw = g.W - g.L - g.R
+	g = framed(dr, g1, g1.tf)	# the chart it was kept on (see dataview.fitted)
 	shapes = []
 	for sh in dr["shapes"]:
 		x = firstx(sh)
 		dp = delta if x is not None and g.utcat(g.t(x)) < t else 0
-		mp = lambda q, dp=dp: [q[0], round(g2.Y(g1.price(q[1]) + dp), 1)]
+		mp = lambda q, dp=dp: [round(g2.X(g.t(q[0])), 1), round(g2.Y(g.price(q[1]) + dp), 1)]
 		shapes += movedrawing({"shapes": [sh]}, mp)["shapes"]
-	return {**dr, "shapes": shapes}
+	return keptas({**dr, "shapes": shapes}, g2)
 
 def firstx(sh):
 	"""the x of the first point of shape sh (see viewer.drawingdata)"""

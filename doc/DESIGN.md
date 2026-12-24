@@ -819,9 +819,15 @@ the end kept on a change of time frame.
 Drawings of a data chart are kept in `m15draw/` in pixels of the whole
 chart at its own width (`W0`): `g.mapped()` says the chart shown is not that
 (zoomed, a margin, another width), and `mapdrawing` moves the points to it
-when showing and back when saving (`drawchanged`). Drawings of the lower
-time frames say their `width`, since those charts were once wider
-(`oldwidth`, `widened`). `chartdraw.py` does it: `fromcanon` keeps each
+when showing and back when saving (`drawchanged`). The whole chart's
+prices come from its candles, so they get wider while a day goes on:
+a drawing says the chart it was kept on (`keptas`: its `width` and its
+`frame`, `Geom.whole`), and `fitted` moves it to the whole chart as it is
+now (`framed`, the chart it was on; one without a frame is taken as on
+this one, one without a width as on the wider charts of before,
+`oldwidth`). Every reader of a drawing to show or change fits it first,
+and every writer keeps it so (`drawchanged`, `keepshared`,
+`capturemoves`, `addtradeshape`, `rollover.moved`). `chartdraw.py` does it: `fromcanon` keeps each
 shape as kept next to it as shown, so `tocanon` gives back the one kept
 for a shape not changed (one with points in hidden times would move).
 
@@ -1061,7 +1067,7 @@ labelled IN/OUT, across and up and down (not in the position's pane),
 dashed and 1.5 wide, the ones up and down at `Geom.candlet`, the middle of
 the candle of the time; `paintchart` draws no day lines above h1 to each pane's view and keeps them with `drawchanged`;
 `dropposition` takes them out with the position (`TRADELINES`). A pane's
-drawing always says its width, so `widened` doesn't take one of the m15
+drawing always says its width, so `fitted` doesn't take one of the m15
 or higher panes for an old wider chart. `TradeShape.axistags` tags the
 axes with the entry's and exit's prices and times through `axesfn`
 (`MainWindow.chartaxes`, set on the view like `pricefn`).

@@ -1,3 +1,7 @@
+	- Drawings on a day going on no longer move up or down as new
+	  candles widen its prices: a drawing says the prices and times of
+	  the chart it was kept on, and is fitted to the chart as it is
+	  (drawings saved before this keep the shift they have).
 	- A line extends before its points (left, or up when vertical),
 	  after them (right, or down) or across: its form has Extend:
 	  No / Before / After / Across. Lines saved extended stay across.
