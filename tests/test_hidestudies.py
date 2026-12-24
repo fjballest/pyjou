@@ -134,8 +134,10 @@ check(drawn and hides.hidesof(drawn) == [{"from": hs[0]["from"], "to": hs[0]["to
 line = next(s for s in drawn["shapes"] if s["kind"] == "line")
 check(abs(line["p1"][0] - xs[0]) < 1 and abs(line["p2"][0] - xs[1]) < 1, "its drawing where the chart showed it")
 
-# its time and price axes, as the OCR would read them off the chart
-raw, boxes = [], []
+# its title, and its time and price axes, as the OCR would read them off the chart
+raw, boxes = [["MNQ m15 · Wed 26-12-02   (New York time)", 0.9]], [[16, 10, 500, 30]]
+check(capture.isownchart(raw) and not capture.isownchart([["Micro E-mini Nasdaq-100 Index Futures", 0.9]]),
+	"a chart DayJournal drew, told by its title")
 for hr in (-4, -2, 0, 2, 7, 9, 11, 13, 15):
 	x = g.X(hr)
 	raw.append([f"{hr % 24:02d}:00", 0.9])
@@ -155,8 +157,8 @@ tf, _, msg, n = w.capturemoves(e, key, drawn, raw, boxes, 15, "copy", pending)
 got = pending[name]
 gu = dataview.Geom(w.data, *key, 15)
 moved = [s for s in got["shapes"] if s.get("study") == "copy" and s["kind"] == "line"]
-check(n == len(drawn["shapes"]) and moved and abs(gu.t(moved[0]["p1"][0]) - 3) < 0.3 and abs(gu.t(moved[0]["p2"][0]) - 8) < 0.3,
-	"Drawings to Data: the line at its times, " + str([gu.t(moved[0][k][0]) for k in ("p1", "p2")]))
+check(n == len(drawn["shapes"]) and moved and abs(gu.t(moved[0]["p1"][0]) - 3) < 0.01 and abs(gu.t(moved[0]["p2"][0]) - 8) < 0.01,
+	"Drawings to Data: the line at its times, not half a candle off, " + str([gu.t(moved[0][k][0]) for k in ("p1", "p2")]))
 check([h for h in hides.hidesof(got) if h.get("study") == "copy"] == [{**hs[0], "study": "copy"}],
 	"and the part hidden there too, in the study")
 check(len(hides.hidesof(got)) == 2, "the chart's own kept")
