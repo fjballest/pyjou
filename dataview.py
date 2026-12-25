@@ -417,10 +417,10 @@ class Geom:
 		"""the x where the room right of the last candle in view starts (the
 		margin, or the chart past its data, scrolled back), the plot's right
 		edge when candles go on to it"""
-		right = self.L + self.pw
+		right = min(self.L + self.pw, self.X(self.vt1))	# the margin: no candles drawn past vt1
 		n = self.shownbars()
 		t = (self.bars[0][:n] - self.bars[5]) / self.unit
-		k = int(np.searchsorted(t, self.t1, "left")) - 1
+		k = int(np.searchsorted(t, self.vt1, "left")) - 1
 		if k < 0:
 			return right
 		return min(right, self.X(float(t[k]) + self.cw))

@@ -527,6 +527,11 @@ v.additem(it)
 check(abs(cliprect(it).right() - x) < 1e-6, "a line drawn there: kept out of it")
 v.scene().removeItem(it)
 g.upto = g.utcs = None
+# a margin: the view ends at vt1, the candles after it (there are) not drawn
+# (Francisco, Dec 25: drawings after 09:22 of Mon 21 kept in it)
+g.margin = (g.t1 - g.t0) / 4
+g.vt1, g.t1 = g.t1 - g.margin, g.t1
+check(abs(g.roomx() - g.X(g.vt1)) < 1e-6 and g.roomx() < g.L + g.pw, "with a margin, from its start: " + str((g.roomx(), g.X(g.vt1))))
 w.pending = {}
 print("ALL OK")
 os._exit(0)

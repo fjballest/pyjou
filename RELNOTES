@@ -1,3 +1,5 @@
+	- The room for drawings starts at the margin when the chart has
+	  one: the candles after it (a past day) let drawings stay there.
 	- The Multi-TF button shows again in the data view (it was hidden
 	  until the multi-TF view was turned on some other way).
 	- The room past the last candle starts at the last one drawn: a
