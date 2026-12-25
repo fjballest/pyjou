@@ -511,6 +511,22 @@ got = sorted((s.get("study"), s["kind"]) for s in pend(key, 15) if s["kind"] == 
 check(got == [("london", "rect"), ("sel", "rect")], "Put Selected In moves it from sel to london: " + str(got))
 g = shown(key, 15, "sel")
 check(len([x for x in v.shapes() if x.kind == "rect"]) == 1, "sel shown again: only the other one")
+# the room past the last candle drawn, with candles after the now not drawn
+# (Francisco, Dec 25: a study's chart cut at 08:48 kept its drawings there)
+from util.drawing import cliprect
+g = w.datageom
+check(g.roomx() == g.L + g.pw, "candles to the edge: no room")
+n = len(g.bars[0])
+g.utcs = g.bars[0].astype(int)	# times the candles start at, as a lower time frame's chart has
+g.upto = int(g.utcs[n // 2])
+tt = (g.bars[0] - g.bars[5]) / g.unit
+x = g.X(float(tt[n // 2 - 1]) + g.cw)
+check(abs(g.roomx() - x) < 1e-6 and abs(w.chartroom() - x) < 1e-6, "after the now: from the last candle drawn")
+it = LineShape(QPointF(x + 20, g.T + 50), QPointF(x + 60, g.T + 50), "#e53935", 2)
+v.additem(it)
+check(abs(cliprect(it).right() - x) < 1e-6, "a line drawn there: kept out of it")
+v.scene().removeItem(it)
+g.upto = g.utcs = None
 w.pending = {}
 print("ALL OK")
 os._exit(0)

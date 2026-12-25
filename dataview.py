@@ -417,7 +417,8 @@ class Geom:
 		margin, or the chart past its data, scrolled back), the plot's right
 		edge when candles go on to it"""
 		right = self.L + self.pw
-		t = (self.bars[0] - self.bars[5]) / self.unit
+		n = self.shownbars()
+		t = (self.bars[0][:n] - self.bars[5]) / self.unit
 		k = int(np.searchsorted(t, self.t1, "left")) - 1
 		if k < 0:
 			return right

@@ -500,7 +500,6 @@ class DataModeMixin:
 		self.tfcomboact.setVisible(on)
 		self.contact.setVisible(on)
 		self.multitfact.setVisible(on)
-		self.showlayoutname()
 		self.captureact.setVisible(on)
 		self.todataact.setVisible(not on)
 		self.earlieract.setEnabled(on)
@@ -525,6 +524,7 @@ class DataModeMixin:
 			self.view.commitedit()
 			back = self.current
 			self.datamode = True
+			self.showlayoutname()	# the Multi-TF button, once in the data view
 			self.view.datalike = False	# the chart's own scrolls (see dataaxis)
 			self.current = None	# no notes or drawings are saved for the data
 			self.capturekey = back.name if back else None
@@ -540,6 +540,7 @@ class DataModeMixin:
 			self.showgrid(False)
 			self.datanoteskey = None	# the notes shown now are a capture's
 			self.datamode = False
+			self.showlayoutname()
 			self.view.datalike = True
 			self.view.pricefn = None
 			self.view.setsnap(None)
