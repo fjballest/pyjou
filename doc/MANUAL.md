@@ -902,27 +902,43 @@ TradeBar can show DayJournal and RoadBook on a phone or tablet in the
 home Wi-Fi, read only, in a web page: **Phone Access** in its menu, off
 by default. Turned on, it remembers the network the Mac is in as home
 (its router) and shows **Phone QR Code…**: scan the code with the
-phone's camera and the page opens. In Safari, **Share ▸ Add to Home
-Screen** keeps it as an app, with TradeBar's icon. The menu says whether
-it is on and its address (`http://name.local:8765`).
+phone's camera. The page is served with https, by a certificate TradeBar
+makes for the Mac (in `~/lib/tradebar-certs`), and the first time the
+code opens a page telling how to make the phone trust it, once: **Get
+the certificate**, install it in Settings (Profile Downloaded), and turn
+it on in Settings ▸ General ▸ About ▸ Certificate Trust Settings. Back
+in Safari, the page goes on to TradeBar by itself. There, **Share ▸ Add
+to Home Screen** keeps it as an app, with TradeBar's icon (a page kept
+there before, without https, has to be added again). The menu says
+whether it is on and its address (`https://name.local:8766`).
 
 The page has two parts. **RoadBook**: the result of today, this week,
 month and year, the trades newest first (of one type, when there are
 several: demo, real...) and each trade with its notes, features and
 images. **DayJournal**: the days of the journals opened last, newest
-first, in months and weeks that fold (the newest open), with their news
-and week profiles, and each day with its chart (in the time frame
-days are shown in, Settings ▸ Data View), the notes of its data and its
-captures with their drawings, titles and notes; the week profiles and
-HTF captures after them. **Browse the charts** in a day's page, or **Chart of the week** in a
-week, shows a day or a week alone, in the time frame picked (m1 to h4),
-with **‹ ›** for the day or week before or after: view only. The charts
-have the indicators on in DayJournal, with their inputs. Lower
-time frames scroll sideways to keep the candles readable. RoadBook's
-trades fold in months and weeks too, each with its result.
+first, in months and weeks that fold (the newest open), with their news,
+studies and week profiles; the HTF captures after them. A day (or
+**Chart of the week**) is shown as in DayJournal, as its **Data** or its
+**Captures**, switched at the top, with **‹ ›** for the day or week
+before or after and **Day** / **Week**; a day from the list opens as the
+last one was shown. Data is its chart, in the time frame picked (m1 to
+h4; first, the one days or weeks are shown in, Settings ▸ Data View),
+with its drawings, the indicators on in DayJournal and the notes of its
+data; the study chips (**All** and each study) draw only that study's
+drawings, in the time frame it is drawn in, scrolled to them. Captures
+are its captures with their drawings, titles and notes. View only.
+Lower time frames scroll sideways to keep the candles readable.
+RoadBook's trades fold in months and weeks too, each with its result.
 A tap on a chart or an image opens it alone,
 filling the screen, turned to be seen with the phone rotated to the right; **‹ Back**
 comes back to the same place.
+
+Away from home, or with the Mac asleep, the page added to the Home
+Screen shows what the phone kept: the last week of trades and days, with
+their captures and their charts in the time frame they are first shown
+in, and whatever else was seen there that week; a line under the top says
+the Mac can't be reached, and since when it is kept. The phone keeps it
+again at most once an hour while it reaches the Mac.
 
 Only the home network reaches it: TradeBar listens on the Mac's address
 there alone, only while it is a private one (10.x, 172.16-31.x,

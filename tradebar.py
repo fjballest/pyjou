@@ -49,6 +49,7 @@ LOGINWANTED = ("without a login", "not signed in", "login failed")
 PHONECHECK = 60		# seconds between looks at the network, Phone Access on
 PHONE, PHONEKEY, PHONEHOME = "phone", "phonekey", "phonehome"	# its settings: on, the key, the home router
 QRSCALE = 8		# pixels a square of the QR code
+CERTDIR = "tradebar-certs"	# in ~/lib: the certificates of Phone Access's https (phone.certs)
 M1LAST, M1SAID = "m1last", "m1said"	# settings: when the last m1 download ended, what it did
 ERRMAX = 20		# errors kept for Show Errors…
 
@@ -521,16 +522,33 @@ class Helper:
 		if why is not None or (self.server is not None and self.server.addr != ip):
 			self.stopphone()
 		if why is None and self.server is None:
+			self.phonehost = phone.hostname(ip)
+			tls = self.phonecerts(ip)
 			try:
-				self.phonehost = phone.hostname(ip)
 				self.server = phone.Server(ip, s.value(PHONEKEY), recentdirs, roadbookdir, port=phone.PORT,
-					names=(self.phonehost,), failed=self.relay.failed.emit)
+					names=(self.phonehost,), failed=self.relay.failed.emit, tls=tls, tlsport=phone.TLSPORT)
 				self.server.start()
 			except OSError as x:
 				why = f"can't listen: {x}"
 		self.qract.setEnabled(self.server is not None)
-		self.phoneline.setText("Phone: " + (why or f"on, http://{self.phonehost}:{self.server.port}"))
+		line = why
+		if why is None:
+			u = self.server.tlsurl(self.phonehost) or self.server.url(self.phonehost)
+			line = "on, " + u.split("?")[0]	# without the key
+		self.phoneline.setText("Phone: " + line)
 		return why
+
+	def phonecerts(self, ip):
+		"""the certificates for https at the Mac's name and address ip
+		(phone.certs), or None, told, when they can't be made: then the
+		page is served without https (nor offline)"""
+		import phone
+		from util import appconf
+		try:
+			return phone.certs(appconf.libpath(CERTDIR), [self.phonehost, ip], self.phonehost)
+		except OSError as x:
+			self.noteerror(f"Phone Access without https: {x}")
+			return None
 
 	def stopphone(self):
 		if self.server is not None:
@@ -558,8 +576,10 @@ class Helper:
 		d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 		v = QVBoxLayout(d)
 		text = QLabel("Scan this code with the phone's camera, on the home Wi-Fi, to open the page "
-			"with RoadBook's trades and DayJournal's days. In Safari, Share ▸ Add to Home Screen "
-			"keeps it as an app. The Mac must be on, with TradeBar running.")
+			"with RoadBook's trades and DayJournal's days. The first time, it tells how to make the "
+			"phone trust TradeBar (a certificate, once), and then opens the page. In Safari, Share ▸ "
+			"Add to Home Screen keeps it as an app, with the last week to look at away from home. "
+			"The Mac must be on, with TradeBar running, to see the rest.")
 		text.setWordWrap(True)
 		v.addWidget(text)
 		code, link = QLabel(), QLabel()

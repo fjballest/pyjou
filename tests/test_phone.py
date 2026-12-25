@@ -128,14 +128,18 @@ srv = phone.Server("127.0.0.1", KEY, lambda: [J], lambda: RB, port=0, names=("ma
 srv.start()
 HOST = f"127.0.0.1:{srv.port}"
 
-def fetch(path, key=None, cookie=None, host=HOST):
-	"""the answer to a GET of path, asked from a thread of its own while
+def fetch(path, key=None, cookie=None, host=HOST, port=None, tls=None):
+	"""the answer to a GET of path (of srv, else at port, with https
+	trusting tls, an ssl context), asked from a thread of its own while
 	the app's thread runs (what is drawn is drawn there): status,
 	headers, body"""
 	got = {}
 	def ask():
 		try:
-			c = http.client.HTTPConnection("127.0.0.1", srv.port, timeout=20)
+			if tls is not None:
+				c = http.client.HTTPSConnection("127.0.0.1", port, timeout=20, context=tls)
+			else:
+				c = http.client.HTTPConnection("127.0.0.1", port or srv.port, timeout=20)
 			h = {"Host": host}
 			if cookie:
 				h["Cookie"] = cookie
@@ -261,6 +265,49 @@ check(code == 500 and failures == ["Phone Access: /broken: RuntimeError: a bug"]
 del phone.ROUTES["/broken"]
 code, _, body = fetch("/icon.png", KEY)
 check(code == 200 and QImage.fromData(body).width() == 180, "the Home Screen icon")
+check(fetch("/sw.js", KEY)[1].get("Content-Type", "").startswith("text/javascript"), "the service worker")
+check(phone.keptdays([]) == [] and phone.keptdays([D1, D2, date(2026, 12, 4), date(2026, 12, 3)]) ==
+	[D1, D2, date(2026, 12, 4)], "the days kept offline: a week back from the newest")
+urls = json.loads(fetch("/offline", KEY)[2])
+check(urls[:4] == ["/", "/icon.png", "/journals", "/rb?type="] and "/journal?j=0&n=100000" in urls,
+	"kept offline: the page, its icon, the lists")
+check("/chart.png?j=0&kind=d&d=2026-12-09&tf=5" in urls and "/chart.png?j=0&kind=w&d=2026-12-07&tf=15" in urls
+	and "/capture.png?j=0&name=day261209.png" in urls and "/capture.png?j=0&name=day261207weekprof.png" in urls,
+	"and the last week's charts and captures, as the page asks for them")
+check(all(fetch(u, KEY)[0] == 200 for u in urls if "chart" not in u), f"all of them there ({urls})")
+srv.stop()
+
+# ---- https: a certificate of the Mac's own, trusted by the phone once
+import ssl
+CD = tempfile.mkdtemp()
+tls = phone.certs(CD, ["mac.local", "127.0.0.1"], "mac")
+check(all(os.path.isfile(f) for f in tls) and oct(os.stat(os.path.join(CD, phone.CERTKEY)).st_mode & 0o777) == "0o600",
+	"a certificate and its authority made, the keys the user's alone")
+when = os.stat(tls[0]).st_mtime_ns
+check(phone.certs(CD, ["mac.local", "127.0.0.1"], "mac") == tls and os.stat(tls[0]).st_mtime_ns == when,
+	"kept while the names are the same")
+phone.certs(CD, ["mac.local", "192.168.1.9"], "mac")
+check(os.stat(tls[0]).st_mtime_ns != when and not phone.endsoon(tls[0], phone.RENEW), "made again for other names")
+tls = phone.certs(CD, ["mac.local", "127.0.0.1"], "mac")
+srv = phone.Server("127.0.0.1", KEY, lambda: [J], lambda: RB, port=0, names=("mac.local",), tls=tls, tlsport=0)
+srv.start()
+trust = ssl.create_default_context(cafile=tls[2])
+code, _, body = fetch("/", KEY, host=f"127.0.0.1:{srv.port}")
+check(code == 200 and b"Get the certificate" in body and str(srv.tlsport).encode() in body,
+	"the plain page sets the phone up, for the https port")
+PLAIN = f"127.0.0.1:{srv.port}"
+check(fetch("/rb", KEY, host=PLAIN)[0] == 404 and fetch("/", host=PLAIN)[0] == 403,
+	"nothing else there, and nothing without the key")
+code, hdr, body = fetch("/ca.crt", KEY, host=PLAIN)
+check(code == 200 and hdr["Content-Type"] == "application/x-x509-ca-cert" and body == phone.cader(tls[2]),
+	"the authority's certificate, to install")
+code, _, body = fetch("/rb", KEY, host=f"127.0.0.1:{srv.tlsport}", port=srv.tlsport, tls=trust)
+check(code == 200 and json.loads(body)["roadbook"], "with https, trusting it: the data")
+code, _, body = fetch("/rb", KEY, host=f"mac.local:{srv.tlsport}", port=srv.tlsport, tls=ssl.create_default_context())
+check(code == 0, "not trusting it: no connection")
+check(fetch("/rb", KEY, host=f"127.0.0.1:{srv.tlsport}", port=srv.tlsport, tls=trust)[0] == 200,
+	"and the server goes on after it")
+check(srv.tlsurl("mac.local") == f"https://mac.local:{srv.tlsport}/?k={KEY}", "the https page's link")
 srv.stop()
 
 # ---- TradeBar runs it at home only
@@ -269,7 +316,7 @@ phone.lanaddress = lambda: net["ip"]
 phone.router = lambda: net["router"]
 phone.hostname = lambda ip: "mac.local"
 phone.isprivate = lambda ip: ip == "127.0.0.1"	# the tests' server, on the loopback
-phone.PORT = 0
+phone.PORT = phone.TLSPORT = 0
 asked = []
 h = tradebar.Helper(app, lambda verb, args: None, app.quit, tray=False)
 h.ask = lambda text: asked.append(text) or True
@@ -281,7 +328,8 @@ h.phonecheck()
 check(h.server is None and h.phoneline.text() == "Phone: off", "off by default")
 h.phoneact.setChecked(True)
 s = tradebar.barsettings()
-check(h.server is not None and h.phoneline.text().startswith("Phone: on, http://mac.local:"), "on: the server runs")
+check(h.server is not None and h.phoneline.text().startswith("Phone: on, https://mac.local:"), "on: the server runs, with https")
+check(h.server.tls and h.server.tls[0].startswith(sandbox.DIR), "its certificates in ~/lib")
 check(s.value(tradebar.PHONEHOME) == net["router"] and s.value(tradebar.PHONEKEY), "the home network and a key kept")
 check(oct(os.stat(s.fileName()).st_mode & 0o777) == "0o600", "its settings readable by the user alone")
 check(s.fileName().startswith(sandbox.DIR), "in ~/lib/tradebar")

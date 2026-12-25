@@ -1,3 +1,15 @@
+	- Phone Access with https: TradeBar makes a certificate authority
+	  of the Mac's own and a certificate for its name and address
+	  (phone.certs, with the system's openssl, ~/lib/tradebar-certs,
+	  made again when they change), served at port 8766; the plain
+	  port (8765, the QR code) tells the phone how to trust it, once
+	  (phonesetup.html, /ca.crt), and goes on to https when it does.
+	  Without openssl, plain http as before, the reason in Show Errors.
+	- Phone page offline: a service worker (phonesw.js) keeps every
+	  answer and gives them back when the Mac can't be reached, with
+	  a line saying so and since when; it reads ahead the last week
+	  (/offline: trades, days, their captures and charts), at most
+	  once an hour, and drops what else is kept after a week.
 	- The Multi-TF button shows again in the data view (it was hidden
 	  until the multi-TF view was turned on some other way).
 	- The room past the last candle starts at the last one drawn: a

@@ -103,6 +103,7 @@ details.fold > summary .sub { font-weight: normal; }
 button.more { width: 100%; margin: 10px 0; padding: 10px; border: 0; border-radius: 10px;
 	background: var(--card); color: var(--accent); font: inherit; }
 .err { color: var(--down); }
+p.offline { margin: 0; padding: 6px 12px; font-size: 13px; background: var(--line); color: var(--ink); text-align: center; }
 select { font: inherit; padding: 6px; border-radius: 8px; margin-bottom: 8px; }
 </style>
 <link rel="apple-touch-icon" href="icon.png">
@@ -114,6 +115,7 @@ select { font: inherit; padding: 6px; border-radius: 8px; margin-bottom: 8px; }
 	<a class="tab" id="tabdj" href="#dj">DayJournal</a>
 	<button class="reload" id="reload" title="Reload">↻</button>
 </header>
+<p id="offline" class="offline" hidden></p>
 <main id="main"></main>
 <script>
 "use strict";
@@ -134,9 +136,41 @@ function url(path, args) {
 
 async function get(path, args) {
 	const r = await fetch(url(path, args));
+	offline(r.headers.get("X-Offline"));
 	if (!r.ok)
 		throw new Error(r.status + " " + (await r.text()));
 	return r.json();
+}
+
+// the line under the header saying the Mac wasn't reached, and since
+// when what is shown was kept (when: the Date of the answer kept), or none
+function offline(when) {
+	const p = document.getElementById("offline");
+	p.hidden = when === null;
+	if (when !== null) {
+		const t = when ? new Date(when) : null;
+		p.textContent = "The Mac can't be reached: shown as kept" +
+			(t ? " on " + t.toLocaleString(undefined, {weekday: "short", hour: "2-digit", minute: "2-digit"}) : "");
+	}
+}
+
+// with https, a service worker keeps the last week for when the Mac
+// can't be reached (phonesw.js): told what to keep at most once an hour
+const KEEPEVERY = 3600000;
+
+async function keepoffline() {
+	if (!("serviceWorker" in navigator) || location.protocol !== "https:")
+		return;
+	await navigator.serviceWorker.register(url("sw.js"));
+	const sw = await navigator.serviceWorker.ready;
+	const last = Number(localStorage.getItem("kept") || 0);
+	if (Date.now() - last < KEEPEVERY)
+		return;
+	const r = await fetch(url("offline"));
+	if (!r.ok || r.headers.get("X-Offline") !== null)
+		return;
+	sw.active.postMessage({keep: await r.json()});
+	localStorage.setItem("kept", String(Date.now()));
 }
 
 // an element: tag with class names (tag.a.b), its properties, its children
@@ -475,7 +509,10 @@ function showcapture(j, name) {
 // of its own (#img), whence Back comes to the same place of this one
 function shot(path, args) {
 	const to = "#img/" + encodeURIComponent(path + "?" + new URLSearchParams(args).toString());
-	return el("a", {href: to}, el("img.shot", {src: url(path, args), loading: "lazy"}));
+	const img = el("img.shot", {src: url(path, args), loading: "lazy"});
+	img.addEventListener("error", () => img.parentNode.replaceWith(el("p.err", {}, "This image can't be read now: " +
+		"the Mac doesn't answer, and the phone didn't keep it.")));
+	return el("a", {href: to}, img);
 }
 
 function showimage(what) {
@@ -538,6 +575,7 @@ window.addEventListener("hashchange", route);
 // no browser's reload
 document.getElementById("reload").addEventListener("click", () => location.reload());
 route();
+keepoffline().catch(() => {});	// without it, the page works all the same, online
 </script>
 </body>
 </html>
