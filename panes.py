@@ -20,6 +20,14 @@ import dataview
 
 import mainwin as M
 
+
+def tradingday(hours):
+	"""the trading day of time hours (see Geom.when): after the day's end, the next"""
+	d = date.fromordinal(int(hours // 24))
+	if hours - d.toordinal() * 24 > m15.DAYEND:
+		d += timedelta(days=1)
+	return d
+
 class PanesMixin:
 	"""the multi-TF view: the panes of time frames, made, laid out, kept in sync, captured"""
 	# ---- the multi time frame view (multitf.py): six panes, each a data window ----
@@ -654,9 +662,7 @@ class PanesMixin:
 		reach it (the m1 pane of a week shown, synced to its Monday): its
 		candles and indicators still go on to its now; whether it reaches
 		it now"""
-		d = date.fromordinal(int(hours // 24))
-		if hours - d.toordinal() * 24 > m15.DAYEND:
-			d += timedelta(days=1)
+		d = tradingday(hours)
 		if w.datakey is None or w.datakey[0] != "d":
 			return False
 		import multitf
@@ -680,39 +686,68 @@ class PanesMixin:
 		return self.syncpanes(self.view.mapToScene(at))
 
 	def syncpanes(self, q):
-		"""the other panes of the multi-TF view moved to show the time and
-		price at scene point q of this one, where it is in this one (as far
-		across and down), keeping their scales; True when done"""
+		"""the other charts moved to show the time and price at scene point
+		q of this one, where it is in this one (as far across and down),
+		keeping their scales: the other panes of the multi-TF view and the
+		data charts of the other windows on the same journal (Return, a
+		double click); True when done"""
 		host = self.host or self
 		g = self.datageom
-		if q is None or not host.multion() or not self.datamode or g is None or not g.ok or g.inplot(q.x(), q.y()) != "c":
+		if q is None or not self.datamode or g is None or not g.ok or g.inplot(q.x(), q.y()) != "c":
+			return False
+		targets = [(host, w) for _, w in host.multiwins() if w is not self] if host.multion() else []
+		for o in self.otherwindows():
+			targets += [(o, w) for _, w in o.multiwins()] if o.multion() else [(o, o)]
+		if not targets:
 			return False
 		hours, price = g.when(q.x(), q.y())
 		fx, fy = (q.x() - g.L) / g.pw, (q.y() - g.T) / g.ph
-		moved = False
-		for _, w in host.multiwins():
-			if w is self or not w.datamode or w.datageom is None or not w.datageom.ok or w.datakey is None:
-				continue
+		moved = set()
+		for h, w in targets:
+			if h.movechart(w, hours, price, fx, fy):
+				moved.add(h)
+		for h in moved:
+			h.multititles()
+		return True
+
+	def otherwindows(self):
+		"""the other main windows in the data view on this one's journal"""
+		host = self.host or self
+		return [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow) and w is not host
+			and w.host is None and w.isVisible() and w.datamode and w.journal is not None
+			and host.journal is not None and w.journal.dir == host.journal.dir]
+
+	def movechart(self, w, hours, price, fx, fy):
+		"""chart w (a pane of this window's multi-TF view, or this window)
+		moved to show time hours and price at fx across and fy down, keeping
+		its scales; one not reaching that time grows to its day (a pane) or
+		shows it (a window); whether a pane went to another day"""
+		if not w.datamode or w.datageom is None or not w.datageom.ok or w.datakey is None:
+			return False
+		cur = w.pendinggeom(w.datageom)
+		t = cur.tat(hours)
+		grown = False
+		if t is None and w is not self and self.paneto(w, hours):	# its chart, of another day
+			grown = True
+		elif t is None and w is self and not self.multion() and ("d", tradingday(hours)) in self.datapanel.rows:
+			self.pickdata(("d", tradingday(hours)))
+		if t is None:
+			if w.datageom is None or not w.datageom.ok:
+				return grown
 			cur = w.pendinggeom(w.datageom)
 			t = cur.tat(hours)
-			if t is None and host.paneto(w, hours):	# its chart, of another day
-				moved = True
-				cur = w.pendinggeom(w.datageom)
-				t = cur.tat(hours)
-			if t is None:
-				continue
-			span, pspan = cur.vt1 - cur.t0, cur.top - cur.bot
-			full = span + w.datageom.margin	# the times across the pane, its margin's too
-			w0, w1 = cur.lim
-			t0 = min(max(cur.startat(t, fx, full), w0), max(w0, w1 - span))
-			top = price + fy * pspan
-			w.setdataview((top, top - pspan, t0, t0 + span))
-			if w.datageom is not None:
-				p = w.datageom.where(hours, price)
-				w.view.setcross(QPointF(*p) if p is not None else None)
-		if moved:
-			host.multititles()
-		return True
+		if t is None:
+			return grown
+		span, pspan = cur.vt1 - cur.t0, cur.top - cur.bot
+		full = span + w.datageom.margin	# the times across the chart, its margin's too
+		w0, w1 = cur.lim
+		t0 = min(max(cur.startat(t, fx, full), w0), max(w0, w1 - span))
+		top = price + fy * pspan
+		w.setdataview((top, top - pspan, t0, t0 + span))
+		if w.datageom is not None:
+			p = w.datageom.where(hours, price)
+			w.view.setcross(QPointF(*p) if p is not None else None)
+		return grown
 
 	def multistep(self, n):
 		"""move the end of the multi-TF view n steps of five minutes"""

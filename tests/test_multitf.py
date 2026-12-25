@@ -277,6 +277,35 @@ at = g.where(hours, price)
 check(at is not None and abs(at[0] - (g.L + g.pw * 0.6)) < 3, "Return syncs them at the crosshair")
 check(all((p.indcuts.get(p.datakey), p.candleends.get(p.datakey)) == cuts[tf] for tf, p in w.multiwins()),
 	"their indicators and candles still go on to the now")
+# another window, a single m1 chart of the day: Return there moves it too (Francisco, Dec 25)
+w2 = mainwin.MainWindow(J)
+w2.resize(900, 600)
+w2.show()
+app.processEvents()
+w2.setdatamode(True)
+w2.datatf = 1
+w2.showdata(("d", m15.Data.daydate(n)), force=True)
+app.processEvents()
+g2 = w2.datageom
+w2.datazooms[(*w2.datakey, w2.datashowntf)] = (g2.top, g2.bot, g2.t0, g2.t0 + (g2.vt1 - g2.t0) / 6)
+w2.showdata(w2.datakey, force=True)
+app.processEvents()
+check(w2 in w.otherwindows() and w2.datashowntf == 1 and w2.datageom.where(hours, price) is None or
+	not g2.L <= w2.datageom.where(hours, price)[0] <= g2.L + g2.pw * 0.55, "the m1 window elsewhere in the day")
+p1 = dict(w.multiwins())[1]	# Return in the m1 pane, at a time of the day shown
+g1 = p1.datageom
+sp = QPointF(g1.L + g1.pw * 0.5, g1.T + g1.ph * 0.5)
+hours, price = g1.when(sp.x(), sp.y())
+p1.view.cross = sp
+p1.view.setFocus()
+QTest.keyClick(p1.view, QtC.Key.Key_Return)
+app.processEvents()
+g2 = w2.datageom
+at = g2.where(hours, price)
+check(at is not None and abs(at[0] - (g2.L + g2.pw * 0.5)) < g2.pw * 0.05 and abs(at[1] - (g2.T + g2.ph * 0.5)) < 3,
+	"Return in a pane moves the other window's chart there too: " + str((at, g2.L + g2.pw * 0.5)))
+w2.close()
+app.processEvents()
 g = m5.datageom
 back = g.vt1 - g.tx(g.cut) + 1
 m5.datazooms[(*m5.datakey, m5.datashowntf)] = (g.top, g.bot, g.t0 - back, g.vt1 - back)

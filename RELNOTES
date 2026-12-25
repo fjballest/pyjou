@@ -1,3 +1,6 @@
+	- Return (or a double click) on a data chart moves the data charts
+	  of the other windows on the journal there too, not only the
+	  panes of its multi-TF view.
 	- With all the drawings shown, a shift-click on a study's chip
 	  hides that study (the others and those of none stay).
 	- m1 to m5 show each other's drawings (only m1 and m5 did); text
