@@ -908,6 +908,7 @@ class PaneFocus(QObject):
 		return False
 
 PANEMIME = "application/x-dj-pane"
+PANEHANDLE = 14	# the side of the box that drags a pane, pixels
 
 class PaneHandle(QWidget):
 	"""the little box at the top left of a pane of the multi-TF view:
@@ -916,17 +917,28 @@ class PaneHandle(QWidget):
 	def __init__(self, frame, host, slot):
 		super().__init__(frame)
 		self.host, self.slot = host, slot
-		self.setFixedSize(12, 12)
+		self.setFixedSize(PANEHANDLE, PANEHANDLE)
 		self.setCursor(Qt.CursorShape.OpenHandCursor)
 		self.setToolTip("Drag to move this chart: a rectangle shows where it goes (beside a chart, between charts or columns, or by the edges of the view)")
 		self.press = None
 		self.move(4, 4)
 
+	def enterEvent(self, ev):
+		self.update()
+
+	def leaveEvent(self, ev):
+		self.update()
+
 	def paintEvent(self, ev):
 		p = QPainter(self)
-		p.setPen(QPen(QColor(120, 120, 120), 1))
-		p.setBrush(QColor(200, 200, 200, 200))
-		p.drawRect(0, 0, self.width() - 1, self.height() - 1)
+		r = QRectF(0.5, 0.5, self.width() - 1.5, self.height() - 2.5)	# room for its shadow
+		dataview.paintbevel(p, r, 2.5, self.underMouse())
+		p.setPen(Qt.PenStyle.NoPen)
+		p.setBrush(dataview.BEVELINK)
+		c = r.center()
+		for dx in (-2.5, 2.5):	# a grip of four dots
+			for dy in (-2.5, 2.5):
+				p.drawEllipse(QPointF(c.x() + dx, c.y() + dy), 1.1, 1.1)
 		p.end()
 
 	def mousePressEvent(self, ev):

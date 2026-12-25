@@ -10,7 +10,9 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPalette, QPen, QPolygonF
+from PySide6.QtGui import (
+	QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPolygonF
+)
 from PySide6.QtWidgets import (
 	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QApplication, QLineEdit, QTreeWidgetItem, QVBoxLayout, QWidget, QMenu
 )
@@ -1309,39 +1311,69 @@ def gripath(x, y, dir):
 	path.closeSubpath()
 	return path
 
-GRIPCOLOR = QColor(255, 152, 0)	# the grips' yellow, seen over the crosshair's tags
-GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mouse
-	"cut": (cutpath, GRIPCOLOR),	# the indicators' last candle
-	"margin": (marginpath, GRIPCOLOR),	# the room right of the last candle
-	"fit": (fitpath, GRIPCOLOR),	# up or down to the candles shown (a click)
-	"scale": (scalepath, GRIPCOLOR),	# the prices to the candles shown (a click)
-	"span": (spanpath, GRIPCOLOR),	# the times to a week, two sessions or one (a click)
-	"last": (lastpath, GRIPCOLOR),	# to the last candle (a click)
+# the look of the grips and buttons: grey, lit from above, as raised keys
+BEVELTOP, BEVELBOT = QColor(250, 251, 252), QColor(196, 200, 207)	# a button's face, top to bottom
+HOTTOP, HOTBOT = QColor(255, 255, 255), QColor(170, 176, 186)	# and under the mouse
+BEVELEDGE, HOTEDGE = QColor(118, 124, 134), QColor(60, 66, 76)	# its outline
+BEVELSHADE = QColor(0, 0, 0, 45)	# its shadow, below it
+BEVELINK, HOTINK = QColor(70, 76, 86), QColor(20, 24, 30)	# a button's glyph
+GRIPTOP, GRIPBOT = QColor(150, 156, 166), QColor(78, 84, 94)	# a grip's triangle, top to bottom
+HOTGRIPTOP, HOTGRIPBOT = QColor(110, 116, 126), QColor(30, 34, 40)
+GRIPEDGE = QColor(255, 255, 255, 230)	# a grip's outline
+GRIPLOOKS = {	# grip: its path; shown darker under the mouse
+	"cut": cutpath,	# the indicators' last candle
+	"margin": marginpath,	# the room right of the last candle
+	"fit": fitpath,	# up or down to the candles shown (a click)
+	"scale": scalepath,	# the prices to the candles shown (a click)
+	"span": spanpath,	# the times to a week, two sessions or one (a click)
+	"last": lastpath,	# to the last candle (a click)
 }
 # the grips that are buttons: the Geom method of the view they go to
 BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
-GRIPALPHA, HOTALPHA = 170, 240	# the fill of a grip, and of one under the mouse
 BUTTONROUND = 3	# the radius of a button's corners, pixels
+
+def paintbevel(p, r, radius, hot=False):
+	"""a raised grey key in rectangle r (QRectF), corners radius round:
+	its shadow, a face lit from above, a highlight on its top edge and
+	an outline; hot, under the mouse, darker"""
+	p.save()
+	p.setRenderHint(QPainter.RenderHint.Antialiasing)
+	p.setPen(Qt.PenStyle.NoPen)
+	p.setBrush(BEVELSHADE)
+	p.drawRoundedRect(r.translated(0, 1), radius, radius)
+	face = QLinearGradient(r.topLeft(), r.bottomLeft())
+	face.setColorAt(0, HOTTOP if hot else BEVELTOP)
+	face.setColorAt(1, HOTBOT if hot else BEVELBOT)
+	p.setBrush(face)
+	p.setPen(QPen(HOTEDGE if hot else BEVELEDGE, 1.0))
+	p.drawRoundedRect(r, radius, radius)
+	p.setPen(QPen(QColor(255, 255, 255, 200), 1.0))
+	p.drawLine(QPointF(r.left() + radius, r.top() + 1), QPointF(r.right() - radius, r.top() + 1))
+	p.restore()
 
 def paintgrip(p, g, name, hot=False):
 	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse: a
-	button is a rounded square with its glyph in white"""
-	path, col = GRIPLOOKS[name]
-	fill = QColor(col)
-	fill.setAlpha(HOTALPHA if hot else GRIPALPHA)
+	button is a grey key with its glyph on it, a grip a grey triangle
+	lit from above"""
+	path = GRIPLOOKS[name](g)
 	if name in BUTTONS:
-		p.setPen(QPen(col.darker(130), 1.0) if hot else Qt.PenStyle.NoPen)
-		p.setBrush(fill)
-		p.drawRoundedRect(buttonrect(g, name), BUTTONROUND, BUTTONROUND)
+		paintbevel(p, buttonrect(g, name), BUTTONROUND, hot)
 		p.setPen(Qt.PenStyle.NoPen)
-		p.setBrush(QColor("white"))
-		p.drawPath(path(g))
+		p.setBrush(HOTINK if hot else BEVELINK)
+		p.drawPath(path)
 	else:
-		pen = QPen(col.darker(130) if hot else col.darker(115), 1.5 if hot else 1.0)
+		r = path.boundingRect()
+		fill = QLinearGradient(r.topLeft(), r.bottomLeft())
+		fill.setColorAt(0, HOTGRIPTOP if hot else GRIPTOP)
+		fill.setColorAt(1, HOTGRIPBOT if hot else GRIPBOT)
+		pen = QPen(GRIPEDGE, 1.4 if hot else 1.0)	# light, to show over the crosshair's dark tags
 		pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+		p.setPen(Qt.PenStyle.NoPen)
+		p.setBrush(BEVELSHADE)
+		p.drawPath(path.translated(0, 1))
 		p.setPen(pen)
 		p.setBrush(fill)
-		p.drawPath(path(g))
+		p.drawPath(path)
 	p.setBrush(Qt.BrushStyle.NoBrush)
 
 def paintcut(p, g):

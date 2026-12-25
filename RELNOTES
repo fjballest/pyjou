@@ -1,3 +1,7 @@
+	- The grips (the indicators' end, the room after the candles) and
+	  the buttons under the price axis are grey and raised, lit from
+	  above, darker under the mouse; the box that drags a pane of the
+	  multi-TF view is one too, a little bigger, with four dots.
 	- Indicators per time frame: Ind ▸ Use for m15 (the chart's own
 	  time frame) keeps what is on and its inputs for that time frame
 	  only; Copy from borrows another's; Use for All Time Frames makes
