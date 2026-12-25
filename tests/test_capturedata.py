@@ -272,6 +272,8 @@ w.journal.savedrawing(e2, w.journal.readdrawing(e))
 w.reload()
 w.pending = {}
 w.asktext = lambda *a, **k: "ldn, ny"
+asked = []
+w.askyes = lambda title, text: asked.append(text) and False
 w.capturestudies()
 end = time.time() + 30
 while QApplication.overrideCursor() is not None and time.time() < end:
@@ -281,7 +283,18 @@ app.processEvents()
 got = [sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX) for sh in v.get("shapes", [])]
 msg = w.statusBar().currentMessage()
 check(e2 is not None and [sh.get("study") for sh in got] == ["ldn"] and "day261209b.png left out" in msg,
-	"a copy of a capture of its day left out, and said: " + str(([sh.get("study") for sh in got], msg)))
+	"a copy of a capture of its day, not wanted: left out, and said: " + str(([sh.get("study") for sh in got], msg)))
+check(asked == ["day261209b.png has the same drawings as day261209.png. Bring it too, as study ny?"], "asked first: " + str(asked))
+w.pending = {}
+w.askyes = lambda title, text: True	# the start of another study
+w.capturestudies()
+end = time.time() + 30
+while QApplication.overrideCursor() is not None and time.time() < end:
+	app.processEvents()
+	time.sleep(0.01)
+app.processEvents()
+got = [sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX) for sh in v.get("shapes", [])]
+check(sorted(sh.get("study") for sh in got) == ["ldn", "ny"], "wanted: brought as its own study: " + str(got))
 w.pending = {}
 print("ALL OK")
 os._exit(0)

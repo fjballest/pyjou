@@ -384,10 +384,10 @@ class StudiesMixin:
 		days shown in the list put on the data of their days, each as a
 		study: its title, if it has one, else by its place in its day, the
 		labels asked (CAPTURESTUDIES; capture<n> past them). A capture
-		whose study the day has already is left out, and so is one whose
-		drawings are those of another of its day (a copy, said in the
-		status bar). Each is read by the OCR, one after the other; not
-		saved yet"""
+		whose study the day has already is left out; one whose drawings
+		are those of another of its day (a copy, or the start of another
+		study) is brought only if the user says so. Each is read by the
+		OCR, one after the other; not saved yet"""
 		host = self.host or self
 		if host.journal is None or host.data is None or not len(host.data):
 			return
@@ -408,16 +408,19 @@ class StudiesMixin:
 		for day, es in sorted(byday.items()):
 			key = ("d", day)
 			have = set(host.chartstudies(*key))
-			seen = set()	# the drawings of the captures of the day before it
+			seen = {}	# the drawings of the captures of the day before it: the first with them
 			for i, e in enumerate(sorted(es, key=lambda e: e.name)):
 				label = cleanlabel(e.title) or (labels[i] if i < len(labels) else f"{CAPTURESTUDY}{i + 1}")
+				if label in have:
+					continue
 				drawn = drawnas(host.drawingof(e))
-				if drawn in seen:
+				if drawn in seen and not host.askyes("Captures to Studies", f"{e.name} has the same drawings as "
+						f"{seen[drawn]}. Bring it too, as study {label}?"):
 					copies.append(e.name)
-				elif label not in have:
-					jobs.append((e, key, label))
-					have.add(label)
-				seen.add(drawn)
+					continue
+				seen.setdefault(drawn, e.name)
+				jobs.append((e, key, label))
+				have.add(label)
 		skipped = f"; {', '.join(copies)} left out, the same drawings as another capture of its day" if copies else ""
 		if not jobs:
 			host.statusBar().showMessage("No captures with drawings to bring (or their studies are there)" + skipped, 10000)
