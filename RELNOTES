@@ -1,3 +1,6 @@
+	- A click again on drawings on top of each other picks the next one
+	  under the one selected (round to the top): a text inside a fib,
+	  a box under another.
 	- Return (or a double click) on a data chart moves the data charts
 	  of the other windows on the journal there too, not only the
 	  panes of its multi-TF view.
