@@ -121,7 +121,8 @@ class ActionsMixin:
 		self.setconticon()
 		self.multitfact = self.mkaction("&Multi-TF View", lambda: self.setmultitf(self.multitfact.isChecked()), None, "Ctrl+Shift+T",
 			"show h4, h1, m15, m1, m5 and m3 at once, all up to the same time: the exit of a trade from RoadBook, "
-			"the cut set with the grip at the top of a chart, or the end of the day")
+			"the cut set with the grip at the top of a chart, or the end of the day; "
+			"its arrow picks a layout saved, or saves this one under a name (* when changed since)")
 		self.multitfact.setCheckable(True)
 		self.multitfact.setChecked(self.multitf)
 		self.multitfact.setIconText("Multi-TF")
@@ -295,17 +296,15 @@ class ActionsMixin:
 		self.tfcomboact.setVisible(False)	# in the data view
 		tb.addAction(self.contact)
 		self.contact.setVisible(False)	# in the data view
-		tb.addAction(self.multitfact)
-		self.layoutsbtn = QToolButton(tb)	# the layouts saved, in the multi-TF view
-		self.layoutsbtn.setToolTip("the layout of the multi-TF view: pick one saved, or save this one under a name "
-			"(* when it was changed since)")
-		self.layoutsbtn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+		self.layoutsbtn = QToolButton(tb)	# Multi-TF, its arrow the layouts saved, as the draw bar's
+		self.layoutsbtn.setDefaultAction(self.multitfact)
+		self.layoutsbtn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
 		self.layoutsbtn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
 		self.layoutsmenu = QMenu(self.layoutsbtn)
 		self.layoutsmenu.aboutToShow.connect(lambda: self.filllayouts(self.layoutsmenu))
 		self.layoutsbtn.setMenu(self.layoutsmenu)
 		self.layoutsact = tb.addWidget(self.layoutsbtn)
-		self.layoutsact.setVisible(False)	# in the multi-TF view
+		self.layoutsact.setVisible(False)	# in the data view
 		self.studybtn = QToolButton(tb)	# the studies of the chart, in the data view
 		self.studybtn.setToolTip("the studies of the chart: show one or all its drawings, start one, "
 			"or put the drawings selected in one")

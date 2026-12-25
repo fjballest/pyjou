@@ -53,6 +53,11 @@ def flash(win):
 	a.finished.connect(w.deleteLater)
 	a.start()
 
+
+def studyname(study):
+	"""how study is named on the chart: none for NOSTUDY"""
+	return dataview.NONECHIP if study == dataview.NOSTUDY else study
+
 class DataModeMixin:
 	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
 	# ---- the data view ----
@@ -495,6 +500,7 @@ class DataModeMixin:
 		self.tfcomboact.setVisible(on)
 		self.contact.setVisible(on)
 		self.multitfact.setVisible(on)
+		self.showlayoutname()
 		self.captureact.setVisible(on)
 		self.todataact.setVisible(not on)
 		self.earlieract.setEnabled(on)
@@ -635,11 +641,11 @@ class DataModeMixin:
 			drawing = self.data.readdrawing(kind, d, tf)	# in times and prices, and no chart to put it on: none
 			drawing, self.datashared = self.studypart(None if dataview.istimeprice(drawing) else drawing), {}
 		study = self.studyshown()
-		self.view.setimage(path, self.fromcanon(drawing), path + "#" + study if study else None)	# its undo, the study's
+		self.view.setimage(path, self.fromcanon(drawing), path + "#" + study if study is not None else None)	# its undo, the study's
 		self.putchartitem()
 		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
-			else f"Data {m15.tfname(tf)}: {dataview.datetext(d)}") + (f" · study {study}" if study else ""))
+			else f"Data {m15.tfname(tf)}: {dataview.datetext(d)}") + (f" · study {studyname(study)}" if study is not None else ""))
 		self.titlelabel.setToolTip("drawn from the m15 candles, in New York time; its drawings are kept in the "
 			f"journal's {m15.DRAWDIR} folder")
 		news = self.journal.news if self.journal else None
@@ -659,7 +665,7 @@ class DataModeMixin:
 		self.notes.setEnabled(True)
 		self.datapanel.select(key)
 		if self.host is None:
-			self.studybtn.setText(f"Study: {study or 'all'}")
+			self.studybtn.setText(f"Study: {studyname(study) if study is not None else 'all'}")
 		if kind != "h":
 			self.calendar.blockSignals(True)
 			self.calendar.setSelectedDate(QDate(d.year, d.month, d.day))

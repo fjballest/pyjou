@@ -76,7 +76,7 @@ class HidesMixin:
 	def shownhides(self, kind, d, tf):
 		"""those of them the chart shows: of the study shown, or all"""
 		study = self.studyshown()
-		return [h for h in self.charthides(kind, d, tf) if study is None or h.get("study") == study]
+		return [h for h in self.charthides(kind, d, tf) if study is None or dataview.studyof(h) == study]
 
 	def sethides(self, hides):
 		"""the parts hidden of the chart shown are hides (of every study),
@@ -148,7 +148,7 @@ class HidesMixin:
 		a, b = candlespan(g, g.t(x0), g.t(x1))
 		h = {"from": g.utcat(a), "to": g.utcat(b), "hidden": True}
 		study = self.studyshown()
-		if study is not None:
+		if dataview.isstudy(study):
 			h["study"] = study
 		self.sethides(self.charthides(*self.hideskey()) + [h])
 

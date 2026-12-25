@@ -1619,6 +1619,16 @@ HOLDMS = 600	# the mouse held this long on a chip edits its label
 STUDIESMARK = "✎"	# the mark of a row drawn on: a click shows or hides its studies
 CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between two
 ALLCHIP = "all"	# the chip of all the drawings of a chart
+NOSTUDY = ""	# the study of the drawings of no study: shown alone, no study's are (its chip NONECHIP)
+NONECHIP = "none"
+
+def studyof(sh):
+	"""the study of shape (or part hidden) sh: NOSTUDY when it has none"""
+	return sh.get("study") or NOSTUDY
+
+def isstudy(label):
+	"""whether study label is one of a chart's own (not all, nor none)"""
+	return bool(label)
 
 def profilewidth(kind, r):
 	"""the pixels the profile takes at the right of a row of rect r, with its margins"""
@@ -1626,15 +1636,15 @@ def profilewidth(kind, r):
 
 def chiptexts(r, fm, kind, labels):
 	"""the texts of the chips of the studies labels of a row of rect r
-	(see studychips): all, then the labels when they all fit, else
+	(see studychips): all, none, then the labels when they all fit, else
 	letters, a, b, c… (the label is in the chip's tooltip)"""
 	right = r.right() - profilewidth(kind, r) - (r.left() + 4)
 	def width(texts):
 		return sum(fm.horizontalAdvance(x) + 2 * CHIPPAD for x in texts) + CHIPGAP * (len(texts) - 1)
-	names = [ALLCHIP] + list(labels)
+	names = [ALLCHIP, NONECHIP] + list(labels)
 	if width(names) <= right:
 		return names
-	return [ALLCHIP] + [chipletter(i) for i in range(len(labels))]
+	return [ALLCHIP, NONECHIP] + [chipletter(i) for i in range(len(labels))]
 
 def chipletter(i):
 	"""the short text of the i-th study's chip: a to z, then 27, 28…"""
@@ -1643,15 +1653,16 @@ def chipletter(i):
 def studychips(r, fm, kind, labels):
 	"""[(label, QRectF)] of the chips of the studies labels of a row of
 	rect r (font metrics fm, kind its key's), on its second line, the
-	first (label None) for all its drawings: those that fit, left of its
-	profile, with the texts of chiptexts; none without labels"""
+	first (label None) for all its drawings, the second (NOSTUDY) for
+	those of no study: those that fit, left of its profile, with the
+	texts of chiptexts; none without labels"""
 	if not labels:
 		return []
 	h = fm.height() + 2
 	y = r.top() + r.height() / 2 + 1
 	x, right = r.left() + 4, r.right() - profilewidth(kind, r)
 	got = []
-	for label, text in zip([None] + list(labels), chiptexts(r, fm, kind, labels)):
+	for label, text in zip([None, NOSTUDY] + list(labels), chiptexts(r, fm, kind, labels)):
 		w = fm.horizontalAdvance(text) + 2 * CHIPPAD
 		if x + w > right:
 			break
@@ -1726,8 +1737,9 @@ class DataDelegate(QStyledItemDelegate):
 			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if on else QPalette.ColorRole.Text))
 			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 		if drop is not None:	# where the chip dragged goes
-			rest = [b for l, b in chips[1:] if l != self.panel.chipdown[1]]
-			x = rest[drop].left() - CHIPGAP / 2 if drop < len(rest) else (rest[-1].right() + CHIPGAP / 2 if rest else chips[0][1].right() + CHIPGAP / 2)
+			rest = [b for l, b in chips if isstudy(l) and l != self.panel.chipdown[1]]
+			fixed = [b for l, b in chips if not isstudy(l)]	# all and none, before the studies
+			x = rest[drop].left() - CHIPGAP / 2 if drop < len(rest) else (rest[-1].right() + CHIPGAP / 2 if rest else fixed[-1].right() + CHIPGAP / 2)
 			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight), 2))
 			painter.drawLine(QPointF(x, chips[0][1].top()), QPointF(x, chips[0][1].bottom()))
 		painter.restore()
@@ -2046,7 +2058,7 @@ class DataPanel(QWidget):
 		hit = self.chipat(pos)
 		label = hit[1] if hit is not None else None
 		m = QMenu(self.tree)
-		if label is not None:
+		if isstudy(label):
 			m.addAction(f"Show {label}", lambda: (self.select(key), self.picked.emit(key[0], key[1], label)))
 			m.addAction("Rename…", lambda: self.editchip(key, label))
 			m.addAction(f"Remove {label}", lambda: self.win.removestudy(key, label))
@@ -2082,14 +2094,15 @@ class DataPanel(QWidget):
 		if obj is self.tree.viewport() and t == E.ToolTip:	# a chip says its study
 			hit = self.chipat(ev.pos())
 			if hit is not None:
-				QToolTip.showText(ev.globalPos(), hit[1] or "all the drawings", self.tree.viewport())
+				tip = {None: "all the drawings", NOSTUDY: "the drawings of no study"}.get(hit[1], hit[1])
+				QToolTip.showText(ev.globalPos(), tip, self.tree.viewport())
 				return True
 		if obj is self.tree:
 			if t in (E.ShortcutOverride, E.KeyPress) and ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
 				cur = self.tree.currentItem()
 				key = cur.data(0, KEYROLE) if cur is not None else None
 				shown = self.studyat(key)
-				if shown is not None and shown[0] is not None:
+				if shown is not None and isstudy(shown[0]):
 					ev.accept()
 					if t == E.KeyPress:
 						self.win.removestudy(key, shown[0])
@@ -2105,13 +2118,13 @@ class DataPanel(QWidget):
 			if hit is not None:
 				self.chipdown = (hit[0], hit[1], pos)
 				self.dragto = None
-				if hit[1] is not None:
+				if isstudy(hit[1]):
 					self.holdtimer.start()
 				return True
 		elif t == E.MouseMove and self.chipdown:
 			key, label, at = self.chipdown
 			pos = ev.position().toPoint()
-			if self.dragto is None and label is not None and (pos - at).manhattanLength() >= QApplication.startDragDistance():
+			if self.dragto is None and isstudy(label) and (pos - at).manhattanLength() >= QApplication.startDragDistance():
 				self.holdtimer.stop()
 				self.dragto = 0
 			if self.dragto is not None:
@@ -2138,9 +2151,9 @@ class DataPanel(QWidget):
 		"""the place among the studies of row key (not counting the one
 		dragged) for a chip let go at viewport x"""
 		chips = studychips(QRectF(self.tree.visualRect(self.tree.indexFromItem(self.rows[key]))),
-			QFontMetricsF(self.tree.font()), key[0], self.chipsof(key))[1:]
+			QFontMetricsF(self.tree.font()), key[0], self.chipsof(key))
 		dragged = self.chipdown[1] if self.chipdown else None
-		return sum(1 for label, box in chips if label != dragged and box.center().x() < x)
+		return sum(1 for label, box in chips if isstudy(label) and label != dragged and box.center().x() < x)
 
 	def held(self):
 		"""the mouse held on a chip: its label edited there"""

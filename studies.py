@@ -188,7 +188,7 @@ class StudiesMixin:
 		"""data row key picked by hand, to show study (None: all its drawings)"""
 		host = self.host or self
 		again = key == host.datakey and study != host.studyshown()
-		host.datastudy = (key, study) if study else None
+		host.datastudy = (key, study) if study is not None else None
 		host.pickdata(key, force=again)
 		if again and host.multion():
 			for _, w in host.multiwins():
@@ -340,6 +340,7 @@ class StudiesMixin:
 			menu.addAction(a)
 			return a
 		add(m, "All Drawings", lambda: host.pickstudy(key, None), shown is None)
+		add(m, "None", lambda: host.pickstudy(key, dataview.NOSTUDY), shown == dataview.NOSTUDY)
 		for x in own:
 			add(m, x, lambda x=x: host.pickstudy(key, x), x == shown)
 		add(m, "New Study…", lambda: host.newstudy(key))
@@ -485,7 +486,7 @@ class StudiesMixin:
 		"""Study to Capture: a capture of the study shown"""
 		host = self.host or self
 		study = host.studyshown()
-		if not host.datamode or study is None:
+		if not host.datamode or not dataview.isstudy(study):
 			host.statusBar().showMessage("Show a study first (a chip in the list, or the Study button)", 6000)
 			return None
 		name = host.capturestudy(host.datakey, study)

@@ -47,6 +47,7 @@ class PanesMixin:
 			self.showgrid(True)
 		elif not on:
 			self.showgrid(False)
+		self.showlayoutname()
 
 	def mkpane(self, slot):
 		"""a pane of the multi-TF view: a window of its own, on this one's journal,
@@ -262,13 +263,16 @@ class PanesMixin:
 		return multitf.fromnamed(named.read(self.layoutdir(), name))
 
 	def uselayout(self, name):
-		"""the multi-TF view in the layout saved as name"""
+		"""the multi-TF view in the layout saved as name, turned on"""
 		lay = self.namedlayout(name)
 		if lay is None:
 			QMessageBox.warning(self, "Layouts", f"DayJournal: can't read the layout {name}")
 			return
 		M.settings().setValue("multilayoutname", name)
 		self.relayout(lay)
+		if not self.multitf:
+			self.setmultitf(True)
+		self.showlayoutname()
 
 	def savenamedlayout(self, name):
 		"""the layout shown saved as name, replacing one of that name"""
@@ -314,14 +318,16 @@ class PanesMixin:
 		return name + " *" if changed else name
 
 	def showlayoutname(self):
-		"""the Layouts button shown in the multi-TF view, with its name"""
+		"""the Multi-TF button shown in the data view, with the name of the
+		layout when it is on"""
 		act = getattr(self, "layoutsact", None)
 		if act is None or self.host is not None:
 			return
-		on = self.datamode and self.multion()
-		act.setVisible(on)
-		if on:
-			self.layoutsbtn.setText(self.layoutlabel())
+		act.setVisible(bool(self.datamode))
+		text = "Multi-TF"
+		if self.datamode and self.multion():
+			text += " · " + self.layoutlabel()
+		self.multitfact.setIconText(text)
 
 	def relayout(self, lay):
 		"""the multi-TF view in layout lay, kept: the panes that stay are

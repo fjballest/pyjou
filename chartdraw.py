@@ -12,7 +12,7 @@
 from datetime import timedelta
 
 import m15
-from dataview import Geom, fitted, keptas, mapdrawing, onchart
+from dataview import NOSTUDY, Geom, fitted, keptas, mapdrawing, onchart, studyof
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
@@ -31,8 +31,9 @@ def unowned(sh):
 	return {k: v for k, v in sh.items() if k != "owner"}
 
 def instudy(sh, study):
-	"""whether shape sh shows when the chart shows study (None: all its drawings)"""
-	return study is None or sh.get("study") == study
+	"""whether shape sh shows when the chart shows study (None: all its
+	drawings, NOSTUDY: those of none)"""
+	return study is None or studyof(sh) == study
 
 def mergestudy(shapes, study, shown):
 	"""shapes with those of study replaced by shown, in their places as
@@ -40,7 +41,7 @@ def mergestudy(shapes, study, shown):
 	more = iter(shown)
 	out = []
 	for sh in shapes:
-		if sh.get("study") != study:
+		if studyof(sh) != study:
 			out.append(sh)
 			continue
 		n = next(more, None)
@@ -182,7 +183,8 @@ class ChartDrawMixin:
 		own = [unowned(sh) for sh in shapes if sh.get("owner") not in shared]
 		study = self.studyshown()
 		if study is not None:
-			own = mergestudy(getattr(self, "studyall", []), study, [sh if sh.get("study") else {**sh, "study": study} for sh in own])
+			own = mergestudy(getattr(self, "studyall", []), study,
+				[sh if sh.get("study") or study == NOSTUDY else {**sh, "study": study} for sh in own])
 		changed = []
 		gu = self.datageom.unzoomed() if shared else None
 		for n, (k, t, g, src, moved) in list(shared.items()):

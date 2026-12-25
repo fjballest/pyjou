@@ -214,29 +214,46 @@ panel.tree.scrollToItem(it)
 settle()
 r = QRectF(panel.tree.visualRect(panel.tree.indexFromItem(it)))
 chips = dataview.studychips(r, QFontMetricsF(panel.tree.font()), "d", labels)
-check([c[0] for c in chips] == [None, "london", "nyam"] and all(c[1].bottom() <= r.bottom() + 1 for c in chips),
-	"a chip for all of them and one for each, on its second line: " + str(chips))
+check([c[0] for c in chips] == [None, dataview.NOSTUDY, "london", "nyam"] and all(c[1].bottom() <= r.bottom() + 1 for c in chips),
+	"a chip for all of them, one for none and one for each, on its second line: " + str(chips))
 vp = panel.tree.viewport()
-QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[2][1].center().toPoint())
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[3][1].center().toPoint())
 settle()
 check(w.datakey == key and w.studyshown() == "nyam" and panel.studyat(key) == ("nyam",), "a click on nyam's chip shows it")
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[0][1].center().toPoint())
 settle()
 check(w.studyshown() is None and panel.studyat(key) == (None,), "the first, all the drawings")
+every = len(w.view.drawingdata()["shapes"])
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[1][1].center().toPoint())
+settle()
+loose = [sh for sh in (w.view.drawingdata() or {}).get("shapes", [])]
+check(w.studyshown() == dataview.NOSTUDY and not any(sh.get("study") for sh in loose) and len(loose) < every,
+	"the second, none: no study's drawings, those of none only: " + str(len(loose)))
+check("study none" in w.titlelabel.text(), "said so in the title: " + w.titlelabel.text())
+draw(w.datageom, 9, "rect")
+w.savedrawings()
+mine = [sh for sh in w.data.readdrawing(*key, w.datashowntf)["shapes"]]
+check(sum(1 for sh in mine if not sh.get("study")) == len(loose) + 1 and len(mine) == every + 1,
+	"drawn on none: of no study, the others kept: " + str((len(mine), every, len(loose), [sh.get("study") for sh in mine])))
+v.undo.undo()	# as it was, for what comes next
+settle()
+w.savedrawings()
+w.pickstudy(key, None)
+settle()
 # the bug: a chip that didn't fit was left out, with nothing to say so
 fm = QFontMetricsF(panel.tree.font())
 many = ["london", "nyam", "nypm"]
-wide = sum(fm.horizontalAdvance(x) + 2 * dataview.CHIPPAD + dataview.CHIPGAP for x in ["all"] + many)
+wide = sum(fm.horizontalAdvance(x) + 2 * dataview.CHIPPAD + dataview.CHIPGAP for x in ["all", "none"] + many)
 narrow = QRectF(r.left(), r.top(), wide * 0.8 + dataview.profilewidth("d", QRectF(0, 0, wide, 10)), r.height())
 texts = dataview.chiptexts(narrow, fm, "d", many)
 got = dataview.studychips(narrow, fm, "d", many)
-check(texts == ["all", "a", "b", "c"] and [c[0] for c in got] == [None] + many,
+check(texts == ["all", "none", "a", "b", "c"] and [c[0] for c in got] == [None, dataview.NOSTUDY] + many,
 	"studies whose names don't fit: chips a, b, c, none left out: " + str((texts, got)))
-check(dataview.chiptexts(QRectF(r.left(), r.top(), 3000, r.height()), fm, "d", many) == ["all"] + many,
+check(dataview.chiptexts(QRectF(r.left(), r.top(), 3000, r.height()), fm, "d", many) == ["all", "none"] + many,
 	"and their names when they fit")
 from PySide6.QtGui import QHelpEvent
 from PySide6.QtWidgets import QToolTip
-at = chips[2][1].center().toPoint()
+at = chips[3][1].center().toPoint()
 QApplication.sendEvent(vp, QHelpEvent(QEvent.Type.ToolTip, at, vp.mapToGlobal(at)))
 settle()
 check(QToolTip.isVisible() and QToolTip.text() == "nyam", "the mouse kept on a chip: its study's name: " + QToolTip.text())
@@ -295,8 +312,8 @@ v.scene().clearSelection()
 m = w.studymenu
 w.fillstudies(m)
 texts = [a.text() for a in m.actions()]
-check(texts[:4] == ["All Drawings", "london", "nyam", "New Study…"] and m.actions()[0].isChecked(),
-	"the menu: all of them (checked), the chart's studies, a new one: " + str(texts))
+check(texts[:5] == ["All Drawings", "None", "london", "nyam", "New Study…"] and m.actions()[0].isChecked(),
+	"the menu: all of them (checked), none, the chart's studies, a new one: " + str(texts))
 put = next(a.menu() for a in m.actions() if a.menu() is not None)
 check(not put.isEnabled(), "putting in a study needs drawings selected")
 next(a for a in m.actions() if a.text() == "nyam").trigger()
