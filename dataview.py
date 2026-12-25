@@ -1649,7 +1649,8 @@ def instudy(sh, study):
 	return study is None or studyof(sh) in studylabels(study)
 
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
-BOTHWAYS = {1, 5}	# the time frames whose drawings show on each other's (m1 and m5); the rest show on those below only
+BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings show on each other's (m1 to m5); the rest show on those below only
+TEXTREACH = 2	# a text box shows on time frames up to this many times its own (m1's on m2, not m5: too big there)
 
 def isshared(sh):
 	"""whether shape sh shows on the charts that share its own: not the
@@ -1686,10 +1687,15 @@ def sharedshapes(data, k, t, src, gu, study, low):
 	if not g.ok:
 		return None
 	src = fitted(src, g, t)	# in times and prices: put on this chart as they are
-	mine = [sh for sh in src["shapes"] if isshared(sh) and instudy(sh, study)]
+	mine = [sh for sh in src["shapes"] if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf)]
 	if not mine:
 		return None
 	return onchart({**src, "shapes": mine}, gu)["shapes"], g, src
+
+def reaches(sh, t, tf):
+	"""whether shape sh of a chart in t shows on one in tf: a text box
+	only up to TEXTREACH times t"""
+	return sh.get("kind") != "text" or tf <= TEXTREACH * t
 
 def studykey(label):
 	"""to sort labels as people do: trade2 before trade10"""

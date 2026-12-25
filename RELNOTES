@@ -1,3 +1,8 @@
+	- With all the drawings shown, a shift-click on a study's chip
+	  hides that study (the others and those of none stay).
+	- m1 to m5 show each other's drawings (only m1 and m5 did); text
+	  boxes only up to twice their time frame (m1's on m2, not m5).
+	- The Multi-TF button, when on, is named as the layout shown.
 	- The study chips of the list are the studies only (all and none
 	  are in the Study menu): a click shows a study, another click on
 	  it all the drawings; a shift-click adds a study to those shown

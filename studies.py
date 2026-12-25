@@ -112,18 +112,22 @@ class StudiesMixin:
 	def clickstudy(self, key, label, add):
 		"""a click on the chip of study label of row key: shows it alone,
 		or all the drawings again when it was the one shown; with add
-		(shift), adds it to those shown, or takes it out of them"""
+		(shift), adds it to those shown, or takes it out of them (out of
+		all the drawings: the others, and those of none)"""
 		host = self.host or self
 		cur = host.studiesshown() if key == host.datakey else None
-		shown = [] if cur is None else list(dataview.studylabels(cur))
 		if not add:
-			host.pickstudy(key, None if shown == [label] else label)
+			host.pickstudy(key, None if cur == label else label)
 			return
+		if cur is None:
+			shown = host.chartstudies(*key) + [dataview.NOSTUDY]
+		else:
+			shown = list(dataview.studylabels(cur))
 		if label in shown:
 			shown.remove(label)
 		else:
 			shown.append(label)
-		if len(shown) <= 1 or cur is None:
+		if len(shown) <= 1:
 			host.pickstudy(key, shown[0] if shown else None)
 			return
 		host.datastudy = (key, shown[0])

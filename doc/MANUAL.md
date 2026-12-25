@@ -751,7 +751,7 @@ What is drawn on a chart in a time frame shows also on the charts of the
 same moment in that time frame and in those below it (under D): a level
 drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
-its days and below. It stays the drawing of the chart it was made on:
+its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5). It stays the drawing of the chart it was made on:
 moved, changed or deleted on a lower one, it changes there, and **Save**
 saves it there. **Clear** clears only the chart's own drawings. The marks
 of trades (positions, IN and OUT lines) are not shared.

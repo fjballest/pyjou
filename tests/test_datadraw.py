@@ -631,12 +631,17 @@ shown(("d", day), 5)
 check(not w.datageom.hides, "each chart has its own")
 w.pending = {}
 w.close()
-# ---- m1 and m5 share their drawings both ways, the rest only down ----
+# ---- m1 to m5 share their drawings both ways, the rest only down ----
 saved = dict(w.pending)
 w.pending = {w.drawkey(("d", day), 1): {"shapes": []}, w.drawkey(("d", day), 15): {"shapes": []}}
 check((("d", day), 1) in w.sharedcharts("d", day, 5), "what is drawn on m1 shows on m5")
 check((("d", day), 5) not in w.sharedcharts("d", day, 15) and (("d", day), 1) not in w.sharedcharts("d", day, 15),
 	"but not on m15")
 check((("d", day), 15) in w.sharedcharts("d", day, 5), "m15 shows on m5, as before")
+check(all((("d", day), 1) in w.sharedcharts("d", day, t) for t in (2, 3, 4, 5)), "m1 shows on m2 to m5 (Francisco, Dec 25)")
+import dataview
+check(dataview.reaches({"kind": "text"}, 1, 2) and not dataview.reaches({"kind": "text"}, 1, 5)
+	and dataview.reaches({"kind": "rect"}, 1, 5) and dataview.reaches({"kind": "text"}, 15, 1),
+	"a text box of m1 on m2, not on m5 (too big there); other shapes and those from above as before")
 w.pending = saved
 print("ALL OK")

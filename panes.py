@@ -318,15 +318,15 @@ class PanesMixin:
 		return name + " *" if changed else name
 
 	def showlayoutname(self):
-		"""the Multi-TF button shown in the data view, with the name of the
-		layout when it is on"""
+		"""the Multi-TF button shown in the data view, named as the layout
+		shown when it is on"""
 		act = getattr(self, "layoutsact", None)
 		if act is None or self.host is not None:
 			return
 		act.setVisible(bool(self.datamode))
 		text = "Multi-TF"
 		if self.datamode and self.multion():
-			text += " · " + self.layoutlabel()
+			text = self.layoutlabel()
 		self.multitfact.setIconText(text)
 
 	def relayout(self, lay):

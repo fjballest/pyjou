@@ -4,7 +4,7 @@
 # charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; m1 and m5 show each other's too (dataview.BOTHWAYS). Changed there, it
+# week; m1 to m5 show each other's too (dataview.BOTHWAYS). Changed there, it
 # changes on its own chart. A chart can show one study only, the
 # drawings with that label (see studies.py), and the others are kept as
 # they were (a part of MainWindow, mainwin.py).
@@ -101,7 +101,7 @@ class ChartDrawMixin:
 	def sharedcharts(self, kind, d, tf):
 		"""the charts whose drawings show on that of day or week d in tf
 		too: those of d, of the week of day d or of the days of week d, in
-		tf and the time frames above it (and m1 and m5 each other's, see
+		tf and the time frames above it (and m1 to m5 each other's, see
 		dataview.BOTHWAYS), under a day's, with something drawn, saved or not:
 		[((kind, date), tf)] (see dataview.sharedcharts)"""
 		if self.data is None:

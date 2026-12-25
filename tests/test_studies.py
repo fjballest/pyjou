@@ -249,6 +249,13 @@ check(w.studiesshown() == "nyam", "shift-clicked again, london out of them")
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier, chips[1][1].center().toPoint())
 settle()
 check(w.studiesshown() is None, "and nyam too: all the drawings")
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier, chips[0][1].center().toPoint())
+settle()
+left = [sh.get("study") or "" for sh in w.view.drawingdata()["shapes"]]
+check(w.studiesshown() == ("nyam", dataview.NOSTUDY) and "london" not in left and len(left) == every - ldn,
+	"from all, a shift-click hides that one: the others and those of none (Francisco, Dec 25): " + str((left, w.studiesshown(), w.chartstudies(*key))))
+w.pickstudy(key, None)
+settle()
 w.pickstudy(key, dataview.NOSTUDY)	# from the Study menu
 settle()
 loose = [sh for sh in (w.view.drawingdata() or {}).get("shapes", [])]

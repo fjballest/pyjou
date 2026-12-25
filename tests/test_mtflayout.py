@@ -275,27 +275,27 @@ check(w.multilayout() == multitf.default() and sorted(w.panes) == [1, 3, 5, 60, 
 # layouts saved under a name: multiTF6 is the default one
 import named
 import panes
-check(w.layoutsact.isVisible() and w.layoutsbtn.text() == "Multi-TF · multiTF6", "the Multi-TF button names the layout shown")
+check(w.layoutsact.isVisible() and w.layoutsbtn.text() == "multiTF6", "the Multi-TF button names the layout shown")
 w.relayout(multitf.remove(w.multilayout(), 3))
 app.processEvents()
-check(w.layoutsbtn.text() == "Multi-TF · multiTF6 *", "a * once it is changed")
+check(w.layoutsbtn.text() == "multiTF6 *", "a * once it is changed")
 keep = w.multilayout()
 w.filllayouts(w.layoutsmenu)
 w.layoutedit.setText("Five / charts")
 w.layoutedit.returnPressed.emit()
-check(named.names(w.layoutdir()) == ["Five _ charts"] and w.layoutsbtn.text() == "Multi-TF · Five _ charts",
+check(named.names(w.layoutdir()) == ["Five _ charts"] and w.layoutsbtn.text() == "Five _ charts",
 	"saved under the name typed, as a text file: " + str(named.names(w.layoutdir())))
 txt = open(os.path.join(w.layoutdir(), "Five _ charts.txt"), encoding="utf-8").read()
 check(txt.startswith(multitf.NAMEDHEAD) and multitf.fromnamed(txt) == keep, "the file has the layout")
 w.uselayout("multiTF6")
 app.processEvents()
-check(w.multilayout() == multitf.default() and w.layoutsbtn.text() == "Multi-TF · multiTF6", "the default one picked")
+check(w.multilayout() == multitf.default() and w.layoutsbtn.text() == "multiTF6", "the default one picked")
 w.filllayouts(w.layoutsmenu)
 names = [a.text() for a in w.layoutsmenu.actions() if a.text()]
 check(names[:3] == ["multiTF6", "Five _ charts", "Delete"], "the menu lists the default one, then those saved: " + str(names))
 act(w.layoutsmenu, "Five _ charts").trigger()
 app.processEvents()
-check(multitf.shape(w.multilayout()) == multitf.shape(keep) and 3 not in w.panes and w.layoutsbtn.text() == "Multi-TF · Five _ charts",
+check(multitf.shape(w.multilayout()) == multitf.shape(keep) and 3 not in w.panes and w.layoutsbtn.text() == "Five _ charts",
 	"and a saved one")
 told = []
 panes.QMessageBox.information = lambda *a: told.append(a[2])
@@ -303,10 +303,10 @@ w.savenamedlayout("multiTF6")
 check(told and named.names(w.layoutdir()) == ["Five _ charts"], "the default one can't be replaced")
 w.relayout(multitf.settf(w.multilayout(), 1, 2))
 w.savenamedlayout("Five _ charts")
-check(multitf.tfof(w.namedlayout("Five _ charts"), 1) == 2 and w.layoutsbtn.text() == "Multi-TF · Five _ charts", "one saved again is replaced")
+check(multitf.tfof(w.namedlayout("Five _ charts"), 1) == 2 and w.layoutsbtn.text() == "Five _ charts", "one saved again is replaced")
 panes.QMessageBox.question = lambda *a: panes.QMessageBox.StandardButton.Yes
 w.delnamedlayout("Five _ charts")
-check(named.names(w.layoutdir()) == [] and w.layoutsbtn.text() == "Multi-TF · Five _ charts *", "and deleted")
+check(named.names(w.layoutdir()) == [] and w.layoutsbtn.text() == "Five _ charts *", "and deleted")
 # panes of days and weeks
 w.uselayout("multiTF6")
 app.processEvents()
@@ -328,7 +328,7 @@ w.setmultitf(False)
 check(w.layoutsact.isVisible() and w.layoutsbtn.text() == "Multi-TF", "the Multi-TF button off: no layout named")
 w.uselayout("multiTF6")
 app.processEvents()
-check(w.multitf and w.multion() and w.layoutsbtn.text() == "Multi-TF · multiTF6", "a layout picked turns it on")
+check(w.multitf and w.multion() and w.layoutsbtn.text() == "multiTF6", "a layout picked turns it on")
 w.setmultitf(False)
 w.close()
 print("ALL OK")
