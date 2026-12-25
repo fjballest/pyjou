@@ -1,3 +1,7 @@
+	- The four buttons by the price axis: two above it (prices), two
+	  under it (times), so they take no more room than the axis.
+	- A text box being written shows only its blue frame, rounded
+	  (Qt's dashed frame was drawn inside it too).
 	- The grips (the indicators' end, the room after the candles) and
 	  the buttons under the price axis are grey and raised, lit from
 	  above, darker under the mouse; the box that drags a pane of the
