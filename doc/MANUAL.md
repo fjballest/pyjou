@@ -1360,8 +1360,10 @@ drawn again as their new runs are done (a capture waits for them). Each
 script runs on its own, at the same time as the others (as many as the
 computer has cores for), and what it draws shows as soon as it is done.
 Runs are kept in the journal's `indcache` folder, so a day seen before
-shows its indicators at once, after quitting too; **Reload Indicators**
-forgets them.
+shows its indicators at once, after quitting too; **DayJournal ▸ Clear
+Indicator Cache** (or **Reload Indicators**) forgets them, so all are run
+again; **Settings ▸ Indicators ▸ Use indicator cache** (on by default)
+turned off keeps none and always runs them.
 While a chart is being scrolled, scaled or dragged they are not run at
 all: it shows what they drew last, runs going on are stopped, and they are
 run where the chart went once it has been still for a second.

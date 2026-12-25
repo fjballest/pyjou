@@ -1268,7 +1268,8 @@ the data there once (again when its length changes) and returns the
 Every run is kept on disk too, in the journal's `indcache/`
 (`indworker.keeprun`, `readrun`; the latest `CACHEFILES`, keyed by the
 run key and `codekey`, the Pine runtime's code), so a chart seen before
-needs no run, after a restart too; **Reload Indicators** forgets them
+needs no run, after a restart too; **Clear Indicator Cache** (in the
+DayJournal menu) forgets them
 (`forget`); `cancel` changes a shared `epoch`, which stops the runs going
 on (`indworker.Stop`). A job of data that isn't on disk as it is in the
 program (`run` gives None), or any when the processes can't be started,

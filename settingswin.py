@@ -295,6 +295,12 @@ class SettingsDialog(QDialog):
 		w = QWidget()
 		w.setLayout(row)
 		f.addRow("More for:", w)
+		self.usecache = QCheckBox("Use indicator cache")
+		self.usecache.setChecked(indicators.usecache())
+		self.usecache.setToolTip("keep the runs of the indicators in the journal (its indcache folder), "
+			"so a chart seen before shows them at once; off, they are always run")
+		self.usecache.toggled.connect(indicators.setusecache)
+		f.addRow(self.usecache)
 		right.addWidget(ind)
 
 		dl = QGroupBox("Downloads")

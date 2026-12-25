@@ -167,6 +167,9 @@ class ActionsMixin:
 		self.settingsact = self.mkaction("Se&ttings…", lambda: settingswin.show(self), None, QKeySequence.StandardKey.Preferences,
 			"the settings of DayJournal for every window: candle wicks, toolbar, captures, roadbook, indicator folders")
 		self.settingsact.setMenuRole(QAction.MenuRole.PreferencesRole)
+		self.clearcacheact = self.mkaction("Clear Indicator Cache", lambda: self.clearindcache(), None, None,
+			"forget the indicator runs kept in the journal (its indcache folder), so they are all made again")
+		self.clearcacheact.setMenuRole(QAction.MenuRole.ApplicationSpecificRole)	# in the DayJournal menu on macOS
 		self.quitact = self.mkaction("&Quit", lambda: M.quitall(), None, QKeySequence.StandardKey.Quit)
 		self.quitact.setMenuRole(QAction.MenuRole.QuitRole)
 		# cut, copy and paste captures in the list, between journals too
@@ -400,6 +403,7 @@ class ActionsMixin:
 		f.addAction(self.exportallact)
 		f.addSeparator()
 		f.addAction(self.settingsact)
+		f.addAction(self.clearcacheact)
 		f.addAction(self.quitact)
 		e = mb.addMenu("&Edit")
 		e.addAction(self.undoact)

@@ -1068,6 +1068,12 @@ class DataModeMixin:
 		inputs), in every window and in the panes of their multi-TF views"""
 		self.redrawall()
 
+	def clearindcache(self):
+		"""DayJournal ▸ Clear Indicator Cache: the runs kept forgotten, made again"""
+		indicators.reload(getattr(self.data, "dir", None))
+		self.indicatorschanged()
+		self.statusBar().showMessage("Indicator cache cleared: they are run again", 5000)
+
 	def reloadindicators(self):
 		"""run the indicators again, read from their files (edited since)"""
 		indicators.reload(getattr(self.data, "dir", None))

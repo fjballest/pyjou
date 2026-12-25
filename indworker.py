@@ -140,12 +140,13 @@ def trim(d):
 		except OSError:
 			pass
 
-def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
+def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None, cache=True):
 	"""the runs of todo [(name, path, run key, inputs)] on the chart of tf up
 	to upto, on bars[name] chart bars (pine.NBARS when not), with the data of
 	dir (n candles) and of its time frame lowtf (nlow candles): {run key:
 	pine.Result, without its bars (S)}, or None when the data on disk isn't the one asked for
-	(it is run in the program then)"""
+	(it is run in the program then); with cache, runs kept in dir are
+	taken, and those made kept (see readrun)"""
 	import pine
 	from pine import feed as pfeed
 	data = dataof(dir, 15, n)
@@ -158,7 +159,7 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 	for name, path, key, values in todo:
 		if stop.is_set():
 			break
-		r = readrun(dir, key)
+		r = readrun(dir, key) if cache else None
 		if r is not None:
 			out[key] = r
 			continue
@@ -168,7 +169,8 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 		if r.cancelled:
 			break
 		r.name = name
-		keeprun(dir, key, r)
+		if cache:
+			keeprun(dir, key, r)
 		r.S = None	# not sent back: the program has the same bars (indicators.withbars)
 		if r.strategy is not None:
 			r.strategy.S = None

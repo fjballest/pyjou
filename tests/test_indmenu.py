@@ -146,6 +146,22 @@ reload = next(a for a in m.actions() if a.text() == "Reload Indicators")
 reload.trigger()
 settle()
 check(drawn() == ["Bknd"] and "read again" in w.statusBar().currentMessage(), "Reload Indicators (Ind menu too) runs them as they are now")
+import indworker
+kept = os.path.join(w.data.dir, indworker.CACHEDIR)
+check(os.listdir(kept), "the runs kept in the journal")
+from PySide6.QtGui import QAction
+check(w.clearcacheact.menuRole() == QAction.MenuRole.ApplicationSpecificRole, "Clear Indicator Cache in the DayJournal menu")
+redraw = w.indicatorschanged
+w.indicatorschanged = lambda: None	# seen before they are run again
+w.clearcacheact.trigger()
+check(not [n for n in os.listdir(kept) if n.endswith(".pickle")], "Clear Indicator Cache: none kept")
+w.indicatorschanged = redraw
+check(indicators.usecache(), "the cache used, by default")
+indicators.setusecache(False)	# Settings ▸ Indicators ▸ Use indicator cache, off
+w.indicatorschanged()
+settle()
+check(drawn() == ["Bknd"] and not [n for n in os.listdir(kept) if n.endswith(".pickle")], "without the cache: run, none kept")
+indicators.setusecache(True)
 m.hide()
 w2.close()
 print("ALL OK")

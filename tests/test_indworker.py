@@ -107,7 +107,7 @@ def main():
 		f.write(b"not a run")
 	check(indworker.readrun(J, ("slow", 1)) is None, "a file cut short: made again")
 	indworker.forget(J)
-	check(not os.listdir(os.path.join(J, indworker.CACHEDIR)), "Reload Indicators forgets them")
+	check(not os.listdir(os.path.join(J, indworker.CACHEDIR)), "Clear Indicator Cache forgets them")
 	# the days around the one shown, run when the processes are free
 	import dataview
 	indicators.DIR = src

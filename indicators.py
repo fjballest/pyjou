@@ -175,6 +175,19 @@ BARSRANGE = (1000, 40000)	# the bars a script can be run on (TradingView keeps 5
 LONG = ("NDOGs", "NWOGs")	# run on more bars by default: the gaps of weeks ago are still there
 LONGBARS = 20000
 
+CACHEKEY = "indcache"	# the setting saying whether runs are kept on disk (see usecache)
+
+def usecache():
+	"""whether the runs are kept in the journal and taken from there
+	(Settings ▸ Indicators ▸ Use indicator cache, on by default)"""
+	if _settings is None:
+		return True
+	return _settings().value(CACHEKEY, True) not in (False, "false", "0", 0)
+
+def setusecache(on):
+	if _settings is not None:
+		_settings().setValue(CACHEKEY, bool(on))
+
 def barsset(key, default):
 	"""the number of bars of setting key, within BARSRANGE"""
 	if _settings is None:
@@ -334,7 +347,8 @@ def compute(job):
 			if key in _cache:
 				continue
 		chart = feed.chart(job.tf, job.bars.get(name, pine.NBARS))	# built once for each number of bars
-		r = indworker.readrun(getattr(job.data, "dir", None), key)
+		kept = getattr(job.data, "dir", None) if usecache() else None	# the journal the runs are kept in
+		r = indworker.readrun(kept, key)
 		if r is not None:
 			r.S = chart
 			if r.strategy is not None:
@@ -345,7 +359,7 @@ def compute(job):
 			if r.cancelled:
 				break
 			r.name = name
-			indworker.keeprun(getattr(job.data, "dir", None), key, r)
+			indworker.keeprun(kept, key, r)
 		with _lock:
 			while len(_cache) >= KEEP:
 				_cache.pop(next(iter(_cache)))
@@ -455,7 +469,7 @@ def runner():
 				job.left = len(todo)
 				try:
 					fs = [self.processpool().submit(indworker.run, d, len(job.data), job.low.tf if job.low is not None else None,
-						len(job.low) if job.low is not None else 0, job.tf, job.upto, [t], self.epoch.value, job.bars)
+						len(job.low) if job.low is not None else 0, job.tf, job.upto, [t], self.epoch.value, job.bars, usecache())
 						for t in todo]
 				except Exception:	# the processes are broken: the thread from now on
 					self.ctx = None
@@ -577,7 +591,7 @@ def prefetch(data, low, g, tf, names=None):
 	not run yet, so they are there when it is shown (a day next to the
 	one shown)"""
 	import indworker
-	if data is None or not len(data) or not getattr(data, "dir", None):
+	if data is None or not len(data) or not getattr(data, "dir", None) or not usecache():
 		return
 	chart, upto, todo = needed(data, low, g, tf, names)
 	with _lock:
@@ -611,9 +625,9 @@ def cancel():
 		_runner.cancel()
 
 def reload(dir=None):
-	"""forget the runs made, those kept on disk in journal dir too, so the
-	scripts are read again from their files and run anew (the last runs
-	stay on the charts until then)"""
+	"""forget the runs made, those kept on disk in journal dir too (its
+	cache), so the scripts are read again from their files and run anew
+	(the last runs stay on the charts until then)"""
 	import indworker
 	cancel()
 	with _lock:
