@@ -14,17 +14,21 @@ import shutil
 import sys
 import threading
 
+import numpy as np
+
 import named
 
 
 DIR = None	# set by the main window: …/DayJournal/indicators
 EXTS = (".txt", ".pine")
 KEEP = 40	# runs kept
+NPROCS = max(2, min(10, (os.cpu_count() or 4) - 2))	# the processes the runs are made in, at once (a core free for the program)
 PROCESSES = True	# runs in processes of their own (indworker); the tests that aren't run as __main__ can't
 
 _settings = None
 _cache = {}		# {run key: pine.Result}
 _latest = {}	# {(script name, chart key): pine.Result}, the last run of a chart
+_seconds = {}	# {script name: the seconds its last run took}, the slowest started first
 _lock = threading.Lock()
 
 def setup(dirpath, settings):
@@ -330,11 +334,18 @@ def compute(job):
 			if key in _cache:
 				continue
 		chart = feed.chart(job.tf, job.bars.get(name, pine.NBARS))	# built once for each number of bars
-		script = indworker.scriptof(name, path)
-		r = pine.run(script, chart, feed, symbol=job.data.symbol or "NQ", inputs=values, stop=job.stop)
-		if r.cancelled:
-			break
-		r.name = name
+		r = indworker.readrun(getattr(job.data, "dir", None), key)
+		if r is not None:
+			r.S = chart
+			if r.strategy is not None:
+				r.strategy.S = chart
+		else:
+			script = indworker.scriptof(name, path)
+			r = pine.run(script, chart, feed, symbol=job.data.symbol or "NQ", inputs=values, stop=job.stop)
+			if r.cancelled:
+				break
+			r.name = name
+			indworker.keeprun(getattr(job.data, "dir", None), key, r)
 		with _lock:
 			while len(_cache) >= KEEP:
 				_cache.pop(next(iter(_cache)))
@@ -369,11 +380,12 @@ def store(out):
 
 def runner():
 	"""the background runner: its done signal says some runs are done.
-	The runs of each time frame are made in a process of its own
-	(indworker), kept while the program runs, so the processes of the
-	charts shown run at the same time and each keeps its data and
-	scripts read; when those can't be started, or for data that isn't
-	the journal's on disk, in a thread, one after the other"""
+	Each script's run is made in one of NPROCS processes (indworker),
+	kept while the program runs, so the scripts of a chart, and those of
+	the charts shown, run at the same time, the slowest first, and each
+	process keeps the data read; when those can't be started, or for
+	data that isn't the journal's on disk, in a thread, one after the
+	other"""
 	global _runner
 	if _runner is None:
 		from PySide6.QtCore import QObject, Signal
@@ -387,7 +399,7 @@ def runner():
 				self.current = None	# the Job being made in the thread
 				self.quit = False	# set by shutdown
 				self.cond = threading.Condition()
-				self.pools, self.ctx, self.epoch, self.busy = {}, None, None, {}	# pools: {tf: its process}; busy: {chart key: Job} in them
+				self.pool, self.ctx, self.epoch, self.busy = None, None, None, {}	# busy: {chart key: Job} in the processes
 				try:
 					if not PROCESSES:
 						raise RuntimeError("no processes")
@@ -399,15 +411,14 @@ def runner():
 				self.thread = threading.Thread(target=self.loop, daemon=True, name="indicators")
 				self.thread.start()
 
-			def poolof(self, tf):
-				"""the process of the runs of time frame tf, started the first time"""
-				p = self.pools.get(tf)
-				if p is None:
+			def processpool(self):
+				"""the processes the runs are made in, started the first time"""
+				if self.pool is None:
 					from concurrent.futures import ProcessPoolExecutor
 					import indworker
-					p = self.pools[tf] = ProcessPoolExecutor(1, mp_context=self.ctx,
+					self.pool = ProcessPoolExecutor(NPROCS, mp_context=self.ctx,
 						initializer=indworker.init, initargs=(self.epoch,))
-				return p
+				return self.pool
 
 			def submit(self, job):
 				if self.ctx is not None and self.toprocess(job):
@@ -418,7 +429,8 @@ def runner():
 					self.cond.notify()
 
 			def toprocess(self, job):
-				"""make job in the process of its time frame: whether it went there"""
+				"""make the runs of job in the processes, each script's on its
+				own, the slowest first: whether they went there"""
 				d = getattr(job.data, "dir", None)
 				if not d or job.data.tf != 15 or (job.low is not None and not getattr(job.low, "dir", None)):
 					return False
@@ -426,24 +438,31 @@ def runner():
 				if old is not None and (old.upto, [t[2] for t in old.todo]) == (job.upto, [t[2] for t in job.todo]):
 					return True	# that one is being made already
 				import indworker
+				todo = sorted(job.todo, key=lambda t: -_seconds.get(t[0], 0))
+				job.left = len(todo)
 				try:
-					f = self.poolof(job.tf).submit(indworker.run, d, len(job.data), job.low.tf if job.low is not None else None,
-						len(job.low) if job.low is not None else 0, job.tf, job.upto, job.todo, self.epoch.value, job.bars)
+					fs = [self.processpool().submit(indworker.run, d, len(job.data), job.low.tf if job.low is not None else None,
+						len(job.low) if job.low is not None else 0, job.tf, job.upto, [t], self.epoch.value, job.bars)
+						for t in todo]
 				except Exception:	# the processes are broken: the thread from now on
 					self.ctx = None
 					return False
 				self.busy[job.chart] = job
-				f.add_done_callback(lambda f, job=job: self.processed(job, f))
+				for f in fs:
+					f.add_done_callback(lambda f, job=job: self.processed(job, f))
 				return True
 
 			def processes(self):
-				"""the processes running, of all the time frames"""
-				return [q for p in self.pools.values() for q in (p._processes or {}).values()]
+				"""the processes running"""
+				return list((self.pool._processes or {}).values()) if self.pool is not None else []
 
 			def processed(self, job, f):
-				"""a run of the processes is over (in one of the pool's threads)"""
-				if self.busy.get(job.chart) is job:
-					self.busy.pop(job.chart, None)
+				"""the run of a script of job is over, in the processes (in a
+				thread of the pool): kept and the chart drawn again"""
+				with self.cond:
+					job.left -= 1
+					if job.left == 0 and self.busy.get(job.chart) is job:
+						self.busy.pop(job.chart, None)
 				try:
 					out = f.result()
 				except Exception:	# a bug, or the pool broke: made in the thread
@@ -461,6 +480,7 @@ def runner():
 					for name, path, key, values in job.todo:
 						if key in out:
 							_latest[(name, job.chart)] = out[key]
+							_seconds[name] = out[key].seconds
 				if not self.quit:
 					self.done.emit()
 
@@ -503,6 +523,14 @@ def runner():
 		_runner = Runner()
 	return _runner
 
+def candlesto(data, low, upto):
+	"""what says the candles of data and low a run up to upto sees: how
+	many start before it, and the changes of contract they were moved
+	by; candles added after it change no run of a day before"""
+	n = int(np.searchsorted(data.t, upto, "left"))
+	nlow = int(np.searchsorted(low.t, upto, "left")) if low is not None else 0
+	return n, nlow, tuple(tuple(r) for r in (getattr(data, "rolls", None) or ()))
+
 def needed(data, low, g, tf, names=None):
 	"""(chart key, upto, [(name, path, run key, inputs)]) of the scripts on
 	for the chart of g: names, or those on (enabled)"""
@@ -523,7 +551,7 @@ def needed(data, low, g, tf, names=None):
 		except OSError:
 			continue
 		values = inputs(name, tf)
-		key = (p, st.st_mtime, st.st_size, tf, upto, len(data), len(low) if low is not None else 0, data.symbol,
+		key = (p, st.st_mtime, st.st_size, tf, upto, candlesto(data, low, upto), data.symbol,
 			json.dumps(values, sort_keys=True), nbars(name))
 		todo.append((name, p, key, values))
 	return chart, upto, todo
@@ -540,8 +568,8 @@ def shutdown(timeout=2):
 	r.thread.join(timeout)
 	try:
 		procs = r.processes()
-		for p in r.pools.values():
-			p.shutdown(wait=False, cancel_futures=True)
+		if r.pool is not None:
+			r.pool.shutdown(wait=False, cancel_futures=True)
 		for p in procs:	# not left running after the program
 			p.terminate()
 	except Exception as e:
@@ -552,12 +580,15 @@ def cancel():
 	if _runner is not None:
 		_runner.cancel()
 
-def reload():
-	"""forget the runs made, so the scripts are read again from their
-	files and run anew (the last runs stay on the charts until then)"""
+def reload(dir=None):
+	"""forget the runs made, those kept on disk in journal dir too, so the
+	scripts are read again from their files and run anew (the last runs
+	stay on the charts until then)"""
+	import indworker
 	cancel()
 	with _lock:
 		_cache.clear()
+	indworker.forget(dir)
 
 def results(data, low, g, tf, wait=True, run=True, names=None):
 	"""(the runs of the scripts that are on for the chart of geometry g,

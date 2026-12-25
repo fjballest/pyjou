@@ -1,8 +1,9 @@
 #
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_indworker.py
 # The indicators of the charts run in processes of their own (indworker.py),
-# several at once, as the six charts of the multi-TF view need them, with
-# the same results as in the program; a run is stopped by cancel.
+# several at once (each script's on its own), as the six charts of the
+# multi-TF view need them, with the same results as in the program, kept
+# on disk; a run is stopped by cancel.
 #
 import os
 import sys
@@ -71,16 +72,42 @@ def main():
 		app.processEvents()
 		time.sleep(0.01)
 	check(all(("run", tf) in indicators._cache for tf in (1, 3, 5, 15, 60, 240)), f"all made, in {time.time() - t0:.1f}s")
-	check(sorted(run.pools) == [1, 3, 5, 15, 60, 240] and len(run.processes()) == 6, "one process per time frame")
-	pids = {tf: list(p._processes) for tf, p in run.pools.items()}
+	pids = sorted(p.pid for p in run.processes())
+	check(len(pids) == indicators.NPROCS, f"in {indicators.NPROCS} processes, all at work")
 	got.clear()
 	run.submit(indicators.Job(("d", 15), data, low, 15, upto - 900, [("Avg", script, ("again", 15), {})]))
 	t0 = time.time()
 	while not got and time.time() - t0 < 30:
 		app.processEvents()
 		time.sleep(0.01)
-	check(("again", 15) in indicators._cache and {tf: list(p._processes) for tf, p in run.pools.items()} == pids,
-		"a new cut: run again in the same process of its time frame")
+	check(("again", 15) in indicators._cache and sorted(p.pid for p in run.processes()) == pids,
+		"a new cut: run again in the same processes")
+	# the scripts of a chart each on its own, at once; their runs kept on disk
+	slow = os.path.join(src, "Slow.txt")
+	with open(slow, "w") as f:
+		f.write('indicator("Slow", overlay = true)\nvar float s = 0\nfor i = 0 to 1500\n    s := s + math.sqrt(i + close)\nplot(s)\n')
+	many = [(f"Slow{k}", slow, ("slow", k), {}) for k in range(indicators.NPROCS)]
+	one = time.time()
+	indicators.compute(indicators.Job(("d", 15, "one"), data, low, 15, upto, [("Slow", slow, ("solo", 0), {})]))
+	one = time.time() - one
+	got.clear()
+	t0 = time.time()
+	run.submit(indicators.Job(("d", 15, "many"), data, low, 15, upto, many))
+	while len(got) < len(many) and time.time() - t0 < 60:
+		app.processEvents()
+		time.sleep(0.01)
+	took = time.time() - t0
+	check(all(t[2] in indicators._cache for t in many) and took < one * len(many) * 0.8,
+		f"{len(many)} scripts of a chart at once: {took:.2f}s, one alone {one:.2f}s")
+	check(indworker.readrun(J, ("slow", 1)) is not None and indworker.readrun(J, ("slow", 99)) is None,
+		"each run kept on disk, in the journal")
+	kept = indworker.readrun(J, ("slow", 1))
+	check(kept.S is None and kept.plots and list(kept.plots) == list(indicators._cache[("slow", 1)].plots), "without its bars, as made")
+	with open(indworker.runfile(J, ("slow", 1)), "wb") as f:
+		f.write(b"not a run")
+	check(indworker.readrun(J, ("slow", 1)) is None, "a file cut short: made again")
+	indworker.forget(J)
+	check(not os.listdir(os.path.join(J, indworker.CACHEDIR)), "Reload Indicators forgets them")
 	same = indicators.Job(("d", 1), data, low, 1, upto, [("Avg", script, ("thread", 1), {})])
 	indicators.compute(same)
 	a, b = indicators._cache[("run", 1)], indicators._cache[("thread", 1)]

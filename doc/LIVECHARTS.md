@@ -11,11 +11,14 @@ His answers changed the plan. His scripts window their work by
 `timenow` and `last_bar_index`, so a past day can't be restored from
 a long run's snapshots: every new cut is an exact run. So:
 
-- One indicator process per time frame (`indicators.Runner.poolof`),
-  kept while DayJournal runs; a new cut (another day, the triangle
-  moved either way) runs the scripts again there, cached as before.
-  Runs come back without their bars (`indicators.withbars`). No text
-  pipe, no snapshots (the sections below say what was proposed).
+- Indicator processes kept while DayJournal runs, each script's run
+  on its own (`indicators.Runner.processpool`, `NPROCS`), the slowest
+  first, as he asked: a chart takes about its slowest script (FVGS,
+  0.8 s on his Mac), not all six (about 3 s). A new cut (another day,
+  the triangle moved either way) runs them again; runs are kept on
+  disk (`indworker.keeprun`), so a cut seen before costs nothing. Runs
+  come back without their bars (`indicators.withbars`). No text pipe,
+  no snapshots (the sections below say what was proposed).
 - Drawings kept in times and prices (`dataview.keptas`,
   `dataview.onchart`); old files read by `dataview.fitted`.
 - The chart drawn with the view's pixels (`datamode.datasize`,

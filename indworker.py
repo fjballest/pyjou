@@ -6,8 +6,13 @@ run in this process), and runs the scripts of a chart up to its time,
 so the charts of the multi-TF view (and windows) run at the same time
 instead of one after the other. No Qt here: only m15 and pine."""
 
+import hashlib
 import os
+import pickle
 
+CACHEDIR = "indcache"	# in the journal: the runs made, kept on disk (see readrun)
+CACHEFILES = 600	# the runs kept there, the latest used
+_code = None	# what says the code runs are made with (see codekey)
 _data = {}		# {(dir, tf): m15.Data}, read once in this process
 _epoch = None	# multiprocessing.Value: changed by indicators.cancel, so the runs going on stop
 
@@ -43,6 +48,98 @@ def scriptof(name, path):
 		script.error = str(x)
 		return script
 
+def codekey():
+	"""what says the code runs are made with: the Pine runtime's files, or
+	the program's when it is built (as an app), so a run kept by another
+	is made again"""
+	global _code
+	if _code is None:
+		import sys
+		import pine
+		d = os.path.dirname(os.path.abspath(pine.__file__))
+		h = hashlib.sha1()
+		names = sorted(n for n in os.listdir(d) if n.endswith(".py")) if os.path.isdir(d) else []
+		for n in names:
+			with open(os.path.join(d, n), "rb") as f:
+				h.update(f.read())
+		if not names:
+			st = os.stat(sys.executable)
+			h.update(f"{sys.executable} {st.st_mtime} {st.st_size}".encode("utf-8"))
+		_code = h.hexdigest()
+	return _code
+
+def runfile(dir, key):
+	"""the file the run of key is kept in, in journal dir"""
+	name = hashlib.sha1(repr((codekey(), key)).encode("utf-8")).hexdigest()
+	return os.path.join(dir, CACHEDIR, name + ".pickle")
+
+def readrun(dir, key):
+	"""the run of key kept in journal dir (see keeprun), without its bars,
+	or None: the same script (file, time, size), inputs, time frame, cut,
+	bars and candles up to it give the same run, so it isn't made again"""
+	if not dir:
+		return None
+	path = runfile(dir, key)
+	try:
+		with open(path, "rb") as f:
+			got, r = pickle.load(f)
+	except FileNotFoundError:
+		return None
+	except Exception:	# another version's, or cut short: made again
+		return None
+	if got != (codekey(), key):
+		return None
+	os.utime(path)	# used: kept longer
+	return r
+
+def keeprun(dir, key, r):
+	"""keep run r of key in journal dir, without its bars, the oldest used
+	dropped past CACHEFILES; nothing when it can't be written"""
+	if not dir:
+		return
+	path = runfile(dir, key)
+	S = r.S
+	st = r.strategy.S if r.strategy is not None else None
+	r.S = None
+	if r.strategy is not None:
+		r.strategy.S = None
+	try:
+		os.makedirs(os.path.dirname(path), exist_ok=True)
+		tmp = path + ".tmp"
+		with open(tmp, "wb") as f:
+			pickle.dump(((codekey(), key), r), f, pickle.HIGHEST_PROTOCOL)
+		os.replace(tmp, path)
+		trim(os.path.dirname(path))
+	except OSError:
+		pass
+	finally:
+		r.S = S
+		if r.strategy is not None:
+			r.strategy.S = st
+
+def forget(dir):
+	"""drop the runs kept in journal dir (see keeprun)"""
+	d = os.path.join(dir, CACHEDIR) if dir else None
+	if d is None or not os.path.isdir(d):
+		return
+	for n in os.listdir(d):
+		try:
+			os.remove(os.path.join(d, n))
+		except OSError:
+			pass
+
+def trim(d):
+	"""the runs kept in d cut to CACHEFILES, the latest used"""
+	names = [n for n in os.listdir(d) if n.endswith(".pickle")]
+	if len(names) <= CACHEFILES:
+		return
+	paths = sorted((os.path.join(d, n) for n in names), key=os.path.getmtime)
+	for p in paths[:len(paths) - CACHEFILES]:
+		try:
+			os.remove(p)
+		except OSError:
+			pass
+
 def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 	"""the runs of todo [(name, path, run key, inputs)] on the chart of tf up
 	to upto, on bars[name] chart bars (pine.NBARS when not), with the data of
@@ -61,12 +158,17 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 	for name, path, key, values in todo:
 		if stop.is_set():
 			break
+		r = readrun(dir, key)
+		if r is not None:
+			out[key] = r
+			continue
 		chart = feed.chart(tf, (bars or {}).get(name, pine.NBARS))	# built once for each number of bars
 		script = scriptof(name, path)
 		r = pine.run(script, chart, feed, symbol=data.symbol or "NQ", inputs=values, stop=stop)
 		if r.cancelled:
 			break
 		r.name = name
+		keeprun(dir, key, r)
 		r.S = None	# not sent back: the program has the same bars (indicators.withbars)
 		if r.strategy is not None:
 			r.strategy.S = None

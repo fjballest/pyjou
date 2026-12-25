@@ -1,3 +1,8 @@
+	- Each indicator runs on its own, at the same time as the others,
+	  the slowest first, and shows when done: a chart takes about the
+	  time of its slowest one, not all of them. Their runs are kept in
+	  the journal (indcache), so a day seen before shows them at once,
+	  after quitting too; Reload Indicators forgets them.
 	- Indicators draw nothing in the room right of the last candle but
 	  boxes and lines extended right that start before it (labels and
 	  boxes of bars to come filled it); that room is kept for boxes.

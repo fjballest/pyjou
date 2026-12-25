@@ -1356,7 +1356,12 @@ it draws (lines, boxes, labels, tables, shapes, backgrounds) goes on the
 chart and on **Add Chart as Capture**.
 Indicators run in the background: while a chart is scaled or moved, or
 another day is shown, the chart keeps what its indicators drew last and is
-drawn again when their new runs are done (a capture waits for them).
+drawn again as their new runs are done (a capture waits for them). Each
+script runs on its own, at the same time as the others (as many as the
+computer has cores for), and what it draws shows as soon as it is done.
+Runs are kept in the journal's `indcache` folder, so a day seen before
+shows its indicators at once, after quitting too; **Reload Indicators**
+forgets them.
 While a chart is being scrolled, scaled or dragged they are not run at
 all: it shows what they drew last, runs going on are stopped, and they are
 run where the chart went once it has been still for a second.

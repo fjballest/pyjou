@@ -1056,7 +1056,7 @@ class DataModeMixin:
 
 	def reloadindicators(self):
 		"""run the indicators again, read from their files (edited since)"""
-		indicators.reload()
+		indicators.reload(getattr(self.data, "dir", None))
 		self.indicatorschanged()
 		self.statusBar().showMessage("Indicators read again from their files", 5000)
 

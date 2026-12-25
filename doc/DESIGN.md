@@ -1255,14 +1255,21 @@ View ▸ Indicators.
 
 `needed(data, low, g, tf, names)` says what a chart needs: a run key per
 script (its path and modification time, its inputs, the time frame and the
-last candle shown, `upto`). `results` returns the runs in the cache and
-hands the missing ones as a `Job` to the `Runner`, which emits `done` when
-it has some; `cancel` stops them. It makes each job in a process of a
-`ProcessPoolExecutor` (spawned, `indworker.workers()` of them): the job
-goes as the journal's folder, the lengths of its data, the time frame,
-`upto` and the scripts, and `indworker.run` reads the data there once
-(again when its length changes) and returns the `Result`s, which are
-pickled back; `cancel` changes a shared `epoch`, which stops the runs going
+last candle shown, `upto`, and `candlesto`: the candles up to it, so
+candles added later change no key of a day before). `results` returns
+the runs in the cache and hands the missing ones as a `Job` to the
+`Runner`, which emits `done` as each comes; `cancel` stops them. It
+makes each script's run of a job in a process of a `ProcessPoolExecutor`
+(spawned, `NPROCS` of them, `Runner.processpool`), the slowest first
+(`_seconds`): the run goes as the journal's folder, the lengths of its
+data, the time frame, `upto` and the script, and `indworker.run` reads
+the data there once (again when its length changes) and returns the
+`Result`, pickled back without its bars (`withbars` puts them back).
+Every run is kept on disk too, in the journal's `indcache/`
+(`indworker.keeprun`, `readrun`; the latest `CACHEFILES`, keyed by the
+run key and `codekey`, the Pine runtime's code), so a chart seen before
+needs no run, after a restart too; **Reload Indicators** forgets them
+(`forget`); `cancel` changes a shared `epoch`, which stops the runs going
 on (`indworker.Stop`). A job of data that isn't on disk as it is in the
 program (`run` gives None), or any when the processes can't be started,
 is made in the `Runner`'s thread, one job at a time, the newest of each
