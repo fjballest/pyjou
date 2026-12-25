@@ -17,6 +17,13 @@ DIR = tempfile.mkdtemp()
 from util import appconf
 appconf.LIBDIR = DIR	# not the user's ~/lib
 
+class Copied(set):
+	"""every settings file: as copied from the native settings already"""
+	def __contains__(self, path):
+		return True
+
+appconf._moved = Copied()	# a new settings file never takes the user's native ones (macOS keeps them by app, not HOME)
+
 def ini(name):
 	return lambda: QSettings(os.path.join(DIR, name + ".ini"), QSettings.Format.IniFormat)
 

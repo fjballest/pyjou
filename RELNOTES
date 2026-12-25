@@ -1,3 +1,9 @@
+	- TradeBar: the m1 line of the menu says when the last download
+	  ended and what it did (its day too, when not today), kept over a
+	  restart (settings m1last, m1said), not "m1 not downloaded yet".
+	- Tests: settings files made in the tests never take the user's
+	  native ones (macOS keeps those by app, not under HOME): on the
+	  Mac test_phone drew the indicators of DayJournal's old settings.
 	- Drawings on a data chart draw nothing in the room right of its
 	  last candle (the margin, or the chart past its data when
 	  scrolled back) but lines and boxes that start before it, and
