@@ -121,7 +121,8 @@ const KEY = new URLSearchParams(location.search).get("k") || "";
 const main = document.getElementById("main");
 // what the lists show: the type of RoadBook's trades, the journals read
 // (by number) and the groups open in each list
-const state = {type: "", pages: {}, rbopen: null, djopen: null};
+// and whether DayJournal's days are shown as data or as captures (djmode)
+const state = {type: "", pages: {}, rbopen: null, djopen: null, djmode: "data"};
 
 // the address of path on TradeBar, with the arguments in args and the key
 function url(path, args) {
@@ -157,7 +158,7 @@ function present(kids) {
 
 // the pages under another, with a Back link (a page kept on the Home
 // Screen has no browser's back button)
-const SUBPAGE = /^#(trade|day|cap|img|chart)\//;
+const SUBPAGE = /^#(trade|day|caps|cap|img|chart)\//;
 
 function show(...kids) {
 	main.replaceChildren(...present([SUBPAGE.test(location.hash) ? back() : null, kids]));
@@ -309,15 +310,16 @@ async function showjournal(j) {
 	const [js, r] = await Promise.all([get("journals"), journal(j)]);
 	const pick = js.length > 1 ? el("select", {onchange: (e) => { location.hash = "#dj/" + e.target.value; }},
 		js.map((x) => el("option", {value: x.j, selected: x.j === Number(j)}, x.name))) : null;
-	const dayrow = (d) => el("a.row", {href: `#day/${j}/${d.date}`},
+	const dayrow = (d) => el("a.row", {href: dayhref(j, d)},
 		el("div.main", {}, el("div", {}, d.label),
-			el("div.sub", {}, [d.news.join(" "), d.captures.map((c) => c.title || c.notes).filter(Boolean)[0]]
-				.filter(Boolean).join(" · "))),
+			el("div.sub", {}, [d.news.join(" "), studynames(d.studies),
+				d.captures.map((c) => c.title || c.notes).filter(Boolean)[0]].filter(Boolean).join(" · "))),
 		el("span.sub", {}, (d.captures.length ? d.captures.length + "📷" : "") + (d.chart ? " 📈" : "")));
 	const caprow = (c) => el("a.row", {href: `#cap/${j}/${c.name}`},
 		el("div.main", {}, el("div", {}, c.title || c.label), el("div.sub", {}, c.notes)));
 	const chartrow = (w) => el("a.row", {href: `#chart/${j}/w/${w}/`},
-		el("div.main", {}, el("div", {}, "Chart of the week")), el("span.sub", {}, "📈"));
+		el("div.main", {}, el("div", {}, "Chart of the week"), el("div.sub", {}, studynames(r.weeks[w]))),
+		el("span.sub", {}, "📈"));
 	// a week: its chart and profiles first, then its days
 	const items = r.days.map((d) => ({date: d.date, day: d})).concat(
 		r.others.filter((c) => c.week).map((c) => ({date: c.day, cap: c})));
@@ -338,17 +340,82 @@ async function showjournal(j) {
 		htf.length ? fold(open, "htf", "HTF", count(htf.length, "capture"), el("div.list", {}, htf.map(caprow))) : null);
 }
 
-async function showday(j, day) {
+// ---- a day or a week: its data (the chart) or its captures, as in DayJournal
+
+function studynames(ss) {
+	return (ss || []).map((s) => s.label).join(" ");
+}
+
+// where a day of journal j goes from the list: its data or its
+// captures, as the last one shown, else what it has
+function dayhref(j, d) {
+	const caps = d.captures.length > 0;
+	const data = d.chart && (state.djmode === "data" || !caps);
+	return data ? `#chart/${j}/d/${d.date}/` : `#caps/${j}/d/${d.date}`;
+}
+
+// a chip going to address h in place of this page (Back goes on past it)
+function go(text, h, on) {
+	const a = el("a.chip" + (on ? ".on" : ""), {href: h || "#",
+		onclick: (e) => { e.preventDefault(); if (h) location.replace(h); }}, text);
+	if (!h)
+		a.style.visibility = "hidden";
+	return a;
+}
+
+// what day (a day's date or a week's Monday, kind "d" or "w") of
+// journal r has: {label, chart, caps (its captures), notes, news, studies}
+function dayof(r, kind, day) {
+	if (kind === "d") {
+		const d = r.days.find((x) => x.date === day);
+		return d ? {...d, caps: d.captures} : null;
+	}
+	const ds = r.days.filter((d) => weekof(d.date)[0] === day);
+	const caps = r.others.filter((c) => c.week && weekof(c.day)[0] === day);
+	if (!ds.length && !caps.length)
+		return null;
+	return {label: weekname(day), chart: ds.some((d) => d.chart), caps, notes: "", news: [],
+		studies: r.weeks[day] || []};
+}
+
+// the days (or weeks) of journal r with data or captures (mode), in order
+function daysof(r, kind, mode) {
+	const has = (d) => mode === "data" ? d.chart : d.captures.length > 0;
+	const days = r.days.filter(has).map((d) => d.date);
+	if (kind === "w")
+		days.push(...(mode === "data" ? [] : r.others.filter((c) => c.week).map((c) => c.day)));
+	const all = kind === "d" ? days : days.map((d) => weekof(d)[0]);
+	return [...new Set(all)].sort();
+}
+
+// the top of a day's or week's page: ‹ its name ›, going to the one
+// before or after in the same mode, Data and Captures, Day and Week
+function dayhead(j, r, kind, day, mode, here) {
+	const all = daysof(r, kind, mode);
+	const k = all.indexOf(day);
+	const d = dayof(r, kind, day) || {label: kind === "d" ? day : weekname(day), chart: false, caps: []};
+	const step = (n, text) => go(text, k >= 0 && all[k + n] ? here(all[k + n]) : null);
+	const days = r.days.filter((x) => x.chart).map((x) => x.date).sort();
+	const dayto = kind === "d" ? day : days.find((x) => x >= day) || day;
+	return [el("div.nav", {}, step(-1, "‹"), el("h2", {}, d.label), step(1, "›")),
+		el("div.chips", {},
+			d.chart || mode === "data" ? go("Data", `#chart/${j}/${kind}/${day}/`, mode === "data") : null,
+			d.caps.length || mode === "caps" ? go("Captures", `#caps/${j}/${kind}/${day}`, mode === "caps") : null,
+			el("span", {style: "flex: 1"}),
+			go("Day", mode === "data" ? `#chart/${j}/d/${dayto}/` : `#caps/${j}/d/${dayto}`, kind === "d"),
+			go("Week", mode === "data" ? `#chart/${j}/w/${weekof(day)[0]}/` : `#caps/${j}/w/${weekof(day)[0]}`,
+				kind === "w"))];
+}
+
+// the captures of a day or week of journal j, with their notes
+async function showcaps(j, kind, day) {
 	const r = await journal(j);
-	const d = r.days.find((x) => x.date === day);
-	if (!d)
-		return show(el("p", {}, "No such day."));
-	show(el("h2", {}, d.label),
-		el("div.chips", {}, d.chart ? el("a.chip", {href: `#chart/${j}/d/${day}/`}, "Browse the charts ›") : null,
-			d.news.map((x) => el("span.tag", {}, x))),
-		d.chart ? shot("chart.png", {j, d: day}) : null,
-		d.notes ? el("div.notes", {}, d.notes) : null,
-		d.captures.map((c) => [el("h3", {}, c.title || c.label),
+	if (kind === "d")
+		state.djmode = "caps";
+	const d = dayof(r, kind, day);
+	show(dayhead(j, r, kind, day, "caps", (x) => `#caps/${j}/${kind}/${x}`),
+		d && d.news.length ? el("div.chips", {}, d.news.map((x) => el("span.tag", {}, x))) : null,
+		!d || !d.caps.length ? el("p", {}, "No captures then.") : d.caps.map((c) => [el("h3", {}, c.title || c.label),
 			shot("capture.png", {j, name: c.name}),
 			c.notes ? el("div.notes", {}, c.notes) : null]));
 }
@@ -357,48 +424,47 @@ function tfname(tf) {
 	return tf % 60 ? "m" + tf : "h" + tf / 60;
 }
 
-// the chart of a day or week (kind "d" or "w", day its date or Monday)
-// of journal j in time frame tf ("" for the one DayJournal shows it in
-// first), with the days or weeks with candles before and after it, a
-// choice of time frame and of day or week; view only
-async function showchart(j, kind, day, tf) {
+// the data of a day or week (kind "d" or "w", day its date or Monday)
+// of journal j: its chart in time frame tf ("" for the one DayJournal
+// shows it in first) with the drawings of study ("" for all), a choice
+// of time frame and of study (each in its own), its notes; view only
+async function showchart(j, kind, day, tf, study) {
 	const r = await journal(j);
-	const days = r.days.filter((d) => d.chart).map((d) => d.date).sort();
-	const all = kind === "d" ? days : [...new Set(days.map((d) => weekof(d)[0]))].sort();
-	const k = all.indexOf(day);
+	if (kind === "d")
+		state.djmode = "data";
 	tf = Number(tf) || r.tf[kind];
-	const to = (kind2, day2, tf2) => `#chart/${j}/${kind2}/${day2}/${tf2}`;
-	const go = (h) => el("a.chip", {href: h, onclick: (e) => { e.preventDefault(); location.replace(h); }});
-	const step = (n, text) => {
-		const x = all[k + n];
-		const a = go(x ? to(kind, x, tf) : "#");
-		a.append(text);
-		if (!x)
-			a.style.visibility = "hidden";
-		return a;
-	};
-	const pick = (text, on, h) => {
-		const a = go(h);
-		a.append(text);
-		a.classList.toggle("on", on);
-		return a;
-	};
-	const label = kind === "d" ? (r.days.find((d) => d.date === day) || {label: day}).label : weekname(day);
-	show(el("div.nav", {}, step(-1, "‹"), el("h2", {}, label), step(1, "›")),
-		el("div.chips", {}, pick("Day", kind === "d", to("d", kind === "d" ? day : days.find((d) => d >= day) || day, "")),
-			pick("Week", kind === "w", to("w", weekof(day)[0], ""))),
-		el("div.chips", {}, r.tfs.map((t) => pick(tfname(t), t === tf, to(kind, day, t)))),
-		k < 0 ? el("p", {}, "No candles then.") : wide(shot("chart.png", {j, kind, d: day, tf})));
+	const to = (tf2, s) => `#chart/${j}/${kind}/${day}/${tf2}` + (s ? "/" + encodeURIComponent(s) : "");
+	const d = dayof(r, kind, day);
+	const ss = d ? d.studies : [];
+	const args = {j, kind, d: day, tf};
+	if (study)
+		args.study = study;
+	show(dayhead(j, r, kind, day, "data", (x) => `#chart/${j}/${kind}/${x}/${tf}`),
+		el("div.chips", {}, r.tfs.map((t) => go(tfname(t), to(t, study), t === tf))),
+		ss.length ? el("div.chips", {}, go("All", to(tf, ""), !study),
+			ss.map((s) => go(s.label, to(r.tfs.includes(s.tf) ? s.tf : tf, s.label), s.label === study))) : null,
+		!d || !d.chart ? el("p", {}, "No candles then.")
+			: wide(shot("chart.png", args), study ? () => get("span", args) : null),
+		d && d.news.length ? el("div.chips", {}, d.news.map((x) => el("span.tag", {}, x))) : null,
+		d && d.notes ? el("div.notes", {}, d.notes) : null);
 }
 
 // a chart shown at half its pixels (two to a point of the screen, as a
 // phone's), scrolled sideways when wider than the page, so its candles
-// are seen whole: shrunk to the page, those of m1 or m2 are a line
-function wide(a) {
+// are seen whole: shrunk to the page, those of m1 or m2 are a line.
+// Shown, it is scrolled to the pixels from x0 to x1 of the chart, when
+// span gives them
+function wide(a, span) {
 	const img = a.querySelector("img");
+	const box = el("div.wide", {}, a);
 	img.classList.add("natural");
-	img.addEventListener("load", () => { img.style.width = img.naturalWidth / 2 + "px"; });
-	return el("div.wide", {}, a);
+	img.addEventListener("load", async () => {
+		img.style.width = img.naturalWidth / 2 + "px";
+		const s = span ? await span().catch(() => null) : null;
+		if (s && s.x0 !== null)
+			box.scrollLeft = (s.x0 + s.x1) / 4 - box.clientWidth / 2;
+	});
+	return box;
 }
 
 function showcapture(j, name) {
@@ -432,10 +498,12 @@ const ROUTES = [
 	[/^#trade\/(\d+)$/, "rb", (m) => showtrade(m[1])],
 	[/^#dj$/, "dj", () => showjournals()],
 	[/^#dj\/(\d+)$/, "dj", (m) => showjournal(m[1])],
-	[/^#day\/(\d+)\/([\d-]+)$/, "dj", (m) => showday(m[1], m[2])],
+	[/^#day\/(\d+)\/([\d-]+)$/, "dj", (m) => showcaps(m[1], "d", m[2])],
+	[/^#caps\/(\d+)\/([dw])\/([\d-]+)$/, "dj", (m) => showcaps(m[1], m[2], m[3])],
 	[/^#cap\/(\d+)\/([\w.-]+)$/, "dj", (m) => showcapture(m[1], m[2])],
 	[/^#img\/(.+)$/, null, (m) => showimage(m[1])],
-	[/^#chart\/(\d+)\/([dw])\/([\d-]+)\/(\d*)$/, "dj", (m) => showchart(m[1], m[2], m[3], m[4])],
+	[/^#chart\/(\d+)\/([dw])\/([\d-]+)\/(\d*)(?:\/(.*))?$/, "dj",
+		(m) => showchart(m[1], m[2], m[3], m[4], decodeURIComponent(m[5] || ""))],
 ];
 
 function route(ev) {

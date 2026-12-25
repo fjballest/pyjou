@@ -233,6 +233,11 @@ red = lambda im: sum(im.pixelColor(x, y).name() == "#ff0000" for x in range(0, i
 check(red(ldn) > 0 and red(ny) > 0 and red(drawn) > max(red(ldn), red(ny)), "each study's boxes drawn")
 check(red(QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09&study=nyam&tf=60", KEY)[2])) == 0,
 	"not on a chart of a time frame above theirs")
+sp = json.loads(fetch("/span?j=0&d=2026-12-09&tf=15&study=nyam", KEY)[2])
+sl = json.loads(fetch("/span?j=0&d=2026-12-09&tf=15&study=london", KEY)[2])
+check(sp["w"] == phone.chartwidth("d", 15) and 0 < sl["x0"] < sl["x1"] < sp["x0"] < sp["x1"] < sp["w"],
+	"where a study's drawings are on the chart: london before nyam")
+check(json.loads(fetch("/span?j=0&d=2026-12-09&tf=15&study=pm", KEY)[2])["x0"] is None, "none for a study not there")
 code, _, body = fetch("/chart.png?j=0&kind=w&d=2026-12-07&tf=60", KEY)
 check(code == 200 and QImage.fromData(body).width() == phone.CHARTW, "a week's chart in h1")
 code, _, body = fetch("/chart.png?j=0&d=2026-12-09&tf=1", KEY)

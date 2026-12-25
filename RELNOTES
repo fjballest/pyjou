@@ -1,3 +1,10 @@
+	- Phone page: a day or week is shown as its Data (the chart, its
+	  time frame, its studies) or its Captures, switched at the top as
+	  in DayJournal, with ‹ › for the one before or after and Day /
+	  Week; a day from the list opens as the last one shown. Study
+	  chips (All and each study) draw only that study's drawings, in
+	  the time frame it is drawn in, scrolled to them (/span). The
+	  list says each day's studies.
 	- Phone page server: charts drawn with their drawings, as DayJournal
 	  shows them (those of the charts sharing them too), or those of one
 	  study (chart.png study=); the journal's days and weeks say their
