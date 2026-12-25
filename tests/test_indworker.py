@@ -108,6 +108,26 @@ def main():
 	check(indworker.readrun(J, ("slow", 1)) is None, "a file cut short: made again")
 	indworker.forget(J)
 	check(not os.listdir(os.path.join(J, indworker.CACHEDIR)), "Reload Indicators forgets them")
+	# the days around the one shown, run when the processes are free
+	import dataview
+	indicators.DIR = src
+	day = data.days()[2]
+	g = dataview.Geom(data, "d", day, 15)
+	chart, at, todo = indicators.needed(data, None, g, 15, names=["Avg"])
+	check(todo and not os.path.exists(indworker.runfile(J, todo[0][2])), "a day not run yet")
+	got.clear()
+	indicators.prefetch(data, None, g, 15, ["Avg"])
+	t0 = time.time()
+	while not got and time.time() - t0 < 30:
+		app.processEvents()
+		time.sleep(0.01)
+	check(os.path.exists(indworker.runfile(J, todo[0][2])), "prefetched: kept on disk for when it is shown")
+	run.busy[("busy",)] = None
+	run.ahead = []
+	other = dataview.Geom(data, "d", data.days()[3], 15)
+	indicators.prefetch(data, None, other, 15, ["Avg"])
+	check(not run.ahead, "not while charts shown wait for theirs")
+	del run.busy[("busy",)]
 	same = indicators.Job(("d", 1), data, low, 1, upto, [("Avg", script, ("thread", 1), {})])
 	indicators.compute(same)
 	a, b = indicators._cache[("run", 1)], indicators._cache[("thread", 1)]

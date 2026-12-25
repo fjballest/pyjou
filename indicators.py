@@ -400,6 +400,7 @@ def runner():
 				self.quit = False	# set by shutdown
 				self.cond = threading.Condition()
 				self.pool, self.ctx, self.epoch, self.busy = None, None, None, {}	# busy: {chart key: Job} in the processes
+				self.ahead = []	# the futures of the runs prefetched (see prefetch)
 				try:
 					if not PROCESSES:
 						raise RuntimeError("no processes")
@@ -421,12 +422,24 @@ def runner():
 				return self.pool
 
 			def submit(self, job):
+				for f in self.ahead:	# the runs of the days around waiting give way
+					f.cancel()
+				self.ahead = []
 				if self.ctx is not None and self.toprocess(job):
 					return
 				with self.cond:
 					self.jobs.pop(job.chart, None)
 					self.jobs[job.chart] = job
 					self.cond.notify()
+
+			def prefetch(self, job):
+				"""make job in the processes when they have nothing else to
+				make: the runs of a day around the one shown, kept for when it
+				is (see submit)"""
+				if self.ctx is None or self.busy or self.jobs or self.current is not None:
+					return
+				if self.toprocess(job):
+					self.ahead = list(job.futures)
 
 			def toprocess(self, job):
 				"""make the runs of job in the processes, each script's on its
@@ -448,6 +461,7 @@ def runner():
 					self.ctx = None
 					return False
 				self.busy[job.chart] = job
+				job.futures = fs
 				for f in fs:
 					f.add_done_callback(lambda f, job=job: self.processed(job, f))
 				return True
@@ -463,6 +477,8 @@ def runner():
 					job.left -= 1
 					if job.left == 0 and self.busy.get(job.chart) is job:
 						self.busy.pop(job.chart, None)
+				if f.cancelled():	# a day around, given way to the chart shown
+					return
 				try:
 					out = f.result()
 				except Exception:	# a bug, or the pool broke: made in the thread
@@ -555,6 +571,20 @@ def needed(data, low, g, tf, names=None):
 			json.dumps(values, sort_keys=True), nbars(name))
 		todo.append((name, p, key, values))
 	return chart, upto, todo
+
+def prefetch(data, low, g, tf, names=None):
+	"""run, when the processes are free, the scripts on for the chart of g
+	not run yet, so they are there when it is shown (a day next to the
+	one shown)"""
+	import indworker
+	if data is None or not len(data) or not getattr(data, "dir", None):
+		return
+	chart, upto, todo = needed(data, low, g, tf, names)
+	with _lock:
+		todo = [t for t in todo if t[2] not in _cache]
+	todo = [t for t in todo if not os.path.exists(indworker.runfile(data.dir, t[2]))]
+	if todo:
+		runner().prefetch(Job(("prefetch",) + chart, data, low, tf, upto, todo))
 
 def shutdown(timeout=2):
 	"""stop the runs and the background thread, on quitting"""

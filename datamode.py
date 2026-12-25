@@ -3,6 +3,7 @@
 # drawn, indicators, strategies, queries and swing times on them (a part
 # of MainWindow, mainwin.py).
 #
+import bisect
 import html
 from datetime import date, timedelta
 import os
@@ -666,6 +667,8 @@ class DataModeMixin:
 		self.updateactions()
 		self.moved()
 		self.multititles()
+		if not getattr(self, "datapending", True):
+			self.prefetchnear()
 
 	def datasize(self, kind, tf):
 		"""(width, height) of the data charts: the view's, so they are
@@ -686,13 +689,11 @@ class DataModeMixin:
 			return
 		self.showdata(self.datakey, force=True)
 
-	def renderdata(self, kind, d, path, tf, low, wait=False):
-		"""draw the chart of day or week d in tf at path, as zoomed, with or
-		without its profile as the drawings are shown or not; its Geom
-		goes in datageom. The indicators are drawn as their last runs of the
-		chart while the runs for it are made in the background (and it is
-		drawn again when they are done, see indicatorsdone), or as they are
-		run now with wait"""
+	def chartgeom(self, kind, d, tf, low):
+		"""(g, mk, keep, live): the Geom the chart of day or week d in tf
+		is drawn on (as zoomed, its indicators' cut in g.cut, no margin
+		yet), mk(view, margin) making others of it, the view to keep for
+		it and whether it was moved to end at its now (see chartview.viewfor)"""
 		kept = self.datazooms.get((kind, d, tf))
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
@@ -704,14 +705,27 @@ class DataModeMixin:
 		import settingswin
 		g, keep, live = chartview.viewfor(mk, kept, settingswin.daywindow() if alone else None,
 			alone and chartview.islive(self.data, kind, d))
+		g.cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
+		return g, mk, keep, live
+
+	def renderdata(self, kind, d, path, tf, low, wait=False):
+		"""draw the chart of day or week d in tf at path, as zoomed, with or
+		without its profile as the drawings are shown or not; its Geom
+		goes in datageom. The indicators are drawn as their last runs of the
+		chart while the runs for it are made in the background (and it is
+		drawn again when they are done, see indicatorsdone), or as they are
+		run now with wait"""
+		g, mk, keep, live = self.chartgeom(kind, d, tf, low)
+		kept = self.datazooms.get((kind, d, tf))
 		if keep != kept:	# cut to the times there are (one kept from the continuous view)
 			if keep is None:
 				self.datazooms.pop((kind, d, tf), None)
 			else:
 				self.datazooms[(kind, d, tf)] = keep
 		view = g.view()
-		cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
-		g.cut = cut
+		cut = g.cut
+		width, height = self.datasize(kind, tf)
+		cont = self.continuous()
 		self.dataoverlay = None
 		self.datapending = False
 		if g.ok and self.shownind(tf):
@@ -1106,9 +1120,28 @@ class DataModeMixin:
 			self.putchartitem()
 
 	def indicatorsdone(self):
-		"""runs of the indicators were made: the chart drawn again if it waited for them"""
+		"""runs of the indicators were made: the chart drawn again if it
+		waited for them, and when it has them all, those of the days next
+		to it run"""
 		if getattr(self, "datapending", False) and isValid(self):
 			self.redrawdata()
+			if not self.datapending:
+				self.prefetchnear()
+
+	def prefetchnear(self):
+		"""the indicators of the days before and after the one shown run
+		in the background, for when they are shown (see indicators.prefetch)"""
+		key, tf = self.datakey, getattr(self, "datashowntf", None)
+		if not self.datamode or key is None or key[0] != "d" or tf is None or not self.shownind(tf):
+			return
+		days = self.data.days()
+		k = bisect.bisect_left(days, key[1])
+		low = self.getlow() if m15.needslow(tf) else None
+		for n in (k - 1, k + 1):
+			if 0 <= n < len(days) and days[n] != key[1]:
+				g = self.chartgeom("d", days[n], tf, low)[0]
+				if g.ok:
+					indicators.prefetch(self.data, low, g, tf, self.shownind(tf))
 
 	def putchartitem(self):
 		"""the image of the data chart shown as a ChartItem (see it), with
