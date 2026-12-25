@@ -344,10 +344,20 @@ def format_time(t, fmt="yyyy-MM-dd'T'HH:mm:ssZ", tz=None):
 			out.append(p)
 	return "".join(out)
 
+_tfsecs = {}	# {time frame string: its seconds}, as tfsecs says them
+
 def tfsecs(tf=None):
-	"""the seconds of time frame string tf ("" is the chart's)"""
+	"""the seconds of time frame string tf ("" is the chart's); kept for
+	each string (request.security asks for them on every bar)"""
 	if tf is None or isna(tf) or tf == "":
 		tf = RT.tfp
+	n = _tfsecs.get(tf)
+	if n is None:
+		n = _tfsecs[tf] = _tfsecsof(tf)
+	return n
+
+def _tfsecsof(tf):
+	"""the seconds of time frame string tf, parsed"""
 	tf = str(tf).strip().upper()
 	m = re.fullmatch(r"(\d*)([SDWM]?)", tf)
 	if not m:
@@ -963,7 +973,12 @@ COLORS = {"aqua": "#00BCD4", "black": "#363A45", "blue": "#2962FF", "fuchsia": "
 # ---------------------------------------------------------------- math and strings
 
 def _nums(a):
-	return any(isna(x) for x in a)
+	"""whether any of a is na (isna, written out: max and min call this
+	millions of times)"""
+	for x in a:
+		if x is None or (x.__class__ is float and x != x):
+			return True
+	return False
 
 def mmax(*a):
 	if len(a) == 1 and isinstance(a[0], list):

@@ -455,5 +455,16 @@ w.indicatorschanged()
 settle(w)
 w.showdata(key, force=True)
 check("Bad: line 2: unknown name 'nosuchname'" in w.statusBar().currentMessage(), "a script that fails says why")
+# the time frames' seconds, kept for each string (asked on every bar), and na in max and min
+check([R.tfsecs(t) for t in ("1", "60", "240", "D", "1W", "M", "30S")] == [60, 3600, 14400, 86400, 604800, 2628003, 30]
+	and R.tfsecs("60") == 3600, "the seconds of time frames, asked again")
+try:
+	R.tfsecs("5X")
+	check(False, "a bad time frame is an error")
+except R.PineRuntimeError:
+	check("5X" not in R._tfsecs, "a bad time frame is an error, not kept")
+for a in ([1.0, 2.0], [1.0, R.na], [None, 3], [], [0, -1.5]):
+	check(R._nums(a) == any(R.isna(x) for x in a), f"na among {a} as isna says")
+check(R.isna(R.mmax(1.0, R.na)) and R.mmin(3, 1.5) == 1.5, "max and min with na")
 print("ALL OK")
 os._exit(0)
