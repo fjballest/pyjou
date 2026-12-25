@@ -14,7 +14,8 @@ from PySide6.QtGui import (
 	QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 )
 from PySide6.QtWidgets import (
-	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QTreeWidget, QApplication, QLineEdit, QTreeWidgetItem, QVBoxLayout, QWidget, QMenu
+	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QToolTip, QTreeWidget, QApplication, QLineEdit,
+	QTreeWidgetItem, QVBoxLayout, QWidget, QMenu
 )
 
 import numpy as np
@@ -1650,19 +1651,35 @@ def profilewidth(kind, r):
 	"""the pixels the profile takes at the right of a row of rect r, with its margins"""
 	return 0 if kind == "h" else min(110, r.width() // 2) + 8
 
+def chiptexts(r, fm, kind, labels):
+	"""the texts of the chips of the studies labels of a row of rect r
+	(see studychips): all, then the labels when they all fit, else
+	letters, a, b, c… (the label is in the chip's tooltip)"""
+	right = r.right() - profilewidth(kind, r) - (r.left() + 4)
+	def width(texts):
+		return sum(fm.horizontalAdvance(x) + 2 * CHIPPAD for x in texts) + CHIPGAP * (len(texts) - 1)
+	names = [ALLCHIP] + list(labels)
+	if width(names) <= right:
+		return names
+	return [ALLCHIP] + [chipletter(i) for i in range(len(labels))]
+
+def chipletter(i):
+	"""the short text of the i-th study's chip: a to z, then 27, 28…"""
+	return chr(ord("a") + i) if i < 26 else str(i + 1)
+
 def studychips(r, fm, kind, labels):
 	"""[(label, QRectF)] of the chips of the studies labels of a row of
 	rect r (font metrics fm, kind its key's), on its second line, the
 	first (label None) for all its drawings: those that fit, left of its
-	profile; none without labels"""
+	profile, with the texts of chiptexts; none without labels"""
 	if not labels:
 		return []
 	h = fm.height() + 2
 	y = r.top() + r.height() / 2 + 1
 	x, right = r.left() + 4, r.right() - profilewidth(kind, r)
 	got = []
-	for label in [None] + list(labels):
-		w = fm.horizontalAdvance(label or ALLCHIP) + 2 * CHIPPAD
+	for label, text in zip([None] + list(labels), chiptexts(r, fm, kind, labels)):
+		w = fm.horizontalAdvance(text) + 2 * CHIPPAD
 		if x + w > right:
 			break
 		got.append((label, QRectF(x, y, w, h)))
@@ -1718,21 +1735,23 @@ class DataDelegate(QStyledItemDelegate):
 
 	def paintchips(self, painter, option, key):
 		"""the chips of the studies of row key (see studychips), the one shown filled"""
-		chips = studychips(QRectF(option.rect), option.fontMetrics, key[0], self.panel.chipsof(key))
+		labels = self.panel.chipsof(key)
+		chips = studychips(QRectF(option.rect), option.fontMetrics, key[0], labels)
 		if not chips:
 			return
+		texts = chiptexts(QRectF(option.rect), option.fontMetrics, key[0], labels)
 		drop = self.panel.dragto if self.panel.chipdown and self.panel.chipdown[0] == key else None
 		pal = option.palette
 		cur = self.panel.studyat(key)
 		painter.save()
 		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-		for label, box in chips:
+		for (label, box), text in zip(chips, texts):
 			on = cur is not None and cur[0] == label
 			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight if on else QPalette.ColorRole.Mid), 1))
 			painter.setBrush(pal.color(QPalette.ColorRole.Highlight) if on else Qt.BrushStyle.NoBrush)
 			painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
 			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if on else QPalette.ColorRole.Text))
-			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label or ALLCHIP)
+			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 		if drop is not None:	# where the chip dragged goes
 			rest = [b for l, b in chips[1:] if l != self.panel.chipdown[1]]
 			x = rest[drop].left() - CHIPGAP / 2 if drop < len(rest) else (rest[-1].right() + CHIPGAP / 2 if rest else chips[0][1].right() + CHIPGAP / 2)
@@ -2076,7 +2095,8 @@ class DataPanel(QWidget):
 
 	def eventFilter(self, obj, ev):
 		"""on a study's chip: a click shows its row with that study, a drag
-		moves it among the others, the mouse held there renames it; a click
+		moves it among the others, the mouse held there renames it, the
+		mouse kept over it says its study; a click
 		on the ✎ of a row with studies shows or hides its chips; Del on the
 		list removes the study shown"""
 		t = ev.type()
@@ -2086,6 +2106,11 @@ class DataPanel(QWidget):
 				obj.escape()
 				return True
 			return super().eventFilter(obj, ev)
+		if obj is self.tree.viewport() and t == E.ToolTip:	# a chip says its study
+			hit = self.chipat(ev.pos())
+			if hit is not None:
+				QToolTip.showText(ev.globalPos(), hit[1] or "all the drawings", self.tree.viewport())
+				return True
 		if obj is self.tree:
 			if t in (E.ShortcutOverride, E.KeyPress) and ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
 				cur = self.tree.currentItem()

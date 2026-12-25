@@ -1,3 +1,8 @@
+	- The study chips of a row in the data list say a, b, c… when
+	  their labels don't fit (one was left out, with nothing to say
+	  so); the mouse kept on a chip shows its study's label.
+	- Captures to Studies offers ldn, ny, pm as the studies of a
+	  day's captures.
 	- The four buttons by the price axis: two above it (prices), two
 	  under it (times), so they take no more room than the axis.
 	- A text box being written shows only its blue frame, rounded

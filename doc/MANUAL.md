@@ -999,11 +999,13 @@ the label of a study, else the one used last; empty puts them in none.
 ### Studies
 
 A study is a set of drawings of a data chart that go together, with a
-short label: a session (*london*, *nyam*), a trade (*trade12*), an HTF
+short label: a session (*ldn*, *ny*), a trade (*trade12*), an HTF
 idea (*2022rangos*). The row of a day, a week or the HTF in the data list
 has, when its charts have studies, a chip for each on its second line,
 after a first one, *all*: a click on a chip shows that study, a click on
-*all* or on the row itself all the drawings, as before. Shown as a study,
+*all* or on the row itself all the drawings, as before. When their labels
+don't fit in the row, the chips say *a*, *b*, *c*… instead, in the same
+order; the mouse kept on a chip shows its study's label. Shown as a study,
 the chart has only its drawings, those of the lower time frames of the
 same study too, and what is drawn there is of that study; the title says
 which. The others are kept as they were. Drawings made before there were
@@ -1041,8 +1043,8 @@ showing, renaming or removing that study.
 
 **Edit ▸ Captures to Studies…** puts the drawings of the captures of the
 days in the list (as the search leaves it) on the data of their days, each
-as a study: the 1st capture of a day as *london*, the 2nd as *nyam*, the
-3rd as *nypm* (the labels asked, those typed last next time; *capture4*
+as a study: the 1st capture of a day as *ldn*, the 2nd as *ny*, the 3rd
+as *pm* (the labels asked, those typed last next time; *capture4*
 and so on past them), or, when a capture has a title, as that. A study the
 day has already is left out, so it can be run again. Each capture is read
 by the OCR, one after the other, and nothing is saved until **Save**.
