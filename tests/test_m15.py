@@ -172,9 +172,11 @@ check(dataview.render(data, "d", date(2026, 12, 1)) is None, "nothing for a day 
 g = dataview.Geom(m15d, "d", date(2026, 11, 16), 1, m1d)
 check(g.ok and g.W == 1800 and dataview.render(m15d, "d", date(2026, 11, 16), None, 1, m1d) is not None, "a day drawn in m1, the same size")
 old = {"shapes": [{"kind": "line", "p1": [g.L + (dataview.oldwidth("d", 1) - g.L - g.R) / 2, 300], "p2": [g.L, 300]}]}
-new = dataview.fitted(old, g, 1)
-check(abs(new["shapes"][0]["p1"][0] - (g.L + g.pw / 2)) < 0.5 and new["shapes"][0]["p1"][1] == 300, "drawings of the wider charts of before moved to it")
-check(dataview.fitted({**new, "width": 1800}, g, 1)["shapes"] == [{**s} for s in new["shapes"]], "and not those that say their width")
+new = dataview.onchart(dataview.fitted(old, g, 1), g)
+check(abs(new["shapes"][0]["p1"][0] - (g.L + g.pw / 2)) < 0.5 and abs(new["shapes"][0]["p1"][1] - 300) < 0.11,
+	"drawings of the wider charts of before moved to it")
+same = dataview.onchart(dataview.fitted({**old, "width": 1800}, g, 1), g)["shapes"][0]["p1"]
+check(abs(same[0] - old["shapes"][0]["p1"][0]) < 0.11, "and not those that say their width")
 
 # other time frames typed as TradingView writes them
 for text, tf in (("5", 5), ("45", 45), ("2H", 120), ("4h", 240), ("D", m15.DAILY), ("1W", m15.WEEKLY), ("M", m15.MONTHLY),

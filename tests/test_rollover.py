@@ -82,10 +82,10 @@ check(not rollover.backadjust(j, roll, SPREAD), "not moved twice")
 check(m15.Data(j).rows()[0][1] == n15.rows()[0][1], "the candles as they were after the first")
 
 g2 = dataview.Geom(n15, "d", mon)
-dr = n15.readdrawing("d", mon)["shapes"][0]
+dr = dataview.onchart(dataview.fitted(n15.readdrawing("d", mon), g2, 15), g2)["shapes"][0]
 check(abs(g2.price(dr["rect"][1]) - n15.h[k]) < 0.01, "a box drawn before the roll still on its candle")
 gw2 = dataview.Geom(n15, "w", mon)
-ln = n15.readdrawing("w", mon)["shapes"][0]
+ln = dataview.onchart(dataview.fitted(n15.readdrawing("w", mon), gw2, 15), gw2)["shapes"][0]
 check(abs(ln["p1"][1] - ln["p2"][1]) < 0.01 and abs(gw2.price(ln["p1"][1]) - (lv + SPREAD)) < 0.01,
 	"a level across the roll moved with its first point, still level")
 check(n15.adjusted("d", mon) == [(-5.0, 25000.0 + SPREAD), (10.0, 25010.0 + SPREAD)], "a profile adjusted by hand moved")

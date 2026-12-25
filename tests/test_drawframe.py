@@ -27,6 +27,7 @@ def check(cond, what):
 from PySide6.QtCore import QPointF
 from PySide6.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
+import dataview
 import m15
 import mainwin
 import sandbox  # noqa: F401 (settings and sockets of its own)
@@ -105,7 +106,7 @@ w = window()
 shown(w)
 draw(w, -4, 2, 1002)
 was = lines(w)
-check(w.savedrawings() and "frame" in w.data.readdrawing(*key, 15), "saved, saying the prices of its chart")
+check(w.savedrawings() and w.data.readdrawing(*key, 15).get("space") == dataview.TIMEPRICE, "saved in times and prices")
 w.close()
 importrows(40, 60, 980, "b.m15.csv")	# new candles, a new low
 w = window()

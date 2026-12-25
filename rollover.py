@@ -13,7 +13,7 @@ from datetime import date
 
 import m15
 import query
-from dataview import Geom, framed, keptas, movedrawing
+from dataview import Geom, fitted, movedrawing
 
 DRAWNAME = re.compile(r"([a-z])(\d{6})(?:-(\w+))?$")	# d261117, d261117-m5
 PROFNAME = re.compile(r"([a-z])(\d{6})\.prof$")
@@ -39,9 +39,8 @@ def backadjust(dir, t, delta):
 	new = datas(dir, tfs)
 	for p, dr, g1 in drawn:
 		k, d, tf = chartof(p)
-		g2 = geom(new, k, d, tf)
-		if g1 is not None and g2 is not None:
-			new[15].savedrawing(k, d, moved(dr, g1, g2, t, delta), tf)
+		if g1 is not None:
+			new[15].savedrawing(k, d, moved(dr, g1, t, delta), tf)
 	for p, pts, g in profs:
 		if g is not None:
 			k, d, _ = chartof(p)
@@ -91,21 +90,21 @@ def profiles(data):
 				out.append((os.path.join(dd, n), pts, k, d))
 	return out
 
-def moved(dr, g1, g2, t, delta):
-	"""drawing dr of chart g1 on chart g2, the same chart with the candles
-	before t moved by delta: each shape moved with the candles of its first
-	point, so a level drawn over the roll stays level"""
-	g = framed(dr, g1, g1.tf)	# the chart it was kept on (see dataview.fitted)
+def moved(dr, g1, t, delta):
+	"""drawing dr of chart g1 with the candles before t moved by delta, kept
+	in times and prices (see dataview.keptas): each shape moved with the
+	candles of its first point, so a level drawn over the roll stays level"""
+	dr = fitted(dr, g1, g1.tf)
 	shapes = []
 	for sh in dr["shapes"]:
 		x = firstx(sh)
-		dp = delta if x is not None and g.utcat(g.t(x)) < t else 0
-		mp = lambda q, dp=dp: [round(g2.X(g.t(q[0])), 1), round(g2.Y(g.price(q[1]) + dp), 1)]
-		shapes += movedrawing({"shapes": [sh]}, mp)["shapes"]
-	return keptas({**dr, "shapes": shapes}, g2)
+		dp = delta if x is not None and x < t else 0
+		shapes += movedrawing({"shapes": [sh]}, lambda q, dp=dp: [q[0], q[1] + dp])["shapes"]
+	return {**dr, "shapes": shapes}
 
 def firstx(sh):
-	"""the x of the first point of shape sh (see viewer.drawingdata)"""
+	"""the time (UTC s) of the first point of shape sh, kept in times and
+	prices (see dataview.keptas)"""
 	for k in ("p1", "pos"):
 		if k in sh:
 			return sh[k][0]

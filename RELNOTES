@@ -1,3 +1,7 @@
+	- Drawings on data charts are kept at their times and prices (were
+	  the pixels of the whole chart): they stay on their candles on a
+	  window of another size, a day that goes on, another time frame.
+	  Older drawing files are read as before, and kept so when saved.
 	- Indicators run in a process per time frame, kept while DayJournal
 	  runs (it keeps the data read), and their runs come back without
 	  the candles (about 7 MB less a chart). A new cut, the triangle

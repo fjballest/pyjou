@@ -631,7 +631,8 @@ class DataModeMixin:
 		if g is not None:
 			drawing = self.chartdrawing(kind, d, tf, g.unzoomed())
 		else:
-			drawing, self.datashared = self.studypart(self.data.readdrawing(kind, d, tf)), {}
+			drawing = self.data.readdrawing(kind, d, tf)	# in times and prices, and no chart to put it on: none
+			drawing, self.datashared = self.studypart(None if dataview.istimeprice(drawing) else drawing), {}
 		study = self.studyshown()
 		self.view.setimage(path, self.fromcanon(drawing), path + "#" + study if study else None)	# its undo, the study's
 		self.sharpchart()

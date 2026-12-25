@@ -155,8 +155,8 @@ tf, _, msg, n = w.capturemoves(e, key, drawn, raw, boxes, 15, "copy", pending)
 got = pending[name]
 gu = dataview.Geom(w.data, *key, 15)
 moved = [s for s in got["shapes"] if s.get("study") == "copy" and s["kind"] == "line"]
-check(n == len(drawn["shapes"]) and moved and abs(gu.t(moved[0]["p1"][0]) - 3) < 0.3 and abs(gu.t(moved[0]["p2"][0]) - 8) < 0.3,
-	"Drawings to Data: the line at its times, " + str([gu.t(moved[0][k][0]) for k in ("p1", "p2")]))
+check(n == len(drawn["shapes"]) and moved and abs(gu.tx(moved[0]["p1"][0]) - 3) < 0.3 and abs(gu.tx(moved[0]["p2"][0]) - 8) < 0.3,
+	"Drawings to Data: the line at its times, " + str([gu.tx(moved[0][k][0]) for k in ("p1", "p2")]))
 check([h for h in hides.hidesof(got) if h.get("study") == "copy"] == [{**hs[0], "study": "copy"}],
 	"and the part hidden there too, in the study")
 check(len(hides.hidesof(got)) == 2, "the chart's own kept")

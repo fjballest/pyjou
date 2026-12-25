@@ -247,6 +247,13 @@ def samedrawing(a, b, tol=0.5):
 		return x == y
 	return same(a or {}, b or {})
 
+def samekept(a, b, g):
+	"""whether drawings a and b of a data chart, as kept (see
+	dataview.keptas), are the same on the whole chart of g, but for the
+	rounding of their points (see samedrawing)"""
+	gu = g.unzoomed()
+	return samedrawing(dataview.onchart(a, gu), dataview.onchart(b, gu))
+
 def gotorequest(r, first=None):
 	"""a request of another program to show a time (link.py): in the window
 	with the journal of its instrument, opening it in one if none has it"""
@@ -1847,7 +1854,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 			moved = [{**sh, "study": study} for sh in moved]
 		name = self.drawkey(key, tf)
 		own = pending[name] if name in pending else self.data.readdrawing(*key, tf)
-		own = dataview.fitted(own, g, tf) or {"version": drawn.get("version", 1), "shapes": []}
+		own = dataview.fitted(own, g, tf) or {"version": drawn.get("version", 1), "shapes": [], "space": dataview.TIMEPRICE}
+		moved = dataview.keptas({"shapes": moved}, g)["shapes"]	# from the pixels of g to times and prices, as own
 		had = hides.hidesof(own)
 		more = [{**h, "study": study} if study else h for h in cut]	# hidden on the chart too, in the study
 		more = [h for h in more if h not in had]

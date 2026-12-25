@@ -363,11 +363,15 @@ class Geom:
 
 	def utcat(self, t):
 		"""the UTC time (s) at t: the inverse of tx"""
+		return int(round(self.utcof(t)))
+
+	def utcof(self, t):
+		"""the UTC time (s) at t, not rounded"""
 		if self.periods:
 			return self.utc(t)
 		shift = self.segof(t)[2] if self.segs else 0
 		wall = self.bars[5] + t * self.unit - shift
-		return int(round(wall - m15.nyoffset(wall + 5 * 3600)))
+		return float(wall - m15.nyoffset(wall + 5 * 3600))
 
 	def utc(self, t):
 		"""the UTC time (s) at t of a chart of periods"""
@@ -1541,18 +1545,36 @@ def oldwidth(kind, tf):
 	n = (m15.DAYEND - m15.DAYSTART) * 60 / tf * (1 if kind == "d" else 5)
 	return int(min(9000, max(W, L + R + n * (4 if kind == "d" else 2))))
 
+TIMEPRICE = "tp"	# the space of a drawing kept with its points in (UTC seconds, price), not pixels (see keptas)
+
+def istimeprice(data):
+	"""whether drawing data is kept in times and prices (see keptas)"""
+	return bool(data) and data.get("space") == TIMEPRICE
+
 def keptas(data, g):
-	"""drawing data of the whole chart of g as kept: saying its width and
-	its frame (prices and times), so it can be fitted (see fitted) to the
-	chart of another width, or of a day that went on, its prices wider"""
-	if not data:
+	"""drawing data on the chart of g (in its pixels, as zoomed or not) as
+	kept: its points in times and prices (UTC seconds, price), so it shows
+	at the same times and prices on any chart (see onchart): of another
+	width, of a day that went on, of another time frame. As it is when it
+	is kept so already"""
+	if not data or istimeprice(data):
 		return data
-	return {**data, "width": g.W0, "frame": [round(float(v), 6) for v in g.whole]}
+	out = movedrawing(data, lambda q: [g.utcof(g.t(q[0])), float(g.price(q[1]))])
+	out = {k: v for k, v in out.items() if k not in ("width", "frame")}
+	return {**out, "space": TIMEPRICE}
+
+def onchart(data, g):
+	"""drawing data as kept (see keptas) in the pixels of the chart of g"""
+	if not data or not istimeprice(data):
+		return data
+	out = movedrawing(data, lambda q: [g.X(g.tx(q[0])), g.Y(q[1])])
+	return {k: v for k, v in out.items() if k != "space"}
 
 def framed(data, g, tf):
 	"""the whole chart drawing data of chart g in time frame tf was kept
-	on: one wider before (see oldwidth) when it doesn't say its width, its
-	prices and times those of its frame when it says it (see keptas)"""
+	on, as before drawings were kept in times and prices: one wider
+	before (see oldwidth) when it doesn't say its width, its prices and
+	times those of its frame when it says it"""
 	old = copy.copy(g)
 	if "width" not in data:
 		old.W = oldwidth(g.kind, tf)
@@ -1566,17 +1588,12 @@ def framed(data, g, tf):
 	return old
 
 def fitted(data, g, tf):
-	"""drawing data kept on a chart of time frame tf (see keptas) moved to
-	the whole chart of g, as it is now: the same prices and times, though
-	the day went on and its prices are wider, or the chart was wider;
-	saying its width and frame. As it is when they are the same"""
-	if not data:
+	"""drawing data of the chart of g in time frame tf, as read, kept in
+	times and prices (see keptas): one kept in pixels, before, is moved
+	from the chart it was kept on (see framed)"""
+	if not data or istimeprice(data):
 		return data
-	g = g.unzoomed()
-	old = framed(data, g, tf)
-	same = old.W == g.W and all(abs(float(a) - float(b)) < 1e-6
-		for a, b in zip((old.top, old.bot, old.t0, old.t1), g.whole))
-	return keptas(data if same else mapdrawing(data, old, g), g)
+	return keptas(data, framed(data, g.unzoomed(), tf))
 
 def movedrawing(data, mp):
 	"""drawing data (see viewer.drawingdata) with each point [x, y] moved
@@ -1594,7 +1611,7 @@ def movedrawing(data, mp):
 		if "rect" in sh:
 			x, y, w, h = sh["rect"]
 			a, b = mp((x, y)), mp((x + w, y + h))
-			sh["rect"] = [min(a[0], b[0]), min(a[1], b[1]), round(abs(b[0] - a[0]), 1), round(abs(b[1] - a[1]), 1)]
+			sh["rect"] = [min(a[0], b[0]), min(a[1], b[1]), abs(b[0] - a[0]), abs(b[1] - a[1])]
 		if "right" in sh:
 			sh["right"] = mp((sh["right"], 0))[0]
 		shapes.append(sh)

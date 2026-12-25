@@ -37,13 +37,15 @@ class CapturesMixin:
 			data, changed = self.keepshared(self.tocanon(self.view.drawingdata()))	# kept as on the whole chart
 			saved = self.data.readdrawing(*k, tf)
 			data = hides.withhides(data, self.charthides(*k, tf))	# its parts hidden, kept with it
-			if g is not None:	# saying the chart it is on, so it isn't moved when the day goes on (see fitted)
+			same = M.samedrawing
+			if g is not None:	# kept in times and prices, so it shows the same on any chart (see keptas)
 				data = keptas(data, g.unzoomed())
 				saved = fitted(saved, g, tf)
-			if M.samedrawing(data, saved):
+				same = lambda a, b: M.samekept(a, b, g)
+			if same(data, saved):
 				if self.pending.pop(name, None) is not None:
 					changed.append(name)
-			elif not M.samedrawing(data, self.pending.get(name, saved)):
+			elif not same(data, self.pending.get(name, saved)):
 				self.pending[name] = data
 				changed.append(name)
 			self.sharedchanged(changed)

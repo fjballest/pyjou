@@ -1,6 +1,7 @@
 #
-# The drawings of the data charts: kept as on the whole chart, whatever
-# its zoom, and shared by the charts of the same moment. What is drawn on
+# The drawings of the data charts: kept in times and prices (see
+# dataview.keptas), whatever the chart and its zoom, and shared by the
+# charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
 # week; m1 and m5 show each other's too (BOTHWAYS). Changed there, it
@@ -11,7 +12,7 @@
 from datetime import timedelta
 
 import m15
-from dataview import Geom, fitted, mapdrawing, sharedrawing
+from dataview import Geom, fitted, keptas, mapdrawing, onchart
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
@@ -130,7 +131,7 @@ class ChartDrawMixin:
 		shapes as moved here)"""
 		name = self.drawkey((kind, d), tf)
 		own = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
-		own = fitted(own, gu, tf)
+		own = onchart(fitted(own, gu, tf), gu)
 		self.datashared = {}
 		study = self.studyshown()
 		own = self.studypart(own)
@@ -143,11 +144,11 @@ class ChartDrawMixin:
 			g = Geom(self.data, *k, t, self.getlow() if m15.needslow(t) else None)
 			if not g.ok:
 				continue
-			src = fitted(src, g, t)
+			src = fitted(src, g, t)	# in times and prices: put on this chart as they are
 			mine = [sh for sh in src["shapes"] if self.isshared(sh) and instudy(sh, study)]
 			if not mine:
 				continue
-			moved = [{**sh, "owner": n} for sh in sharedrawing({"shapes": mine}, g, gu)["shapes"]]
+			moved = [{**sh, "owner": n} for sh in onchart({**src, "shapes": mine}, gu)["shapes"]]
 			self.datashared[n] = (k, t, g, src, moved)
 			shapes += moved
 		if not shapes:
@@ -192,10 +193,10 @@ class ChartDrawMixin:
 			back = []
 			for sh in now:
 				i = next((i for i, m in enumerate(moved) if sameshape(sh, m)), None)
-				back.append(mine[i] if i is not None else sharedrawing({"shapes": [unowned(sh)]}, gu, g)["shapes"][0])
+				back.append(mine[i] if i is not None else keptas({"shapes": [unowned(sh)]}, gu)["shapes"][0])
 			kept = {**src, "shapes": [sh for sh in src["shapes"] if not (self.isshared(sh) and instudy(sh, study))] + back}
 			saved = fitted(self.data.readdrawing(*k, t), g, t)
-			if M.samedrawing(kept, saved):
+			if M.samekept(kept, saved, gu):
 				self.pending.pop(n, None)
 			else:
 				self.pending[n] = kept

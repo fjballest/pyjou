@@ -157,9 +157,12 @@ check(not n.pending.get(n.drawkey(key, 30)), "without drawings, none on the char
 n = opened(w, True)
 name = n.drawkey(key, 30)
 g = mainwin.dataview.Geom(n.data, *key, 30)
-got = n.pending.get(name, {}).get("shapes", [])
-want = [round(g.X(2 + g.cw / 2), 1), round(g.Y(1000), 1)], [round(g.X(4 + g.cw / 2), 1), round(g.Y(1050), 1)]
-check(len(got) == 1 and (got[0]["p1"], got[0]["p2"]) == want and got[0]["color"] == "#e53935",
+kept = n.pending.get(name, {})
+got = mainwin.dataview.onchart(kept, g)["shapes"] if kept else []
+want = [g.X(2 + g.cw / 2), g.Y(1000)], [g.X(4 + g.cw / 2), g.Y(1050)]
+near = lambda a, b: all(abs(x - y) <= 0.11 for x, y in zip(a, b))
+check(kept.get("space") == mainwin.dataview.TIMEPRICE and len(got) == 1
+	and near(got[0]["p1"], want[0]) and near(got[0]["p2"], want[1]) and got[0]["color"] == "#e53935",
 	"its line on the chart, at the same times and prices, not saved yet")
 check(len((n.view.drawingdata() or {}).get("shapes", [])) == 1, "and shown")
 check(n.data.readdrawing(*key, 30) is None and "put on the chart" in n.statusBar().currentMessage(), "and says so")
@@ -190,7 +193,7 @@ fakeocr(raw[:9] + raw[13:], boxes[:9] + boxes[13:])
 n = opened(w, True)
 got = n.pending.get(n.drawkey(key, 30), {}).get("shapes", [])
 g = mainwin.dataview.Geom(n.data, *key, 30)
-ys = [g.price(q[1]) for q in (got[0]["p1"], got[0]["p2"])] if got else []
+ys = [q[1] for q in (got[0]["p1"], got[0]["p2"])] if got else []	# kept in times and prices
 check(len(got) == 1 and abs(ys[0] - (1000 - 0 / 4)) < 0.5 and abs(ys[1] - (1000 + 200 / 4)) < 0.5
 	and "by its candles" in n.statusBar().currentMessage(), "its line at the prices of the candles under it: " + str(ys))
 img.fill(0xffffff)
@@ -204,14 +207,13 @@ w.data.rolls = m15.readrolls(j)	# as a window reading the data now
 fakeocr(raw, boxes)
 n = opened(w, True)
 got = n.pending.get(n.drawkey(key, 30), {}).get("shapes", [])
-g = mainwin.dataview.Geom(n.data, *key, 30)
-check(len(got) == 1 and got[0]["p1"][1] == round(g.Y(1273), 1) and got[0]["p2"][1] == round(g.Y(1323), 1),
+check(len(got) == 1 and abs(got[0]["p1"][1] - 1273) < 0.01 and abs(got[0]["p2"][1] - 1323) < 0.01,
 	"its prices moved by the rolls after its day, as the data was")
 m15.writerolls(j, [(int(m15.daystart([m15.Data.dayn(date(2026, 12, 9))])[0]), 273.0)])
 w.data.rolls = m15.readrolls(j)
 n = opened(w, True)
 got = n.pending.get(n.drawkey(key, 30), {}).get("shapes", [])
-check(len(got) == 1 and got[0]["p1"][1] == round(g.Y(1000), 1), "not by a roll at the start of its day")
+check(len(got) == 1 and abs(got[0]["p1"][1] - 1000) < 0.01, "not by a roll at the start of its day")
 os.remove(os.path.join(j, m15.ROLLFILE))
 w.data.rolls = []
 

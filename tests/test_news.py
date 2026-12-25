@@ -117,7 +117,7 @@ z = w.datageom
 check(z.view() is not None and z.top - z.bot < g.top - g.bot, "the prices zoomed in")
 line = w.view.drawingdata()["shapes"][0]
 check(abs(line["p1"][1] - z.Y(1010)) < 0.5, "the drawing at the same prices")
-check(abs(w.pending[key]["shapes"][0]["p1"][1] - g.Y(1010)) < 0.5, "and kept as on the whole chart")
+check(abs(w.pending[key]["shapes"][0]["p1"][1] - 1010) < 0.05, "and kept at that price")
 check(wheel(g.L + g.pw * 0.22, g.T + g.ph * 0.22, 120) and w.datageom.view()[2:] == (z.t0, z.t1)
 	and abs((w.datageom.top - w.datageom.bot) - (z.top - z.bot)) < 1e-6 and w.datageom.top > z.top, "a scroll on the chart moves its prices")
 check(wheel(g.L + 300, g.T + g.ph + 15, -120) and w.datageom.view()[2:] == (z.t0, z.t1), "zooming out the times no wider than the day")
@@ -126,7 +126,7 @@ app.processEvents()
 check(w.view.hidden and w.datageom is not None, "the profile hidden with the drawings")
 w.view.setdrawingsshown(True)
 w.savedrawings()
-check(abs(data.readdrawing("d", date(2026, 11, 10))["shapes"][0]["p1"][1] - g.Y(1010)) < 0.5, "saved as on the whole chart")
+check(abs(data.readdrawing("d", date(2026, 11, 10))["shapes"][0]["p1"][1] - 1010) < 0.05, "saved at that price")
 w.pending.clear()
 
 # scrolling on past the start of a day goes to the day before, as zoomed

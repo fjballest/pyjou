@@ -255,9 +255,9 @@ class TradesMixin:
 		label = info.get("label") or ""
 		name = self.drawkey(key, tf)
 		drawing = self.pending[name] if name in self.pending else self.data.readdrawing(*key, tf)
-		drawing = dict(dataview.fitted(drawing, g, tf) or {"version": 1, "shapes": []})
+		drawing = dict(dataview.fitted(drawing, g, tf) or {"version": 1, "shapes": [], "space": dataview.TIMEPRICE})
 		shapes = [sh for sh in drawing.get("shapes", []) if not (sh.get("kind") == "trade" and sh.get("label") == label)]
-		shapes.append(TradeShape([QPointF(*q) for q in pts], label).todict())
+		shapes.append(dataview.keptas({"shapes": [TradeShape([QPointF(*q) for q in pts], label).todict()]}, g)["shapes"][0])
 		study = self.studyshown()
 		if study:
 			shapes[-1]["study"] = study

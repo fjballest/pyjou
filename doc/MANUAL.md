@@ -741,9 +741,11 @@ rows with ✎ (rows with drawings or notes not saved yet are written in
 dark blue, with a blue dot right of their label, in the data list and in
 the list of captures; the weeks, months and years holding them get the
 dot too). A closed week or month shows the ✎ and ¶ (notes, see below) of
-the rows hidden in it, after its label; open, only its own. The chart of a week or day still going on changes its price
-scale as candles are added, so what is drawn on it may no longer sit on the
-same prices.
+the rows hidden in it, after its label; open, only its own. What is drawn on a data chart is kept at its times and prices, so it
+stays on the same candles when a day goes on and its prices get wider, on
+a window of another size and in another time frame. Drawings kept before
+(in the chart's pixels) are read as they were and kept in times and
+prices when saved again.
 
 What is drawn on a chart in a time frame shows also on the charts of the
 same moment in that time frame and in those below it (under D): a level
