@@ -1,9 +1,10 @@
-"""The processes the indicators run in (indicators.runner): each reads the
-journal's data itself, once (processes share no objects: the data read is
-kept here, and the bars built from it in pine.feed, for all the scripts
-and charts run in this process), and runs the scripts of a chart up to its
-time, so the charts of the multi-TF view (and windows) run at the same
-time instead of one after the other. No Qt here: only m15 and pine."""
+"""The processes the indicators run in (indicators.runner), one per time
+frame, kept while the program runs: each reads the journal's data
+itself, once (processes share no objects: the data read is kept here,
+and the bars built from it in pine.feed, for all the scripts and charts
+run in this process), and runs the scripts of a chart up to its time,
+so the charts of the multi-TF view (and windows) run at the same time
+instead of one after the other. No Qt here: only m15 and pine."""
 
 import os
 
@@ -30,6 +31,18 @@ def dataof(dir, tf, n):
 		d = _data[(dir, tf)] = m15.Data(dir, tf)
 	return d if len(d) == n else None
 
+def scriptof(name, path):
+	"""the script of file path, compiled (pine.Script keeps those compiled
+	by their text); one saying the error when it can't be read"""
+	import pine
+	try:
+		with open(path, encoding="utf-8", errors="replace") as f:
+			return pine.Script(f.read(), name)
+	except OSError as x:
+		script = pine.Script("", name)
+		script.error = str(x)
+		return script
+
 def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 	"""the runs of todo [(name, path, run key, inputs)] on the chart of tf up
 	to upto, on bars[name] chart bars (pine.NBARS when not), with the data of
@@ -49,12 +62,7 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 		if stop.is_set():
 			break
 		chart = feed.chart(tf, (bars or {}).get(name, pine.NBARS))	# built once for each number of bars
-		try:
-			with open(path, encoding="utf-8", errors="replace") as f:
-				script = pine.Script(f.read(), name)
-		except OSError as x:
-			script = pine.Script("", name)
-			script.error = str(x)
+		script = scriptof(name, path)
 		r = pine.run(script, chart, feed, symbol=data.symbol or "NQ", inputs=values, stop=stop)
 		if r.cancelled:
 			break
@@ -64,7 +72,3 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 			r.strategy.S = None
 		out[key] = r
 	return out
-
-def workers():
-	"""how many processes: one per chart of the multi-TF view, as the computer has cores"""
-	return max(1, min(6, (os.cpu_count() or 2) - 1))

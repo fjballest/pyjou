@@ -1,3 +1,7 @@
+	- Indicators run in a process per time frame, kept while DayJournal
+	  runs (it keeps the data read), and their runs come back without
+	  the candles (about 7 MB less a chart). A new cut, the triangle
+	  moved either way or another day, runs them again, as before.
 	- The four buttons by the price axis: two above it (prices), two
 	  under it (times), so they take no more room than the axis.
 	- A text box being written shows only its blue frame, rounded

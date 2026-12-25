@@ -60,7 +60,7 @@ def main():
 	for tf in (1, 3, 5, 15, 60, 240):
 		jobs.append(indicators.Job(("d", tf), data, low, tf, upto, [("Avg", script, ("run", tf), {})]))
 	run = indicators.runner()
-	check(run.pool is not None, "the runner has its processes: " + str(indworker.workers()))
+	check(run.ctx is not None, "the runner can start processes")
 	got = []
 	run.done.connect(lambda: got.append(1))
 	t0 = time.time()
@@ -71,11 +71,21 @@ def main():
 		app.processEvents()
 		time.sleep(0.01)
 	check(all(("run", tf) in indicators._cache for tf in (1, 3, 5, 15, 60, 240)), f"all made, in {time.time() - t0:.1f}s")
+	check(sorted(run.pools) == [1, 3, 5, 15, 60, 240] and len(run.processes()) == 6, "one process per time frame")
+	pids = {tf: list(p._processes) for tf, p in run.pools.items()}
+	got.clear()
+	run.submit(indicators.Job(("d", 15), data, low, 15, upto - 900, [("Avg", script, ("again", 15), {})]))
+	t0 = time.time()
+	while not got and time.time() - t0 < 30:
+		app.processEvents()
+		time.sleep(0.01)
+	check(("again", 15) in indicators._cache and {tf: list(p._processes) for tf, p in run.pools.items()} == pids,
+		"a new cut: run again in the same process of its time frame")
 	same = indicators.Job(("d", 1), data, low, 1, upto, [("Avg", script, ("thread", 1), {})])
 	indicators.compute(same)
 	a, b = indicators._cache[("run", 1)], indicators._cache[("thread", 1)]
 	check(len(a.labels) == len(b.labels) and a.S.n == b.S.n and list(a.plots) == list(b.plots), "as they are made in the program")
-	procs = list(run.pool._processes.values())
+	procs = run.processes()
 	indicators.shutdown()
 	time.sleep(0.5)
 	check(procs and all(not p.is_alive() for p in procs), "stopped on quitting")
