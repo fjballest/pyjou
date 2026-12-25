@@ -1,3 +1,17 @@
+	- Indicators paint only what falls in the chart: boxes and lines
+	  that end before it (not extended right) and labels out of it are
+	  skipped, and the fonts of labels are made once. A scroll step
+	  with many of them is about a third faster.
+	- tests/test_scrollspeed.py: scroll steps with indicators on, and
+	  with a multi-TF window open, checked against the chart without
+	  them, so a change that makes scrolling slow again fails.
+	- Scrolling a data chart is about twice as fast: each step's chart
+	  stays in memory, it was saved as a PNG file and read back (the
+	  file is written only for Add Chart as Capture).
+	- A window scrolled stops only its own indicator runs: with a
+	  multi-TF window open, its panes' runs were stopped on every step
+	  and their charts drawn again and again, slowing the scroll. The
+	  crosshair is sent to the other windows once per burst of moves.
 	- A click again on drawings on top of each other picks the next one
 	  under the one selected (round to the top): a text inside a fib,
 	  a box under another.

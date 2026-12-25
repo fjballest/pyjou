@@ -133,6 +133,21 @@ def main():
 	indicators.compute(same)
 	a, b = indicators._cache[("run", 1)], indicators._cache[("thread", 1)]
 	check(len(a.labels) == len(b.labels) and a.S.n == b.S.n and list(a.plots) == list(b.plots), "as they are made in the program")
+	# a window moved stops its own runs only (Francisco, Dec 25: a multi-TF
+	# window open made scrolling slow, its panes drawn again and again)
+	import threading
+	from types import SimpleNamespace
+	other = m15.Data(J)
+	mine = SimpleNamespace(chart=(id(data), "d", 1, 15), stop=threading.Event(), futures=[])
+	theirs = SimpleNamespace(chart=(id(other), "d", 1, 15), stop=threading.Event(), futures=[])
+	ahead = SimpleNamespace(chart=("prefetch", id(data), "d", 2, 15), stop=threading.Event(), futures=[])
+	run.busy.update({mine.chart: mine, theirs.chart: theirs, ahead.chart: ahead})
+	at = run.epoch.value
+	indicators.cancel(data)
+	check(mine.stop.is_set() and ahead.stop.is_set() and not theirs.stop.is_set() and list(run.busy) == [theirs.chart]
+		and run.epoch.value == at, "a window's runs stopped, those of another window go on")
+	indicators.cancel()
+	check(theirs.stop.is_set() and not run.busy and run.epoch.value == at + 1, "all of them, without a window")
 	procs = run.processes()
 	indicators.shutdown()
 	time.sleep(0.5)

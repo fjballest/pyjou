@@ -35,7 +35,7 @@ check(n.bad == ["nonsense"], "lines not understood kept apart")
 check([x[2] for x in news.News().inweek(date(2026, 11, 9))] == ["CPI", "PPI"], "the news of a week")
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QPixmap, QWheelEvent
 from PySide6.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
 
@@ -99,7 +99,7 @@ check("CPI" in w.datapanel.rows[("d", date(2026, 11, 10))].text(0), "the news in
 check("CPI" in w.tagslabel.text() and "Tue 10 08:30 CPI" in w.tagslabel.text(), "and as a tag and in the summary")
 g = w.datageom
 d0 = {"version": 1, "shapes": [{"kind": "line", "p1": [g.X(2), g.Y(1010)], "p2": [g.X(9), g.Y(1030)], "color": "#e53935", "width": 3}]}
-w.view.setimage(w.datapath, d0)
+w.view.setimage(w.datapath, d0, None, QPixmap.fromImage(w.dataimage))
 w.view.loading = False
 w.drawchanged()
 key = w.drawkey(w.datakey, 15)

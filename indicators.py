@@ -535,18 +535,25 @@ def runner():
 					if not job.stop.is_set():
 						self.done.emit()
 
-			def cancel(self):
-				"""drop the runs asked for, and stop the one being made"""
+			def cancel(self, data=None):
+				"""drop the runs asked for, and stop the one being made; with
+				data, only those of the charts of data (a window's: the others
+				go on, see ofdata), whose runs in the processes not started
+				yet are dropped, the others finish (kept)"""
+				mine = lambda job: data is None or ofdata(job.chart, data)
 				with self.cond:
-					for job in self.jobs.values():
+					for job in [j for j in self.jobs.values() if mine(j)]:
 						job.stop.set()
-					self.jobs.clear()
-					if self.current is not None:
+					self.jobs = {c: j for c, j in self.jobs.items() if not mine(j)}
+					if self.current is not None and mine(self.current):
 						self.current.stop.set()
-				for job in self.busy.values():
+				for job in [j for j in self.busy.values() if mine(j)]:
 					job.stop.set()
-				self.busy.clear()
-				if self.epoch is not None:
+					if data is not None:
+						for f in getattr(job, "futures", ()):
+							f.cancel()
+				self.busy = {c: j for c, j in self.busy.items() if not mine(j)}
+				if data is None and self.epoch is not None:
 					with self.epoch.get_lock():
 						self.epoch.value += 1
 
@@ -619,10 +626,15 @@ def shutdown(timeout=2):
 	except Exception as e:
 		print("indicators: stopping their processes:", e, file=sys.stderr)
 
-def cancel():
-	"""stop the runs in the background (the chart is being moved)"""
+def cancel(data=None):
+	"""stop the runs in the background (the chart is being moved): those
+	of the charts of data (a window's), or all of them"""
 	if _runner is not None:
-		_runner.cancel()
+		_runner.cancel(data)
+
+def ofdata(chart, data):
+	"""whether chart (a Job's: see needed, prefetch) is one of data's"""
+	return id(data) in chart[:2]
 
 def reload(dir=None):
 	"""forget the runs made, those kept on disk in journal dir too (its

@@ -252,7 +252,7 @@ class DataModeMixin:
 			QMessageBox.warning(self, "Add Chart as Capture", f"No names left for {day:%d %b %Y}")
 			return
 		try:
-			savecapture(self.journal, self.datapath, name)
+			savecapture(self.journal, self.chartfile(), name)
 			drawing = self.view.drawingdata()	# with those of the charts it shares, as its own
 			if drawing:
 				drawing = {**drawing, "shapes": [{k: v for k, v in sh.items() if k != "owner"} for sh in drawing["shapes"]]}
@@ -642,7 +642,9 @@ class DataModeMixin:
 			drawing = self.data.readdrawing(kind, d, tf)	# in times and prices, and no chart to put it on: none
 			drawing, self.datashared = self.studypart(None if dataview.istimeprice(drawing) else drawing), {}
 		study = self.studiesshown()
-		self.view.setimage(path, self.fromcanon(drawing), path + "#" + studyname(study) if study is not None else None)	# its undo, the study's
+		img = getattr(self, "dataimage", None)
+		self.view.setimage(path, self.fromcanon(drawing), path + "#" + studyname(study) if study is not None else None,	# its undo, the study's
+			QPixmap.fromImage(img) if img is not None else None)
 		self.putchartitem()
 		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
@@ -715,6 +717,13 @@ class DataModeMixin:
 		g.cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
 		return g, mk, keep, live
 
+	def chartfile(self):
+		"""the file of the data chart shown (datapath), written now: a
+		chart is drawn on every scroll and kept in memory (dataimage),
+		which is much faster than saving it each time"""
+		self.dataimage.save(self.datapath)
+		return self.datapath
+
 	def renderdata(self, kind, d, path, tf, low, wait=False):
 		"""draw the chart of day or week d in tf at path, as zoomed, with or
 		without its profile as the drawings are shown or not; its Geom
@@ -765,7 +774,7 @@ class DataModeMixin:
 			g = mk(view, margin)
 			g.cut = cut
 		g.hides = hides.hiddentimes(self.shownhides(kind, d, tf), g)
-		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
+		img = render(self.data, kind, d, None, tf, low, view, self.profileshown(),	# not saved: kept in dataimage
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
 			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
 			upto=self.multinow(), geom=g, dpr=self.view.devicePixelRatioF())
@@ -773,6 +782,7 @@ class DataModeMixin:
 			g.sessions = False
 		g.upto = self.multinow()
 		self.datageom = g if img is not None else None
+		self.dataimage = img	# the chart of path, saved only when a capture needs the file (see chartfile)
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		self.view.axesfn = self.chartaxes
 		self.view.plotfn = self.chartplot
@@ -1134,7 +1144,7 @@ class DataModeMixin:
 		tf = self.datashowntf
 		was = self.datageom.margin
 		if self.renderdata(kind, d, self.datapath, tf, self.getlow() if m15.needslow(tf) else None, wait) is not None and self.view.pixitem is not None:
-			pix = QPixmap(self.datapath)
+			pix = QPixmap.fromImage(self.dataimage)
 			if self.datageom.margin != was or pix.size() != self.view.pixitem.pixmap().size():
 				self.showdata(self.datakey, force=True)	# the drawings are put where they go now, the view fits it
 				return

@@ -27,10 +27,17 @@ class Mapper:
 		self.half = g.cw / 2
 		self.tfms = tf * 60000
 		self.shift = 0	# moves what is drawn past the last bar to past the last candle shown
+		self.since = (g.utcof(g.t(g.L - SLACK)) - tf * 60) * 1000 if hasattr(g, "utcof") else None	# ms
 		if getattr(g, "cut", None) is not None and S is not None and S.n:
 			end = g.lastend() if hasattr(g, "lastend") else None
 			if end is not None:	# the run stops at the cut: its future goes to the margin, as without it
 				self.shift = max(0, int(end) * 1000 - self.tfms - int(S.t[-1]))
+
+	def before(self, *xs):
+		"""whether bar indexes or times xs are all before the plot's left
+		edge: what ends there is not seen (unless it goes on right)"""
+		ts = [self.ms(x, xloc) for x, xloc in xs]
+		return self.since is not None and None not in ts and max(ts) < self.since
 
 	def ms(self, x, xloc):
 		t = self.at(x, xloc)
@@ -90,14 +97,30 @@ def textpx(size):
 		return max(6, round(NORMAL * SIZES.get(size, SIZES["small"])))
 	return max(8, int(size))
 
+_fonts = {}	# (pixels, bold, italic) -> (QFont, its metrics): hundreds of labels a paint
+
+def fontof(size, formatting="none"):
+	"""the font of a Pine text size and formatting, and its metrics"""
+	how = str(formatting or "")
+	key = (textpx(size), "bold" in how, "italic" in how)
+	if key not in _fonts:
+		f = QFont()
+		f.setPixelSize(key[0])
+		f.setBold(key[1])
+		f.setItalic(key[2])
+		_fonts[key] = (f, QFontMetricsF(f))
+	return _fonts[key]
+
 def font(size, formatting="none"):
-	f = QFont()
-	f.setPixelSize(textpx(size))
-	if formatting and "bold" in str(formatting):
-		f.setBold(True)
-	if formatting and "italic" in str(formatting):
-		f.setItalic(True)
-	return f
+	return fontof(size, formatting)[0]
+
+SLACK = 16	# pixels a shape drawn may reach past what places it (pens, tips, arrows)
+
+def offplot(g, x1, y1, x2, y2):
+	"""whether the box of corners x1,y1 and x2,y2 falls all out of the plot
+	of g, so nothing of it is seen there"""
+	return (max(x1, x2) < g.L - SLACK or min(x1, x2) > g.L + g.pw + SLACK
+		or max(y1, y2) < g.T - SLACK or min(y1, y2) > g.T + g.ph + SLACK)
 
 def far(big, *cs):
 	"""how far to go from points of coordinates cs to get big past the
@@ -144,6 +167,8 @@ def paint(p, g, res, tf):
 		table(p, g, t)
 
 def line(p, m, ln, big):
+	if ln.extend not in ("r", "b") and m.before((ln.x1, ln.xloc), (ln.x2, ln.xloc)):
+		return
 	x1, x2 = m.X(ln.x1, ln.xloc), m.X(ln.x2, ln.xloc)
 	y1, y2 = m.Y(ln.y1), m.Y(ln.y2)
 	if None in (x1, x2, y1, y2):
@@ -152,6 +177,8 @@ def line(p, m, ln, big):
 	if c is None or c.alpha() == 0:
 		return
 	x1, y1, x2, y2 = extended(x1, y1, x2, y2, ln.extend, big)
+	if offplot(m.g, x1, y1, x2, y2):	# a slanted line by a corner may still be drawn, unseen
+		return
 	p.setPen(pen(c, ln.width, ln.style))
 	p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
 	if ln.style in ("arrow_right", "arrow_both", "arrow_left"):
@@ -187,6 +214,8 @@ def aligned(halign, valign):
 	return h | v
 
 def box(p, g, m, b, big):
+	if b.extend not in ("r", "b") and m.before((b.left, b.xloc), (b.right, b.xloc)):
+		return
 	x1, x2 = m.X(b.left, b.xloc), m.X(b.right, b.xloc)
 	y1, y2 = m.Y(b.top), m.Y(b.bottom)
 	if None in (x1, x2, y1, y2):
@@ -196,6 +225,8 @@ def box(p, g, m, b, big):
 		x2 = max(x1, x2) + reach
 	if b.extend in ("l", "b"):
 		x1 = min(x1, x2) - reach
+	if offplot(g, x1, y1, x2, y2):
+		return
 	r = QRectF(QPointF(min(x1, x2), min(y1, y2)), QPointF(max(x1, x2), max(y1, y2)))
 	fill = qcolor(b.bgcolor)
 	edge = qcolor(b.border_color)
@@ -225,9 +256,7 @@ def label(p, g, m, res, lb):
 	if y is None:
 		return
 	text = "" if R.isna(lb.text) else str(lb.text)
-	f = font(lb.size, lb.formatting)
-	p.setFont(f)
-	fm = QFontMetricsF(f)
+	f, fm = fontof(lb.size, lb.formatting)
 	lines = text.split("\n") if text else [""]
 	w = max(fm.horizontalAdvance(s) for s in lines) + (10 if text else 0)
 	h = fm.height() * len(lines) + (4 if text else 0)
@@ -258,6 +287,9 @@ def label(p, g, m, res, lb):
 		dx = r.right() - right + 2
 		r.translate(-dx, 0)
 		x -= dx
+	if offplot(g, min(x, r.left()), min(y, r.top()), max(x, r.right()), max(y, r.bottom())):
+		return
+	p.setFont(f)
 	if not plain and style.startswith("label_"):
 		path = QPainterPath()
 		path.addRoundedRect(r, 3, 3)
@@ -411,8 +443,7 @@ def table(p, g, t):
 	widths = [0.0] * cols
 	heights = [0.0] * rows
 	for (c, r), cell in t.cells.items():
-		f = font(cell["text_size"], cell.get("formatting"))
-		fm = QFontMetricsF(f)
+		fm = fontof(cell["text_size"], cell.get("formatting"))[1]
 		lines = str(cell["text"] or "").split("\n")
 		widths[c] = max(widths[c], max(fm.horizontalAdvance(s) for s in lines) + 10)
 		heights[r] = max(heights[r], fm.height() * len(lines) + 4)

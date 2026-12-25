@@ -32,7 +32,7 @@ class DataNavMixin:
 		drawn as they were, runs going on are stopped, and they are run
 		again once it is quiet for QUIET ms"""
 		self.datamoving = True
-		indicators.cancel()
+		indicators.cancel(self.data)	# this window's: those of the others go on (they were drawn again and again)
 		t = getattr(self, "quiettimer", None)
 		if t is None:
 			t = self.quiettimer = QTimer(self)

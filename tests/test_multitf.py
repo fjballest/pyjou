@@ -305,6 +305,9 @@ at = g2.where(hours, price)
 check(at is not None and abs(at[0] - (g2.L + g2.pw * 0.5)) < g2.pw * 0.05 and abs(at[1] - (g2.T + g2.ph * 0.5)) < 3,
 	"Return in a pane moves the other window's chart there too: " + str((at, g2.L + g2.pw * 0.5)))
 w2.close()
+w2.deleteLater()	# gone, not following this one any more
+from PySide6.QtCore import QEvent as QE
+app.sendPostedEvents(None, QE.Type.DeferredDelete)
 app.processEvents()
 g = m5.datageom
 back = g.vt1 - g.tx(g.cut) + 1
@@ -373,6 +376,7 @@ dp.clicked(g, 0)
 app.processEvents()
 cur = dp.tree.currentItem()
 ck = cur.data(0, dataview.KEYROLE) if cur is not None else None
+g = dp.groups[mk]	# a reload of the journal may have filled the list again
 first = g.child(0).data(0, dataview.KEYROLE)
 check(g.isExpanded() and first[0] == "w" and w.multiweek == first[1] and w.datakey == ck,
 	"a closed month: open, at its first row, its week shown (the multi-TF view on its last day)")

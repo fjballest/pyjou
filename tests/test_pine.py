@@ -297,7 +297,7 @@ w.setdatamode(True)
 key = ("d", date(2026, 11, 4))
 w.showdata(key, force=True)
 check(w.dataoverlay is None, "no indicators until some are imported")
-before = QImage(w.datapath)
+before = w.dataimage
 names = indicators.importfiles([script])
 check(names == ["Highs"] and indicators.enabled() == ["Highs"], "imported, and on")
 w.indicatorschanged()
@@ -306,7 +306,7 @@ settle(w)
 check(not w.datapending, "and drawn when done")
 check(w.dataoverlay is not None and isinstance(w.view.pixitem, mainwin.ChartItem) and w.view.pixitem.overlay is w.dataoverlay,
 	"what it draws goes on the chart and on its sharp redraw")
-after = QImage(w.datapath)
+after = w.dataimage
 fuchsia = QColor(224, 64, 251)
 def hasfuchsia(img):
 	for y in range(0, img.height(), 2):
@@ -320,7 +320,7 @@ w.fillindicators()
 acts = [a for a in w.indmenu.actions() if a.isCheckable()][1:]	# under Show Indicators
 check([a.text() for a in acts] == ["Highs"] and acts[0].isChecked(), "the Indicators menu lists it, checked")
 acts[0].setChecked(False)
-check(indicators.enabled() == [] and w.dataoverlay is None and not hasfuchsia(QImage(w.datapath)), "unchecked, it goes away")
+check(indicators.enabled() == [] and w.dataoverlay is None and not hasfuchsia(w.dataimage), "unchecked, it goes away")
 acts[0].setChecked(True)
 settle(w)
 w2 = mainwin.MainWindow(j)

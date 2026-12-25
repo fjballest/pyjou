@@ -181,9 +181,10 @@ class ImageView(QGraphicsView):
 		self.setdrawingsshown(self.hidden)
 
 	# ---- image ----
-	def setimage(self, path, drawing=None, key=None):
-		"""show the image at path with the drawing saved for it; its undo
-		goes on from where it was, if it was shown before (key, else path)"""
+	def setimage(self, path, drawing=None, key=None, pixmap=None):
+		"""show the image at path (or pixmap, the image of path, made and
+		not saved) with the drawing saved for it; its undo goes on from
+		where it was, if it was shown before (key, else path)"""
 		self.scaler = None
 		self.cropper = None
 		self.commitedit()
@@ -200,7 +201,7 @@ class ImageView(QGraphicsView):
 		self.scene().clear()
 		self.pixitem = None
 		self.path = path
-		p = QPixmap(path) if path else QPixmap()
+		p = pixmap if pixmap is not None else (QPixmap(path) if path else QPixmap())
 		if not p.isNull():
 			self.pixitem = QGraphicsPixmapItem(p)
 			self.pixitem.setTransformationMode(Qt.TransformationMode.SmoothTransformation)

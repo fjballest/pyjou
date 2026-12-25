@@ -117,6 +117,40 @@ for n, step in ((3000, 900000), (1, 900000), (0, 900000), (50, 60000), (400, 900
 	m = draw.Mapper(g, S, 15)
 	check(draw.visible(g, m, S) == scan(g, m, S), f"visible = the bars in view, {n} bars: {draw.visible(g, m, S)}")
 
+# ---- what falls out of the plot is not painted (a scroll paints them all) ----
+from unittest import mock
+from pine import runtime as R
+S = Bars(np.array([t0 + k * 900000 for k in range(3000)], dtype=np.int64))
+m = draw.Mapper(g, S, 15)
+lo, hi = draw.visible(g, m, S)
+mid = (lo + hi) // 2
+pmid = g.price(g.T + g.ph / 2)
+res = type("Res", (), {"S": S})()
+ink = (0, 0, 0, 0)
+def painted(fn, *args):
+	p = mock.MagicMock()
+	fn(p, *args)
+	return any(c[0].startswith("draw") or c[0] == "fillRect" for c in p.method_calls)
+big = 4 * (g.W + g.H)
+cases = [
+	(draw.line, (m, R.Line(lo - 50, pmid, lo - 40, pmid, color=ink), big), False, "a line before the view"),
+	(draw.line, (m, R.Line(lo - 50, pmid, lo - 40, pmid, extend="r", color=ink), big), True, "one before it, extended right"),
+	(draw.line, (m, R.Line(mid, pmid, mid + 2, pmid, color=ink), big), True, "a line in view"),
+	(draw.line, (m, R.Line(mid, 10 * pmid, mid + 2, 10 * pmid, color=ink), big), False, "one far above"),
+	(draw.box, (g, m, R.Box(left=lo - 50, right=lo - 40, top=pmid + 1, bottom=pmid, bgcolor=ink), big), False,
+		"a box before the view"),
+	(draw.box, (g, m, R.Box(left=lo - 50, right=lo + 2, top=pmid + 1, bottom=pmid, bgcolor=ink), big), True,
+		"a box that ends in it"),
+	(draw.box, (g, m, R.Box(left=lo - 50, right=lo - 40, top=pmid + 1, bottom=pmid, bgcolor=ink, extend="r"), big), True,
+		"one before it, extended right"),
+	(draw.label, (g, m, res, R.Label(lo - 50, pmid, "x", color=ink)), False, "a label before the view"),
+	(draw.label, (g, m, res, R.Label(mid, pmid, "x", color=ink)), True, "a label in view"),
+	(draw.label, (g, m, res, R.Label(S.n + 5, pmid, "past the last bar", color=ink)), True,
+		"a label past the last bar, kept in sight"),
+]
+for fn, args, want, what in cases:
+	check(painted(fn, *args) == want, what + (": painted" if want else ": not painted"))
+
 # ---- drawn with the view's pixels, once, not for every key ----
 it = v.pixitem
 check(isinstance(it, dataview.ChartItem), "the chart is a ChartItem")

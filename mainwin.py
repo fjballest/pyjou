@@ -1425,7 +1425,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		if hasattr(self, "view") and isValid(self.view) and obj is self.view.viewport():
 			t = ev.type()
 			if t in (QEvent.Type.MouseMove, QEvent.Type.Leave, QEvent.Type.HoverMove) and self.datamode:
-				QTimer.singleShot(0, self.sendcross)	# once the view has moved its own
+				if not getattr(self, "crosssoon", False):	# once the view has moved its own, once for a burst of moves
+					self.crosssoon = True
+					QTimer.singleShot(0, self.sendcross)
 			if t == QEvent.Type.Leave and self.datamode:
 				self.showhot(None)
 			if (self.datamode and t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
@@ -2038,6 +2040,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 	def sendcross(self):
 		"""the crosshair of this data chart on those of the synced windows
 		(and of the panes of their multi-TF views), at the same time and price"""
+		self.crosssoon = False
 		g = self.datageom
 		p = self.view.cross if self.datamode and g is not None else None
 		at = g.when(p.x(), p.y()) if p is not None else None
