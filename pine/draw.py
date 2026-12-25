@@ -1,5 +1,6 @@
 """What a run drew (a pine.Result) painted on a chart of dataview.Geom."""
 
+import bisect
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt
@@ -296,16 +297,16 @@ def shape(p, style, at, c, size="normal"):
 		p.drawEllipse(at, s * 0.6, s * 0.6)
 	p.setBrush(Qt.BrushStyle.NoBrush)
 
+VISIBLEPAST = 20	# pixels past the plot's edges a bar is still painted at
+
 def visible(g, m, S):
-	"""the bar indexes of S on the chart"""
-	lo = hi = None
-	for k in range(S.n):
-		x = m.X(k, "bi")
-		if g.L - 20 <= x <= g.L + g.pw + 20:
-			if lo is None:
-				lo = k
-			hi = k
-	return (lo, hi) if lo is not None else (0, -1)
+	"""the bar indexes of S on the chart, found by bisection: their x
+	grows with them (and S has thousands)"""
+	def x(k):
+		return m.X(k, "bi")
+	lo = bisect.bisect_left(range(S.n), g.L - VISIBLEPAST, key=x)
+	hi = bisect.bisect_right(range(S.n), g.L + g.pw + VISIBLEPAST, key=x) - 1
+	return (lo, hi) if lo <= hi else (0, -1)
 
 def bgcolors(p, g, m, res, slot):
 	lo, hi = None, None

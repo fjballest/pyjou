@@ -1,3 +1,8 @@
+	- Typing in a text box or drawing on a data chart is fast again on
+	  a screen taller than the chart (it is shown enlarged): the chart,
+	  drawn sharp, is kept for the view instead of painting the candles
+	  and indicators again for every key (a second each with many).
+	  Painting the indicators is much faster too.
 	- Drawings on a day going on no longer move up or down as new
 	  candles widen its prices: a drawing says the prices and times of
 	  the chart it was kept on, and is fitted to the chart as it is
