@@ -145,7 +145,7 @@ class TradesMixin:
 		if ow is not None and info["sl"] is not None and info["tp"] is not None:
 			ow.adjusted(*self.reallevel(info["at"] / 1000, info["sl"], info["tp"]))
 
-	TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines marktrade draws
+	TRADELINES = dataview.TRADELINES	# the labels of the lines marktrade draws
 
 	def marktrade(self, info):
 		"""lines of the drawings of the panes of the multi-TF view at trade

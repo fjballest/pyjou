@@ -4,15 +4,13 @@
 # charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; m1 and m5 show each other's too (BOTHWAYS). Changed there, it
+# week; m1 and m5 show each other's too (dataview.BOTHWAYS). Changed there, it
 # changes on its own chart. A chart can show one study only, the
 # drawings with that label (see studies.py), and the others are kept as
 # they were (a part of MainWindow, mainwin.py).
 #
-from datetime import timedelta
-
-import m15
-from dataview import NOSTUDY, Geom, fitted, keptas, mapdrawing, onchart, studyof
+import dataview
+from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, studyof
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
@@ -30,11 +28,6 @@ def unowned(sh):
 	"""shape sh without its owner (see viewer.ownedshape)"""
 	return {k: v for k, v in sh.items() if k != "owner"}
 
-def instudy(sh, study):
-	"""whether shape sh shows when the chart shows study (None: all its
-	drawings, NOSTUDY: those of none)"""
-	return study is None or studyof(sh) == study
-
 def mergestudy(shapes, study, shown):
 	"""shapes with those of study replaced by shown, in their places as
 	far as they go, the rest at the end: unchanged ones stay as they were"""
@@ -49,7 +42,6 @@ def mergestudy(shapes, study, shown):
 			out.append(n)
 	return out + list(more)
 
-BOTHWAYS = {1, 5}	# the time frames whose drawings show on each other's (m1 and m5); the rest show on those below only
 MARKLOOK = "t-mark"	# the saved look of a line that Mark Time and Mark Price draw with, when there is one
 MARKPLAIN = {"color": "#2962ff", "width": 1.0, "dash": "dash"}	# else theirs
 
@@ -109,20 +101,14 @@ class ChartDrawMixin:
 		"""the charts whose drawings show on that of day or week d in tf
 		too: those of d, of the week of day d or of the days of week d, in
 		tf and the time frames above it (and m1 and m5 each other's, see
-		BOTHWAYS), under a day's, with something drawn: [((kind, date), tf)]"""
-		if kind not in ("d", "w") or tf >= m15.DAILY or self.data is None:
+		dataview.BOTHWAYS), under a day's, with something drawn, saved or not:
+		[((kind, date), tf)] (see dataview.sharedcharts)"""
+		if self.data is None:
 			return []
-		if kind == "d":
-			keys = [("d", d), ("w", d - timedelta(days=d.weekday()))]
-		else:
-			keys = [("w", d)] + [("d", d + timedelta(days=k)) for k in range(5)]
-		got = []
-		for k in keys:
+		def tfsof(k):
 			pfx = M.DRAWPFX + f"{k[0]}:{k[1].isoformat()}:"
-			tfs = set(self.data.drawntfs(*k)) | {int(n[len(pfx):]) for n in self.pending if n.startswith(pfx)}
-			got += [(k, t) for t in sorted(tfs) if (tf <= t or {tf, t} <= BOTHWAYS)
-				and t < m15.DAILY and (k, t) != ((kind, d), tf)]
-		return got
+			return set(self.data.drawntfs(*k)) | {int(n[len(pfx):]) for n in self.pending if n.startswith(pfx)}
+		return dataview.sharedcharts(kind, d, tf, tfsof)
 
 	def chartdrawing(self, kind, d, tf, gu):
 		"""the drawing of the chart of day or week d in tf, of geometry gu
@@ -140,16 +126,11 @@ class ChartDrawMixin:
 		for k, t in self.sharedcharts(kind, d, tf):
 			n = self.drawkey(k, t)
 			src = self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
-			if not src or not src.get("shapes"):
+			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow)
+			if got is None:
 				continue
-			g = Geom(self.data, *k, t, self.getlow() if m15.needslow(t) else None)
-			if not g.ok:
-				continue
-			src = fitted(src, g, t)	# in times and prices: put on this chart as they are
-			mine = [sh for sh in src["shapes"] if self.isshared(sh) and instudy(sh, study)]
-			if not mine:
-				continue
-			moved = [{**sh, "owner": n} for sh in onchart({**src, "shapes": mine}, gu)["shapes"]]
+			mine, g, src = got
+			moved = [{**sh, "owner": n} for sh in mine]
 			self.datashared[n] = (k, t, g, src, moved)
 			shapes += moved
 		if not shapes:
@@ -170,7 +151,7 @@ class ChartDrawMixin:
 	def isshared(self, sh):
 		"""whether shape sh shows on the charts that share its own: not the
 		marks of a trade, drawn on each chart (see marktrade, addtradeshape)"""
-		return sh.get("kind") != "trade" and not (sh.get("kind") == "line" and sh.get("label") in self.TRADELINES)
+		return dataview.isshared(sh)
 
 	def keepshared(self, data):
 		"""drawing data of the chart shown, as kept, without the shapes of

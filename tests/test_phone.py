@@ -207,6 +207,37 @@ check(code == 200 and marked != img, "the indicators on in DayJournal drawn on i
 appconf.djsettings().setValue("indicators/on", [])
 check(QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09", KEY)[2]) == img, "and not, when none is on")
 check(fetch("/chart.png?j=0&d=2026-12-01", KEY)[0] == 404, "a day without candles: no chart")
+
+# ---- studies: the drawings of a data chart that go together
+def utcat(d, hour):
+	wall = m15.Data.dayn(d) * 86400 + hour * 3600
+	return wall - m15.nyoffset(wall + 5 * 3600)
+def box(d, h0, h1, study):
+	t0, t1 = utcat(d, h0), utcat(d, h1)
+	return {"kind": "rect", "rect": [t0, 1030, t1 - t0, -60], "color": "#ff0000", "width": 3, "study": study}
+data = phone.daydata(J)
+data.savedrawing("d", D1, {"version": 2, "space": dataview.TIMEPRICE,
+	"shapes": [box(D1, 2, 4, "london"), box(D1, 10, 12, "nyam")]}, 15)
+data.savedrawing("d", D1, {"version": 2, "space": dataview.TIMEPRICE, "shapes": [box(D1, 3, 4, "london")]}, 5)
+check(phone.chartstudies(phone.daydata(J), "d", D1) == [{"label": "london", "tf": 5}, {"label": "nyam", "tf": 15}],
+	"a day's studies, each in the lowest time frame drawn in")
+page = json.loads(fetch("/journal?j=0", KEY)[2])
+check(page["days"][1]["studies"][0]["label"] == "london" and page["days"][0]["studies"] == [],
+	"the journal's days say their studies")
+drawn = QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09", KEY)[2])
+ny = QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09&study=nyam", KEY)[2])
+ldn = QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09&study=london", KEY)[2])
+check(drawn != img and ny != drawn and ldn != drawn and ny != ldn and ny != img,
+	"a chart with its drawings, those of its time frame above too; or those of a study only")
+red = lambda im: sum(im.pixelColor(x, y).name() == "#ff0000" for x in range(0, im.width(), 2) for y in range(0, im.height(), 4))
+check(red(ldn) > 0 and red(ny) > 0 and red(drawn) > max(red(ldn), red(ny)), "each study's boxes drawn")
+check(red(QImage.fromData(fetch("/chart.png?j=0&d=2026-12-09&study=nyam&tf=60", KEY)[2])) == 0,
+	"not on a chart of a time frame above theirs")
+sp = json.loads(fetch("/span?j=0&d=2026-12-09&tf=15&study=nyam", KEY)[2])
+sl = json.loads(fetch("/span?j=0&d=2026-12-09&tf=15&study=london", KEY)[2])
+check(sp["w"] == phone.chartwidth("d", 15) and 0 < sl["x0"] < sl["x1"] < sp["x0"] < sp["x1"] < sp["w"],
+	"where a study's drawings are on the chart: london before nyam")
+check(json.loads(fetch("/span?j=0&d=2026-12-09&tf=15&study=pm", KEY)[2])["x0"] is None, "none for a study not there")
 code, _, body = fetch("/chart.png?j=0&kind=w&d=2026-12-07&tf=60", KEY)
 check(code == 200 and QImage.fromData(body).width() == phone.CHARTW, "a week's chart in h1")
 code, _, body = fetch("/chart.png?j=0&d=2026-12-09&tf=1", KEY)

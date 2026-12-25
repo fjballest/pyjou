@@ -2,6 +2,25 @@
 	  until the multi-TF view was turned on some other way).
 	- The room past the last candle starts at the last one drawn: a
 	  chart cut at its now (a study's) kept the drawings there.
+	- Phone page: a day or week is shown as its Data (the chart, its
+	  time frame, its studies) or its Captures, switched at the top as
+	  in DayJournal, with ‹ › for the one before or after and Day /
+	  Week; a day from the list opens as the last one shown. Study
+	  chips (All and each study) draw only that study's drawings, in
+	  the time frame it is drawn in, scrolled to them (/span). The
+	  list says each day's studies.
+	- Phone page server: charts drawn with their drawings, as DayJournal
+	  shows them (those of the charts sharing them too), or those of one
+	  study (chart.png study=); the journal's days and weeks say their
+	  studies and the time frame each is drawn in (phone.chartstudies).
+	  Which charts share drawings is dataview.sharedcharts/sharedshapes
+	  now, used by DayJournal and the phone; util/viewer.renderdrawing.
+	- TradeBar: the m1 line of the menu says when the last download
+	  ended and what it did (its day too, when not today), kept over a
+	  restart (settings m1last, m1said), not "m1 not downloaded yet".
+	- Tests: settings files made in the tests never take the user's
+	  native ones (macOS keeps those by app, not under HOME): on the
+	  Mac test_phone drew the indicators of DayJournal's old settings.
 	- Drawings on a data chart draw nothing in the room right of its
 	  last candle (the margin, or the chart past its data when
 	  scrolled back) but lines and boxes that start before it, and

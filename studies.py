@@ -12,7 +12,6 @@
 #
 import contextlib
 import json
-import re
 
 from PySide6.QtGui import QAction, QUndoCommand
 from PySide6.QtCore import QTimer
@@ -36,9 +35,7 @@ STUDYPAD = 0.15	# of the times of a study's drawings, shown before and after the
 STUDYMIN = 6	# candles shown at least before and after them
 CAPTURESTUDY = "capture"	# the study of a capture past those: capture<its place>
 
-def studykey(label):
-	"""to sort labels as people do: trade2 before trade10"""
-	return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", label) if p]
+studykey = dataview.studykey
 
 def cleanlabel(text):
 	"""a study's label from text: its words joined by -, STUDYMAX

@@ -209,10 +209,42 @@ def journalpage(jdir, n=DAYS, data=None):
 		caps = sorted(byday.get(d, []), key=lambda e: e.sortkey())
 		notes = data.readnotes("d", d).strip() if data is not None else ""
 		out.append({"date": d.isoformat(), "label": f"{d:%a %d %b %Y}", "chart": d in have,
-			"news": nw.names(d), "notes": notes, "captures": [capturedict(e) for e in caps]})
+			"news": nw.names(d), "notes": notes, "captures": [capturedict(e) for e in caps],
+			"studies": chartstudies(data, "d", d) if d in have else []})
 	others = [capturedict(e) for e in es if e.week or e.htf]
+	mondays = sorted({d - timedelta(days=d.weekday()) for d in days[:n] if d in have})
+	weeks = {m.isoformat(): chartstudies(data, "w", m) for m in mondays}
 	return {"name": os.path.basename(jdir.rstrip(os.sep)), "days": out, "more": len(days) > n,
-		"others": others}
+		"others": others, "weeks": {m: s for m, s in weeks.items() if s}}
+
+def chartstudies(data, kind, d):
+	"""the studies drawn on the charts of day or week d (kind) of data,
+	in the order DayJournal's list has them: [{"label", "tf"}], tf the
+	lowest time frame each is drawn in (those above show there too)"""
+	import dataview
+	import m15
+	tfs = {}
+	for tf in data.drawntfs(kind, d):
+		if tf < m15.DAILY:
+			for s in data.studies(kind, d, tf):
+				tfs[s] = min(tf, tfs.get(s, tf))
+	order = [s for s in data.studyorder(kind, d) if s in tfs]
+	labels = order + sorted(set(tfs) - set(order), key=dataview.studykey)
+	return [{"label": s, "tf": tfs[s]} for s in labels]
+
+def chartshapes(data, low, kind, d, tf, g, study=None):
+	"""the shapes drawn on the chart of day or week d (kind) in time frame
+	tf of geometry g, with those of the charts sharing it, as DayJournal
+	shows them (see chartdraw.py), in g's pixels: those of study, or
+	all with None. low gives the data of the lowest time frame"""
+	import dataview
+	own = dataview.onchart(dataview.fitted(data.readdrawing(kind, d, tf), g, tf), g)
+	shapes = [sh for sh in (own or {}).get("shapes", []) if dataview.instudy(sh, study)]
+	for k, t in dataview.sharedcharts(kind, d, tf, lambda k: data.drawntfs(*k)):
+		got = dataview.sharedshapes(data, k, t, data.readdrawing(*k, t), g, study, low)
+		if got is not None:
+			shapes += got[0]
+	return shapes
 
 def capturefile(jdir, name):
 	"""the path of capture name in journal jdir, or None when name is no
@@ -269,18 +301,45 @@ def chartindicators(data, low, kind, d, tf):
 	far = getattr(paint, "reach", None)
 	return paint, chartview.marginfor(g, None, far / 1000 if far is not None else None)
 
-def chartpng(data, low, kind, d, tf, overlay=None, margin=0):
+def chartgeom(data, low, kind, d, tf, margin=0):
+	"""the geometry of the chart of day or week (kind) d in time frame tf
+	with margin after its last candle, as the phone is shown it"""
+	import dataview
+	g = dataview.Geom(data, kind, d, tf, low, None, margin, chartwidth(kind, tf), False, None, CHARTH)
+	g.squeezenights()	# as the app shows it
+	return g
+
+def studyspan(data, low, kind, d, tf, margin, study):
+	"""(x0, x1), the pixels of the chart of chartgeom the drawings of
+	study take, or None"""
+	import dataview
+	g = chartgeom(data, low, kind, d, tf, margin)
+	if not g.ok:
+		return None
+	xs = []
+	dataview.movedrawing({"shapes": chartshapes(data, lambda: low, kind, d, tf, g, study)},
+		lambda q: (xs.append(q[0]), q)[1])
+	return (min(xs), max(xs)) if xs else None
+
+def chartpng(data, low, kind, d, tf, overlay=None, margin=0, study=None):
 	"""the chart of day or week (kind) d in time frame tf as PNG bytes,
 	without its profile, with overlay (see chartindicators) and margin
-	after its last candle, None without candles (in the app's thread)"""
+	after its last candle, and the drawings of study (None: all of them),
+	None without candles (in the app's thread)"""
 	import dataview
 	import news
-	w = chartwidth(kind, tf)
-	g = dataview.Geom(data, kind, d, tf, low, None, margin, w, False, None, CHARTH)
-	g.squeezenights()	# as the app shows it
+	from PySide6.QtGui import QPixmap
+	from util import viewer
+	g = chartgeom(data, low, kind, d, tf, margin)
+	w = g.W
 	img = dataview.render(data, kind, d, tf=tf, low=low, profile=False, news=news.News(data.dir),
 		overlay=overlay, margin=margin, width=w, height=CHARTH, geom=g)
-	return pngof(img, w) if img is not None else None
+	if img is None:
+		return None
+	shapes = chartshapes(data, lambda: low, kind, d, tf, g, study)
+	if shapes:
+		img = viewer.renderdrawing(QPixmap.fromImage(img), {"shapes": shapes})
+	return pngof(img, w)
 
 def daydata(jdir, tf=15):
 	"""the candles of time frame tf of the journal at jdir, None if none"""
@@ -504,10 +563,11 @@ def getcapture(srv, q):
 		return None
 	return "image/png", srv.gui.run(capturepng, p)
 
-def getchart(srv, q):
-	"""the chart of day q["d"] of journal q["j"], or of the week from
-	that Monday with q["kind"] "w", in time frame q["tf"], else the one
-	DayJournal shows days or weeks in"""
+def chartof(srv, q):
+	"""(data, low, kind, day, tf) of the chart of day q["d"] of journal
+	q["j"], or of the week from that Monday with q["kind"] "w", in time
+	frame q["tf"], else the one DayJournal shows days or weeks in; None
+	without candles"""
 	import m15
 	d = srv.journal(q)
 	day = date.fromisoformat(q.get("d", ""))
@@ -526,9 +586,28 @@ def getchart(srv, q):
 		low = daydata(d, lows[0]) if lows else None
 		if low is None:
 			tf = 15
-	overlay, margin = chartindicators(data, low, kind, day, tf)
-	png = srv.gui.run(chartpng, data, low, kind, day, tf, overlay, margin)
+	return data, low, kind, day, tf
+
+def getchart(srv, q):
+	"""the chart of chartof(q), with the drawings of study q["study"], else all"""
+	c = chartof(srv, q)
+	if c is None:
+		return None
+	overlay, margin = chartindicators(*c)
+	study = q.get("study")	# a label: only the shapes with it are drawn
+	png = srv.gui.run(chartpng, *c, overlay, margin, study)
 	return ("image/png", png) if png else None
+
+def getspan(srv, q):
+	"""where on the chart of chartof(q) the drawings of study q["study"]
+	are: {"x0", "x1", "w"} in its pixels, x0 None without them"""
+	c = chartof(srv, q)
+	if c is None:
+		return None
+	_, margin = chartindicators(*c)
+	span = srv.gui.run(studyspan, *c, margin, q.get("study"))
+	x0, x1 = span if span is not None else (None, None)
+	return jsonof({"x0": x0, "x1": x1, "w": chartwidth(c[2], c[4])})
 
 ROUTES = {
 	"/": getpage,
@@ -540,4 +619,5 @@ ROUTES = {
 	"/journal": getjournal,
 	"/capture.png": getcapture,
 	"/chart.png": getchart,
+	"/span": getspan,
 }

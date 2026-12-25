@@ -49,6 +49,7 @@ LOGINWANTED = ("without a login", "not signed in", "login failed")
 PHONECHECK = 60		# seconds between looks at the network, Phone Access on
 PHONE, PHONEKEY, PHONEHOME = "phone", "phonekey", "phonehome"	# its settings: on, the key, the home router
 QRSCALE = 8		# pixels a square of the QR code
+M1LAST, M1SAID = "m1last", "m1said"	# settings: when the last m1 download ended, what it did
 ERRMAX = 20		# errors kept for Show Errors…
 
 def main():
@@ -316,6 +317,23 @@ def isquiet(now=None):
 def hhmm(t):
 	return time.strftime("%H:%M", time.localtime(t))
 
+def whenof(t):
+	"""time t as the menu says it: its hour today, else its day too"""
+	if time.localtime(t)[:3] == time.localtime()[:3]:
+		return hhmm(t)
+	return time.strftime("%a %d %b %H:%M", time.localtime(t))
+
+def m1state():
+	"""the m1 line of the menu: when the last download ended, what it did"""
+	s = barsettings()
+	try:
+		t = float(s.value(M1LAST, 0))
+	except (TypeError, ValueError):
+		t = 0
+	if not t:
+		return "m1: not downloaded yet"
+	return f"m1 {whenof(t)}: {s.value(M1SAID, '')}"
+
 class Helper:
 	"""the icon in the menu bar, the timer and the downloads"""
 	def __init__(self, app, tell, quit, tray=True):
@@ -342,7 +360,7 @@ class Helper:
 		self.errors = []	# the last errors told (notify), with their times
 		self.asked = False	# the login was asked for when TradingView wanted one
 		self.menu = QMenu()
-		self.m1line = self.menu.addAction("m1: not downloaded yet")
+		self.m1line = self.menu.addAction(m1state())
 		self.newsline = self.menu.addAction("News: " + self.newsstate())
 		self.phoneline = self.menu.addAction("Phone: off")
 		for a in (self.m1line, self.newsline, self.phoneline):
@@ -603,7 +621,7 @@ class Helper:
 			added = sum(a for _, a, _ in done)
 			said.append(f"{name} +{added}" if added else f"{name} up to date")
 			self.tell("data", {"dir": d, "done": [list(x) for x in done], "tvsymbol": c["tvsymbol"]})
-		self.relay.done.emit("m1", f"m1 {hhmm(time.time())}: " + ", ".join(said) + "\n" + "\n".join(bad))
+		self.relay.done.emit("m1", ", ".join(said) + "\n" + "\n".join(bad))
 
 	def news(self, now):
 		"""read the news calendars again now, or when it is due"""
@@ -649,6 +667,12 @@ class Helper:
 	def finished(self, what, text):
 		self.busy.discard(what)
 		line, _, bad = text.partition("\n")
+		if what == "m1":	# kept, for the menu after a restart
+			s = barsettings()
+			s.setValue(M1LAST, time.time())
+			s.setValue(M1SAID, line)
+			s.sync()
+			line = m1state()
 		(self.m1line if what == "m1" else self.newsline).setText(line)
 		told, self.bad[what] = self.bad.get(what), bad
 		self.errorsact.setEnabled(any(self.bad.values()) or bool(self.errors))
