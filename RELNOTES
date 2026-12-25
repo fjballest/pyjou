@@ -1,3 +1,5 @@
+	- Phone setup page: the https page looked for 6 s at most, then the
+	  steps; a link opens it directly (Safari then says what is wrong).
 	- Phone Access with https: TradeBar makes a certificate authority
 	  of the Mac's own and a certificate for its name and address
 	  (phone.certs, with the system's openssl, ~/lib/tradebar-certs,

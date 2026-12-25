@@ -53,6 +53,8 @@ Device Management ▸ TradeBar), then <b>Install</b>.</li>
 <b>Add to Home Screen</b>, and remove the TradeBar kept there before.</li>
 </ol>
 <button id="again">Check again</button>
+<p class="dim">Or <a id="open" href="#">open TradeBar with https</a> now: if
+the phone doesn't trust it yet, Safari says why.</p>
 </div>
 </main>
 <script>
@@ -61,17 +63,25 @@ const KEY = new URLSearchParams(location.search).get("k") || "";
 const SECURE = "https://" + location.hostname + ":TLSPORT/";
 const args = "?k=" + encodeURIComponent(KEY);
 document.getElementById("ca").href = "ca.crt" + args;
+document.getElementById("open").href = SECURE + args;
+const LOOKWAIT = 6000;	// ms the https page is looked for before the steps are shown
 
 // the https page, when the phone trusts its certificate (its icon loads)
 function look() {
 	const img = new Image();
+	const fail = (why) => {
+		document.getElementById("state").textContent = why;
+		document.getElementById("steps").hidden = false;
+	};
+	const t = setTimeout(() => fail("TradeBar doesn't answer with https (yet)."), LOOKWAIT);
 	img.onload = () => {
+		clearTimeout(t);
 		document.getElementById("state").innerHTML = '<span class="ok">This phone trusts TradeBar.</span> Opening it…';
 		location.replace(SECURE + args);
 	};
 	img.onerror = () => {
-		document.getElementById("state").textContent = "This phone doesn't trust TradeBar's certificate yet.";
-		document.getElementById("steps").hidden = false;
+		clearTimeout(t);
+		fail("This phone doesn't trust TradeBar's certificate yet.");
 	};
 	img.src = SECURE + "icon.png" + args + "&t=" + Date.now();
 }
