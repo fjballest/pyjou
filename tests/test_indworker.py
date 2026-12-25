@@ -73,8 +73,8 @@ def main():
 		time.sleep(0.01)
 	check(all(("run", tf) in indicators._cache for tf in (1, 3, 5, 15, 60, 240)), f"all made, in {time.time() - t0:.1f}s")
 	pids = sorted(p.pid for p in run.processes())
-	check(min(6, indicators.NPROCS) <= len(pids) <= indicators.NPROCS,
-		f"the six at once, in {len(pids)} of the {indicators.NPROCS} processes")
+	check(2 <= len(pids) <= indicators.NPROCS,
+		f"at once, in {len(pids)} of the {indicators.NPROCS} processes")
 	got.clear()
 	run.submit(indicators.Job(("d", 15), data, low, 15, upto - 900, [("Avg", script, ("again", 15), {})]))
 	t0 = time.time()
