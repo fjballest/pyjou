@@ -581,8 +581,14 @@ class Runtime:
 		self.overlay = True
 		self.depth = 0
 		self.keepplots = True	# a backtest keeps none
+		self.mintick = 0.25
+		self.sym = {}
 		from .strategy import Broker
 		self.st = Broker()
+
+	def all(self, kind):
+		"""line.all, label.all...: the objects of kind alive"""
+		return PArray([o for o in self.objs[kind] if o.alive], kind)
 
 	# barstate
 	@property
@@ -675,7 +681,7 @@ class Runtime:
 		while q and not q[0].alive:
 			q.popleft()
 
-RT = Runtime()
+RT = Runtime()	# the state of the run going on: each run has its own (pine.Run), put here while it runs
 
 # ---------------------------------------------------------------- arrays and maps
 
@@ -1985,9 +1991,3 @@ def builtins():
 	D.update(SD)
 	return F, S, K, D
 
-def _all(kind):
-	return PArray([o for o in RT.objs[kind] if o.alive], kind)
-
-RT.all = _all
-RT.mintick = 0.25
-RT.sym = {}
