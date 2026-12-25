@@ -1093,17 +1093,17 @@ Scrolling around the center of the chart zooms in or out on both, there.
 Scrolling anywhere else moves the chart: up and down over its prices,
 sideways over its times. With ⇧ held, scrolling anywhere zooms in or out on
 both, around the mouse. A double click on an axis shows all of it again.
-The four grey buttons in the corner under the price axis move or scale
-the chart; each chart (and each pane of the multi-TF view) has its own.
-Those on the left are for the prices, those on the right for the times:
+The four grey buttons by the price axis move or scale the chart; each chart
+(and each pane of the multi-TF view) has its own. The two above the axis
+are for the prices, the two under it for the times:
 
-- **Up or down** (top left; two arrows, up and down): moves the chart up
+- **Up or down** (above, left; two arrows, up and down): moves the chart up
   or down, at the same scale, to show the candles of the times shown; when
   they don't fit, the close of the last one is put in the middle.
-- **Fit prices** (bottom left; arrows out to a bar above and one below):
+- **Fit prices** (above, right; arrows out to a bar above and one below):
   scales the prices so the candles of the times shown fill the chart, with
   a little room above and below them. The times stay.
-- **Fit times** (bottom right; arrows out to a bar left and one right):
+- **Fit times** (under, left; arrows out to a bar left and one right):
   around the candle in the middle of those in view, shows its week with the
   Friday before it; or its session (a trading day, 18:00 to 17:00) and the
   one before it; or its session alone; or its part of the session (the
@@ -1112,7 +1112,7 @@ Those on the left are for the prices, those on the right for the times:
   wide window a week of m15 fits, of m5 two sessions, of m1 a part. In D, W
   or M it shows a page of candles. The prices stay: Fit prices after it
   fits them too.
-- **Last** (top right; an arrow to a bar): moves the chart, at the same scale, to end
+- **Last** (under, right; an arrow to a bar): moves the chart, at the same scale, to end
   at the last candle of its day or week (of the period, in D, W or M; of the
   now, in a pane of the multi-TF view), up or down to show the last candles
   that fit.
