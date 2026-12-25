@@ -51,6 +51,7 @@ class DataNavMixin:
 		key = (*self.datakey, self.datashowntf)
 		if v == (self.datazooms.get(key)):
 			return
+		self.scrolledpast = True	# by hand: past its now, a pane's candles go on (see followednow)
 		self.datamoved()
 		if v is None:
 			self.datazooms.pop(key, None)

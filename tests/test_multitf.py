@@ -793,6 +793,33 @@ g3 = shifted(g, -g.margin / 2)
 check(g3.vt1 < g3.tx(g3.cut) < g3.t1 and abs(g3.cutx() - g3.X(g3.tx(g3.cut))) < 1e-6,
 	"in the room right of the candles: at its time")
 
+# ---- scrolled past its now to later times, a pane's candles go on, and the cut with them ----
+w.showdata(("d", m15.Data.daydate(days[-3])), force=True)
+app.processEvents()
+now = w.multinow()
+m1now = w.panes[1].multinow()
+g = w.datageom
+dt = (g.vt1 - g.t0) / 2
+w.setdataview(g.panned(dt, 0))
+w.dataviewnow()
+app.processEvents()
+g = w.datageom
+check(g.upto is not None and g.upto > now and g.cut == g.upto and abs(g.cutx() - g.X(g.vt1)) < g.cw * g.pw / (g.t1 - g.t0) + 1,
+	"m15 scrolled past its now: candles to the end of its view, the triangle there")
+ny = datetime.fromtimestamp(g.upto, ZoneInfo("America/New_York"))
+check(f"{ny:%H:%M}" in w.titlelabel.text() and w.panes[1].multinow() == m1now,
+	"the title says where it goes; the other panes stay at their now")
+k = (*w.datakey,)
+w.indcuts[k] = now - 3600	# the grip moved left by hand
+w.showdata(w.datakey, force=True)
+g = w.datageom
+check(g.cut == now - 3600 and g.upto > now, "a cut moved left by hand stops only the indicators: the candles go on")
+w.indcuts[k] = now
+w.setdataview(g.panned(-dt, 0))
+w.dataviewnow()
+app.processEvents()
+check(w.datageom.upto == now, "scrolled back: at its now again")
+
 # ---- a pane made to fill the view, its row or its column ----
 l = multitf.default()
 check(multitf.filled(l, 1, "col") == [(1, 0)], "m1 fills its column: m15 over it hidden")

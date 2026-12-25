@@ -1,3 +1,8 @@
+	- Multi-TF view: a pane scrolled by hand to later times than its now
+	  shows the candles on to the end of its view, with the indicators
+	  run up to there (the triangle at the margin's) and the title saying
+	  so; the other panes stay at their now. A triangle moved left by
+	  hand stops only the indicators: the candles still go on.
 	- Multi-TF view: the triangle of the indicators' end goes with the
 	  candles when a pane is scrolled to earlier times (at the right
 	  edge, or in the room right of the candles at its time); it stayed

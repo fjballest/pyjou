@@ -675,7 +675,7 @@ class DataModeMixin:
 			self.calendar.blockSignals(False)
 		self.updateactions()
 		self.moved()
-		self.multititles()
+		(self.host or self).multititles()	# a pane scrolled past its now says where it goes
 		if not getattr(self, "datapending", True):
 			self.prefetchnear()
 
@@ -717,6 +717,20 @@ class DataModeMixin:
 		g.cut = self.indcuts.get((kind, d)) if hasattr(self, "indcuts") else None
 		return g, mk, keep, live
 
+	def followednow(self, g):
+		"""the UTC time (s) the candles of chart g end at in a pane of the
+		multi-TF view (its now, multinow; None out of it): scrolled by
+		hand past it to later times, the last candle in view, with the indicators'
+		cut when it wasn't moved left by hand (the grip moved left stops
+		only the indicators)"""
+		now = self.multinow()
+		end = g.lastend() if now is not None and g.ok and getattr(self, "scrolledpast", False) else None
+		if end is None or end <= now or g.vt1 < g.tx(now) + g.cw / 2:	# not past it by a candle
+			return now
+		if g.cut is None or g.cut >= now:
+			g.cut = end
+		return end
+
 	def chartfile(self):
 		"""the file of the data chart shown (datapath), written now: a
 		chart is drawn on every scroll and kept in memory (dataimage),
@@ -739,6 +753,7 @@ class DataModeMixin:
 			else:
 				self.datazooms[(kind, d, tf)] = keep
 		view = g.view()
+		upto = self.followednow(g)
 		cut = g.cut
 		width, height = self.datasize(kind, tf)
 		cont = self.continuous()
@@ -777,10 +792,10 @@ class DataModeMixin:
 		img = render(self.data, kind, d, None, tf, low, view, self.profileshown(),	# not saved: kept in dataimage
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
 			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
-			upto=self.multinow(), geom=g, dpr=self.view.devicePixelRatioF())
+			upto=upto, geom=g, dpr=self.view.devicePixelRatioF())
 		if self.host is not None and tf >= 60:
 			g.sessions = False
-		g.upto = self.multinow()
+		g.upto = upto
 		self.datageom = g if img is not None else None
 		self.dataimage = img	# the chart of path, saved only when a capture needs the file (see chartfile)
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)

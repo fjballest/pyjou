@@ -578,6 +578,9 @@ class PanesMixin:
 			return
 		w = getattr(self, "selected", self)
 		now = w.multinow() if isValid(w) else self.multiend	# the selected pane's, each has its own
+		g = w.datageom if isValid(w) else None
+		if g is not None and getattr(g, "upto", None):	# scrolled past it, where its candles go (followednow)
+			now = g.upto
 		ny = datetime.fromtimestamp(now, ZoneInfo("America/New_York")) if now else None
 		at = f" up to {dataview.datetext(ny)} {ny:%H:%M} New York" if ny else ""
 		h = getattr(self, "crossat", None)
@@ -677,6 +680,7 @@ class PanesMixin:
 			return False
 		k, zoom = v
 		w.datazooms[(*k, tf)] = zoom
+		w.scrolledpast = False	# put at its now (see followednow)
 		w.indcuts[k] = e
 		w.candleends[k] = e
 		if w is self:
