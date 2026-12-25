@@ -222,7 +222,7 @@ class Geom:
 			self.W = int(min(max(int(width), MINW if not height else 300), MAXW))
 		if height:
 			self.H = int(min(max(int(height), 300), 2000))
-		self.L, self.R, self.T, self.B = 16, 100, 44, 40
+		self.L, self.R, self.T, self.B = 16, PRICEAXISW, 44, 40
 		self.pw, self.ph = self.W - self.L - self.R, self.H - self.T - self.B
 		self.t0, self.t1 = (-0.5, len(wall) + 2.5) if self.periods else trange(kind)
 		self.lim = (self.t0, self.t1)	# the times the view can move over
@@ -940,6 +940,7 @@ def periodaxis(p, g, grid, axis):
 	p.setFont(f)
 
 AXISPX = 13	# pixels of the labels of the axes
+PRICEAXISW = 76	# pixels right of the plot: its price labels, and the crosshair's tag on them (88888.88)
 PRICELEVELS = 24	# the price levels on the price axis, about
 TIMELABELS, TIMELABELW = 40, 50	# the labels on the time axis at most, and the pixels of chart each needs
 TIMESTEPS = (1 / 60, 5 / 60, 0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48, 72)	# hours between labels on the time axis
@@ -1242,16 +1243,16 @@ def marginpath(g):
 	last candle"""
 	return gripath(gripx(g), g.T + g.ph + 2, 1)
 
-BUTTONSIDE, BUTTONGAP = 17, 3	# the side of a button in the corner under the price axis, and between two, pixels
+BUTTONSIDE, BUTTONGAP = 17, 3	# the side of a button in a corner by the price axis, and between two, pixels
 BUTTONCELLS = {"fit": (0, 0), "scale": (1, 0), "span": (0, 1), "last": (1, 1)}	# (column, row): prices above the price axis, times below
 
 def buttonrect(g, name):
-	"""the square of button name (see BUTTONS) of chart g: two of them in
-	a row above the price axis (row 0), right of the title, and two under
-	it (row 1), right of the time axis"""
+	"""the square of button name (see BUTTONS) of chart g, in the corners
+	right of the plot, over the price labels: two in a row above the
+	price axis (row 0), two under it, by the time axis (row 1)"""
 	col, row = BUTTONCELLS[name]
 	step = BUTTONSIDE + BUTTONGAP
-	x = g.L + g.pw + g.R - 2 * step + col * step
+	x = g.L + g.pw + GRIPW + 2 * BUTTONGAP + col * step	# clear of the grips at the plot's right edge
 	y = g.T - step if row == 0 else g.T + g.ph + 2 * BUTTONGAP
 	return QRectF(x, y, BUTTONSIDE, BUTTONSIDE)
 
