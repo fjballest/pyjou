@@ -98,6 +98,47 @@ class StudiesMixin:
 		s = getattr(host, "datastudy", None)
 		return s[1] if s is not None and s[0] == host.datakey else None
 
+	def studiesshown(self):
+		"""what the chart shows (see dataview.instudy): None for all its
+		drawings, a label, or a tuple of them when shift-clicks added
+		others to it (studyshown first: what is drawn goes there)"""
+		host = self.host or self
+		main = self.studyshown()
+		more = getattr(host, "datamore", None)
+		if main is None or not more or more[0] != host.datakey:
+			return main
+		return (main, *more[1])
+
+	def clickstudy(self, key, label, add):
+		"""a click on the chip of study label of row key: shows it alone,
+		or all the drawings again when it was the one shown; with add
+		(shift), adds it to those shown, or takes it out of them"""
+		host = self.host or self
+		cur = host.studiesshown() if key == host.datakey else None
+		shown = [] if cur is None else list(dataview.studylabels(cur))
+		if not add:
+			host.pickstudy(key, None if shown == [label] else label)
+			return
+		if label in shown:
+			shown.remove(label)
+		else:
+			shown.append(label)
+		if len(shown) <= 1 or cur is None:
+			host.pickstudy(key, shown[0] if shown else None)
+			return
+		host.datastudy = (key, shown[0])
+		host.datamore = (key, tuple(shown[1:]))
+		host.showstudies(key)
+
+	def showstudies(self, key):
+		"""row key drawn again with the studies shown, in each pane"""
+		host = self.host or self
+		host.pickdata(key, force=True)
+		if host.multion():
+			for _, w in host.multiwins():
+				if w is not host and w.datakey is not None:
+					w.showdata(w.datakey, force=True)
+
 	def chartstudies(self, kind, d):
 		"""the labels of the studies of the charts of day or week d (or all
 		the data, kind h), in any time frame, saved or not, sorted"""
@@ -153,6 +194,8 @@ class StudiesMixin:
 		n = host.restudy(key, lambda sh: None if sh.get("study") == label else sh)
 		if host.datastudy == (key, label):
 			host.pickstudy(key, None)
+		elif key == host.datakey and label in dataview.studylabels(host.studiesshown()):
+			host.clickstudy(key, label, True)	# out of those shown
 		host.statusBar().showMessage(f"Study {label} removed, {n} drawing{'s' if n != 1 else ''}: "
 			"not saved yet (close without saving to keep it)", 8000)
 		return n
@@ -169,6 +212,9 @@ class StudiesMixin:
 			host.data.savestudyorder(*key, list(dict.fromkeys(order)))
 		if host.datastudy == (key, old):
 			host.datastudy = (key, new)
+		more = getattr(host, "datamore", None)
+		if more is not None and more[0] == key:
+			host.datamore = (key, tuple(dict.fromkeys(new if x == old else x for x in more[1])))
 		n = host.restudy(key, lambda sh: {**sh, "study": new} if sh.get("study") == old else sh)
 		usedstudy(new)
 		return n
@@ -184,13 +230,13 @@ class StudiesMixin:
 	def pickstudy(self, key, study):
 		"""data row key picked by hand, to show study (None: all its drawings)"""
 		host = self.host or self
-		again = key == host.datakey and study != host.studyshown()
+		again = key == host.datakey and study != host.studiesshown()
 		host.datastudy = (key, study) if study is not None else None
-		host.pickdata(key, force=again)
-		if again and host.multion():
-			for _, w in host.multiwins():
-				if w is not host and w.datakey is not None:
-					w.showdata(w.datakey, force=True)
+		host.datamore = None
+		if again:
+			host.showstudies(key)
+		else:
+			host.pickdata(key)
 		if study:
 			host.studytf(key, study)
 			host.studytimes(key, study)

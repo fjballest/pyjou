@@ -1,3 +1,7 @@
+	- The study chips of the list are the studies only (all and none
+	  are in the Study menu): a click shows a study, another click on
+	  it all the drawings; a shift-click adds a study to those shown
+	  or takes it out (what is drawn goes in the first one).
 	- The room for drawings starts at the margin when the chart has
 	  one: the candles after it (a past day) let drawings stay there.
 	- Phone setup page: the https page looked for 6 s at most, then the
@@ -50,9 +54,8 @@
 	  the draw bar's buttons have their looks: pick one (it turns the
 	  view on) or save the one shown under a name. No separate Layouts
 	  button.
-	- Study none: a chip after all, and an item in the Study menu,
-	  that shows only the drawings of no study; drawn there, they are
-	  of none.
+	- Study none: an item in the Study menu that shows only the
+	  drawings of no study; drawn there, they are of none.
 	- Pine: the seconds of a time frame are worked out once (they were
 	  parsed on every bar of every request.security), and max/min test
 	  for na in place: about a fifth less time for NDOGs, NWOGs and

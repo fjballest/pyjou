@@ -10,7 +10,7 @@
 # they were (a part of MainWindow, mainwin.py).
 #
 import dataview
-from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, studyof
+from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, studylabels, studyof
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
@@ -29,12 +29,13 @@ def unowned(sh):
 	return {k: v for k, v in sh.items() if k != "owner"}
 
 def mergestudy(shapes, study, shown):
-	"""shapes with those of study replaced by shown, in their places as
-	far as they go, the rest at the end: unchanged ones stay as they were"""
+	"""shapes with those of study (a label, or a tuple of them) replaced by
+	shown, in their places as far as they go, the rest at the end:
+	unchanged ones stay as they were"""
 	more = iter(shown)
 	out = []
 	for sh in shapes:
-		if studyof(sh) != study:
+		if studyof(sh) not in studylabels(study):
 			out.append(sh)
 			continue
 		n = next(more, None)
@@ -120,7 +121,7 @@ class ChartDrawMixin:
 		own = self.pending[name] if name in self.pending else self.data.readdrawing(kind, d, tf)
 		own = onchart(fitted(own, gu, tf), gu)
 		self.datashared = {}
-		study = self.studyshown()
+		study = self.studiesshown()
 		own = self.studypart(own)
 		shapes = list((own or {}).get("shapes", []))
 		for k, t in self.sharedcharts(kind, d, tf):
@@ -142,7 +143,7 @@ class ChartDrawMixin:
 		shows: that of the study shown (see studyshown), else all; all its
 		shapes are kept in studyall for keepshared"""
 		self.studyall = list((own or {}).get("shapes", []))
-		study = self.studyshown()
+		study = self.studiesshown()
 		if study is None:
 			return own
 		shapes = [sh for sh in self.studyall if instudy(sh, study)]
@@ -162,10 +163,11 @@ class ChartDrawMixin:
 		shared = getattr(self, "datashared", {})
 		shapes = (data or {}).get("shapes", [])
 		own = [unowned(sh) for sh in shapes if sh.get("owner") not in shared]
-		study = self.studyshown()
+		study = self.studiesshown()
+		main = self.studyshown()	# what is drawn goes in it
 		if study is not None:
 			own = mergestudy(getattr(self, "studyall", []), study,
-				[sh if sh.get("study") or study == NOSTUDY else {**sh, "study": study} for sh in own])
+				[sh if sh.get("study") or main == NOSTUDY else {**sh, "study": main} for sh in own])
 		changed = []
 		gu = self.datageom.unzoomed() if shared else None
 		for n, (k, t, g, src, moved) in list(shared.items()):

@@ -1639,10 +1639,14 @@ def studyof(sh):
 	"""the study of shape (or part hidden) sh: NOSTUDY when it has none"""
 	return sh.get("study") or NOSTUDY
 
+def studylabels(study):
+	"""the labels of the studies shown as study (see instudy), as a tuple"""
+	return study if isinstance(study, tuple) else (study,)
+
 def instudy(sh, study):
 	"""whether shape sh shows when the chart shows study (None: all its
-	drawings, NOSTUDY: those of none)"""
-	return study is None or studyof(sh) == study
+	drawings, NOSTUDY: those of none, a tuple of labels: those of any)"""
+	return study is None or studyof(sh) in studylabels(study)
 
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
 BOTHWAYS = {1, 5}	# the time frames whose drawings show on each other's (m1 and m5); the rest show on those below only
@@ -1701,15 +1705,15 @@ def profilewidth(kind, r):
 
 def chiptexts(r, fm, kind, labels):
 	"""the texts of the chips of the studies labels of a row of rect r
-	(see studychips): all, none, then the labels when they all fit, else
-	letters, a, b, c… (the label is in the chip's tooltip)"""
+	(see studychips): the labels when they all fit, else letters, a, b,
+	c… (the label is in the chip's tooltip)"""
 	right = r.right() - profilewidth(kind, r) - (r.left() + 4)
 	def width(texts):
 		return sum(fm.horizontalAdvance(x) + 2 * CHIPPAD for x in texts) + CHIPGAP * (len(texts) - 1)
-	names = [ALLCHIP, NONECHIP] + list(labels)
+	names = list(labels)
 	if width(names) <= right:
 		return names
-	return [ALLCHIP, NONECHIP] + [chipletter(i) for i in range(len(labels))]
+	return [chipletter(i) for i in range(len(labels))]
 
 def chipletter(i):
 	"""the short text of the i-th study's chip: a to z, then 27, 28…"""
@@ -1717,17 +1721,16 @@ def chipletter(i):
 
 def studychips(r, fm, kind, labels):
 	"""[(label, QRectF)] of the chips of the studies labels of a row of
-	rect r (font metrics fm, kind its key's), on its second line, the
-	first (label None) for all its drawings, the second (NOSTUDY) for
-	those of no study: those that fit, left of its profile, with the
-	texts of chiptexts; none without labels"""
+	rect r (font metrics fm, kind its key's), on its second line: those
+	that fit, left of its profile, with the texts of chiptexts; none
+	without labels (all the drawings and none are in the Study menu)"""
 	if not labels:
 		return []
 	h = fm.height() + 2
 	y = r.top() + r.height() / 2 + 1
 	x, right = r.left() + 4, r.right() - profilewidth(kind, r)
 	got = []
-	for label, text in zip([None, NOSTUDY] + list(labels), chiptexts(r, fm, kind, labels)):
+	for label, text in zip(labels, chiptexts(r, fm, kind, labels)):
 		w = fm.horizontalAdvance(text) + 2 * CHIPPAD
 		if x + w > right:
 			break
@@ -1795,16 +1798,15 @@ class DataDelegate(QStyledItemDelegate):
 		painter.save()
 		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 		for (label, box), text in zip(chips, texts):
-			on = cur is not None and cur[0] == label
+			on = cur is not None and cur[0] is not None and label in studylabels(cur[0])
 			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight if on else QPalette.ColorRole.Mid), 1))
 			painter.setBrush(pal.color(QPalette.ColorRole.Highlight) if on else Qt.BrushStyle.NoBrush)
 			painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
 			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if on else QPalette.ColorRole.Text))
 			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 		if drop is not None:	# where the chip dragged goes
-			rest = [b for l, b in chips if isstudy(l) and l != self.panel.chipdown[1]]
-			fixed = [b for l, b in chips if not isstudy(l)]	# all and none, before the studies
-			x = rest[drop].left() - CHIPGAP / 2 if drop < len(rest) else (rest[-1].right() + CHIPGAP / 2 if rest else fixed[-1].right() + CHIPGAP / 2)
+			rest = [b for l, b in chips if l != self.panel.chipdown[1]]
+			x = rest[drop].left() - CHIPGAP / 2 if drop < len(rest) else (rest[-1].right() + CHIPGAP / 2 if rest else chips[0][1].left())
 			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight), 2))
 			painter.drawLine(QPointF(x, chips[0][1].top()), QPointF(x, chips[0][1].bottom()))
 		painter.restore()
@@ -2075,11 +2077,12 @@ class DataPanel(QWidget):
 		self.tree.viewport().update()
 
 	def studyat(self, key):
-		"""(study,) the window shows of row key (study None: all), or None when it isn't shown"""
+		"""(study,) the window shows of row key (study None: all, a tuple:
+		several, see instudy), or None when it isn't shown"""
 		win = self.win
-		if key is None or getattr(win, "datakey", None) != key or not hasattr(win, "studyshown"):
+		if key is None or getattr(win, "datakey", None) != key or not hasattr(win, "studiesshown"):
 			return None
-		return (win.studyshown(),)
+		return (win.studiesshown(),)
 
 	def chipat(self, pos):
 		"""(key, study) of the chip of a study at viewport point pos, or None"""
@@ -2167,7 +2170,7 @@ class DataPanel(QWidget):
 				cur = self.tree.currentItem()
 				key = cur.data(0, KEYROLE) if cur is not None else None
 				shown = self.studyat(key)
-				if shown is not None and isstudy(shown[0]):
+				if shown is not None and isinstance(shown[0], str) and isstudy(shown[0]):
 					ev.accept()
 					if t == E.KeyPress:
 						self.win.removestudy(key, shown[0])
@@ -2205,7 +2208,7 @@ class DataPanel(QWidget):
 				self.win.movestudy(key, label, at)
 			else:
 				self.select(key)
-				self.picked.emit(key[0], key[1], label)
+				self.win.clickstudy(key, label, bool(ev.modifiers() & Qt.KeyboardModifier.ShiftModifier))
 			return True
 		elif t in (E.MouseButtonRelease, E.MouseButtonDblClick) and self.eatmouse:
 			self.eatmouse = t != E.MouseButtonRelease

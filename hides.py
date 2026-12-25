@@ -75,8 +75,8 @@ class HidesMixin:
 
 	def shownhides(self, kind, d, tf):
 		"""those of them the chart shows: of the study shown, or all"""
-		study = self.studyshown()
-		return [h for h in self.charthides(kind, d, tf) if study is None or dataview.studyof(h) == study]
+		study = self.studiesshown()
+		return [h for h in self.charthides(kind, d, tf) if dataview.instudy(h, study)]
 
 	def sethides(self, hides):
 		"""the parts hidden of the chart shown are hides (of every study),

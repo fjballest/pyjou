@@ -55,8 +55,8 @@ def flash(win):
 
 
 def studyname(study):
-	"""how study is named on the chart: none for NOSTUDY"""
-	return dataview.NONECHIP if study == dataview.NOSTUDY else study
+	"""how study is named on the chart: none for NOSTUDY, several joined by +"""
+	return "+".join(dataview.NONECHIP if s == dataview.NOSTUDY else s for s in dataview.studylabels(study))
 
 class DataModeMixin:
 	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
@@ -641,8 +641,8 @@ class DataModeMixin:
 		else:
 			drawing = self.data.readdrawing(kind, d, tf)	# in times and prices, and no chart to put it on: none
 			drawing, self.datashared = self.studypart(None if dataview.istimeprice(drawing) else drawing), {}
-		study = self.studyshown()
-		self.view.setimage(path, self.fromcanon(drawing), path + "#" + study if study is not None else None)	# its undo, the study's
+		study = self.studiesshown()
+		self.view.setimage(path, self.fromcanon(drawing), path + "#" + studyname(study) if study is not None else None)	# its undo, the study's
 		self.putchartitem()
 		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
