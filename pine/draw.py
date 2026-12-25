@@ -283,10 +283,12 @@ def label(p, g, m, res, lb):
 	else:
 		r = QRectF(x - w / 2, y - h / 2, w, h)
 	right = g.L + g.pw
-	if r.right() > right and x >= m.X(res.S.n - 1, "bi"):	# past the last bar: kept in sight
-		dx = r.right() - right + 2
-		r.translate(-dx, 0)
-		x -= dx
+	if r.right() > right and x >= m.X(res.S.n - 1, "bi"):	# past the last bar: kept in sight,
+		room = g.X(g.vt1) if hasattr(g, "vt1") else g.L	# but not left of the margin: cut there
+		dx = min(r.right() - right + 2, r.left() - room)
+		if dx > 0:
+			r.translate(-dx, 0)
+			x -= dx
 	if offplot(g, min(x, r.left()), min(y, r.top()), max(x, r.right()), max(y, r.bottom())):
 		return
 	p.setFont(f)

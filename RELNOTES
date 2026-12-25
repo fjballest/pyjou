@@ -1,3 +1,7 @@
+	- Indicators: the triangle of their end never goes right of the
+	  margin's; labels drawn in the margin start there, cut at the edge,
+	  not moved left over the candles (drawings made by hand keep
+	  theirs in sight as before).
 	- Multi-TF view: a pane scrolled by hand to later times than its now
 	  shows the candles on to the end of its view, with the indicators
 	  run up to there (the triangle at the margin's) and the title saying

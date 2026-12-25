@@ -150,6 +150,23 @@ cases = [
 ]
 for fn, args, want, what in cases:
 	check(painted(fn, *args) == want, what + (": painted" if want else ": not painted"))
+import copy
+h = copy.copy(g)	# with a margin: its last quarter
+h.vt1 = h.t0 + 0.75 * (h.t1 - h.t0)
+end = h.utcof(h.vt1) * 1000
+S2 = Bars(np.array([t for t in S.t if t < end], dtype=np.int64))
+m2 = draw.Mapper(h, S2, 15)
+res2 = type("Res", (), {"S": S2})()
+room = h.X(h.vt1)
+def textrect(k, style):
+	p = mock.MagicMock()
+	draw.label(p, h, m2, res2, R.Label(k, pmid, "a long label that does not fit in the margin at all", color=ink, style=style))
+	return [c[1][0] for c in p.method_calls if c[0] == "drawText"][0]
+r = textrect(S2.n + 3, "label_left")
+check(r.left() >= room and r.right() > h.L + h.pw,
+	"an indicator's label in the margin: from the margin on, cut at the edge, not moved over the candles")
+r = textrect(S2.n - 1, "label_down")
+check(abs(r.center().x() - m2.X(S2.n - 1, "bi")) < 1, "one on the last bar: where it is, not moved")
 
 # ---- drawn with the view's pixels, once, not for every key ----
 it = v.pixitem
