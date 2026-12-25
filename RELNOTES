@@ -1,7 +1,9 @@
 	- Drawings on a data chart draw nothing in the room right of its
 	  last candle (the margin, or the chart past its data when
-	  scrolled back) but boxes and lines or fibs extended right that
-	  start before it. Indicators draw there as they always did.
+	  scrolled back) but lines and boxes that start before it, and
+	  fibs with both their first points before it. Labels centered or
+	  aligned right end where the drawing shows (at the plot's right
+	  for one going on past it). Indicators draw there as always.
 	- Labels of drawings scrolled off a data chart's plot go with them:
 	  they stayed at its left edge, cut (EQHs, EQLs of a study on m1).
 	  One partly on the plot keeps its label on it, not under the axis.

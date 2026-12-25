@@ -1374,8 +1374,9 @@ run where the chart went once it has been still for a second.
 When an indicator draws past the last candle (a label or line ahead of
 it), the chart keeps room for it right of that candle, up to a quarter of
 the times shown, with no candles in it. Drawings made with the draw bar
-draw nothing in that room (the margin) but boxes and lines extended
-right that start before it.
+draw nothing in that room (the margin) but lines and boxes that start
+before it, and fibs with both their first points before it. Their labels,
+centered or aligned right, end where the drawing shows.
 The day going on (the last day of the data, or its week) is shown up to
 its last candle, the "now", at the same scale as a whole day, so that room
 (the margin) is right after it, as in the panes of the multi-TF view; a
