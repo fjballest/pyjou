@@ -1,3 +1,4 @@
+v4.9 2026-12-25
 	- Indicators: the triangle of their end never goes right of the
 	  margin's; labels drawn in the margin start there, cut at the edge,
 	  not moved left over the candles (drawings made by hand keep
