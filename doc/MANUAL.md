@@ -1046,7 +1046,9 @@ days in the list (as the search leaves it) on the data of their days, each
 as a study: the 1st capture of a day as *ldn*, the 2nd as *ny*, the 3rd
 as *pm* (the labels asked, those typed last next time; *capture4*
 and so on past them), or, when a capture has a title, as that. A study the
-day has already is left out, so it can be run again. Each capture is read
+day has already is left out, so it can be run again, and so is a capture
+with the same drawings as another of its day (a copy; the status bar
+names it). Each capture is read
 by the OCR, one after the other, and nothing is saved until **Save**.
 **Edit ▸ Study to Capture** adds a capture of the study shown, in its time
 frame, titled as the study; **All Studies to Captures…** does it for every
