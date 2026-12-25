@@ -1026,7 +1026,7 @@ class IndMenu(QMenu):
 
 	def fill(self):
 		self.clear()
-		on = set(self.win.windowind())
+		on = set(self.win.indfor())
 		have = indicators.scripts()
 		if have:
 			a = self.addAction("Show Indicators")
@@ -1041,6 +1041,8 @@ class IndMenu(QMenu):
 			a.setData(name)
 		if have:
 			self.addSeparator()
+			self.win.addsetactions(self)
+			self.addSeparator()
 			self.addAction("Reload Indicators", self.win.reloadindicators)
 		else:
 			a = self.addAction("No indicators: View ▸ Indicators ▸ Import Indicators…")
@@ -1048,7 +1050,7 @@ class IndMenu(QMenu):
 
 	def mouseReleaseEvent(self, ev):
 		a = self.actionAt(ev.position().toPoint())
-		if a is not None and a.isCheckable() and a.isEnabled():
+		if a is not None and a.isCheckable() and a.isEnabled() and a.data() is not None:	# an indicator, or Show Indicators
 			if ev.button() == Qt.MouseButton.LeftButton:
 				self.toggle(a)
 			elif ev.button() == Qt.MouseButton.RightButton and a.data() != SHOWALL:
@@ -1058,7 +1060,8 @@ class IndMenu(QMenu):
 
 	def keyPressEvent(self, ev):
 		a = self.activeAction()
-		if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and a is not None and a.isCheckable():
+		if ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and a is not None and a.isCheckable() \
+				and a.data() is not None:
 			self.toggle(a)
 			return
 		super().keyPressEvent(ev)
@@ -1077,7 +1080,7 @@ class IndMenu(QMenu):
 
 	def contextMenuEvent(self, ev):
 		a = self.actionAt(ev.pos())
-		if a is not None and a.isCheckable() and a.data() != SHOWALL:
+		if a is not None and a.isCheckable() and a.data() not in (SHOWALL, None):
 			self.settings(a.data())
 			return
 		super().contextMenuEvent(ev)

@@ -1,3 +1,7 @@
+	- Indicators per time frame: Ind ▸ Use for m15 (the chart's own
+	  time frame) keeps what is on and its inputs for that time frame
+	  only; Copy from borrows another's; Use for All Time Frames makes
+	  one set for all again; "m15 Uses the Common Set" drops its own.
 	- Drawings on m1 show on m5 and those on m5 on m1; from m15 up a
 	  drawing still shows on its own time frame and those below.
 	- A text box being written has a blue frame and a wider caret, so

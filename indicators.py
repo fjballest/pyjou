@@ -99,6 +99,73 @@ def setenabled(names):
 	if _settings is not None:
 		_settings().setValue("indicators/on", list(names))
 
+# ---------------------------------------------------------------- the sets of time frames
+# A time frame can have its own set: which scripts are on and their
+# inputs, kept under indicators/tf/TF/ (TF in minutes); one with none
+# uses the common set (indicators/on, indicators/inputs/NAME).
+
+def tfkey(tf, *rest):
+	return "/".join(["indicators/tf", str(int(tf)), *rest])
+
+def hasown(tf):
+	"""whether time frame tf (minutes) has a set of its own"""
+	return _settings is not None and tf is not None and _settings().contains(tfkey(tf, "on"))
+
+def ownsets():
+	"""the time frames with a set of their own, sorted"""
+	if _settings is None:
+		return []
+	s = _settings()
+	s.beginGroup("indicators/tf")
+	tfs = s.childGroups()
+	s.endGroup()
+	return sorted(int(t) for t in tfs if t.isdigit() and hasown(int(t)))
+
+def tfenabled(tf):
+	"""the scripts on for the charts of tf: its own, else the common ones"""
+	if not hasown(tf):
+		return enabled()
+	v = _settings().value(tfkey(tf, "on"), [])
+	if isinstance(v, str):
+		v = [v] if v else []
+	have = {n for n, _ in scripts()}
+	return [n for n in (v or []) if n in have]
+
+def settfenabled(tf, names):
+	"""turn names on for tf: its own set if it has one, else the common one"""
+	if hasown(tf):
+		_settings().setValue(tfkey(tf, "on"), list(names))
+	else:
+		setenabled(names)
+
+def assign(tf, names, values):
+	"""make names on, with inputs values {name: {input: value}}, the set of
+	time frame tf; None for all of them: the common set, and no time frame
+	keeps one of its own"""
+	if _settings is None:
+		return
+	s = _settings()
+	if tf is None:
+		s.remove("indicators/tf")
+		setenabled(names)
+		for n, _ in scripts():
+			setinputs(n, values.get(n, {}))
+		return
+	s.remove(tfkey(tf))
+	s.setValue(tfkey(tf, "on"), list(names))
+	for n, v in values.items():
+		if v:
+			s.setValue(tfkey(tf, "inputs", n), json.dumps(v))
+
+def drop(tf):
+	"""time frame tf uses the common set again"""
+	if _settings is not None:
+		_settings().remove(tfkey(tf))
+
+def setof(tf):
+	"""(names on, {name: inputs}) of the charts of tf, as assign takes them"""
+	return tfenabled(tf), {n: inputs(n, tf) for n, _ in scripts()}
+
 BARSKEY, LONGKEY, LONGBARSKEY = "indicators/bars", "indicators/long", "indicators/longbars"
 BARSRANGE = (1000, 40000)	# the bars a script can be run on (TradingView keeps 5000 to 40000, by plan)
 LONG = ("NDOGs", "NWOGs")	# run on more bars by default: the gaps of weeks ago are still there
@@ -142,23 +209,29 @@ def setnbars(n, names=None, long=None):
 	if long is not None:
 		_settings().setValue(LONGBARSKEY, int(long))
 
-def inputs(name):
-	"""{input key: value} of script name, where not its default"""
+def inputskey(name, tf=None):
+	"""the setting of the inputs of script name on the charts of tf"""
+	return tfkey(tf, "inputs", name) if hasown(tf) else "indicators/inputs/" + name
+
+def inputs(name, tf=None):
+	"""{input key: value} of script name, where not its default, on the
+	charts of time frame tf (its own set, else the common one)"""
 	if _settings is None:
 		return {}
-	v = _settings().value("indicators/inputs/" + name, "")
+	v = _settings().value(inputskey(name, tf), "")
 	try:
 		d = json.loads(v) if v else {}
 	except (ValueError, TypeError):
 		return {}
 	return {k: tuple(x) if isinstance(x, list) else x for k, x in d.items()}
 
-def setinputs(name, values):
+def setinputs(name, values, tf=None):
 	if _settings is not None:
+		k = inputskey(name, tf)
 		if values:
-			_settings().setValue("indicators/inputs/" + name, json.dumps(values))
+			_settings().setValue(k, json.dumps(values))
 		else:
-			_settings().remove("indicators/inputs/" + name)
+			_settings().remove(k)
 
 # ---------------------------------------------------------------- saved configurations of the inputs
 
@@ -420,7 +493,7 @@ def needed(data, low, g, tf, names=None):
 	chart = (id(data), g.kind, g.d, tf)
 	paths = dict(scripts())
 	todo = []
-	for name in (enabled() if names is None else names):
+	for name in (tfenabled(tf) if names is None else names):
 		p = paths.get(name)
 		if p is None:
 			continue
@@ -428,7 +501,7 @@ def needed(data, low, g, tf, names=None):
 			st = os.stat(p)
 		except OSError:
 			continue
-		values = inputs(name)
+		values = inputs(name, tf)
 		key = (p, st.st_mtime, st.st_size, tf, upto, len(data), len(low) if low is not None else 0, data.symbol,
 			json.dumps(values, sort_keys=True), nbars(name))
 		todo.append((name, p, key, values))
@@ -549,7 +622,7 @@ def inputsof(name, data, low, g, tf):
 	if callable(low):
 		low = low()
 	chart, upto, todo = needed(data, low, g, tf)
-	todo = [t for t in todo if t[0] == name] or [(name, path, ("inputs", path, upto), inputs(name))]
+	todo = [t for t in todo if t[0] == name] or [(name, path, ("inputs", path, upto), inputs(name, tf))]
 	compute(Job(chart, data, low, tf, upto, todo))
 	with _lock:
 		r = _cache.get(todo[0][2])
@@ -557,8 +630,9 @@ def inputsof(name, data, low, g, tf):
 
 # ---------------------------------------------------------------- the inputs, as TradingView shows them
 
-def inputsdialog(parent, name, specs, title, accept=None, preview=None):
-	"""ask for the inputs specs of script name: True when they changed.
+def inputsdialog(parent, name, specs, title, accept=None, preview=None, tf=None):
+	"""ask for the inputs specs of script name on the charts of time frame
+	tf (its set, see inputs): True when they changed.
 	preview, when given, is called after the inputs are set while they are being
 	edited, so the chart shows them; Cancel puts back the old ones.
 	accept, for tests, is called with the dialog instead of showing it"""
@@ -569,7 +643,7 @@ def inputsdialog(parent, name, specs, title, accept=None, preview=None):
 		QScrollArea, QSpinBox, QVBoxLayout, QWidget)
 	from pine import runtime as R
 
-	values = inputs(name)
+	values = inputs(name, tf)
 	old = {k: list(v) if isinstance(v, tuple) else v for k, v in values.items()}
 	dlg = QDialog(parent)
 	dlg.setWindowTitle(f"{title} — Inputs")
@@ -612,7 +686,7 @@ def inputsdialog(parent, name, specs, title, accept=None, preview=None):
 		out = collect()
 		if preview is not None and out != shown["v"]:
 			shown["v"] = out
-			setinputs(name, out)
+			setinputs(name, out, tf)
 			preview()
 	timer = QTimer(dlg)
 	timer.setSingleShot(True)
@@ -789,11 +863,11 @@ def inputsdialog(parent, name, specs, title, accept=None, preview=None):
 	timer.stop()
 	if not ok:
 		if shown["v"] != old:	# the preview changed them
-			setinputs(name, old)
+			setinputs(name, old, tf)
 			preview()
 		return False
 	out = collect()
-	setinputs(name, out)
+	setinputs(name, out, tf)
 	if preview is not None and out != shown["v"]:
 		shown["v"] = out
 		preview()

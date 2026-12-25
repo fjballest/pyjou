@@ -735,10 +735,10 @@ class DataModeMixin:
 		g.cut = cut
 		self.dataoverlay = None
 		self.datapending = False
-		if g.ok and self.shownind():
+		if g.ok and self.shownind(tf):
 			moving = getattr(self, "datamoving", False) and not wait
 			self.dataoverlay, self.datapending, bad = indicators.overlay(self.data, self.getlow, g, tf, wait=wait, run=not moving,
-				names=self.shownind())
+				names=self.shownind(tf))
 			if bad and not self.datapending:
 				self.statusBar().showMessage("; ".join(bad), 10000)
 		tr = getattr(self, "tradeshown", None)
@@ -840,7 +840,7 @@ class DataModeMixin:
 		"""the Indicators menu: the scripts imported, on or off, and how to import more"""
 		m = self.indmenu
 		m.clear()
-		on = set(self.windowind())
+		on = set(self.indfor())
 		have = indicators.scripts()
 		if have:
 			a = m.addAction("&Show Indicators")
@@ -857,6 +857,9 @@ class DataModeMixin:
 		if not have:
 			a = m.addAction("No indicators yet")
 			a.setEnabled(False)
+		else:
+			m.addSeparator()
+			self.addsetactions(m)
 		m.addSeparator()
 		if have:
 			st = m.addMenu("&Settings")
@@ -881,7 +884,7 @@ class DataModeMixin:
 			QMessageBox.information(self, "Indicator Settings", "Show a day or week of the data first.")
 			return
 		# the chart follows the inputs while they are edited
-		if indicators.inputsdialog(self, name, specs, title, accept, preview=self.indicatorschanged):
+		if indicators.inputsdialog(self, name, specs, title, accept, preview=self.indicatorschanged, tf=self.charttf()):
 			self.indicatorschanged()
 
 	def setsessions(self, on):
@@ -972,11 +975,33 @@ class DataModeMixin:
 		self.indknown = have
 		return [n for n in self.indon if n in have]
 
+	def charttf(self):
+		"""the time frame of the chart shown (minutes), or the one picked"""
+		return getattr(self, "datashowntf", None) or self.datatf
+
+	def indfor(self, tf=None):
+		"""the indicators on for the charts of tf (that of the chart shown
+		by default): its own set (see indicators.hasown), else this window's"""
+		tf = self.charttf() if tf is None else tf
+		if indicators.hasown(tf):
+			return indicators.tfenabled(tf)
+		return self.windowind()
+
 	def setindicator(self, name, on):
-		"""turn indicator name on or off in this window (and so for the
+		"""turn indicator name on or off for the charts of this time frame,
+		when it has a set of its own, else in this window (and so for the
 		windows opened next); the indicators are shown again if hidden"""
-		self.indon = [n for n in self.indon if n != name] + ([name] if on else [])
-		indicators.setenabled(self.indon)
+		tf = self.charttf()
+		if indicators.hasown(tf):
+			names = [n for n in indicators.tfenabled(tf) if n != name] + ([name] if on else [])
+			indicators.settfenabled(tf, names)
+		else:
+			self.indon = [n for n in self.indon if n != name] + ([name] if on else [])
+			indicators.setenabled(self.indon)
+		self.indicatorsshown()
+
+	def indicatorsshown(self):
+		"""the indicators on changed: shown (again, if hidden)"""
 		if not self.isindshown():
 			self.setindshown(True)
 		elif self.datamode and self.datakey is not None:
@@ -985,10 +1010,54 @@ class DataModeMixin:
 	def isindshown(self):
 		return not (self.host or self).indhidden
 
-	def shownind(self):
-		"""the indicators drawn in this window: those on, none while they
-		are all hidden (Show Indicators off) in it and its multi-TF panes"""
-		return self.windowind() if self.isindshown() else []
+	def shownind(self, tf=None):
+		"""the indicators drawn in this window on the charts of tf: those on
+		(see indfor), none while they are all hidden (Show Indicators off)
+		in it and its multi-TF panes"""
+		return self.indfor(tf) if self.isindshown() else []
+
+	def addsetactions(self, m):
+		"""to menu m, the actions on the sets of the time frames: this
+		one's own (Use for m15), borrowed (Copy from), or for all"""
+		tf = self.charttf()
+		name = m15.tfname(tf)
+		if indicators.hasown(tf):
+			m.addAction(f"{name} Uses the Common Set", lambda tf=tf: self.ownset(tf, False))
+		else:
+			a = m.addAction(f"Use for {name}", lambda tf=tf: self.ownset(tf, True))
+			a.setToolTip(f"What is on and its inputs, as on this chart, for the {name} charts only")
+		others = [t for t in indicators.ownsets() if t != tf]
+		if others:
+			cp = m.addMenu("Copy from")
+			for t in others:
+				cp.addAction(m15.tfname(t), lambda t=t, tf=tf: self.copyset(t, tf))
+		m.addAction("Use for All Time Frames", lambda tf=tf: self.allsets(tf))
+
+	def currentset(self, tf):
+		"""(names on, {name: inputs}) of the charts of tf as this window shows them"""
+		if indicators.hasown(tf):
+			return indicators.setof(tf)
+		return self.windowind(), {n: indicators.inputs(n) for n, _ in indicators.scripts()}
+
+	def ownset(self, tf, on):
+		"""tf gets a set of its own, as its charts show now, or uses the common one again"""
+		if on:
+			indicators.assign(tf, *self.currentset(tf))
+		else:
+			indicators.drop(tf)
+		self.indicatorschanged()
+
+	def copyset(self, src, tf):
+		"""the set of time frame src becomes tf's own"""
+		indicators.assign(tf, *indicators.setof(src))
+		self.indicatorschanged()
+
+	def allsets(self, tf):
+		"""the set of the charts of tf becomes the common one, and no time frame keeps its own"""
+		names, values = self.currentset(tf)
+		indicators.assign(None, names, values)
+		self.indon = list(names)
+		self.indicatorschanged()
 
 	def setindshown(self, on):
 		"""show or hide all the indicators of this window and of the panes
