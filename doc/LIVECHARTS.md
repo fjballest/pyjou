@@ -121,18 +121,32 @@ says.
 Past charts. All six scripts look at the last bar
 (`barstate.islast`, `last_bar_index`), so a day in the past can't be
 read off a run up to now: its last bars have to be run as the last
-ones. So while a process runs up to now it keeps a snapshot of its
-scripts' state at the end of each day: their globals, `Ctx`s, `Hist`s
-and drawing objects, copied, not pickled. For `cut T` on day D it restores
-the end of D-1 and runs the bars of D up to T, about 92 m15 candles
-instead of 5000, so tens of ms instead of 3.5 s. Daily snapshots for
-the last weeks and sparser ones before keep the memory bounded.
+ones. So a process runs its scripts once over all the data, from the
+journal's first candle up to now, and keeps a snapshot of their
+state at the end of each day: their globals, `Ctx`s, `Hist`s and
+drawing objects, copied, not pickled. For `cut T` on day D it
+restores the end of D-1 and runs the bars of D up to T, about 92 m15
+candles instead of 5000, so tens of ms instead of 3.5 s. Daily
+snapshots for the last weeks and sparser ones before keep the memory
+bounded; a day without its own snapshot runs from the one before it.
 
-This changes one thing you could see: today a run for a past cut
-starts 5000 bars before that cut; with snapshots every cut shares
-the one run that started 5000 bars before now. A script with a long
-memory may show slightly different objects on old days. TradingView
-works this way: one history, and a replay point on it.
+Francisco chose this (Dec 25), and when a cut is made:
+
+- Scrolling or zooming back keeps the indicators as they are, run up
+  to the chart's cut; it asks for no new run. Today each pan or zoom
+  that moves the right edge reruns all six scripts.
+- Jumping to another day or week, or moving the orange cut triangle,
+  makes a new cut: the indicators are what the scripts had at that
+  time, restored from the snapshot before it and run up to it.
+
+So a day shown is the state the scripts had then in the one long
+run, as TradingView's replay shows it.
+Today a run for a past cut starts 5000 bars before that cut, so a
+script with a long memory (NWOGs, counting weekly gaps back) can show
+some more levels on old days than it does now; recent days look the
+same. The first run over all the data takes longer than today's 3.5 s,
+once per process start; snapshots kept on disk, keyed by script,
+inputs and data, would spare it on the next start.
 
 What it needs first. `pine/runtime.py` keeps a run's state in one
 global, `RT` (a `Runtime`), reset by each run behind `pine.LOCK`, so
@@ -148,7 +162,9 @@ Showing it is mapping through the `Geom` of the chart shown
 of the same instrument: another width, the day going on, the week, a
 lower time frame. `keptas`, `framed`, `fitted`, `mapdrawing` and
 `sharedrawing` go away, and `sharedcharts` keeps only the rule of
-which charts a drawing shows on.
+which charts a drawing shows on. Francisco's rule (Dec 25): m1 and m5
+share both ways (a drawing made on m1 shows on m5 too); from m15 up,
+as now, a drawing shows on its own time frame and those below it.
 
 The drawing tools in `util/drawing.py` stay as they are, in scene
 pixels, which captures need, and are shared with RoadBook. Data mode
@@ -177,6 +193,35 @@ A key typed repaints only the drawings, a new candle only the
 candles and the objects that changed, and a scroll draws the layers
 for the new part.
 
+## Indicators per time frame
+
+Francisco's ask (Dec 25). Today the inputs of an indicator are one set
+for every chart (`indicators.inputs`, kept as `indicators/inputs/NAME`
+in the settings), and which ones are on is one list. He wants a time
+frame to have its own:
+
+- Ind ▸ Use for This Time Frame, named after the chart's own (Use
+  for m1, Use for m15, Use for D...): what is on and the inputs of
+  each, as they are now on this chart, become that time frame's. From
+  then on its charts start with them, and a change made on one of
+  them changes that time frame only. Any time frame can have its own,
+  m1 to M.
+- Ind ▸ Copy from ▸ h1 (any time frame with its own): borrow another
+  time frame's set for this one.
+- Ind ▸ Use for All Time Frames: the set of this chart becomes the
+  one of every time frame, and those of their own are dropped.
+- A time frame with none of its own uses the common set, as today, and
+  a change made there changes the common set.
+
+Kept in the settings as `indicators/tf/TF/on` and
+`indicators/tf/TF/inputs/NAME` (TF in minutes), next to the common ones, so old
+settings read as they are. The saved configurations of an
+indicator's inputs (its Configurations menu) stay as they are; a time
+frame's set can be made from them. With processes per time frame, a
+process runs its time frame's set.
+
+This doesn't need the rest: it can be built on its own, before step 1.
+
 ## Steps
 
 Each one can be shipped and used alone, in this order:
@@ -204,11 +249,5 @@ another time frame and width, at the same time and price.
 
 ## Questions for Francisco
 
-- Snapshots make old days come from one history started 5000 bars
-  before now, as on TradingView. Is that fine, or must a past day
-  look as it does today?
-- Drawings shared between time frames today only go down (a drawing
-  made on h1 shows on m15, not the other way). With times and prices
-  either way is easy: keep the rule as it is?
-- Anything you want the processes to do that isn't here (alerts, the
+- Anything else you want the processes to do (alerts, the
   phone's charts, TradeBar)?

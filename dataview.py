@@ -860,7 +860,34 @@ def periodaxis(p, g, grid, axis):
 
 AXISPX = 13	# pixels of the labels of the axes
 PRICELEVELS = 24	# the price levels on the price axis, about
-TIMELABELS, TIMELABELW = 24, 50	# the labels on the time axis at most, and the pixels of chart each needs
+TIMELABELS, TIMELABELW = 40, 50	# the labels on the time axis at most, and the pixels of chart each needs
+TIMESTEPS = (1 / 60, 5 / 60, 0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48, 72)	# hours between labels on the time axis
+DAYNAMEPAD = 24	# pixels kept free of hours around the name of a day
+
+def daynames(g, X, kind, d, hours):
+	"""[(rect, text)]: the names of the days of a week chart showing more
+	than 60 hours, in the middle of what shows of each (the rect on the
+	time axis, as wide as the name); the hours go between them"""
+	if kind != "w" or hours <= 60 or g.periods:
+		return []
+	fm = QFontMetricsF(axisfont())
+	out = []
+	for sk, sd, _ in g.segs or [(0, d, 0)]:
+		o = sk * g.per()
+		for k in range(5):
+			a, b = max(X(o + k), g.L), min(X(o + k + 0.7), g.L + g.pw)
+			if b - a <= 30:
+				continue
+			text = f"{sd + timedelta(days=k):%a %d}"
+			w = fm.horizontalAdvance(text) + DAYNAMEPAD
+			c = (a + b) / 2
+			out.append((QRectF(c - w / 2, g.T + g.ph, w, 20), text))
+	return out
+
+def axisfont():
+	f = QFont()
+	f.setPixelSize(AXISPX)
+	return f
 
 def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, overlay=None):
 	"""paint the chart of geometry g with painter p, in its coordinates
@@ -896,15 +923,19 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	p.setClipRect(QRectF(L, T, pw, ph + B))
 	hours = (t1 - t0) * (1 if kind == "d" else 24)	# hours shown
 	most = max(3, min(TIMELABELS, int(pw / TIMELABELW)))	# labels on the time axis, fewer on a narrow chart
-	step = next((h for h in (0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48, 72) if hours / h <= most), 96)
+	step = next((h for h in TIMESTEPS if hours / h <= most), 96)
+	names = daynames(g, X, kind, d, hours)	# the days of a week, named in the middle of each
 	if g.periods:
 		periodaxis(p, g, grid, axis)
-	elif kind == "d" or hours <= 60:
+	elif kind == "d" or hours <= 60 or step < 24:
 		perh = 1 if kind == "d" else 1 / 24	# chart units an hour
 		h = (t0 / perh // step) * step
 		while h * perh <= t1:
 			x = X(h * perh)
-			if x >= L + 20 and not g.ishidden(h * perh):	# a label cut by the left edge, or hidden, isn't drawn
+			at = QRectF(x - 20, T + ph, 40, 20)
+			if names and (h % 24 == 0 or any(r.intersects(at) for r, _ in names)):	# its day's name is there
+				pass
+			elif x >= L + 20 and not g.ishidden(h * perh):	# a label cut by the left edge, or hidden, isn't drawn
 				p.setPen(QPen(grid, 1))
 				p.drawLine(QPointF(x, T), QPointF(x, T + ph))
 				p.setPen(axis)
@@ -940,12 +971,9 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 			for k in range(5):
 				p.setPen(QPen(DAYLINE, 2, Qt.PenStyle.DotLine))
 				p.drawLine(QPointF(X(o + k), T), QPointF(X(o + k), T + ph))
-				if hours > 60:	# the names of the days, in what shows of them
-					a, b = max(X(o + k), L), min(X(o + k + 0.7), L + pw)
-					if b - a > 30:
-						p.setPen(axis)
-						day = sd + timedelta(days=k)
-						p.drawText(QRectF(a, T + ph + 6, b - a, 20), Qt.AlignmentFlag.AlignCenter, f"{day:%a %d}")
+	p.setPen(axis)
+	for r, text in names:
+		p.drawText(r.adjusted(0, 6, 0, 6), Qt.AlignmentFlag.AlignCenter, text)
 	p.restore()
 	f.setPixelSize(15)	# the rest as before
 	p.setFont(f)

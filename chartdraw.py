@@ -3,9 +3,10 @@
 # its zoom, and shared by the charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; changed there, it changes on its own chart. A chart can show one
-# study only, the drawings with that label (see studies.py), and the
-# others are kept as they were (a part of MainWindow, mainwin.py).
+# week; m1 and m5 show each other's too (BOTHWAYS). Changed there, it
+# changes on its own chart. A chart can show one study only, the
+# drawings with that label (see studies.py), and the others are kept as
+# they were (a part of MainWindow, mainwin.py).
 #
 from datetime import timedelta
 
@@ -46,6 +47,7 @@ def mergestudy(shapes, study, shown):
 			out.append(n)
 	return out + list(more)
 
+BOTHWAYS = {1, 5}	# the time frames whose drawings show on each other's (m1 and m5); the rest show on those below only
 MARKLOOK = "t-mark"	# the saved look of a line that Mark Time and Mark Price draw with, when there is one
 MARKPLAIN = {"color": "#2962ff", "width": 1.0, "dash": "dash"}	# else theirs
 
@@ -104,8 +106,8 @@ class ChartDrawMixin:
 	def sharedcharts(self, kind, d, tf):
 		"""the charts whose drawings show on that of day or week d in tf
 		too: those of d, of the week of day d or of the days of week d, in
-		tf and the time frames above it, under a day's, with something
-		drawn: [((kind, date), tf)]"""
+		tf and the time frames above it (and m1 and m5 each other's, see
+		BOTHWAYS), under a day's, with something drawn: [((kind, date), tf)]"""
 		if kind not in ("d", "w") or tf >= m15.DAILY or self.data is None:
 			return []
 		if kind == "d":
@@ -116,7 +118,8 @@ class ChartDrawMixin:
 		for k in keys:
 			pfx = M.DRAWPFX + f"{k[0]}:{k[1].isoformat()}:"
 			tfs = set(self.data.drawntfs(*k)) | {int(n[len(pfx):]) for n in self.pending if n.startswith(pfx)}
-			got += [(k, t) for t in sorted(tfs) if tf <= t < m15.DAILY and (k, t) != ((kind, d), tf)]
+			got += [(k, t) for t in sorted(tfs) if (tf <= t or {tf, t} <= BOTHWAYS)
+				and t < m15.DAILY and (k, t) != ((kind, d), tf)]
 		return got
 
 	def chartdrawing(self, kind, d, tf, gu):

@@ -144,4 +144,19 @@ dlg.dayfrom.setTime(QTime(20, 0))
 dlg.dayto.setTime(QTime(11, 30))
 check(settingswin.daywindow() == (-4, 11.5), "and the hours of a day, from the day before")
 dlg.close()
+
+# the time axis of a wide week: the days named, hours between them
+w.datatf = 15
+w.showdata(("w", mon), force=True)
+w.datazoom(None)
+settle()
+g = w.datageom
+names = dataview.daynames(g, g.X, "w", mon, (g.t1 - g.t0) * 24)
+check(len(names) == 5 and names[0][1] == f"{mon:%a %d}", "a week names its five days: " + str([t for _, t in names]))
+check(all(a[0].right() < b[0].left() for a, b in zip(names, names[1:])), "apart, left to right")
+most = max(3, min(dataview.TIMELABELS, int(g.pw / dataview.TIMELABELW)))
+check(next(h for h in dataview.TIMESTEPS if (g.t1 - g.t0) * 24 / h <= most) < 24,
+	f"and hours fit between them ({g.pw:.0f} pixels)")
+check(dataview.daynames(g, g.X, "d", mon, 24) == [], "a day names none")
+check(min(dataview.TIMESTEPS) <= 1 / 60, "zoomed in, minutes")
 print("ALL OK")
