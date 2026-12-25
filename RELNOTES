@@ -1,3 +1,11 @@
+	- Captures to Studies leaves out a capture with the same drawings
+	  as another of its day, and says so (Fri 18 got its nyam twice,
+	  the copy as nypm).
+	- The study chips of a row in the data list say a, b, c… when
+	  their labels don't fit (one was left out, with nothing to say
+	  so); the mouse kept on a chip shows its study's label.
+	- Captures to Studies offers ldn, ny, pm as the studies of a
+	  day's captures.
 	- Drawings on data charts are kept at their times and prices (were
 	  the pixels of the whole chart): they stay on their candles on a
 	  window of another size, a day that goes on, another time frame.

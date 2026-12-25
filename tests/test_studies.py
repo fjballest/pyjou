@@ -26,7 +26,7 @@ def check(cond, what):
 		raise AssertionError(what)
 	print("ok", what)
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QFontMetricsF
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -223,6 +223,24 @@ check(w.datakey == key and w.studyshown() == "nyam" and panel.studyat(key) == ("
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[0][1].center().toPoint())
 settle()
 check(w.studyshown() is None and panel.studyat(key) == (None,), "the first, all the drawings")
+# the bug: a chip that didn't fit was left out, with nothing to say so
+fm = QFontMetricsF(panel.tree.font())
+many = ["london", "nyam", "nypm"]
+wide = sum(fm.horizontalAdvance(x) + 2 * dataview.CHIPPAD + dataview.CHIPGAP for x in ["all"] + many)
+narrow = QRectF(r.left(), r.top(), wide * 0.8 + dataview.profilewidth("d", QRectF(0, 0, wide, 10)), r.height())
+texts = dataview.chiptexts(narrow, fm, "d", many)
+got = dataview.studychips(narrow, fm, "d", many)
+check(texts == ["all", "a", "b", "c"] and [c[0] for c in got] == [None] + many,
+	"studies whose names don't fit: chips a, b, c, none left out: " + str((texts, got)))
+check(dataview.chiptexts(QRectF(r.left(), r.top(), 3000, r.height()), fm, "d", many) == ["all"] + many,
+	"and their names when they fit")
+from PySide6.QtGui import QHelpEvent
+from PySide6.QtWidgets import QToolTip
+at = chips[2][1].center().toPoint()
+QApplication.sendEvent(vp, QHelpEvent(QEvent.Type.ToolTip, at, vp.mapToGlobal(at)))
+settle()
+check(QToolTip.isVisible() and QToolTip.text() == "nyam", "the mouse kept on a chip: its study's name: " + QToolTip.text())
+QToolTip.hideText()
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, chips[1][1].center().toPoint())
 settle()
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, (r.topRight() + QPointF(-30, 5)).toPoint())

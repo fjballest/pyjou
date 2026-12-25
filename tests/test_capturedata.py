@@ -262,6 +262,26 @@ w.capturestudies()
 app.processEvents()
 check(QApplication.overrideCursor() is None and len([sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX)
 	for sh in v.get("shapes", [])]) == 1, "not again: london is there")
+
+# a capture that copies another of its day (saved twice, Dec 2026): left out, said so
+import shutil
+shutil.copy(os.path.join(j, "2612", "day261209.png"), os.path.join(j, "2612", "day261209b.png"))
+w.reload()
+e2 = w.journal.find("day261209b.png")
+w.journal.savedrawing(e2, w.journal.readdrawing(e))
+w.reload()
+w.pending = {}
+w.asktext = lambda *a, **k: "ldn, ny"
+w.capturestudies()
+end = time.time() + 30
+while QApplication.overrideCursor() is not None and time.time() < end:
+	app.processEvents()
+	time.sleep(0.01)
+app.processEvents()
+got = [sh for k, v in w.pending.items() if k.startswith(mainwin.DRAWPFX) for sh in v.get("shapes", [])]
+msg = w.statusBar().currentMessage()
+check(e2 is not None and [sh.get("study") for sh in got] == ["ldn"] and "day261209b.png left out" in msg,
+	"a copy of a capture of its day left out, and said: " + str(([sh.get("study") for sh in got], msg)))
 w.pending = {}
 print("ALL OK")
 os._exit(0)

@@ -11,6 +11,7 @@
 # MainWindow, mainwin.py).
 #
 import contextlib
+import json
 import re
 
 from PySide6.QtGui import QAction, QUndoCommand
@@ -29,7 +30,7 @@ STUDYMAX = 24	# the characters of a study's label, at most
 RECENTKEY = "studies"	# the setting with the labels used last, most recent first
 RECENTMAX = 12	# the labels kept there
 TRADESTUDY = "trade"	# a trade's study: trade<its number>
-CAPTURESTUDIES = "london, nyam, nypm"	# the studies of a day's captures, by their order (Captures to Studies)
+CAPTURESTUDIES = "ldn, ny, pm"	# the studies of a day's captures, by their order (Captures to Studies)
 CAPSTUDIESKEY = "capturestudies"	# the setting with those typed last
 STUDYPAD = 0.15	# of the times of a study's drawings, shown before and after them
 STUDYMIN = 6	# candles shown at least before and after them
@@ -83,6 +84,12 @@ class StudyCmd(QUndoCommand):
 	def undo(self):
 		for it, was in self.items:
 			it.study = was
+
+def drawnas(drawing):
+	"""what drawing (a capture's) draws, the same for two with the same
+	shapes in any order: to tell a capture that copies another"""
+	shapes = (drawing or {}).get("shapes", [])
+	return tuple(sorted(json.dumps(sh, sort_keys=True) for sh in shapes))
 
 class StudiesMixin:
 	"""the studies of the data charts: drawings of a chart that go together, labelled"""
@@ -377,8 +384,10 @@ class StudiesMixin:
 		days shown in the list put on the data of their days, each as a
 		study: its title, if it has one, else by its place in its day, the
 		labels asked (CAPTURESTUDIES; capture<n> past them). A capture
-		whose study the day has already is left out. Each is read by the
-		OCR, one after the other; not saved yet"""
+		whose study the day has already is left out, and so is one whose
+		drawings are those of another of its day (a copy, said in the
+		status bar). Each is read by the OCR, one after the other; not
+		saved yet"""
 		host = self.host or self
 		if host.journal is None or host.data is None or not len(host.data):
 			return
@@ -395,23 +404,30 @@ class StudiesMixin:
 		for e in host.shown:
 			if not e.week and not e.htf and e.day in days and (host.drawingof(e) or {}).get("shapes"):
 				byday.setdefault(e.day, []).append(e)
-		jobs = []
+		jobs, copies = [], []
 		for day, es in sorted(byday.items()):
 			key = ("d", day)
 			have = set(host.chartstudies(*key))
+			seen = set()	# the drawings of the captures of the day before it
 			for i, e in enumerate(sorted(es, key=lambda e: e.name)):
 				label = cleanlabel(e.title) or (labels[i] if i < len(labels) else f"{CAPTURESTUDY}{i + 1}")
-				if label not in have:
+				drawn = drawnas(host.drawingof(e))
+				if drawn in seen:
+					copies.append(e.name)
+				elif label not in have:
 					jobs.append((e, key, label))
 					have.add(label)
+				seen.add(drawn)
+		skipped = f"; {', '.join(copies)} left out, the same drawings as another capture of its day" if copies else ""
 		if not jobs:
-			host.statusBar().showMessage("No captures with drawings to bring (or their studies are there)", 6000)
+			host.statusBar().showMessage("No captures with drawings to bring (or their studies are there)" + skipped, 10000)
 			return
-		host.studyjobs(jobs)
+		host.studyjobs(jobs, skipped)
 
-	def studyjobs(self, jobs):
+	def studyjobs(self, jobs, skipped=""):
 		"""put the drawings of the captures of jobs [(capture, data row, study)]
-		on their charts, one after the other (see capturestudies)"""
+		on their charts, one after the other (see capturestudies); skipped
+		ends what the status bar says when done"""
 		host = self.host or self
 		total, got, days = len(jobs), [0, 0], set()
 		wait = Busy(host)
@@ -423,7 +439,7 @@ class StudiesMixin:
 				host.showdata(host.datakey, force=True)
 			host.statusBar().showMessage(f"{got[0]} drawing{'s' if got[0] != 1 else ''} of {got[1]} capture"
 				f"{'s' if got[1] != 1 else ''} put in studies of {len(days)} day{'s' if len(days) != 1 else ''}, "
-				f"not saved yet" + (f"; {total - got[1]} couldn't be read" if got[1] < total else ""), 10000)
+				f"not saved yet" + (f"; {total - got[1]} couldn't be read" if got[1] < total else "") + skipped, 10000)
 		def step():
 			if not jobs:
 				finish()
