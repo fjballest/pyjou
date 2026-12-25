@@ -1,3 +1,6 @@
+	- The buttons of a chart are in its corners by the price axis,
+	  over the column of its price labels, which is narrower: no
+	  column of their own.
 	- Each indicator runs on its own, at the same time as the others,
 	  the slowest first, and shows when done: a chart takes about the
 	  time of its slowest one, not all of them. Their runs are kept in

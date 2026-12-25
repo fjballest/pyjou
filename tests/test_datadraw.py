@@ -371,6 +371,21 @@ settingswin.settings().setValue(settingswin.KEEPCANDLES, True)
 w.datatf = 15
 w.datazooms.clear()
 
+# ---- the buttons in the corners by the price axis, no column of their own ----
+g = shown(("d", day), 15)
+boxes = {n: dataview.buttonrect(g, n) for n in dataview.BUTTONS}
+right = g.L + g.pw
+check(all(right < b.left() and b.right() <= right + g.R and (b.bottom() <= g.T if dataview.BUTTONCELLS[n][1] == 0
+	else b.top() >= g.T + g.ph) for n, b in boxes.items()),
+	"the buttons over the price labels' column, above and under the plot: " + str(boxes))
+grips = [dataview.cutpath(g).boundingRect(), dataview.marginpath(g).boundingRect()]
+check(not any(b.intersects(q) for b in boxes.values() for q in grips) and
+	not any(a.intersects(b) for a in boxes.values() for b in boxes.values() if a is not b),
+	"clear of the grips at the plot's edge and of each other")
+v.setcross(QPointF(g.L + g.pw / 2, g.T + g.ph / 2))
+tag = v.crosstags(v.cross)[0][0]
+check(tag.right() <= g.W + 1e-6, "the price column no wider than the crosshair's tag needs: " + str((tag, g.W)))
+v.setcross(None)
 # ---- the button to the last candle ----
 g = shown(("d", day), 15)
 top, bot = g.whole[0] + 300, g.whole[1] + 300
