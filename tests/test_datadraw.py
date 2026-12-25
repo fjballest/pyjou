@@ -551,4 +551,12 @@ shown(("d", day), 5)
 check(not w.datageom.hides, "each chart has its own")
 w.pending = {}
 w.close()
+# ---- m1 and m5 share their drawings both ways, the rest only down ----
+saved = dict(w.pending)
+w.pending = {w.drawkey(("d", day), 1): {"shapes": []}, w.drawkey(("d", day), 15): {"shapes": []}}
+check((("d", day), 1) in w.sharedcharts("d", day, 5), "what is drawn on m1 shows on m5")
+check((("d", day), 5) not in w.sharedcharts("d", day, 15) and (("d", day), 1) not in w.sharedcharts("d", day, 15),
+	"but not on m15")
+check((("d", day), 15) in w.sharedcharts("d", day, 5), "m15 shows on m5, as before")
+w.pending = saved
 print("ALL OK")
