@@ -366,6 +366,23 @@ t.startedit()
 QTest.keyClicks(vp, "liquidity")
 v.commitedit()
 check(t.toPlainText() == "liquidity" and v.undo.count() == 1, "edit a text box")
+# the bug: Qt drew its dashed focus frame inside the blue one while writing
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtWidgets import QGraphicsTextItem, QStyle, QStyleOptionGraphicsItem
+states = []
+qtpaint = QGraphicsTextItem.paint
+QGraphicsTextItem.paint = lambda self, p, o, wd=None: (states.append(o.state), qtpaint(self, p, o, wd))
+t.startedit()
+img = QImage(400, 200, QImage.Format.Format_RGB32)
+qp = QPainter(img)
+o = QStyleOptionGraphicsItem()
+o.state = QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_HasFocus
+t.paint(qp, o, None)
+qp.end()
+QGraphicsTextItem.paint = qtpaint
+check(t.editing() and states and not states[-1] & (QStyle.StateFlag.State_HasFocus | QStyle.StateFlag.State_Selected),
+	"a text box being written: Qt draws no frame of its own, only the blue one")
+v.commitedit()
 v.undo.undo()
 check(t.toPlainText() == "EQH sweep", "undo the edit")
 # emptying a text box deletes it

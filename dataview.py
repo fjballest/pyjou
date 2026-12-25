@@ -1236,15 +1236,16 @@ def marginpath(g):
 	return gripath(gripx(g), g.T + g.ph + 2, 1)
 
 BUTTONSIDE, BUTTONGAP = 17, 3	# the side of a button in the corner under the price axis, and between two, pixels
-BUTTONCELLS = {"fit": (0, 0), "last": (1, 0), "scale": (0, 1), "span": (1, 1)}	# (column, row): prices left, times right
+BUTTONCELLS = {"fit": (0, 0), "scale": (1, 0), "span": (0, 1), "last": (1, 1)}	# (column, row): prices above the price axis, times below
 
 def buttonrect(g, name):
-	"""the square of button name (see BUTTONS) of chart g, in a block of
-	two by two right of the time axis, under the price axis"""
+	"""the square of button name (see BUTTONS) of chart g: two of them in
+	a row above the price axis (row 0), right of the title, and two under
+	it (row 1), right of the time axis"""
 	col, row = BUTTONCELLS[name]
 	step = BUTTONSIDE + BUTTONGAP
 	x = g.L + g.pw + g.R - 2 * step + col * step
-	y = g.T + g.ph + BUTTONGAP + row * step
+	y = g.T - step if row == 0 else g.T + g.ph + 2 * BUTTONGAP
 	return QRectF(x, y, BUTTONSIDE, BUTTONSIDE)
 
 def buttonglyph(g, name):
