@@ -461,15 +461,20 @@ dataview.SPANPX = g.cw * g.pw / (g.shown(2 + 17 / 24) - g.shown(0.75)) * 0.99	# 
 v2 = g.spanview()
 check(v2 is not None and abs(v2[2] - 0.75) < 1e-6 and abs(v2[3] - (2 + 17 / 24)) < 1e-6,
 	"with thinner candles, Wednesday and the session before: " + str(v2))
-dataview.SPANPX = 1e6	# none fits
+dataview.SPANPX = g.cw * g.pw / (g.shown(2 + 17 / 24) - g.shown(1.75)) * 0.99	# a session fits
 v2 = g.spanview()
 check(v2 is not None and abs(v2[2] - 1.75) < 1e-6 and abs(v2[3] - (2 + 17 / 24)) < 1e-6,
-	"and else Wednesday alone, 18:00 to 17:00: " + str(v2))
+	"thinner still, Wednesday alone, 18:00 to 17:00: " + str(v2))
+dataview.SPANPX = 1e6	# none fits
+v2 = g.spanview()
+check(v2 is not None and abs(v2[2] - (2 - 1 / 24)) < 1e-6 and abs(v2[3] - (2 + 7 / 24)) < 1e-6,
+	"and else the part of it in the middle of the view, London's, 23:00 to 07:00: " + str(v2))
 dataview.SPANPX = old
 g = shown(("d", day), 15)
 sp = g.spans(10)
-check(sp == [(-6 - 3 * 24, 17 + 2 * 24), (-6 - 24, 17), (-6, 17)],
-	"on a day's chart, Wednesday: from the Friday before to its Friday, with Tuesday, alone: " + str(sp))
+check(sp == [(-6 - 3 * 24, 17 + 2 * 24), (-6 - 24, 17), (-6, 17), (7, 17)],
+	"on a day's chart, Wednesday: from the Friday before to its Friday, with Tuesday, alone, its New York: " + str(sp))
+check(g.spans(-3)[3] == (-6, -1) and g.spans(-1)[3] == (-1, 7), "its evening, its night and London")
 w.datatf = 15
 w.datazooms.clear()
 

@@ -76,7 +76,8 @@ GAPCOLOR = QColor(235, 237, 240)	# the band over that hour, squeezed
 SQUEEZEFIT = 6	# the steps that find where a view starts for a time to be drawn so far across (see startat)
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
-SPANPX = 2.5	# the pixels a candle takes at least in the times the span button shows (see spanview)
+SPANPX = 4	# the pixels a candle takes at least in the times the span button shows (see spanview)
+SESSIONPARTS = ((-6, -1), (-1, 7), (7, 17))	# hours of a session from its day's midnight: evening, night and London, New York
 ROLLSIZE = 15	# the side of the mark of a change of contract, pixels
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
@@ -656,33 +657,38 @@ class Geom:
 	def spans(self, t):
 		"""the times (t0, t1) the span button can show around time t, longest
 		first: the week of t with the Friday before it, the session of t
-		with the one before it, the session of t. A session is a trading
-		day, 18:00 to 17:00; on a chart of periods, a page of them"""
+		with the one before it, the session of t, its part (SESSIONPARTS)
+		with t. A session is a trading day, 18:00 to 17:00; on a chart of
+		periods, a page of them"""
 		if self.periods:
 			k = int(min(max(t // 1, 0), len(self.starts) - 1))
 			return [(k + 1 - m15.PERIODS[self.tf] - 0.5, k + 1.5)]
-		r0, r1 = trange("d")
-		day = 24 if self.kind == "d" else 1	# t a session apart
-		s0, s1 = (r0, r1) if self.kind == "d" else (r0 / 24, r1 / 24)
-		n = int((t - s0) // day)	# the session of t, counted from the chart's first
+		hour = 1 if self.kind == "d" else 1 / 24	# t an hour
+		day = 24 * hour	# t a session apart
+		r0, r1 = m15.DAYSTART * hour, m15.DAYEND * hour
+		n = int((t - r0) // day)	# the session of t, counted from the chart's first
 		if self.kind == "w":	# Monday to Friday, five sessions a week
 			wd = n % WEEKPER
 		else:	# a day a session: its date says which
 			wd = (self.segof(t)[1] if self.segs else self.d).weekday()
 		def around(a, b):	# sessions a to b
-			return (s0 + a * day, s1 + b * day)
-		return [around(n - wd - 1, n - wd + 4), around(n - 1, n), around(n, n)]
+			return (r0 + a * day, r1 + b * day)
+		at = t - n * day	# t in its session's day
+		part = next(((n * day + a * hour, n * day + b * hour) for a, b in SESSIONPARTS
+			if a * hour <= at < b * hour), around(n, n))
+		return [around(n - wd - 1, n - wd + 4), around(n - 1, n), around(n, n), part]
 
 	def spanview(self):
-		"""the view with its times on the week, the two sessions or the
-		session (see spans) of its last candle, the longest whose candles
-		are at least SPANPX wide, prices kept; None with no candles, or
-		when it shows them so already"""
+		"""the view with its times on the week, the two sessions, the
+		session or the part of it (see spans) of the candle in the middle
+		of those in view, the longest whose candles are at least SPANPX
+		wide, prices kept; None with no candles, or when it shows them so
+		already"""
 		on = self.inview()
 		if not len(on):
 			return None
 		tt = (self.bars[0] - self.bars[5]) / self.unit
-		at = float(tt[on[-1]]) + self.cw / 2
+		at = float(tt[on[len(on) // 2]]) + self.cw / 2
 		w0, w1 = self.lim
 		cut = []
 		for a, b in self.spans(at):
@@ -718,19 +724,11 @@ class Geom:
 		return (dt < 0 and self.t0 <= w0 + 1e-6) or (dt > 0 and self.vt1 >= w1 - 1e-6)
 
 	def cutx(self):
-		"""where the grip of the indicators' last candle is, at the right
-		edge when it is past it; None when there are candles before it past
-		that edge (the view moved back from the now), where drawn it would
-		look like the candles and indicators end there"""
+		"""where the grip of the indicators' last candle is: at the right
+		edge when it is past it (it is always there, to be dragged)"""
 		if self.cut is None:
 			return self.X(self.vt1)
-		t = self.tx(self.cut)
-		if t <= self.vt1:
-			return self.X(t)
-		tt = (self.bars[0][:self.shownbars()] - self.bars[5]) / self.unit
-		if np.any((tt >= self.vt1 + 1e-6) & (tt + 1e-6 < t)):
-			return None
-		return self.X(self.vt1)
+		return self.X(min(self.tx(self.cut), self.vt1))
 
 	def cutat(self, x):
 		"""the UTC time (s) where the candle at x ends, for the indicators
@@ -1234,32 +1232,39 @@ def marginpath(g):
 	last candle"""
 	return gripath(gripx(g), g.T + g.ph + 2, 1)
 
-def buttonat(g, share):
-	"""the middle of a button under the price axis of chart g, share of
-	the axis' width from its left"""
-	return g.L + g.pw + g.R * share, g.T + g.ph + GRIP + 4
+BUTTONSIDE, BUTTONGAP = 17, 3	# the side of a button in the corner under the price axis, and between two, pixels
+BUTTONCELLS = {"fit": (0, 0), "last": (1, 0), "scale": (0, 1), "span": (1, 1)}	# (column, row): prices left, times right
 
-BUTTONR = GRIP * 0.7	# half the side of a button under the price axis
+def buttonrect(g, name):
+	"""the square of button name (see BUTTONS) of chart g, in a block of
+	two by two right of the time axis, under the price axis"""
+	col, row = BUTTONCELLS[name]
+	step = BUTTONSIDE + BUTTONGAP
+	x = g.L + g.pw + g.R - 2 * step + col * step
+	y = g.T + g.ph + BUTTONGAP + row * step
+	return QRectF(x, y, BUTTONSIDE, BUTTONSIDE)
+
+def buttonglyph(g, name):
+	"""the middle (x, y) and half side r of the glyph of button name of chart g"""
+	c = buttonrect(g, name).center()
+	return c.x(), c.y(), BUTTONSIDE * 0.34
 
 def lastpath(g):
-	"""the button under the price axis of chart g that moves the view to
-	its last candle (see Geom.lastview): an arrow to a bar"""
-	x, y = buttonat(g, 0.87)
-	r = BUTTONR
+	"""the button that moves the view of chart g to its last candle (see
+	Geom.lastview): an arrow to a bar"""
+	x, y, r = buttonglyph(g, "last")
 	path = QPainterPath()
 	path.moveTo(x - r, y - r)
 	path.lineTo(x + r * 0.4, y)
 	path.lineTo(x - r, y + r)
 	path.closeSubpath()
-	path.addRect(QRectF(x + r * 0.55, y - r, r * 0.45, 2 * r))
+	path.addRect(QRectF(x + r * 0.6, y - r, r * 0.4, 2 * r))
 	return path
 
 def fitpath(g):
-	"""the button under the price axis of chart g that moves the view up
-	or down to the candles shown (see Geom.fitview): an arrow up and one
-	down"""
-	x, y = buttonat(g, 0.13)
-	r = BUTTONR
+	"""the button that moves the view of chart g up or down to the candles
+	shown (see Geom.fitview): an arrow up and one down"""
+	x, y, r = buttonglyph(g, "fit")
 	path = QPainterPath()
 	for d in (-1, 1):
 		path.moveTo(x, y + d * r)
@@ -1268,38 +1273,38 @@ def fitpath(g):
 		path.closeSubpath()
 	return path
 
-def betweenpath(x, y, across):
-	"""a button: two bars and arrows from the middle out to them, the bars
+def betweenpath(x, y, r, across):
+	"""a glyph: two bars and arrows from the middle out to them, the bars
 	above and below x, y, or left and right of it with across"""
-	r = BUTTONR
 	def at(u, v):	# u along the arrows, v across them
 		return QPointF(x + u, y + v) if across else QPointF(x + v, y + u)
 	path = QPainterPath()
 	for d in (-1, 1):
-		a, b = at(d * r, -r), at(d * r * 0.72, r)
-		path.addRect(QRectF(a, b).normalized())
-		path.moveTo(at(d * r * 0.6, 0))
-		path.lineTo(at(d * r * 0.15, -r * 0.5))
-		path.lineTo(at(d * r * 0.15, r * 0.5))
+		path.addRect(QRectF(at(d * r, -r), at(d * r * 0.7, r)).normalized())
+		path.moveTo(at(d * r * 0.55, 0))
+		path.lineTo(at(d * r * 0.05, -r * 0.55))
+		path.lineTo(at(d * r * 0.05, r * 0.55))
 		path.closeSubpath()
 	return path
 
 def scalepath(g):
-	"""the button under the price axis of chart g that scales the prices
-	to the candles shown (see Geom.scaleview): bars above and below"""
-	return betweenpath(*buttonat(g, 0.37), False)
+	"""the button that scales the prices of chart g to the candles shown
+	(see Geom.scaleview): bars above and below"""
+	return betweenpath(*buttonglyph(g, "scale"), False)
 
 def spanpath(g):
-	"""the button under the price axis of chart g that shows a week, two
-	sessions or one (see Geom.spanview): bars left and right"""
-	return betweenpath(*buttonat(g, 0.62), True)
+	"""the button that shows a week, two sessions, one or a part of it in
+	chart g (see Geom.spanview): bars left and right"""
+	return betweenpath(*buttonglyph(g, "span"), True)
+
+GRIPW, GRIPH = 7, 10	# half the width and the height of a grip's triangle as drawn (GRIP is its reach for the mouse)
 
 def gripath(x, y, dir):
 	"""a grip: a triangle pointing at x, y, from below (dir 1) or above (-1)"""
 	path = QPainterPath()
 	path.moveTo(x, y)
-	path.lineTo(x - GRIP, y + dir * GRIP * 1.4)
-	path.lineTo(x + GRIP, y + dir * GRIP * 1.4)
+	path.lineTo(x - GRIPW, y + dir * GRIPH)
+	path.lineTo(x + GRIPW, y + dir * GRIPH)
 	path.closeSubpath()
 	return path
 
@@ -1314,16 +1319,28 @@ GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mo
 }
 # the grips that are buttons: the Geom method of the view they go to
 BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
-GRIPALPHA, HOTALPHA = 150, 230	# the fill of a grip, and of one under the mouse
+GRIPALPHA, HOTALPHA = 170, 240	# the fill of a grip, and of one under the mouse
+BUTTONROUND = 3	# the radius of a button's corners, pixels
 
 def paintgrip(p, g, name, hot=False):
-	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse"""
+	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse: a
+	button is a rounded square with its glyph in white"""
 	path, col = GRIPLOOKS[name]
 	fill = QColor(col)
 	fill.setAlpha(HOTALPHA if hot else GRIPALPHA)
-	p.setPen(QPen(col.darker(130) if hot else col, 2.0 if hot else 1.2))
-	p.setBrush(fill)
-	p.drawPath(path(g))
+	if name in BUTTONS:
+		p.setPen(QPen(col.darker(130), 1.0) if hot else Qt.PenStyle.NoPen)
+		p.setBrush(fill)
+		p.drawRoundedRect(buttonrect(g, name), BUTTONROUND, BUTTONROUND)
+		p.setPen(Qt.PenStyle.NoPen)
+		p.setBrush(QColor("white"))
+		p.drawPath(path(g))
+	else:
+		pen = QPen(col.darker(130) if hot else col.darker(115), 1.5 if hot else 1.0)
+		pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+		p.setPen(pen)
+		p.setBrush(fill)
+		p.drawPath(path(g))
 	p.setBrush(Qt.BrushStyle.NoBrush)
 
 def paintcut(p, g):

@@ -27,6 +27,8 @@ def check(cond, what):
 	print("ok", what)
 
 from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QPixmap
 app = QApplication(sys.argv)
 import sandbox
 import m15
@@ -281,8 +283,8 @@ m5.datazooms[(*m5.datakey, m5.datashowntf)] = (g.top, g.bot, g.t0 - back, g.vt1 
 m5.showdata(m5.datakey, force=True)
 app.processEvents()
 g = m5.datageom
-check(g.tx(g.cut) > g.vt1 and g.cutx() is None and dataview.cutpath(g).isEmpty(),
-	"m5 moved back from its now: no grip of the indicators' end at its right edge, as if cut there")
+check(g.tx(g.cut) > g.vt1 and abs(g.cutx() - g.X(g.vt1)) < 1e-6 and not dataview.cutpath(g).isEmpty(),
+	"m5 moved back from its now: the grip of the indicators' end still there, at its right edge")
 # a week: the whole of it in m15 and h4, the others at their scales, up to its end
 d0 = m15.Data.daydate(days[-1])
 monday = d0 - timedelta(days=d0.weekday())
@@ -725,5 +727,17 @@ w.indicatorschanged()
 check(set(drawn) == {p for p in w.panes.values() if p.datakey is not None}, "indicators changed: every pane drawn again")
 for p in w.panes.values():
 	del p.showdata
+# the bug: a chart drawn again at another size (the window, now a pane,
+# had a bigger chart) was shown small, in a corner of the old one's room
+p = w.panes[60]
+v = p.view
+big = QPixmap(4000, 2000)
+v.pixitem.setPixmap(big)
+v.scene().setSceneRect(QRectF(big.rect()))
+v.fit()
+p.redrawdata(wait=True)
+app.processEvents()
+check(v.scene().sceneRect() == v.pixitem.boundingRect() and v.pixitem.pixmap().width() < 4000,
+	"a chart drawn again at another size fills its pane: " + str((v.scene().sceneRect(), v.pixitem.boundingRect())))
 w.close()
 print("ALL OK")

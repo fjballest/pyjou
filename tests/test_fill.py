@@ -226,7 +226,7 @@ qp = QPainter(img)
 v.drawcrosstags(qp, v.cross)
 v.overfn(qp)
 qp.end()
-c = img.pixelColor(int(gx), int(gc.T + gc.ph + 8))
+c = img.pixelColor(int(dataview.gripx(gc) - dataview.GRIPW / 3), int(gc.T + gc.ph + 8))
 check(c.red() > c.blue() + 60, "and the grip is drawn over it: " + c.name())
 check(v.crosstags(QPointF(gx, gc.T + gc.ph + 6)) == [] and v.crosstags(QPointF(gc.L + gc.pw + 20, gc.T + 50)) == [],
 	"no price or time tags with the crosshair on an axis")

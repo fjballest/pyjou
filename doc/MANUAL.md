@@ -1093,22 +1093,26 @@ Scrolling around the center of the chart zooms in or out on both, there.
 Scrolling anywhere else moves the chart: up and down over its prices,
 sideways over its times. With ⇧ held, scrolling anywhere zooms in or out on
 both, around the mouse. A double click on an axis shows all of it again.
-The yellow buttons under the price axis move or scale the chart; each chart
-(and each pane of the multi-TF view) has its own. From the left:
+The four yellow buttons in the corner under the price axis move or scale
+the chart; each chart (and each pane of the multi-TF view) has its own.
+Those on the left are for the prices, those on the right for the times:
 
-- **Up or down** (two arrows, up and down): moves the chart up or down, at
-  the same scale, to show the candles of the times shown; when they don't
-  fit, the close of the last one is put in the middle.
-- **Fit prices** (arrows out to a bar above and one below): scales the
-  prices so the candles of the times shown fill the chart, with a little
-  room above and below them. The times stay.
-- **Fit times** (arrows out to a bar left and one right): shows the week of
-  the last candle in view, with the Friday before it; or that session (a
-  trading day, 18:00 to 17:00) and the one before it; or that session alone:
-  the longest whose candles are not too thin for the chart's width. A week
-  of m15 fits, of m5 two sessions, of m1 one. In D, W or M it shows a page of
-  candles. The prices stay: Fit prices after it fits them too.
-- **Last** (an arrow to a bar): moves the chart, at the same scale, to end
+- **Up or down** (top left; two arrows, up and down): moves the chart up
+  or down, at the same scale, to show the candles of the times shown; when
+  they don't fit, the close of the last one is put in the middle.
+- **Fit prices** (bottom left; arrows out to a bar above and one below):
+  scales the prices so the candles of the times shown fill the chart, with
+  a little room above and below them. The times stay.
+- **Fit times** (bottom right; arrows out to a bar left and one right):
+  around the candle in the middle of those in view, shows its week with the
+  Friday before it; or its session (a trading day, 18:00 to 17:00) and the
+  one before it; or its session alone; or its part of the session (the
+  evening, 18:00 to 23:00; the night and London, 23:00 to 07:00; New York,
+  07:00 to 17:00): the longest whose candles are 4 pixels wide or more. On a
+  wide window a week of m15 fits, of m5 two sessions, of m1 a part. In D, W
+  or M it shows a page of candles. The prices stay: Fit prices after it
+  fits them too.
+- **Last** (top right; an arrow to a bar): moves the chart, at the same scale, to end
   at the last candle of its day or week (of the period, in D, W or M; of the
   now, in a pane of the multi-TF view), up or down to show the last candles
   that fit.
@@ -1370,8 +1374,10 @@ run them only up to the candle under it, to see what they drew then: the
 candles after it are still shown, with a dashed orange line where they
 start, and what the indicators draw past their last candle (bar_index + n,
 or a time to come) goes in the room right of the candles shown, as usual,
-not over the candles after the triangle. Each day and week of a window keeps its
-own; a double click on it puts it back at the last candle. Both
+not over the candles after the triangle. When it is past the right edge
+of the chart (the chart moved back) it waits at that edge. Each day and
+week of a window keeps its own; a double click on it puts it back at the
+last candle. Both
 triangles show brighter under the mouse, as things you can drag.
 
 **Indicators ▸ Settings** shows the inputs of an indicator as TradingView

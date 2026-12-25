@@ -1119,10 +1119,11 @@ class DataModeMixin:
 		tf = self.datashowntf
 		was = self.datageom.margin
 		if self.renderdata(kind, d, self.datapath, tf, self.getlow() if m15.needslow(tf) else None, wait) is not None and self.view.pixitem is not None:
-			if self.datageom.margin != was:	# the drawings are put where they go now
-				self.showdata(self.datakey, force=True)
+			pix = QPixmap(self.datapath)
+			if self.datageom.margin != was or pix.size() != self.view.pixitem.pixmap().size():
+				self.showdata(self.datakey, force=True)	# the drawings are put where they go now, the view fits it
 				return
-			self.view.pixitem.setPixmap(QPixmap(self.datapath))
+			self.view.pixitem.setPixmap(pix)
 			self.sharpchart()
 
 	def indicatorsdone(self):

@@ -52,10 +52,26 @@ class Mapper:
 		return S.t[0] + k * self.tfms
 
 	def X(self, x, xloc):
+		"""the chart x of bar index or time x; past the last bar, as many
+		candles' widths right of it as bars (as TradingView draws bars to
+		come), not at their times: those may fall in hours squeezed or
+		closed, as 17:00 to 18:00"""
 		t = self.ms(x, xloc)
 		if t is None:
 			return None
+		last = int(self.S.t[-1]) + self.shift if self.S is not None and self.S.n else None
+		if last is None or t <= last:
+			return self.xof(t)
+		return self.xof(last) + (t - last) / self.tfms * self.candlepx(last)
+
+	def xof(self, t):
+		"""the chart x of the middle of the candle starting at t (ms)"""
 		return self.g.X(self.g.tx(t / 1000) + self.half)
+
+	def candlepx(self, t):
+		"""the width drawn of the candle starting at t (ms)"""
+		u = self.g.tx(t / 1000)
+		return self.g.X(u + 2 * self.half) - self.g.X(u)
 
 	def Y(self, p):
 		if p is None or R.isna(p):

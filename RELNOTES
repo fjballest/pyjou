@@ -3,11 +3,24 @@
 	  only; Copy from borrows another's; Use for All Time Frames makes
 	  one set for all again; "m15 Uses the Common Set" drops its own.
 	- Two more yellow buttons under the price axis of a data chart,
-	  each chart its own: one scales the prices so the candles shown
-	  fill the chart, with a little room above and below; the other
-	  shows the week of the last candle in view with the Friday before
-	  it, or that session and the one before, or that session alone,
-	  the longest whose candles are not too thin (a page in D, W, M).
+	  each chart its own, the four now a block of two by two, rounded
+	  squares (prices left, times right): one scales the prices so the
+	  candles shown fill the chart, with a little room above and below;
+	  the other shows, around the candle in the middle of the view, its
+	  week with the Friday before it, or its session and the one
+	  before, or its session alone, or its part (evening; night and
+	  London, 23:00 to 07:00; New York), the longest whose candles are
+	  4 pixels wide or more (a page in D, W, M). The triangles of the
+	  indicators' end and of the room after the candles are smaller.
+	- The triangle of the indicators' end is always shown, at the
+	  right edge when the chart moved back from it (it was hidden).
+	- What indicators draw past their last bar on m1 to m5 (ICTcotas'
+	  labels and boxes) fell in the hour closed at 17:00, drawn two
+	  candles wide, a line down the chart's end: bars to come are now
+	  a candle's width apart, as TradingView draws them.
+	- A pane of the multi-TF view drawn again at another size (the
+	  window, as a pane, had a bigger chart) was shown small, in a
+	  corner: it is fitted to its pane again.
 	- Drawings on m1 show on m5 and those on m5 on m1; from m15 up a
 	  drawing still shows on its own time frame and those below.
 	- A text box being written has a blue frame and a wider caret, so

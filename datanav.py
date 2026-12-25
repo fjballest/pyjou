@@ -173,7 +173,7 @@ class DataNavMixin:
 			return None
 		q = self.view.mapToScene(ev.position().toPoint())
 		for name in dataview.BUTTONS:
-			if dataview.GRIPLOOKS[name][0](g).boundingRect().adjusted(-3, -3, 3, 3).contains(q):
+			if dataview.buttonrect(g, name).adjusted(-1, -1, 1, 1).contains(q):
 				return name
 		return None
 

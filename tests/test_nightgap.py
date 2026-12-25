@@ -148,6 +148,26 @@ y = int(gc.Y((top + bot) / 2))
 check(all(img.pixelColor(int(x), y).red() > 200 and img.pixelColor(int(x), y).green() < 50
 	for x in (gc.L + 5, gc.L + gc.pw / 2, gc.L + gc.pw - 5)), "it still goes right across the chart")
 
+# ---- drawn past the last bar, after a day's close: the bug, all of it
+# went in the squeezed hour to 18:00, a line down the chart's end ----
+gc = Geom(data, "d", day, 15, cont=True)
+gc.squeezenights()
+class Bars:	# a run's bars: those of the day, to its close
+	pass
+S = Bars()
+wall, zero = gc.bars[0], gc.bars[5]
+own = (wall - zero) / gc.unit
+S.t = [int(u) * 1000 for u in gc.utcs[(own >= m15.DAYSTART) & (own < m15.DAYEND)]] if gc.utcs is not None else []
+if not S.t:
+	S.t = [int(m15.daystart([m15.Data.dayn(day)])[0] + k * 900) * 1000 for k in range(92)]
+S.n = len(S.t)
+m = draw.Mapper(gc, S, 15)
+px = m.X(S.n - 1, "bi") - m.X(S.n - 2, "bi")
+xs = [m.X(S.n - 1 + k, "bi") for k in (0, 4, 20)]
+check(abs(xs[1] - xs[0] - 4 * px) < 1e-6 and abs(xs[2] - xs[0] - 20 * px) < 1e-6,
+	"bars to come are a candle's width apart, as many as bars: " + str((px, xs)))
+check(abs(m.X(S.t[-1] + 4 * 900000, "bt") - xs[1]) < 1e-6, "and so are times to come")
+
 # ---- in the window ----
 def settle():
 	for _ in range(30):
