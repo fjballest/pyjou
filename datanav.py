@@ -178,8 +178,9 @@ class DataNavMixin:
 		return None
 
 	def pressbutton(self, name):
-		"""move the chart, at the same scale, as button name does (see
-		dataview.BUTTONS): to its last candles, or up or down to those shown"""
+		"""move or scale the chart as button name does (see
+		dataview.BUTTONS): to its last candles, up or down to those shown, its
+		prices scaled to them, or its times to a week, two sessions or one"""
 		g = self.datageom
 		if g is None or self.datakey is None:
 			return

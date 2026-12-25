@@ -7,7 +7,8 @@
 # (Hide Portion) are cut out of its drawing, and their handle shows them
 # again or forgets them; rows with changes not saved are dark blue;
 # the buttons under the price axis move the chart to its last candle,
-# or up or down to the candles shown
+# or up or down to the candles shown, scale its prices to them, or show
+# a week, two sessions or one
 #
 import os
 import sys
@@ -422,6 +423,53 @@ settle()
 g2 = w.datageom
 check(abs((g2.top + g2.bot) / 2 - cl[k]) < 1e-6 and abs(g2.top - g2.bot - 4) < 1e-6,
 	"when they don't fit, the last one's close in the middle: " + str((g2.top, g2.bot, cl[k])))
+# the next one: the prices scaled to the candles shown, times kept
+w.datazooms[("d", day, 15)] = (g2.whole[0] + 300, g2.whole[1] - 300, g2.lim[0] + 2, g2.lim[0] + 6)
+g = shown(("d", day), 15)
+c = dataview.scalepath(g).boundingRect().center()
+QTest.mouseMove(vp, vpat(c.x(), c.y()))
+settle()
+check(v.pixitem.hot == "scale", "the button to fit the prices lights up under the mouse")
+QTest.mouseClick(vp, L, NO, vpat(c.x(), c.y()))
+settle()
+g2 = w.datageom
+on = g.inview()
+hi, lo = g.bars[2][on].max(), g.bars[3][on].min()
+room = (g2.top - g2.bot) * dataview.LASTPAD
+check((g2.t0, g2.vt1) == (g.t0, g.vt1) and abs(g2.top - hi - room) < 1e-6 and abs(lo - g2.bot - room) < 1e-6,
+	"a click on it: those candles fill the chart, a little room above and below: " + str((g2.top, g2.bot, hi, lo)))
+check(g2.scaleview() is None, "there already: a click does nothing")
+# the one after it: the times to a week, two sessions or one, prices kept
+sat = date(2026, 12, 7)	# the Monday of the second week
+g = shown(("w", sat), 15)
+w.datazooms[("w", sat, 15)] = (g.whole[0] + 50, g.whole[1] + 50, 2.1, 2.4)
+g = shown(("w", sat), 15)
+c = dataview.spanpath(g).boundingRect().center()
+QTest.mouseClick(vp, L, NO, vpat(c.x(), c.y()))
+settle()
+g2 = w.datageom
+wk = g.spans(2.3)[0]
+want = (max(wk[0], g.lim[0]), min(wk[1], g.lim[1]))
+check(abs(wk[0] - (-1.25)) < 1e-9 and abs(wk[1] - (4 + 17 / 24)) < 1e-9, "a week: from the Friday before it: " + str(wk))
+check(abs(g2.t0 - want[0]) < 1e-6 and abs(g2.vt1 - want[1]) < 1e-6 and abs(g2.top - g.top) < 1e-6,
+	"a click on it: the week of m15 shown, as far as the chart goes, prices kept: " + str((g2.t0, g2.vt1, want)))
+check(g2.spanview() is None, "there already: a click does nothing")
+old = dataview.SPANPX
+w.datazooms[("w", sat, 15)] = (g.whole[0], g.whole[1], 2.1, 2.4)
+g = shown(("w", sat), 15)
+dataview.SPANPX = g.cw * g.pw / (g.shown(2 + 17 / 24) - g.shown(0.75)) * 0.99	# two sessions fit, not a week
+v2 = g.spanview()
+check(v2 is not None and abs(v2[2] - 0.75) < 1e-6 and abs(v2[3] - (2 + 17 / 24)) < 1e-6,
+	"with thinner candles, Wednesday and the session before: " + str(v2))
+dataview.SPANPX = 1e6	# none fits
+v2 = g.spanview()
+check(v2 is not None and abs(v2[2] - 1.75) < 1e-6 and abs(v2[3] - (2 + 17 / 24)) < 1e-6,
+	"and else Wednesday alone, 18:00 to 17:00: " + str(v2))
+dataview.SPANPX = old
+g = shown(("d", day), 15)
+sp = g.spans(10)
+check(sp == [(-6 - 3 * 24, 17 + 2 * 24), (-6 - 24, 17), (-6, 17)],
+	"on a day's chart, Wednesday: from the Friday before to its Friday, with Tuesday, alone: " + str(sp))
 w.datatf = 15
 w.datazooms.clear()
 
