@@ -83,7 +83,7 @@ if sys.platform == 'darwin':
     bar = Analysis(
         ['tradebar.py'],
         pathex=['.'],
-        datas=[('phone.html', '.')],	# the page of Phone Access (phone.py)
+        datas=[('phone.html', '.'), ('phonesetup.html', '.'), ('phonesw.js', '.')],	# the pages of Phone Access (phone.py)
         excludes=['torch', 'torchvision', 'easyocr', 'cv2', 'mainwin', 'tradeedit'],
         noarchive=False,
         optimize=0,

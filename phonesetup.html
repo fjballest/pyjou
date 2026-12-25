@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!--
+	TradeBar's page setting a phone up for https (phone.py serves it on
+	the plain port when the page is served with https, TLSPORT): the
+	phone is told to trust the certificate authority TradeBar made for
+	this Mac, once; then the page goes on to the https one, which works
+	offline too. It looks for it (an image of it loading) until it can.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>TradeBar: set up this phone</title>
+<style>
+:root { --bg: #f4f5f8; --card: #fff; --ink: #1e1e1e; --dim: #6b7280; --accent: #3b4760; --up: #2e9b47; }
+@media (prefers-color-scheme: dark) {
+	:root { --bg: #111317; --card: #1c1f25; --ink: #e8e8ea; --dim: #9aa0aa; --accent: #9fb0d6; --up: #4cc26a; }
+}
+body {
+	margin: 0; background: var(--bg); color: var(--ink);
+	font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+	padding: calc(env(safe-area-inset-top) + 16px) 16px 24px;
+}
+main { max-width: 600px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 12px; }
+ol { padding-left: 22px; }
+li { margin: 0 0 12px; }
+.card { background: var(--card); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+a.button, button {
+	display: inline-block; border: 0; border-radius: 10px; padding: 10px 16px; font: inherit;
+	background: var(--accent); color: var(--bg); text-decoration: none; font-weight: 600;
+}
+.dim { color: var(--dim); font-size: 14px; }
+.ok { color: var(--up); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<h1>Set up this phone for TradeBar</h1>
+<div class="card" id="state">Looking for TradeBar with https…</div>
+<div id="steps" hidden>
+<p>Once, so the phone can talk to this Mac safely and keep the last
+week to look at when the Mac is away:</p>
+<ol>
+<li><a class="button" id="ca" href="ca.crt">Get the certificate</a><br>
+<span class="dim">Safari asks whether to download a configuration profile: Allow.</span></li>
+<li>In Settings, tap <b>Profile Downloaded</b> at the top (or General ▸ VPN &amp;
+Device Management ▸ TradeBar), then <b>Install</b>.</li>
+<li>Settings ▸ General ▸ About ▸ <b>Certificate Trust Settings</b>: turn on
+<b>TradeBar</b>.</li>
+<li>Come back here: this page goes on to TradeBar by itself. There, Share ▸
+<b>Add to Home Screen</b>, and remove the TradeBar kept there before.</li>
+</ol>
+<button id="again">Check again</button>
+<p class="dim">Or <a id="open" href="#">open TradeBar with https</a> now: if
+the phone doesn't trust it yet, Safari says why.</p>
+</div>
+</main>
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("k") || "";
+const SECURE = "https://" + location.hostname + ":TLSPORT/";
+const args = "?k=" + encodeURIComponent(KEY);
+document.getElementById("ca").href = "ca.crt" + args;
+document.getElementById("open").href = SECURE + args;
+const LOOKWAIT = 6000;	// ms the https page is looked for before the steps are shown
+
+// the https page, when the phone trusts its certificate (its icon loads)
+function look() {
+	const img = new Image();
+	const fail = (why) => {
+		document.getElementById("state").textContent = why;
+		document.getElementById("steps").hidden = false;
+	};
+	const t = setTimeout(() => fail("TradeBar doesn't answer with https (yet)."), LOOKWAIT);
+	img.onload = () => {
+		clearTimeout(t);
+		document.getElementById("state").innerHTML = '<span class="ok">This phone trusts TradeBar.</span> Opening it…';
+		location.replace(SECURE + args);
+	};
+	img.onerror = () => {
+		clearTimeout(t);
+		fail("This phone doesn't trust TradeBar's certificate yet.");
+	};
+	img.src = SECURE + "icon.png" + args + "&t=" + Date.now();
+}
+
+document.getElementById("again").addEventListener("click", look);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
+look();
+</script>
+</body>
+</html>

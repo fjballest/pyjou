@@ -45,6 +45,14 @@ CANDLEW = 8		# pixels a candle, between those: the page shows them at half that
 KINDS = {"d": 1, "w": 5}	# a chart of a day or a week: the days it has
 DAYS = 60		# days a page of a journal has
 PAGE = "phone.html"	# the page, next to this file (and in the app)
+SETUPPAGE = "phonesetup.html"	# the page setting the phone up for https
+WORKER = "phonesw.js"	# the page's service worker: keeps what offline lists, for when the Mac is away
+KEEPDAYS = 7		# days back from the newest the phone keeps (offline)
+TLSPORT = PORT + 1	# where it listens with https; the plain one then sets the phone up for it
+CADAYS = 3650		# days the certificate authority made for the phone lasts
+CERTDAYS = 800		# days a server's certificate lasts (iOS takes 825 at most)
+RENEW = 30		# days before it ends that one is made again
+CAFILE, CAKEY, CERTFILE, CERTKEY, CERTNAMES = "ca.pem", "ca.key", "cert.pem", "cert.key", "cert.names"
 
 def newkey():
 	"""a random pairing key"""
@@ -107,6 +115,85 @@ def hostname(ip):
 		if n:
 			return n + ".local"
 	return ip
+
+# ---- https: a certificate authority of this Mac's own, which the phone
+# is told to trust once, and a certificate for the server's names signed
+# by it, made again when the names change or it is about to end. Made
+# with the system's openssl, kept in a folder of their own (keys 600)
+
+def openssl(*args):
+	"""run openssl with args; OSError saying why when it fails"""
+	try:
+		r = subprocess.run(["openssl", *args], capture_output=True, text=True, timeout=60)
+	except (OSError, subprocess.SubprocessError) as x:
+		raise OSError(f"openssl: {x}") from x
+	if r.returncode != 0:
+		raise OSError(f"openssl {args[0]}: {r.stderr.strip().splitlines()[-1] if r.stderr.strip() else r.returncode}")
+	return r.stdout
+
+def writeconf(path, text):
+	with open(path, "w", encoding="utf-8") as f:
+		f.write(text)
+
+def endsoon(cert, days):
+	"""whether certificate file cert ends within days (or can't be read)"""
+	try:
+		openssl("x509", "-in", cert, "-noout", "-checkend", str(days * 86400))
+	except OSError:
+		return True
+	return False
+
+def certs(d, names, who):
+	"""(certificate, key, CA certificate) files for a server of host
+	names (DNS names or IPv4 addresses) in folder d, made when missing,
+	for other names or ending soon; who names the authority (the Mac)"""
+	os.makedirs(d, exist_ok=True)
+	ca, cakey = os.path.join(d, CAFILE), os.path.join(d, CAKEY)
+	cert, key, kept = (os.path.join(d, n) for n in (CERTFILE, CERTKEY, CERTNAMES))
+	cfg = os.path.join(d, "openssl.cnf")
+	if not os.path.exists(ca) or not os.path.exists(cakey) or endsoon(ca, RENEW):
+		writeconf(cfg, "[req]\ndistinguished_name = dn\n[dn]\n[ca]\n"
+			"basicConstraints = critical, CA:TRUE\nkeyUsage = critical, keyCertSign, cRLSign\n"
+			"subjectKeyIdentifier = hash\n")
+		openssl("req", "-new", "-x509", "-config", cfg, "-extensions", "ca", "-newkey", "rsa:2048", "-nodes",
+			"-sha256", "-days", str(CADAYS), "-subj", f"/CN=TradeBar {who}", "-keyout", cakey, "-out", ca)
+		os.chmod(cakey, 0o600)
+		if os.path.exists(kept):
+			os.remove(kept)	# the server's, signed by the one before
+	want = " ".join(names)
+	try:
+		with open(kept, encoding="utf-8") as f:
+			have = f.read().strip()
+	except OSError:
+		have = None
+	if have == want and os.path.exists(key) and not endsoon(cert, RENEW):
+		return cert, key, ca
+	alt = ", ".join(f"IP:{n}" if isaddress(n) else f"DNS:{n}" for n in names)
+	writeconf(cfg, "[req]\ndistinguished_name = dn\n[dn]\n[server]\n"
+		f"subjectAltName = {alt}\nbasicConstraints = CA:FALSE\n"
+		"keyUsage = critical, digitalSignature, keyEncipherment\nextendedKeyUsage = serverAuth\n")
+	csr = os.path.join(d, "cert.csr")
+	openssl("req", "-new", "-config", cfg, "-newkey", "rsa:2048", "-nodes", "-sha256",
+		"-subj", f"/CN={names[0]}", "-keyout", key, "-out", csr)
+	os.chmod(key, 0o600)
+	openssl("x509", "-req", "-in", csr, "-CA", ca, "-CAkey", cakey, "-set_serial", "0x" + secrets.token_hex(8),
+		"-days", str(CERTDAYS), "-sha256", "-extfile", cfg, "-extensions", "server", "-out", cert)
+	os.remove(csr)
+	writeconf(kept, want + "\n")
+	return cert, key, ca
+
+def isaddress(name):
+	try:
+		ipaddress.ip_address(name)
+	except ValueError:
+		return False
+	return True
+
+def cader(ca):
+	"""CA certificate file ca as DER bytes, what a phone installs"""
+	import ssl
+	with open(ca, encoding="ascii") as f:
+		return ssl.PEM_cert_to_DER_cert(f.read())
 
 # ---- the data, read from the apps' files
 
@@ -388,39 +475,69 @@ class Gui:
 			raise box["x"]
 		return box["v"]
 
+class Listener(ThreadingHTTPServer):
+	daemon_threads = True
+
+	def handle_error(self, request, address):
+		pass	# a phone gone, or not trusting the certificate yet: nothing to do here
+
 class Server:
 	"""the web server for the phone, at addr:port, for the requests that
 	carry key; journals and roadbook are functions giving the journals'
 	folders and the roadbook's (None when there is none); failed is
-	told the errors of requests"""
-	def __init__(self, addr, key, journals, roadbook, port=PORT, names=(), failed=None):
+	told the errors of requests. With tls, (certificate, key, CA
+	certificate) files (see certs), the page is served with https at
+	tlsport, and the plain one only sets the phone up for it"""
+	def __init__(self, addr, key, journals, roadbook, port=PORT, names=(), failed=None, tls=None, tlsport=TLSPORT):
 		self.key = key
 		self.failed = failed or (lambda text: None)	# told what failed, from the request's thread
 		self.journals = journals
 		self.roadbook = roadbook
 		self.gui = Gui()
 		self.icon = None	# the icon of the page, PNG bytes
+		self.tls = tls
 		server = self
 
-		class Handler(Request):
+		class Plain(Request):
 			srv = server
-		self.httpd = ThreadingHTTPServer((addr, port), Handler)
-		self.httpd.daemon_threads = True
-		self.addr, self.port = self.httpd.server_address[:2]
-		self.hosts = {f"{h}:{self.port}".lower() for h in (self.addr, *names)}
-		self.thread = None
+			routes = SETUPROUTES if tls else ROUTES
+
+		class Secure(Request):
+			srv = server
+			routes = ROUTES
+		self.httpds = [Listener((addr, port), Plain)]
+		self.addr, self.port = self.httpds[0].server_address[:2]
+		self.tlsport = None
+		if tls:
+			import ssl
+			ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+			ctx.load_cert_chain(tls[0], tls[1])
+			s = Listener((addr, tlsport), Secure)
+			s.socket = ctx.wrap_socket(s.socket, server_side=True, do_handshake_on_connect=False)	# in the request's thread
+			self.httpds.append(s)
+			self.tlsport = s.server_address[1]
+		ports = [p for p in (self.port, self.tlsport) if p]
+		self.hosts = {f"{h}:{p}".lower() for h in (self.addr, *names) for p in ports}
+		self.threads = []
 
 	def start(self):
-		self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-		self.thread.start()
+		self.threads = [threading.Thread(target=s.serve_forever, daemon=True) for s in self.httpds]
+		for t in self.threads:
+			t.start()
 
 	def stop(self):
-		self.httpd.shutdown()
-		self.httpd.server_close()
+		for s in self.httpds:
+			s.shutdown()
+			s.server_close()
 
 	def url(self, host=None):
-		"""the link that pairs a phone: the page, with the key"""
+		"""the link that pairs a phone: the page, with the key (with https,
+		the plain page setting the phone up for it)"""
 		return f"http://{host or self.addr}:{self.port}/?k={self.key}"
+
+	def tlsurl(self, host=None):
+		"""the page with https, or None without it"""
+		return f"https://{host or self.addr}:{self.tlsport}/?k={self.key}" if self.tlsport else None
 
 	def journal(self, q):
 		"""the folder of journal number j of the request, or None"""
@@ -429,8 +546,10 @@ class Server:
 		return js[j] if 0 <= j < len(js) else None
 
 class Request(BaseHTTPRequestHandler):
-	"""one request of the phone: the routes are in ROUTES"""
+	"""one request of the phone: the routes are in routes (ROUTES, or
+	SETUPROUTES)"""
 	srv = None
+	routes = {}
 	server_version = "TradeBar"
 
 	def log_message(self, fmt, *args):
@@ -448,7 +567,7 @@ class Request(BaseHTTPRequestHandler):
 		if not any(hmac.compare_digest(x, self.srv.key) for x in (given, kept) if x):
 			return self.send(403, "text/html", NOTPAIRED)
 		self.newcookie = given if given and given != kept else None
-		fn = ROUTES.get(u.path)
+		fn = self.routes.get(u.path)
 		if fn is None:
 			return self.send(404, "text/plain", b"TradeBar: not found\n")
 		try:
@@ -483,16 +602,26 @@ and scan it with the phone's camera.</p>
 def jsonof(v):
 	return "application/json", json.dumps(v).encode()
 
-def pagefile():
-	"""the path of the page: next to this file, or in the app built"""
+def pagefile(name=PAGE):
+	"""the path of page name: next to this file, or in the app built"""
 	for base in (getattr(sys, "_MEIPASS", None), os.path.dirname(os.path.abspath(__file__))):
-		if base and os.path.isfile(os.path.join(base, PAGE)):
-			return os.path.join(base, PAGE)
-	raise OSError(f"no {PAGE}")
+		if base and os.path.isfile(os.path.join(base, name)):
+			return os.path.join(base, name)
+	raise OSError(f"no {name}")
 
 def getpage(srv, q):
 	with open(pagefile(), "rb") as f:
 		return "text/html", f.read()
+
+def getsetup(srv, q):
+	"""the page setting the phone up for https (on the plain server), with
+	the port of the https one"""
+	with open(pagefile(SETUPPAGE), encoding="utf-8") as f:
+		return "text/html", f.read().replace("TLSPORT", str(srv.tlsport)).encode()
+
+def getca(srv, q):
+	"""the certificate of the authority to trust, as the phone installs it"""
+	return "application/x-x509-ca-cert", cader(srv.tls[2])
 
 def geticon(srv, q):
 	"""the icon of the page on the Home Screen: TradeBar's"""
@@ -533,6 +662,48 @@ def gettradeimg(srv, q):
 	if not os.path.isfile(p):
 		return None
 	return "image/png", srv.gui.run(capturepng, p)
+
+def getworker(srv, q):
+	with open(pagefile(WORKER), "rb") as f:
+		return "text/javascript", f.read()
+
+def keptdays(days, n=KEEPDAYS):
+	"""the days of days (dates) within n days of the newest"""
+	return [d for d in days if days and (max(days) - d).days < n]
+
+def getoffline(srv, q):
+	"""what the phone keeps for when it can't reach the Mac: the
+	addresses (without the key) of the page, the trades and the days of
+	the last KEEPDAYS, with their captures and charts, as the page asks
+	for them; ["/"...]"""
+	from urllib.parse import urlencode
+	urls = ["/", "/icon.png", "/journals", "/rb?type="]
+	d = srv.roadbook()
+	ts = trades(d) if d else []
+	recent = set(keptdays([date.fromisoformat(t["date"]) for t in ts]))
+	for t in ts:
+		if date.fromisoformat(t["date"]) in recent:
+			urls.append(f"/trade?id={t['trade']}")
+			urls += [f"/trade.png?id={t['trade']}&i={i}" for i, g in enumerate(t["graphs"])
+				if os.path.isfile(graphpath(d, g))]
+	tfs = {k: viewtf(k) for k in KINDS}
+	for j, jdir in enumerate(srv.journals()):
+		urls.append(f"/journal?j={j}&n=100000")
+		page = journalpage(jdir, DAYS, daydata(jdir))
+		days = {date.fromisoformat(x["date"]): x for x in page["days"]}
+		kept = keptdays(list(days))
+		for day in kept:
+			x = days[day]
+			if x["chart"]:
+				urls.append("/chart.png?" + urlencode({"j": j, "kind": "d", "d": day.isoformat(), "tf": tfs["d"]}))
+			urls += ["/capture.png?" + urlencode({"j": j, "name": c["name"]}) for c in x["captures"]]
+		mondays = {day - timedelta(days=day.weekday()) for day in kept}
+		for m in sorted(mondays):
+			if any(days[day]["chart"] for day in kept if day >= m and (day - m).days < 7):
+				urls.append("/chart.png?" + urlencode({"j": j, "kind": "w", "d": m.isoformat(), "tf": tfs["w"]}))
+		urls += ["/capture.png?" + urlencode({"j": j, "name": c["name"]}) for c in page["others"]
+			if c["week"] and c["day"] and date.fromisoformat(c["day"]) in mondays]
+	return jsonof(urls)
 
 def getjournals(srv, q):
 	return jsonof([{"j": j, "name": os.path.basename(d.rstrip(os.sep))} for j, d in enumerate(srv.journals())])
@@ -620,4 +791,12 @@ ROUTES = {
 	"/capture.png": getcapture,
 	"/chart.png": getchart,
 	"/span": getspan,
+	"/sw.js": getworker,
+	"/offline": getoffline,
+}
+
+SETUPROUTES = {	# those of the plain server, with https
+	"/": getsetup,
+	"/ca.crt": getca,
+	"/icon.png": geticon,
 }
