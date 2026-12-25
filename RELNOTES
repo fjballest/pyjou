@@ -1,3 +1,6 @@
+	- Indicators draw nothing in the room right of the last candle but
+	  boxes and lines extended right that start before it (labels and
+	  boxes of bars to come filled it); that room is kept for boxes.
 	- Data charts are drawn at the size of their window, with the
 	  screen's pixels: never shown enlarged (blurred on a tall screen,
 	  then drawn again sharp) or shrunk. Text and candles keep their

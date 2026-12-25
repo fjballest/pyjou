@@ -1360,9 +1360,11 @@ drawn again when their new runs are done (a capture waits for them).
 While a chart is being scrolled, scaled or dragged they are not run at
 all: it shows what they drew last, runs going on are stopped, and they are
 run where the chart went once it has been still for a second.
-When an indicator draws past the last candle (a label or line ahead of
-it), the chart keeps room for it right of that candle, up to a quarter of
-the times shown, with no candles in it.
+When an indicator's box goes on past the last candle, the chart keeps
+room for it right of that candle, up to a quarter of the times shown,
+with no candles in it. Only boxes and lines extended right that start
+before that room (the margin) are drawn in it: labels, boxes and lines
+of bars to come are left out.
 The day going on (the last day of the data, or its week) is shown up to
 its last candle, the "now", at the same scale as a whole day, so that room
 (the margin) is right after it, as in the panes of the multi-TF view; a

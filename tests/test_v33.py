@@ -197,8 +197,7 @@ script = os.path.join(src, "Ahead.txt")
 with open(script, "w") as fh:
 	fh.write('''indicator("Ahead", overlay = true)
 if barstate.islast
-    label.new(bar_index + 12, high, "ahead")
-    line.new(bar_index - 5, low, bar_index + 12, low)
+    box.new(bar_index - 5, high, bar_index + 12, low)
 ''')
 w.datazooms.pop(key, None)
 w.showdata(("d", d), force=True)
@@ -209,7 +208,7 @@ indicators.importfiles([script])
 w.showdata(("d", d), force=True)
 settle()
 g = w.datageom
-check(g.margin > 0 and g.t1 > g.vt1 and g.lastend() == g0.lastend(), "room kept past the last bar for what they draw there")
+check(g.margin > 0 and g.t1 > g.vt1 and g.lastend() == g0.lastend(), "room kept past the last bar for a box going on there")
 need = g.tx(g.lastend()) + 12 * g.cw
 check(g.t1 >= need - 1e-9 or g.margin >= dataview.MAXMARGIN * (g.vt1 - g.t0) - 1e-9, "enough for it, or as much as is allowed")
 check(g.view() is None and g.mapped(), "the whole day, its drawings moved there")
