@@ -681,7 +681,7 @@ class Geom:
 	def spanview(self):
 		"""the view with its times on the week, the two sessions, the
 		session or the part of it (see spans) of the candle in the middle
-		of those in view, the longest whose candles are at least SPANPX
+		of those in view, up to the last candle, the longest whose candles are at least SPANPX
 		wide, prices kept; None with no candles, or when it shows them so
 		already"""
 		on = self.inview()
@@ -690,6 +690,7 @@ class Geom:
 		tt = (self.bars[0] - self.bars[5]) / self.unit
 		at = float(tt[on[len(on) // 2]]) + self.cw / 2
 		w0, w1 = self.lim
+		w1 = min(w1, float(tt[self.shownbars() - 1]) + self.cw)	# a week or day going on: up to its now
 		cut = []
 		for a, b in self.spans(at):
 			a, b = max(a, w0), min(b, w1)

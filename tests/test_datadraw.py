@@ -470,6 +470,16 @@ v2 = g.spanview()
 check(v2 is not None and abs(v2[2] - (2 - 1 / 24)) < 1e-6 and abs(v2[3] - (2 + 7 / 24)) < 1e-6,
 	"and else the part of it in the middle of the view, London's, 23:00 to 07:00: " + str(v2))
 dataview.SPANPX = old
+# a week going on: from the Friday before to its last candle, not slid back
+# into the week before to end at Friday 17:00
+w.datazooms[("w", sat, 15)] = (g.whole[0], g.whole[1], 2.1, 2.4)
+g = shown(("w", sat), 15)
+k = g.shownbars() // 2	# its now, Wednesday or so
+g.shownbars = lambda: k + 1
+tt = (g.bars[0] - g.bars[5]) / g.unit
+v2 = g.spanview()
+check(v2 is not None and abs(v2[3] - (tt[k] + g.cw)) < 1e-6 and v2[2] <= tt[k],
+	"a week going on: up to its now: " + str((v2, tt[k] + g.cw)))
 g = shown(("d", day), 15)
 sp = g.spans(10)
 check(sp == [(-6 - 3 * 24, 17 + 2 * 24), (-6 - 24, 17), (-6, 17), (7, 17)],

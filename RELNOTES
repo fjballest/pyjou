@@ -10,7 +10,8 @@
 	  week with the Friday before it, or its session and the one
 	  before, or its session alone, or its part (evening; night and
 	  London, 23:00 to 07:00; New York), the longest whose candles are
-	  4 pixels wide or more (a page in D, W, M). The triangles of the
+	  4 pixels wide or more (a page in D, W, M), up to the now on a
+	  week or day going on. The triangles of the
 	  indicators' end and of the room after the candles are smaller.
 	- The triangle of the indicators' end is always shown, at the
 	  right edge when the chart moved back from it (it was hidden).
