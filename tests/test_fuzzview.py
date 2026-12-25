@@ -130,8 +130,8 @@ class Fuzz:
 		g = self.w.datageom
 		if g is None:
 			return "button none"
-		which = self.r.choice(["last", "fit"])
-		v = g.lastview() if which == "last" else g.fitview()
+		which = self.r.choice(list(dataview.BUTTONS))
+		v = getattr(g, dataview.BUTTONS[which])()
 		if v is not None:
 			self.w.setdataview(v)
 		return f"{which} button"

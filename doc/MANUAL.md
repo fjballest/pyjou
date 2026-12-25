@@ -1093,13 +1093,25 @@ Scrolling around the center of the chart zooms in or out on both, there.
 Scrolling anywhere else moves the chart: up and down over its prices,
 sideways over its times. With ⇧ held, scrolling anywhere zooms in or out on
 both, around the mouse. A double click on an axis shows all of it again.
-The yellow button under the price axis (an arrow to a bar) moves the chart,
-at the same scale, to end at the last candle of its day or week (of the
-period, in D, W or M; of the now, in a pane of the multi-TF view), up or
-down to show the last candles that fit.
-The one left of it (two arrows, up and down) only moves the chart up or
-down, at the same scale, to show the candles of the times shown; when they
-don't fit, the close of the last one is put in the middle.
+The yellow buttons under the price axis move or scale the chart; each chart
+(and each pane of the multi-TF view) has its own. From the left:
+
+- **Up or down** (two arrows, up and down): moves the chart up or down, at
+  the same scale, to show the candles of the times shown; when they don't
+  fit, the close of the last one is put in the middle.
+- **Fit prices** (arrows out to a bar above and one below): scales the
+  prices so the candles of the times shown fill the chart, with a little
+  room above and below them. The times stay.
+- **Fit times** (arrows out to a bar left and one right): shows the week of
+  the last candle in view, with the Friday before it; or that session (a
+  trading day, 18:00 to 17:00) and the one before it; or that session alone:
+  the longest whose candles are not too thin for the chart's width. A week
+  of m15 fits, of m5 two sessions, of m1 one. In D, W or M it shows a page of
+  candles. The prices stay: Fit prices after it fits them too.
+- **Last** (an arrow to a bar): moves the chart, at the same scale, to end
+  at the last candle of its day or week (of the period, in D, W or M; of the
+  now, in a pane of the multi-TF view), up or down to show the last candles
+  that fit.
 
 The **Page** button of the toolbar (a sheet; in the data view only) picks
 how charts go on past their day or week. As pages, scrolling or dragging

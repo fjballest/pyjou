@@ -76,6 +76,7 @@ GAPCOLOR = QColor(235, 237, 240)	# the band over that hour, squeezed
 SQUEEZEFIT = 6	# the steps that find where a view starts for a time to be drawn so far across (see startat)
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
+SPANPX = 2.5	# the pixels a candle takes at least in the times the span button shows (see spanview)
 ROLLSIZE = 15	# the side of the mark of a change of contract, pixels
 GRIP = 11	# half the width of the margin's grip on the time axis, pixels
 
@@ -628,6 +629,78 @@ class Geom:
 			return None
 		return (self.top + dp, self.bot + dp, self.t0, self.vt1)
 
+	def inview(self):
+		"""the indices of the candles drawn in view: in its times, before
+		the now of the multi-TF view, not hidden"""
+		n = self.shownbars()
+		tt = (self.bars[0][:n] - self.bars[5]) / self.unit
+		on = (tt + self.cw > self.t0) & (tt < self.vt1)
+		for a, b in self.hides:
+			on &= (tt + self.cw <= a) | (tt >= b)
+		return np.flatnonzero(on)
+
+	def scaleview(self):
+		"""the view with its prices scaled to the candles in it, LASTPAD of
+		its height above and below them, times kept; None with none, or
+		when it shows them so already"""
+		on = self.inview()
+		if not len(on):
+			return None
+		hi, lo = float(self.bars[2][on].max()), float(self.bars[3][on].min())
+		pad = (hi - lo) * LASTPAD / (1 - 2 * LASTPAD) or 1
+		v = (hi + pad, lo - pad, self.t0, self.vt1)
+		if all(abs(a - b) < 1e-9 for a, b in zip(v, (self.top, self.bot, self.t0, self.vt1))):
+			return None
+		return v
+
+	def spans(self, t):
+		"""the times (t0, t1) the span button can show around time t, longest
+		first: the week of t with the Friday before it, the session of t
+		with the one before it, the session of t. A session is a trading
+		day, 18:00 to 17:00; on a chart of periods, a page of them"""
+		if self.periods:
+			k = int(min(max(t // 1, 0), len(self.starts) - 1))
+			return [(k + 1 - m15.PERIODS[self.tf] - 0.5, k + 1.5)]
+		r0, r1 = trange("d")
+		day = 24 if self.kind == "d" else 1	# t a session apart
+		s0, s1 = (r0, r1) if self.kind == "d" else (r0 / 24, r1 / 24)
+		n = int((t - s0) // day)	# the session of t, counted from the chart's first
+		if self.kind == "w":	# Monday to Friday, five sessions a week
+			wd = n % WEEKPER
+		else:	# a day a session: its date says which
+			wd = (self.segof(t)[1] if self.segs else self.d).weekday()
+		def around(a, b):	# sessions a to b
+			return (s0 + a * day, s1 + b * day)
+		return [around(n - wd - 1, n - wd + 4), around(n - 1, n), around(n, n)]
+
+	def spanview(self):
+		"""the view with its times on the week, the two sessions or the
+		session (see spans) of its last candle, the longest whose candles
+		are at least SPANPX wide, prices kept; None with no candles, or
+		when it shows them so already"""
+		on = self.inview()
+		if not len(on):
+			return None
+		tt = (self.bars[0] - self.bars[5]) / self.unit
+		at = float(tt[on[-1]]) + self.cw / 2
+		w0, w1 = self.lim
+		cut = []
+		for a, b in self.spans(at):
+			a, b = max(a, w0), min(b, w1)
+			if b > a and (a, b) not in cut:
+				cut.append((a, b))
+		if not cut:
+			return None
+		pick = cut[-1]
+		for a, b in cut:
+			if self.cw * self.pw / (self.shown(b) - self.shown(a)) >= SPANPX:
+				pick = (a, b)
+				break
+		v = (self.top, self.bot, *pick)
+		if all(abs(a - b) < 1e-9 for a, b in zip(v, (self.top, self.bot, self.t0, self.vt1))):
+			return None
+		return v
+
 	def panned(self, dt, dp):
 		"""the view moved dt in time and dp in price: the times stay in
 		the day or week"""
@@ -1166,11 +1239,13 @@ def buttonat(g, share):
 	the axis' width from its left"""
 	return g.L + g.pw + g.R * share, g.T + g.ph + GRIP + 4
 
+BUTTONR = GRIP * 0.7	# half the side of a button under the price axis
+
 def lastpath(g):
 	"""the button under the price axis of chart g that moves the view to
 	its last candle (see Geom.lastview): an arrow to a bar"""
-	x, y = buttonat(g, 0.6)
-	r = GRIP * 0.75
+	x, y = buttonat(g, 0.87)
+	r = BUTTONR
 	path = QPainterPath()
 	path.moveTo(x - r, y - r)
 	path.lineTo(x + r * 0.4, y)
@@ -1183,8 +1258,8 @@ def fitpath(g):
 	"""the button under the price axis of chart g that moves the view up
 	or down to the candles shown (see Geom.fitview): an arrow up and one
 	down"""
-	x, y = buttonat(g, 0.3)
-	r = GRIP * 0.75
+	x, y = buttonat(g, 0.13)
+	r = BUTTONR
 	path = QPainterPath()
 	for d in (-1, 1):
 		path.moveTo(x, y + d * r)
@@ -1192,6 +1267,32 @@ def fitpath(g):
 		path.lineTo(x + r * 0.8, y + d * r * 0.15)
 		path.closeSubpath()
 	return path
+
+def betweenpath(x, y, across):
+	"""a button: two bars and arrows from the middle out to them, the bars
+	above and below x, y, or left and right of it with across"""
+	r = BUTTONR
+	def at(u, v):	# u along the arrows, v across them
+		return QPointF(x + u, y + v) if across else QPointF(x + v, y + u)
+	path = QPainterPath()
+	for d in (-1, 1):
+		a, b = at(d * r, -r), at(d * r * 0.72, r)
+		path.addRect(QRectF(a, b).normalized())
+		path.moveTo(at(d * r * 0.6, 0))
+		path.lineTo(at(d * r * 0.15, -r * 0.5))
+		path.lineTo(at(d * r * 0.15, r * 0.5))
+		path.closeSubpath()
+	return path
+
+def scalepath(g):
+	"""the button under the price axis of chart g that scales the prices
+	to the candles shown (see Geom.scaleview): bars above and below"""
+	return betweenpath(*buttonat(g, 0.37), False)
+
+def spanpath(g):
+	"""the button under the price axis of chart g that shows a week, two
+	sessions or one (see Geom.spanview): bars left and right"""
+	return betweenpath(*buttonat(g, 0.62), True)
 
 def gripath(x, y, dir):
 	"""a grip: a triangle pointing at x, y, from below (dir 1) or above (-1)"""
@@ -1206,10 +1307,13 @@ GRIPCOLOR = QColor(255, 152, 0)	# the grips' yellow, seen over the crosshair's t
 GRIPLOOKS = {	# grip: (its path, its color); shown brighter, wider, under the mouse
 	"cut": (cutpath, GRIPCOLOR),	# the indicators' last candle
 	"margin": (marginpath, GRIPCOLOR),	# the room right of the last candle
-	"last": (lastpath, GRIPCOLOR),	# to the last candle (a click)
 	"fit": (fitpath, GRIPCOLOR),	# up or down to the candles shown (a click)
+	"scale": (scalepath, GRIPCOLOR),	# the prices to the candles shown (a click)
+	"span": (spanpath, GRIPCOLOR),	# the times to a week, two sessions or one (a click)
+	"last": (lastpath, GRIPCOLOR),	# to the last candle (a click)
 }
-BUTTONS = {"last": "lastview", "fit": "fitview"}	# the grips that are buttons: the Geom method of the view they go to
+# the grips that are buttons: the Geom method of the view they go to
+BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
 GRIPALPHA, HOTALPHA = 150, 230	# the fill of a grip, and of one under the mouse
 
 def paintgrip(p, g, name, hot=False):

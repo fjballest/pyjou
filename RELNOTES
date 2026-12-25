@@ -1,3 +1,9 @@
+	- Two more yellow buttons under the price axis of a data chart,
+	  each chart its own: one scales the prices so the candles shown
+	  fill the chart, with a little room above and below; the other
+	  shows the week of the last candle in view with the Friday before
+	  it, or that session and the one before, or that session alone,
+	  the longest whose candles are not too thin (a page in D, W, M).
 	- Drawings on m1 show on m5 and those on m5 on m1; from m15 up a
 	  drawing still shows on its own time frame and those below.
 	- A text box being written has a blue frame and a wider caret, so
