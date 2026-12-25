@@ -1183,6 +1183,12 @@ and saved with **File ▸ Save**. The crosshair of one shows in the others at
 the same time and price. The low time frames need m1 data (see Lower time
 frames).
 
+The three little keys at the top right of a pane make its chart fill
+the whole window (the others hidden), its row (across the window, or
+across the column the row is in) or its column (down the window, or
+down the row the column is in). The key of the fill shown is drawn
+pressed; a click on it puts the others back, as they were.
+
 There is one list and one notes panel: picking a day there puts all the
 panes on it. A click on a pane selects it (a blue frame): the draw bar,
 **Undo**, **Redo** and **Copy Image** act on it, and the title and the tags

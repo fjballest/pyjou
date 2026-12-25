@@ -99,6 +99,8 @@ class PanesMixin:
 		if getattr(self, "focusfilter", None) is None:
 			self.focusfilter = M.PaneFocus(self)
 		self.handles = {}
+		self.fills = {}	# pane -> its PaneFill keys
+		self.panefill = None	# (slot, how) of the pane made to fill (see fillpane)
 		def build(n, path):
 			if multitf.isleaf(n):
 				slot, tf = n
@@ -118,6 +120,7 @@ class PanesMixin:
 				f.installEventFilter(self.focusfilter)	# the menu of the layout, on the right button
 				self.frames[w] = f
 				self.handles[w] = M.PaneHandle(f, self, slot)
+				self.fills[w] = M.PaneFill(f, self, slot)
 				return f
 			sp = QSplitter(Qt.Orientation.Horizontal if n["dir"] == "h" else Qt.Orientation.Vertical)
 			sp.setChildrenCollapsible(False)
@@ -136,12 +139,34 @@ class PanesMixin:
 		return keep
 
 	def raisehandles(self):
-		"""the panes' handles over their charts"""
+		"""the panes' handles and fill keys over their charts"""
 		for h in getattr(self, "handles", {}).values():
 			if isValid(h):
 				h.move(4, 4)
 				h.raise_()
 				h.show()
+		for h in getattr(self, "fills", {}).values():
+			if isValid(h):
+				h.place()
+				h.show()
+
+	def fillpane(self, slot, how):
+		"""make the pane of slot fill the view, its row or its column (see
+		multitf.filled), the others hidden; asked again, they come back"""
+		import multitf
+		if self.panefill is None:
+			self.fillsizes = {path: sp.sizes() for path, sp in self.splitws.items()}
+		self.panefill = None if self.panefill == (slot, how) else (slot, how)
+		hide = set(multitf.filled(self.multilayout(), slot, how)) if self.panefill else set()
+		for path, sp in self.splitws.items():
+			for i in range(sp.count()):
+				sp.widget(i).setVisible(path + (i,) not in hide)
+		if self.panefill is None:	# as they were
+			for path, sz in getattr(self, "fillsizes", {}).items():
+				if path in self.splitws:
+					self.splitws[path].setSizes(sz)
+		for h in self.fills.values():
+			h.update()
 
 	def droptarget(self, slot, gpos):
 		"""where the pane of slot dragged to gpos (global) would go:
@@ -232,8 +257,11 @@ class PanesMixin:
 		return lay
 
 	def keepsizes(self):
-		"""the sizes of the columns, rows and charts, as dragged, kept"""
+		"""the sizes of the columns, rows and charts, as dragged, kept (not
+		while a pane fills, the others hidden)"""
 		import multitf
+		if getattr(self, "panefill", None) is not None:
+			return
 		lay = self.multilayout()
 		for path, sp in getattr(self, "splitws", {}).items():
 			try:

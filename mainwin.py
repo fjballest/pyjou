@@ -976,6 +976,90 @@ class PaneHandle(QWidget):
 	def mouseReleaseEvent(self, ev):
 		self.press = None
 
+class PaneFill(QWidget):
+	"""the three little keys at the top right of a pane of the multi-TF
+	view: the chart made to fill the whole view, its row or its column
+	(multitf.FILLS, MainWindow.fillpane); the key of the fill shown is
+	drawn pressed, and a click on it puts the others back"""
+	KEYS = ("all", "row", "col")
+	TIPS = {
+		"all": "Make this chart fill the whole window (the others hidden)",
+		"row": "Make this chart fill its row: across the window, or across the column the row is in",
+		"col": "Make this chart fill its column: down the window, or down the row the column is in",
+	}
+	GAP = 3	# pixels between keys
+
+	def __init__(self, frame, host, slot):
+		super().__init__(frame)
+		self.host, self.slot = host, slot
+		n = len(self.KEYS)
+		self.setFixedSize(n * PANEHANDLE + (n - 1) * self.GAP, PANEHANDLE)
+		self.setMouseTracking(True)
+		self.hot = None
+		frame.installEventFilter(self)
+		self.place()
+
+	def place(self):
+		f = self.parentWidget()
+		self.move(f.width() - self.width() - 4, 4)
+		self.raise_()
+
+	def eventFilter(self, obj, ev):
+		if ev.type() == QEvent.Type.Resize:
+			self.place()
+		return False
+
+	def keyrect(self, i):
+		return QRectF(i * (PANEHANDLE + self.GAP) + 0.5, 0.5, PANEHANDLE - 1.5, PANEHANDLE - 2.5)
+
+	def keyat(self, pos):
+		for i, k in enumerate(self.KEYS):
+			if self.keyrect(i).adjusted(-1, -1, 1, 2).contains(QPointF(pos)):
+				return k
+		return None
+
+	def ison(self, k):
+		return getattr(self.host, "panefill", None) == (self.slot, k)
+
+	def paintEvent(self, ev):
+		p = QPainter(self)
+		for i, k in enumerate(self.KEYS):
+			r = self.keyrect(i)
+			dataview.paintbevel(p, r, 2.5, self.hot == k or self.ison(k))
+			c = r.center()
+			p.setPen(QPen(dataview.BEVELINK, 1.2))
+			p.setBrush(Qt.BrushStyle.NoBrush)
+			d = 2.5 if self.ison(k) else 3.5	# in when it fills: the way back
+			if k == "all":
+				p.drawRect(QRectF(c.x() - d, c.y() - d, 2 * d, 2 * d))
+			elif k == "row":
+				p.drawLine(QPointF(c.x() - d - 1, c.y()), QPointF(c.x() + d + 1, c.y()))
+				for s in (-1, 1):
+					p.drawLine(QPointF(c.x() + s * (d + 1), c.y() - 2), QPointF(c.x() + s * (d + 1), c.y() + 2))
+			else:
+				p.drawLine(QPointF(c.x(), c.y() - d - 1), QPointF(c.x(), c.y() + d + 1))
+				for s in (-1, 1):
+					p.drawLine(QPointF(c.x() - 2, c.y() + s * (d + 1)), QPointF(c.x() + 2, c.y() + s * (d + 1)))
+		p.end()
+
+	def mouseMoveEvent(self, ev):
+		k = self.keyat(ev.position().toPoint())
+		if k != self.hot:
+			self.hot = k
+			tip = "Put the other charts back" if k and self.ison(k) else self.TIPS.get(k, "")
+			self.setToolTip(tip)
+			self.update()
+
+	def leaveEvent(self, ev):
+		self.hot = None
+		self.update()
+
+	def mousePressEvent(self, ev):
+		k = self.keyat(ev.position().toPoint())
+		if ev.button() == Qt.MouseButton.LeftButton and k is not None:
+			self.host.fillpane(self.slot, k)
+		ev.accept()
+
 class DropOverlay(QWidget):
 	"""over the multi-TF view while a pane is dragged by its handle: the
 	rectangle where it would go (MainWindow.droptarget) drawn as it moves"""

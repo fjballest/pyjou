@@ -1,3 +1,6 @@
+	- Multi-TF view: three little keys at the top right of each pane
+	  make its chart fill the whole window, its row or its column (the
+	  others hidden); a click again on the key pressed puts them back.
 	- Indicators paint only what falls in the chart: boxes and lines
 	  that end before it (not extended right) and labels out of it are
 	  skipped, and the fonts of labels are made once. A scroll step

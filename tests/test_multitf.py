@@ -773,5 +773,39 @@ p.redrawdata(wait=True)
 app.processEvents()
 check(v.scene().sceneRect() == v.pixitem.boundingRect() and v.pixitem.pixmap().width() < 4000,
 	"a chart drawn again at another size fills its pane: " + str((v.scene().sceneRect(), v.pixitem.boundingRect())))
+
+# ---- a pane made to fill the view, its row or its column ----
+l = multitf.default()
+check(multitf.filled(l, 1, "col") == [(1, 0)], "m1 fills its column: m15 over it hidden")
+check(multitf.filled(l, 1, "row") == [(0,), (2,)], "m1 fills its row: the side columns hidden")
+check(sorted(multitf.filled(l, 1, "all")) == [(0,), (1, 0), (2,)], "m1 fills the window")
+r = multitf.add(l, 3, 2, "right")[0]	# m3 and an m2 side by side, in the right column
+p3 = multitf.where(r, 3)
+check(len(p3) == 3 and sorted(multitf.filled(r, 3, "row")) == [p3[:2] + (1 - p3[2],)]
+	and sorted(multitf.filled(r, 3, "col")) == [p3[:1] + (1 - p3[1],)],
+	"a row in a column: its row is across the column, its column the column itself")
+check(multitf.filled(l, 999, "all") == [], "a pane not there: nothing hidden")
+w.relayout(multitf.default())
+app.processEvents()
+m1 = w.panes[1]
+f1 = w.frames[m1]
+was = (f1.width(), f1.height())
+k = w.fills[m1]
+QTest.mouseClick(k, QtC.MouseButton.LeftButton, pos=k.keyrect(0).center().toPoint())
+app.processEvents()
+shown = [x for x, f in w.frames.items() if f.isVisibleTo(w)]
+check(w.panefill == (1, "all") and shown == [m1] and f1.width() > was[0] and f1.height() > was[1],
+	"the key at the top right of a pane: it fills the window")
+saved = json.dumps(w.multilayout())
+QTest.mouseClick(k, QtC.MouseButton.LeftButton, pos=k.keyrect(2).center().toPoint())
+app.processEvents()
+shown = {x for x, f in w.frames.items() if f.isVisibleTo(w)}
+check(w.panefill == (1, "col") and w not in shown and len(shown) == 5 and f1.width() == was[0],
+	"its column: the others back, m15 hidden")
+QTest.mouseClick(k, QtC.MouseButton.LeftButton, pos=k.keyrect(2).center().toPoint())
+app.processEvents()
+check(w.panefill is None and all(f.isVisibleTo(w) for f in w.frames.values())
+	and abs(f1.height() - was[1]) <= 2 and json.dumps(w.multilayout()) == saved,
+	"a click again on it: all back as they were, the sizes of the layout kept")
 w.close()
 print("ALL OK")

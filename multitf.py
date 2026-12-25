@@ -204,6 +204,29 @@ def where(l, slot):
 		return None
 	return walk(l["tree"], ())
 
+# A pane can be made to fill (MainWindow.fillpane): the whole view ("all"), the
+# row it is in ("row": the others side by side with it are hidden, so it
+# goes across the window or across the column the row is in) or its column
+# ("col": the others over or under it hidden).
+FILLS = {"all": None, "row": "h", "col": "v"}
+
+def filled(l, slot, how):
+	"""the paths of the nodes of layout l to hide so the pane of slot fills
+	as how (see FILLS) says; [] when it is not in l"""
+	p = where(l, slot)
+	if p is None:
+		return []
+	d = FILLS[how]
+	out = []
+	for k in range(len(p) - 1, -1, -1):	# from the pane up, the splits it is in
+		up = p[:k]
+		n = node(l, up)
+		if d is None or n["dir"] == d:
+			out += [up + (i,) for i in range(len(n["kids"])) if i != p[k]]
+			if d is not None:
+				break
+	return out
+
 def tfof(l, slot):
 	p = where(l, slot)
 	return node(l, p)[1] if p is not None else None
