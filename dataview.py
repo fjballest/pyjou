@@ -432,8 +432,16 @@ class Geom:
 			return None
 		t = (wall - self.bars[5]) / self.unit
 		k = int(np.searchsorted(t, self.vt1, "left")) - 1	# the last starting before the right edge
-		if k < 0:
-			return None
+		return self.endof(k) if k >= 0 else None
+
+	def dataend(self):
+		"""the UTC time (s) where the last candle the chart has ends, shown
+		or not (past the right edge), or None"""
+		return self.endof(len(self.bars[0]) - 1) if len(self.bars[0]) else None
+
+	def endof(self, k):
+		"""the UTC time (s) where candle k ends"""
+		wall = self.bars[0]
 		if self.periods:
 			return int(self.ends[k])
 		if self.utcs is not None:
@@ -746,10 +754,14 @@ class Geom:
 
 	def cutx(self):
 		"""where the grip of the indicators' last candle is: at the right
-		edge when it is past it (it is always there, to be dragged)"""
+		edge of the plot when it is past it (it is always there, to be
+		dragged); in the room right of the candles when it falls there
+		(a chart scrolled to earlier times: it goes with them)"""
 		if self.cut is None:
 			return self.X(self.vt1)
-		return self.X(min(self.tx(self.cut), self.vt1))
+		end = self.dataend()	# a now past the candles there are (a day going on): at the last
+		t = self.tx(min(self.cut, end) if end is not None else self.cut)
+		return self.X(min(t, self.t1))
 
 	def cutat(self, x):
 		"""the UTC time (s) where the candle at x ends, for the indicators

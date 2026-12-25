@@ -315,8 +315,8 @@ m5.datazooms[(*m5.datakey, m5.datashowntf)] = (g.top, g.bot, g.t0 - back, g.vt1 
 m5.showdata(m5.datakey, force=True)
 app.processEvents()
 g = m5.datageom
-check(g.tx(g.cut) > g.vt1 and abs(g.cutx() - g.X(g.vt1)) < 1e-6 and not dataview.cutpath(g).isEmpty(),
-	"m5 moved back from its now: the grip of the indicators' end still there, at its right edge")
+check(g.tx(g.cut) > g.vt1 and abs(g.cutx() - g.X(min(g.tx(g.cut), g.t1))) < 1e-6 and not dataview.cutpath(g).isEmpty(),
+	"m5 moved back from its now: the grip of the indicators' end still there, at its time (or the right edge)")
 # a week: the whole of it in m15 and h4, the others at their scales, up to its end
 d0 = m15.Data.daydate(days[-1])
 monday = d0 - timedelta(days=d0.weekday())
@@ -773,6 +773,25 @@ p.redrawdata(wait=True)
 app.processEvents()
 check(v.scene().sceneRect() == v.pixitem.boundingRect() and v.pixitem.pixmap().width() < 4000,
 	"a chart drawn again at another size fills its pane: " + str((v.scene().sceneRect(), v.pixitem.boundingRect())))
+
+# ---- the cut's triangle goes with the candles when scrolled to earlier times ----
+w.relayout(multitf.default())
+app.processEvents()
+g = w.datageom
+if g.cut is None:
+	g.cut = w.multinow()
+start = g.cutx()
+def shifted(g, dt):
+	"""g scrolled dt in time, its room kept"""
+	h = copy.copy(g)
+	h.t0, h.vt1, h.t1 = g.t0 + dt, g.vt1 + dt, g.t1 + dt
+	return h
+g2 = shifted(g, -(g.vt1 - g.t0) / 2)
+check(g2.tx(g2.cut) > g2.t1 and abs(g2.cutx() - (g2.L + g2.pw)) < 1e-6 and g2.cutx() > start,
+	f"the now past the right edge: the triangle at the edge, not where it was ({start:.0f} -> {g2.cutx():.0f})")
+g3 = shifted(g, -g.margin / 2)
+check(g3.vt1 < g3.tx(g3.cut) < g3.t1 and abs(g3.cutx() - g3.X(g3.tx(g3.cut))) < 1e-6,
+	"in the room right of the candles: at its time")
 
 # ---- a pane made to fill the view, its row or its column ----
 l = multitf.default()

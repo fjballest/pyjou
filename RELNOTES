@@ -1,4 +1,7 @@
-v4.9 2026-12-25
+	- Multi-TF view: the triangle of the indicators' end goes with the
+	  candles when a pane is scrolled to earlier times (at the right
+	  edge, or in the room right of the candles at its time); it stayed
+	  where it was.
 	- Multi-TF view: three little keys at the top right of each pane
 	  make its chart fill the whole window, its row or its column (the
 	  others hidden); a click again on the key pressed puts them back.
