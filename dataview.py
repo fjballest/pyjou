@@ -6,6 +6,7 @@
 #
 import copy
 import os
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -1636,6 +1637,58 @@ NONECHIP = "none"
 def studyof(sh):
 	"""the study of shape (or part hidden) sh: NOSTUDY when it has none"""
 	return sh.get("study") or NOSTUDY
+
+def instudy(sh, study):
+	"""whether shape sh shows when the chart shows study (None: all its
+	drawings, NOSTUDY: those of none)"""
+	return study is None or studyof(sh) == study
+
+TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
+BOTHWAYS = {1, 5}	# the time frames whose drawings show on each other's (m1 and m5); the rest show on those below only
+
+def isshared(sh):
+	"""whether shape sh shows on the charts that share its own: not the
+	marks of a trade, drawn on each chart (see trades.marktrade)"""
+	return sh.get("kind") != "trade" and not (sh.get("kind") == "line" and sh.get("label") in TRADELINES)
+
+def sharedcharts(kind, d, tf, tfsof):
+	"""the charts whose drawings show on that of day or week d in tf
+	too: those of d, of the week of day d or of the days of week d, in
+	tf and the time frames above it (and m1 and m5 each other's, see
+	BOTHWAYS), under a day's, with something drawn (tfsof((kind, date)):
+	the time frames drawn on that chart): [((kind, date), tf)]"""
+	if kind not in ("d", "w") or tf >= m15.DAILY:
+		return []
+	if kind == "d":
+		keys = [("d", d), ("w", d - timedelta(days=d.weekday()))]
+	else:
+		keys = [("w", d)] + [("d", d + timedelta(days=k)) for k in range(5)]
+	got = []
+	for k in keys:
+		got += [(k, t) for t in sorted(tfsof(k)) if (tf <= t or {tf, t} <= BOTHWAYS)
+			and t < m15.DAILY and (k, t) != ((kind, d), tf)]
+	return got
+
+def sharedshapes(data, k, t, src, gu, study, low):
+	"""the shapes of drawing src (as read) of the chart of key k in t
+	that show on the chart of geometry gu with study (see sharedcharts),
+	moved onto it, and the geometry of chart k and src kept in times
+	and prices: (shapes, g, src), None when none. low gives the data of
+	the lowest time frame"""
+	if not src or not src.get("shapes"):
+		return None
+	g = Geom(data, *k, t, low() if m15.needslow(t) else None)
+	if not g.ok:
+		return None
+	src = fitted(src, g, t)	# in times and prices: put on this chart as they are
+	mine = [sh for sh in src["shapes"] if isshared(sh) and instudy(sh, study)]
+	if not mine:
+		return None
+	return onchart({**src, "shapes": mine}, gu)["shapes"], g, src
+
+def studykey(label):
+	"""to sort labels as people do: trade2 before trade10"""
+	return [(0, int(p), "") if p.isdigit() else (1, 0, p.lower()) for p in re.split(r"(\d+)", label) if p]
 
 def isstudy(label):
 	"""whether study label is one of a chart's own (not all, nor none)"""
