@@ -349,6 +349,20 @@ def compute(job):
 
 _runner = None
 
+def withbars(job, out):
+	"""the runs of job made in a process, out, given back their chart's
+	bars (indworker.run doesn't send them: the program has the same data)"""
+	import pine
+	from pine import feed as pfeed
+	feed = pfeed.get(job.data, job.low, job.upto)
+	for name, path, key, values in job.todo:
+		r = out.get(key)
+		if r is not None and r.S is None:
+			r.S = feed.chart(job.tf, job.bars.get(name, pine.NBARS))
+			if r.strategy is not None:
+				r.strategy.S = r.S
+	return out
+
 def store(out):
 	"""runs made (see compute) kept, as the last of their charts too"""
 	with _lock:
@@ -435,7 +449,7 @@ def runner():
 							self.jobs.setdefault(job.chart, job)
 							self.cond.notify()
 					return
-				store(out)
+				store(withbars(job, out))
 				with _lock:
 					for name, path, key, values in job.todo:
 						if key in out:

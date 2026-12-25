@@ -34,7 +34,7 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 	"""the runs of todo [(name, path, run key, inputs)] on the chart of tf up
 	to upto, on bars[name] chart bars (pine.NBARS when not), with the data of
 	dir (n candles) and of its time frame lowtf (nlow candles): {run key:
-	pine.Result}, or None when the data on disk isn't the one asked for
+	pine.Result, without its bars (S)}, or None when the data on disk isn't the one asked for
 	(it is run in the program then)"""
 	import pine
 	from pine import feed as pfeed
@@ -59,6 +59,9 @@ def run(dir, n, lowtf, nlow, tf, upto, todo, at, bars=None):
 		if r.cancelled:
 			break
 		r.name = name
+		r.S = None	# not sent back: the program has the same bars (indicators.withbars)
+		if r.strategy is not None:
+			r.strategy.S = None
 		out[key] = r
 	return out
 
