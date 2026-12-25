@@ -62,7 +62,8 @@ script = os.path.join(src, "Ahead.txt")
 with open(script, "w") as fh:
 	fh.write('''indicator("Ahead", overlay = true)
 if barstate.islast
-    box.new(bar_index - 5, high, bar_index + 6, low)
+    label.new(bar_index + 6, high, "ahead")
+    line.new(bar_index - 5, low, bar_index + 6, low)
 ''')
 def settle():
 	for _ in range(40):
@@ -95,7 +96,7 @@ check(abs(dataview.gripx(g) - g.X(now)) < 1, "the margin's grip at the last cand
 check(g.cut is None and abs(g.cutx() - g.X(now)) < 1, "and the indicators' grip too")
 x = ahead(g)
 check(dataview.gripx(g) < x <= g.L + g.pw, "what the indicators draw past their last bar is in the margin")
-check(w.dataoverlay is not None and getattr(w.dataoverlay, "reach", None) is not None, "the indicator drew past its last bar (a box from before it)")
+check(w.dataoverlay is not None and getattr(w.dataoverlay, "reach", None) is not None, "the indicator drew past its last bar")
 check(g.t0 == g.lim[0], "from the start of the day, at the scale of the whole day")
 
 # the same in m5 (from m15 here: no m1) and continuous, as always (not

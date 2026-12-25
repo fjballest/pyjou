@@ -124,50 +124,24 @@ def paint(p, g, res, tf):
 		return
 	m = Mapper(g, res.S, tf)
 	plot = QRectF(g.L, g.T, g.pw, g.ph)
-	edge = marginedge(g, m)
-	before = QRectF(g.L, g.T, max(0.0, edge - g.L), g.ph)	# the plot but the margin
-	def clip(into):
-		"""what is painted next kept out of the margin, unless into"""
-		p.setClipRect(plot if into else before)
 	p.save()
-	clip(False)
+	p.setClipRect(plot)
 	p.setRenderHint(p.RenderHint.Antialiasing)
 	big = 4 * (g.W + g.H)
 	slot = g.slot()
 	bgcolors(p, g, m, res, slot)
 	for b in res.boxes:
-		clip(startsbefore(m, edge, b.left, b.right, b.xloc))
 		box(p, g, m, b, big)
 	for lf in res.linefills:
-		clip(all(intomargin(m, edge, ln) for ln in (lf.l1, lf.l2)))
 		linefill(p, m, lf, big)
 	for ln in res.lines:
-		clip(intomargin(m, edge, ln))
 		line(p, m, ln, big)
-	clip(False)
 	plots(p, g, m, res, slot)
 	for lb in res.labels:
-		label(p, g, m, res, lb, edge)
+		label(p, g, m, res, lb)
 	p.restore()
 	for t in res.tables:
 		table(p, g, t)
-
-def marginedge(g, m):
-	"""the x where the room right of the run's last candle (the margin, or
-	the chart's room past it, when scrolled back) starts, in the plot:
-	its right edge when that candle is past it"""
-	last = int(m.S.t[-1]) + m.shift
-	return min(g.L + g.pw, m.xof(last) + m.candlepx(last) / 2)
-
-def startsbefore(m, edge, a, b, xloc):
-	"""whether an object from bar or time a to b starts left of edge"""
-	xs = [x for x in (m.X(a, xloc), m.X(b, xloc)) if x is not None]
-	return bool(xs) and min(xs) < edge
-
-def intomargin(m, edge, ln):
-	"""whether line ln may go on into the margin: extended, from left of
-	edge; other objects are left out of it"""
-	return ln.extend in ("r", "b") and startsbefore(m, edge, ln.x1, ln.x2, ln.xloc)
 
 def line(p, m, ln, big):
 	x1, x2 = m.X(ln.x1, ln.xloc), m.X(ln.x2, ln.xloc)
@@ -237,7 +211,7 @@ def box(p, g, m, b, big):
 		vis = r.intersected(QRectF(g.L, g.T, g.pw, g.ph))
 		p.drawText(vis.adjusted(4, 2, -4, -2), int(aligned(b.text_halign, b.text_valign)), str(b.text))
 
-def label(p, g, m, res, lb, edge):
+def label(p, g, m, res, lb):
 	x = m.X(lb.x, lb.xloc)
 	if x is None:
 		return
@@ -280,7 +254,7 @@ def label(p, g, m, res, lb, edge):
 	else:
 		r = QRectF(x - w / 2, y - h / 2, w, h)
 	right = g.L + g.pw
-	if edge >= right and r.right() > right and x >= m.X(res.S.n - 1, "bi"):	# past the last bar, no margin: kept in sight
+	if r.right() > right and x >= m.X(res.S.n - 1, "bi"):	# past the last bar: kept in sight
 		dx = r.right() - right + 2
 		r.translate(-dx, 0)
 		x -= dx
@@ -473,18 +447,21 @@ def table(p, g, t):
 
 def reach(res, tf):
 	"""the latest time (ms) res draws at past its last bar's start, or None:
-	the right ends of its boxes that start by then, but not those extended
-	to the right, which go on anyway; nothing else goes into the margin
-	(see paint)"""
+	the right ends of its lines, boxes and labels, but not those extended
+	to the right, which go on anyway"""
 	if res is None or res.S is None or not res.S.n:
 		return None
 	m = Mapper.__new__(Mapper)
 	m.S, m.tfms, m.shift = res.S, tf * 60000, 0
 	last = res.S.t[-1]
 	xs = []
+	for ln in res.lines:
+		if ln.extend not in ("r", "b"):
+			xs += [m.ms(ln.x1, ln.xloc), m.ms(ln.x2, ln.xloc)]
 	for b in res.boxes:
-		ends = [x for x in (m.ms(b.left, b.xloc), m.ms(b.right, b.xloc)) if x is not None]
-		if b.extend not in ("r", "b") and ends and min(ends) <= last:
-			xs.append(max(ends))
-	xs = [x for x in xs if x > last]
+		if b.extend not in ("r", "b"):
+			xs += [m.ms(b.left, b.xloc), m.ms(b.right, b.xloc)]
+	for lb in res.labels:
+		xs.append(m.ms(lb.x, lb.xloc))
+	xs = [x for x in xs if x is not None and x > last]
 	return max(xs) if xs else None

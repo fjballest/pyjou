@@ -775,6 +775,7 @@ class DataModeMixin:
 		self.view.pricefn = (lambda y: self.datageom.price(y) if self.datageom is not None else None)
 		self.view.axesfn = self.chartaxes
 		self.view.plotfn = self.chartplot
+		self.view.roomfn = self.chartroom
 		self.view.crossfn = self.crossohlc
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
@@ -817,6 +818,14 @@ class DataModeMixin:
 		if g is None or not self.datamode or not g.ok:
 			return None
 		return QRectF(g.L, g.T, g.pw, g.ph)
+
+	def chartroom(self):
+		"""the x where the room past the last candle of the data chart shown
+		starts (see Geom.roomx), or None"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return None
+		return g.roomx()
 
 	def chartaxes(self):
 		"""the price and time axes of the data chart shown, for the tags of

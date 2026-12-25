@@ -1011,11 +1011,14 @@ order; the mouse kept on a chip shows its study's label. Shown as a study,
 the chart has only its drawings, those of the lower time frames of the
 same study too, and what is drawn there is of that study; the title says
 which. The others are kept as they were. Drawings made before there were
-studies are of none: they show with all the drawings.
+studies are of none: they show with all the drawings. The **none** chip,
+after **all**, shows only those of none, and what is drawn there is of
+none too.
 
 The **Study** button on the toolbar, in the data view, says the study
 shown (*Study: all* for all the drawings). Its menu shows all the
-drawings or one of the chart's studies (the one shown is checked), starts
+drawings, those of no study (**None**) or one of the chart's studies
+(the one shown is checked), starts
 a **New Study…** (empty till something is drawn in it), and puts the
 drawings selected in a study (**Put Selected In**: one of the chart's or
 of the ones used last, a new one, or none when all are shown). **Edit ▸
@@ -1188,11 +1191,12 @@ Row** puts the charts of that column side by side (only those), and
 **multiTF6**. The chart of the window itself (the middle m15 one at first)
 can be moved, not removed.
 
-Layouts can be saved under a name. In the multi-TF view the toolbar has a
-button with the name of the layout shown (with a * when it was changed
-after it was picked or saved); its menu, also **Layouts** in **View ▸
-Multi-TF Layout**, lists **multiTF6** and the layouts saved: pick one to
-lay the panes out as it says. The **Save as** field at its bottom saves the
+Layouts can be saved under a name. The toolbar's **Multi-TF** button
+turns the view on and off and, when on, has the name of the layout shown
+(with a * when it was changed after it was picked or saved). Its arrow
+opens a menu, also **Layouts** in **View ▸ Multi-TF Layout**, that lists
+**multiTF6** and the layouts saved: pick one to lay the panes out as it
+says, turning the view on. The **Save as** field at its bottom saves the
 layout shown under the name typed (Return or **Save**), replacing one of
 that name, and **Delete** removes one. Each is a text file in
 `~/lib/dayjournal/layouts`.
@@ -1367,11 +1371,11 @@ turned off keeps none and always runs them.
 While a chart is being scrolled, scaled or dragged they are not run at
 all: it shows what they drew last, runs going on are stopped, and they are
 run where the chart went once it has been still for a second.
-When an indicator's box goes on past the last candle, the chart keeps
-room for it right of that candle, up to a quarter of the times shown,
-with no candles in it. Only boxes and lines extended right that start
-before that room (the margin) are drawn in it: labels, boxes and lines
-of bars to come are left out.
+When an indicator draws past the last candle (a label or line ahead of
+it), the chart keeps room for it right of that candle, up to a quarter of
+the times shown, with no candles in it. Drawings made with the draw bar
+draw nothing in that room (the margin) but boxes and lines extended
+right that start before it.
 The day going on (the last day of the data, or its week) is shown up to
 its last candle, the "now", at the same scale as a whole day, so that room
 (the margin) is right after it, as in the panes of the multi-TF view; a

@@ -412,6 +412,17 @@ class Geom:
 			return float(tt[k] + self.cw / 2)
 		return t
 
+	def roomx(self):
+		"""the x where the room right of the last candle in view starts (the
+		margin, or the chart past its data, scrolled back), the plot's right
+		edge when candles go on to it"""
+		right = self.L + self.pw
+		t = (self.bars[0] - self.bars[5]) / self.unit
+		k = int(np.searchsorted(t, self.t1, "left")) - 1
+		if k < 0:
+			return right
+		return min(right, self.X(float(t[k]) + self.cw))
+
 	def lastend(self):
 		"""the UTC time (s) where the last candle shown ends, or None"""
 		wall = self.bars[0]

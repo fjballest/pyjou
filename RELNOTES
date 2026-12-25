@@ -1,6 +1,17 @@
-	- Indicators keep out of the room past their last candle also when
-	  the chart is scrolled back and that room isn't the margin (a
-	  study shown, then the chart moved left).
+	- Drawings on a data chart draw nothing in the room right of its
+	  last candle (the margin, or the chart past its data when
+	  scrolled back) but boxes and lines or fibs extended right that
+	  start before it. Indicators draw there as they always did.
+	- Labels of drawings scrolled off a data chart's plot go with them:
+	  they stayed at its left edge, cut (EQHs, EQLs of a study on m1).
+	  One partly on the plot keeps its label on it, not under the axis.
+	- The Multi-TF button has the layouts saved in its drop-down, as
+	  the draw bar's buttons have their looks: pick one (it turns the
+	  view on) or save the one shown under a name. No separate Layouts
+	  button.
+	- Study none: a chip after all, and an item in the Study menu,
+	  that shows only the drawings of no study; drawn there, they are
+	  of none.
 	- Pine: the seconds of a time frame are worked out once (they were
 	  parsed on every bar of every request.security), and max/min test
 	  for na in place: about a fifth less time for NDOGs, NWOGs and
@@ -16,9 +27,6 @@
 	  them, and Settings ▸ Indicators ▸ Use indicator cache (on)
 	  turns it off. The days before and after the one shown are run
 	  while nothing else is.
-	- Indicators draw nothing in the room right of the last candle but
-	  boxes and lines extended right that start before it (labels and
-	  boxes of bars to come filled it); that room is kept for boxes.
 	- Data charts are drawn at the size of their window, with the
 	  screen's pixels: never shown enlarged (blurred on a tall screen,
 	  then drawn again sharp) or shrunk. Text and candles keep their
