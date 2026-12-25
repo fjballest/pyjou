@@ -1,9 +1,10 @@
 #
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_sharp.py
-# a data chart shown larger than its image (a tall screen) is drawn sharp
-# once for the view, not for every part painted again: a key typed in a
-# text box over it doesn't paint the indicators again (each key took a
-# second with many, Dec 25 2026); and what makes painting them slow:
+# a data chart is drawn at the view's size with the screen's pixels (on a
+# tall screen it was shown larger than its image, blurred, and drawn sharp
+# again), not for every part painted again: a key typed in a text box
+# over it doesn't paint the indicators again (each key took a second
+# with many, Dec 25 2026); and what makes painting them slow:
 # the x of a time with nights squeezed (one number, not numpy) and the
 # bars an indicator has in view (by bisection), same as before
 import os
@@ -116,24 +117,23 @@ for n, step in ((3000, 900000), (1, 900000), (0, 900000), (50, 60000), (400, 900
 	m = draw.Mapper(g, S, 15)
 	check(draw.visible(g, m, S) == scan(g, m, S), f"visible = the bars in view, {n} bars: {draw.visible(g, m, S)}")
 
-# ---- drawn sharp once, not for every key ----
+# ---- drawn with the view's pixels, once, not for every key ----
 it = v.pixitem
 check(isinstance(it, dataview.ChartItem), "the chart is a ChartItem")
-calls = []
-def overlay(p, geom):
-	calls.append(1)
-it.overlay = overlay
-w.resize(1500, 1900)	# a tall screen: the chart is shown larger than its image
+w.resize(1500, 1900)	# a tall screen: the chart was shown larger than its image, blurred
 settle()
 w.showdata(("w", mon), force=True)
 settle()
-it = v.pixitem
-it.overlay = overlay
-vp.repaint()
-check(v.transform().m11() > dataview.SHARPLOD and len(calls) == 1,
-	f"shown at {v.transform().m11():.2f}: drawn sharp, once")
-calls.clear()
 g = w.datageom
+size = v.maximumViewportSize()
+dpr = vp.devicePixelRatioF()
+pix = v.pixitem.pixmap()
+check((g.W, g.H) == (size.width(), size.height()) and abs(v.transform().m11() - 1) < 1e-9
+	and pix.width() == round(g.W * dpr) and pix.devicePixelRatio() == dpr,
+	f"a tall view: the chart its size ({g.W}x{g.H}), with the screen's pixels, not scaled")
+calls = []
+was = dataview.paintchart
+dataview.paintchart = lambda *a, **k: (calls.append(1), was(*a, **k))[1]
 txt = TextShape(QPointF(g.L + g.pw / 2, g.T + g.ph / 2), "hi", "#000000", 14)
 v.additem(txt)
 txt.startedit()
@@ -142,25 +142,10 @@ for ch in "typing":
 	QTest.keyClick(vp, ch)
 	vp.repaint()
 check(txt.toPlainText() == "typing", "the text typed")
-check(not calls, f"the indicators not painted again for 6 keys: {len(calls)}")
+check(not calls, f"the chart (candles, indicators) not painted again for 6 keys: {len(calls)}")
 vp.repaint(QRect(10, 10, 50, 50))
 check(not calls, "nor for a part painted again")
-v.scale(1.2, 1.2)
-vp.repaint()
-check(len(calls) == 1, "zoomed: drawn again")
-vp.grab().save(os.environ.get("SHARPSHOT", os.path.join(tempfile.mkdtemp(), "sharp.png")))
-it.overlay = lambda p, geom: calls.append(2)
-vp.repaint()
-check(calls[-1] == 2, "another overlay: drawn again")
-img = it.sharp[3]
-dpr = vp.devicePixelRatioF()
-check(img.width() <= vp.width() * dpr + 2 and img.height() <= vp.height() * dpr + 2,
-	f"the image is no bigger than the view: {img.width()}x{img.height()}")
-v.resetTransform()
-v.scale(0.5, 0.5)
-calls.clear()
-vp.repaint()
-check(not calls, "smaller than its image: the image is shown")
+dataview.paintchart = was
 txt.clearFocus()
 w.pending = {}
 print("ALL OK")

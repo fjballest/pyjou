@@ -635,7 +635,7 @@ class DataModeMixin:
 			drawing, self.datashared = self.studypart(None if dataview.istimeprice(drawing) else drawing), {}
 		study = self.studyshown()
 		self.view.setimage(path, self.fromcanon(drawing), path + "#" + study if study else None)	# its undo, the study's
-		self.sharpchart()
+		self.putchartitem()
 		self.titlelabel.setText((f"Data {m15.tfname(tf)}: Week {dataview.weektext(d)}" if kind == "w"
 			else f"Data {m15.tfname(tf)}: all the data (HTF)" if kind == "h"
 			else f"Data {m15.tfname(tf)}: {dataview.datetext(d)}") + (f" · study {study}" if study else ""))
@@ -667,34 +667,13 @@ class DataModeMixin:
 		self.moved()
 		self.multititles()
 
-	def datawidth(self, kind, tf):
-		"""the width of the data charts so they fill the view, as tall as
-		their own height: None while the view has no size yet"""
-		vp = self.view.maximumViewportSize()
-		if vp.width() < 200 or vp.height() < 150:
-			return None
-		H = 1000 if tf in m15.PERIODS or kind == "d" else 1100
-		return round(H * vp.width() / vp.height())
-
-	PANESCALE = 1.3	# the pixels of a chart in the multi-TF view, per pixel of its pane
-
-	def dataheight(self):
-		"""the height of the data charts: their own (None), or in the panes of
-		the multi-TF view, as tall as the pane, so their text can be read"""
-		if self.host is None and not self.multion():
-			return None
+	def datasize(self, kind, tf):
+		"""(width, height) of the data charts: the view's, so they are
+		shown with its pixels; (None, None) while it has no size yet"""
 		vp = self.view.maximumViewportSize()
 		if vp.width() < 120 or vp.height() < 100:
-			return None
-		return round(vp.height() * self.PANESCALE)
-
-	def datasize(self, kind, tf):
-		"""(width, height) of the data charts (see datawidth, dataheight)"""
-		h = self.dataheight()
-		if h is None:
-			return self.datawidth(kind, tf), None
-		vp = self.view.maximumViewportSize()
-		return round(vp.width() * self.PANESCALE), h
+			return None, None
+		return vp.width(), vp.height()
 
 	def viewresized(self):
 		"""the view changed size: the data chart is drawn again to fill it"""
@@ -703,8 +682,7 @@ class DataModeMixin:
 		g = self.datageom
 		kind, tf = self.datakey[0], getattr(self, "datashowntf", self.datatf)
 		w, h = self.datasize(kind, tf)
-		if g is None or w is None or (abs(min(max(w, dataview.MINW if h is None else 300), dataview.MAXW) - g.W) < 8
-				and (h is None or abs(min(max(h, 300), 2000) - g.H) < 8)):
+		if g is None or w is None or (min(max(w, 300), dataview.MAXW) == g.W and min(max(h, 300), 2000) == g.H):
 			return
 		self.showdata(self.datakey, force=True)
 
@@ -769,7 +747,7 @@ class DataModeMixin:
 		img = render(self.data, kind, d, path, tf, low, view, self.profileshown(),
 			self.journal.news if self.journal else None, self.dataoverlay, margin, width, cut, cont, self.contn, height,
 			sessions=not (self.host is not None and tf >= 60),	# too small to tell in the h1 and h4 panes
-			upto=self.multinow(), geom=g)
+			upto=self.multinow(), geom=g, dpr=self.view.devicePixelRatioF())
 		if self.host is not None and tf >= 60:
 			g.sessions = False
 		g.upto = self.multinow()
@@ -1125,35 +1103,38 @@ class DataModeMixin:
 				self.showdata(self.datakey, force=True)	# the drawings are put where they go now, the view fits it
 				return
 			self.view.pixitem.setPixmap(pix)
-			self.sharpchart()
+			self.putchartitem()
 
 	def indicatorsdone(self):
 		"""runs of the indicators were made: the chart drawn again if it waited for them"""
 		if getattr(self, "datapending", False) and isValid(self):
 			self.redrawdata()
 
-	def sharpchart(self):
-		"""the image of the data chart shown as a ChartItem, that draws the
-		candles again, sharp, when zoomed in on"""
+	def putchartitem(self):
+		"""the image of the data chart shown as a ChartItem (see it), with
+		the pixels of the screen, so the view shows it as it is"""
 		old, g = self.view.pixitem, self.datageom
 		if old is None or g is None or self.datakey is None:
 			return
+		pix = old.pixmap()	# read from its file: one pixel of the screen each
+		pix.setDevicePixelRatio(self.view.devicePixelRatioF())
 		args = (g, self.data, *self.datakey, self.datashowntf,
 			self.profileshown(), self.journal.news if self.journal else None)
-		if isinstance(old, ChartItem):
-			old.args = args
-			old.overlay = self.dataoverlay
-			old.cuts = self.chartcuts()
-			old.update()
-			return
-		it = ChartItem(old.pixmap(), args)
+		it = old if isinstance(old, ChartItem) else ChartItem(pix, args)
+		it.setPixmap(pix)
+		it.args = args
 		it.overlay = self.dataoverlay
 		it.cuts = self.chartcuts()
-		it.setZValue(old.zValue())
-		sc = self.view.scene()
-		sc.removeItem(old)
-		sc.addItem(it)
-		self.view.pixitem = it
+		if it is not old:
+			it.setZValue(old.zValue())
+			sc = self.view.scene()
+			sc.removeItem(old)
+			sc.addItem(it)
+			self.view.pixitem = it
+		self.view.scene().setSceneRect(it.boundingRect())
+		if self.view.mode == "fit":
+			self.view.fit(keep=True)
+		it.update()
 
 	def wheelzone(self, g, q):
 		"""what a scroll at scene point q of the chart of g does: "p" scale

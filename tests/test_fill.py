@@ -75,10 +75,12 @@ w.showdata(("d", d), force=True)
 settle(w)
 g = w.datageom
 vp = w.view.maximumViewportSize()
-check(g.W0 == 1800 and abs(g.W / g.H - vp.width() / vp.height()) < 0.02 and g.W > 1800,
-	f"a wide window: the chart is as wide ({g.W} x {g.H}, view {vp.width()} x {vp.height()})")
+check(g.W0 == 1800 and (g.W, g.H) == (vp.width(), vp.height()),
+	f"a wide window: the chart is its size ({g.W} x {g.H}, view {vp.width()} x {vp.height()})")
 img = w.view.pixitem.pixmap()
-check(img.width() == g.W, "drawn that wide")
+dpr = w.view.devicePixelRatioF()
+check(img.width() == round(g.W * dpr) and img.devicePixelRatio() == dpr, "drawn with the pixels of the screen")
+check(abs(w.view.transform().m11() - 1) < 1e-9, "and shown as it is: not scaled, no blur")
 check(g.mapped() and not g.unzoomed().mapped() and g.unzoomed().W == 1800, "its drawings kept as on its own width")
 draw = {"shapes": [{"kind": "line", "p1": [500.0, 300.0], "p2": [900.0, 600.0]}]}
 there = mapdrawing(mapdrawing(draw, g.unzoomed(), g), g, g.unzoomed())

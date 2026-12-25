@@ -306,6 +306,7 @@ gm = w.datageom
 tt = (gm.bars[0] - gm.bars[5]) / gm.unit
 first = int(np.searchsorted(m15.daynos(gm.utcs), m15.Data.dayn(monday), "left"))
 sp = QPointF(gm.L + (tt[first] + 2 - gm.t0) / (gm.t1 - gm.t0) * gm.pw, gm.T + gm.ph * 0.5)
+sp = w.view.mapToScene(w.view.mapFromScene(sp))	# the point clicked: a whole pixel of the view
 hours, price = gm.when(sp.x(), sp.y())
 early = [tf for tf, p in w.multiwins() if tf < 15 and p.datageom.tat(hours) is None]
 nows = {tf: (p.datakey, p.indcuts.get(p.datakey), p.candleends.get(p.datakey), p.datageom.upto) for tf, p in w.multiwins()}
@@ -316,7 +317,7 @@ for tf in early:
 	g = w.panes[tf].datageom
 	at = g.where(hours, price)
 	check(at is not None and g.L <= at[0] <= g.L + g.pw and abs(g.vt1 - g.t0 - spans[tf]) < 1e-6,
-		f"{m15.tfname(tf)}: to the Monday clicked in m15, at its scale")
+		f"{m15.tfname(tf)}: to the Monday clicked in m15, at its scale: " + str((at, g.L, g.pw, g.vt1 - g.t0, spans[tf])))
 	p = w.panes[tf]
 	check((p.datakey, p.indcuts.get(p.datakey), p.candleends.get(p.datakey), p.datageom.upto) == nows[tf],
 		f"{m15.tfname(tf)}: its candles and indicators still up to the now, not cut at the Monday's end")

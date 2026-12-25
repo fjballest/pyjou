@@ -444,17 +444,19 @@ sat = date(2026, 12, 7)	# the Monday of the second week
 g = shown(("w", sat), 15)
 w.datazooms[("w", sat, 15)] = (g.whole[0] + 50, g.whole[1] + 50, 2.1, 2.4)
 g = shown(("w", sat), 15)
+wk = g.spans(2.3)[0]
+want = (max(wk[0], g.lim[0]), min(wk[1], g.lim[1]))
+old = dataview.SPANPX
+dataview.SPANPX = g.cw * g.pw / (g.shown(want[1]) - g.shown(want[0]))	# the week fits (the chart has the window's pixels)
 c = dataview.spanpath(g).boundingRect().center()
 QTest.mouseClick(vp, L, NO, vpat(c.x(), c.y()))
 settle()
 g2 = w.datageom
-wk = g.spans(2.3)[0]
-want = (max(wk[0], g.lim[0]), min(wk[1], g.lim[1]))
 check(abs(wk[0] - (-1.25)) < 1e-9 and abs(wk[1] - (4 + 17 / 24)) < 1e-9, "a week: from the Friday before it: " + str(wk))
 check(abs(g2.t0 - want[0]) < 1e-6 and abs(g2.vt1 - want[1]) < 1e-6 and abs(g2.top - g.top) < 1e-6,
 	"a click on it: the week of m15 shown, as far as the chart goes, prices kept: " + str((g2.t0, g2.vt1, want)))
 check(g2.spanview() is None, "there already: a click does nothing")
-old = dataview.SPANPX
+dataview.SPANPX = old
 w.datazooms[("w", sat, 15)] = (g.whole[0], g.whole[1], 2.1, 2.4)
 g = shown(("w", sat), 15)
 dataview.SPANPX = g.cw * g.pw / (g.shown(2 + 17 / 24) - g.shown(0.75)) * 0.99	# two sessions fit, not a week

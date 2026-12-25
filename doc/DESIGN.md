@@ -779,9 +779,10 @@ ending at the day or week picked; `perioddate` is the crosshair's date and
 1. `renderdata` makes a `Geom` for the day or week, the time frame shown
    (`datashowntf`; `getlow` reads the lower time frame data when it is
    under m15), the zoom of that chart asked for (`datazooms[(kind, d,
-   tf)]`) and the width that fills the view (`datawidth`: as tall as the
-   chart's own height, as wide as the view's shape; `viewresized` draws it
-   again 250 ms after the view changes size). The view drawn is
+   tf)]`) and the view's size (`datasize`: the chart has the view's
+   pixels, and `render` draws it with the screen's, `dpr`, so the view
+   shows it as it is, never scaled; `viewresized` draws it again 250 ms
+   after the view changes size). The view drawn is
    `chartview.viewfor`'s (below).
 2. `indicators.overlay` gives a painter for what the indicators on in this
    window (`windowind`) draw: the runs cached for that chart, or the last
@@ -816,18 +817,17 @@ checks the view after each move: inside the times it can move over, the
 hours of a day, the day going on ending at its now, the margin's share,
 the end kept on a change of time frame.
 
-Drawings of a data chart are kept in `m15draw/` in pixels of the whole
-chart at its own width (`W0`): `g.mapped()` says the chart shown is not that
-(zoomed, a margin, another width), and `mapdrawing` moves the points to it
-when showing and back when saving (`drawchanged`). The whole chart's
-prices come from its candles, so they get wider while a day goes on:
-a drawing says the chart it was kept on (`keptas`: its `width` and its
-`frame`, `Geom.whole`), and `fitted` moves it to the whole chart as it is
-now (`framed`, the chart it was on; one without a frame is taken as on
-this one, one without a width as on the wider charts of before,
-`oldwidth`). Every reader of a drawing to show or change fits it first,
-and every writer keeps it so (`drawchanged`, `keepshared`,
-`capturemoves`, `addtradeshape`, `rollover.moved`). `chartdraw.py` does it: `fromcanon` keeps each
+Drawings of a data chart are kept in `m15draw/` in times and prices
+(`"space": "tp"`, each point UTC seconds and a price, `TIMEPRICE`):
+`keptas` makes them so from the pixels of a chart, `onchart` puts them in
+the pixels of the chart shown, whatever its width, zoom, time frame or
+the prices its day has come to. Drawings kept before, in pixels of the
+whole chart, are read by `fitted`: from the chart they were on (`framed`:
+its `frame` and `width` when it says them, else the wider charts of
+before, `oldwidth`) to times and prices. Every reader of a drawing to
+show or change fits it first, and every writer keeps it so
+(`drawchanged`, `keepshared`, `capturemoves`, `addtradeshape`,
+`rollover.moved`); `samekept` tells two kept drawings that draw the same. `chartdraw.py` does it: `fromcanon` keeps each
 shape as kept next to it as shown, so `tocanon` gives back the one kept
 for a shape not changed (one with points in hidden times would move).
 

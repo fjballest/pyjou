@@ -1353,7 +1353,7 @@ for** (NDOGs and NWOGs, whose gaps of weeks ago are still there) on
 the time frames it asks for (`request.security`, `request.security_lower_tf`)
 come from the journal's m15 and lower data, cut at the same candle. What
 it draws (lines, boxes, labels, tables, shapes, backgrounds) goes on the
-chart, its sharp redraw when zoomed in, and **Add Chart as Capture**.
+chart and on **Add Chart as Capture**.
 Indicators run in the background: while a chart is scaled or moved, or
 another day is shown, the chart keeps what its indicators drew last and is
 drawn again when their new runs are done (a capture waits for them).

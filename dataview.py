@@ -864,7 +864,7 @@ def wickwidth(slot, bw):
 
 
 def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, news=None, overlay=None, margin=0, width=None, cut=None, cont=False, contn=None, height=None, sessions=True, upto=None,
-		geom=None):
+		geom=None, dpr=1):
 	"""the chart of day d or week d (its Monday) in time frame tf (from
 	low, the data of a lower time frame, under m15) as a QImage, saved at
 	path when given; None without candles. view is the part shown (see
@@ -877,7 +877,8 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	(the "now" of the multi-TF view), geom the caller's Geom of the same
 	chart, told where the title has the prices (ohlcbox, see ohlctag),
 	whose times hidden are not drawn (see Geom.hides) and gaps drawn
-	narrower (see Geom.squeezenights)"""
+	narrower (see Geom.squeezenights), dpr the pixels of the screen
+	per pixel of the chart, so it is drawn with those of the screen"""
 	g = Geom(data, kind, d, tf, low, view, margin, width, cont, contn, height)
 	if not g.ok:
 		return None
@@ -889,7 +890,8 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	g.cut = cut
 	g.sessions = sessions
 	g.upto = upto
-	img = QImage(g.W, g.H, QImage.Format.Format_RGB32)
+	img = QImage(round(g.W * dpr), round(g.H * dpr), QImage.Format.Format_RGB32)
+	img.setDevicePixelRatio(dpr)
 	img.fill(QColor("white"))
 	p = QPainter(img)
 	paintchart(p, g, data, kind, d, tf, profile, news, overlay=overlay)
@@ -1453,11 +1455,10 @@ def painthides(p, g, cuts, pick):
 		x0, x1 = sorted(pick)
 		p.fillRect(QRectF(QPointF(max(x0, g.L), g.T), QPointF(min(x1, g.L + g.pw), g.T + g.ph)), HIDESHADE)
 
-SHARPLOD = 1.05	# the scale past which a data chart is drawn again, sharp, instead of its image enlarged
-
 class ChartItem(QGraphicsPixmapItem):
-	"""the image of a data chart in the view, that paints the chart again,
-	sharp, instead of its image when the view zooms in on it"""
+	"""the image of a data chart in the view, drawn with the pixels of the
+	view (see render), and over it the edges of its plot, its parts
+	hidden and the grip under the mouse"""
 	def __init__(self, pixmap, args):
 		super().__init__(pixmap)
 		self.args = args	# for paintchart: (geom, data, kind, d, tf, profile, news)
@@ -1465,7 +1466,6 @@ class ChartItem(QGraphicsPixmapItem):
 		self.hot = None	# the grip under the mouse (see GRIPLOOKS), shown so
 		self.cuts = []	# the times hidden, or that can be, and the part being picked (see painthides)
 		self.pick = None
-		self.sharp = None	# (what it was drawn for, image): the chart drawn sharp, as last in view (see sharpimage)
 		self.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
 
 	def sethot(self, name):
@@ -1474,23 +1474,7 @@ class ChartItem(QGraphicsPixmapItem):
 			self.update()
 
 	def paint(self, painter, option, widget=None):
-		lod = QStyleOptionGraphicsItem.levelOfDetailFromTransform(painter.worldTransform())
-		if lod <= SHARPLOD or self.args is None:
-			super().paint(painter, option, widget)
-		elif widget is None:	# not on the screen (an image made of the scene): drawn as it is
-			r = option.exposedRect
-			painter.save()
-			painter.setClipRect(r)
-			painter.fillRect(r, QColor("white"))
-			paintchart(painter, *self.args, clip=r, overlay=self.overlay)
-			painter.restore()
-		else:
-			at, img = self.sharpimage(painter, widget)
-			if img is not None:
-				painter.save()
-				painter.resetTransform()	# the image has the pixels of the screen
-				painter.drawImage(at, img)
-				painter.restore()
+		super().paint(painter, option, widget)
 		if FRAME and self.args is not None:	# the edges of the plot
 			g = self.args[0]
 			painter.save()
@@ -1509,35 +1493,6 @@ class ChartItem(QGraphicsPixmapItem):
 			painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 			paintgrip(painter, self.args[0], self.hot, True)
 			painter.restore()
-
-	def sharpimage(self, painter, widget):
-		"""(where, image): the chart drawn sharp at the scale of the view,
-		in its pixels, over the part of it in view; drawn again only when
-		that or the chart (args, overlay) is another, not for every part
-		painted again (a key typed in a text box, the crosshair moved):
-		the indicators take long to paint"""
-		t = painter.worldTransform()
-		vr = QRectF(widget.rect())
-		seen = t.inverted()[0].mapRect(vr) & self.boundingRect()
-		if seen.isEmpty():
-			return None, None
-		dev = t.mapRect(seen).toAlignedRect() & widget.rect()
-		dpr = widget.devicePixelRatioF()
-		key = (round(t.m11(), 6), round(t.m22(), 6), round(t.dx(), 2), round(t.dy(), 2), dev, dpr)
-		if self.sharp is not None and self.sharp[0] == key and self.sharp[1] is self.args and self.sharp[2] is self.overlay:
-			return dev.topLeft(), self.sharp[3]
-		img = QImage(round(dev.width() * dpr), round(dev.height() * dpr), QImage.Format.Format_ARGB32_Premultiplied)
-		img.setDevicePixelRatio(dpr)
-		img.fill(QColor("white"))
-		p = QPainter(img)
-		p.translate(-dev.left(), -dev.top())
-		p.setTransform(t, True)
-		r = t.inverted()[0].mapRect(QRectF(dev))
-		p.setClipRect(r)
-		paintchart(p, *self.args, clip=r, overlay=self.overlay)
-		p.end()
-		self.sharp = (key, self.args, self.overlay, img)
-		return dev.topLeft(), img
 
 def oldwidth(kind, tf):
 	"""the width of the charts of the lower time frames before they were all

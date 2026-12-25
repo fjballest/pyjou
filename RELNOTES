@@ -1,3 +1,7 @@
+	- Data charts are drawn at the size of their window, with the
+	  screen's pixels: never shown enlarged (blurred on a tall screen,
+	  then drawn again sharp) or shrunk. Text and candles keep their
+	  size in pixels whatever the window's.
 	- Captures to Studies asks before bringing a capture with the same
 	  drawings as another of its day (Fri 18 got its nyam twice, the
 	  copy as nypm); one left out is named in the status bar.

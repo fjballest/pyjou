@@ -5,6 +5,26 @@ follows the typing fix of DJ 4.8.3 and his two ideas: data charts
 should not work like captures, and indicators could run as
 processes talking over pipes, Plan 9 style.
 
+## What was built
+
+His answers changed the plan. His scripts window their work by
+`timenow` and `last_bar_index`, so a past day can't be restored from
+a long run's snapshots: every new cut is an exact run. So:
+
+- One indicator process per time frame (`indicators.Runner.poolof`),
+  kept while DayJournal runs; a new cut (another day, the triangle
+  moved either way) runs the scripts again there, cached as before.
+  Runs come back without their bars (`indicators.withbars`). No text
+  pipe, no snapshots (the sections below say what was proposed).
+- Drawings kept in times and prices (`dataview.keptas`,
+  `dataview.onchart`); old files read by `dataview.fitted`.
+- The chart drawn with the view's pixels (`datamode.datasize`,
+  `dataview.render`'s `dpr`): never scaled, so no blur and no sharp
+  redraw (`ChartItem` only draws the grips and hidden parts over it).
+  A key typed paints only the drawings. Candles and indicators are
+  one image, drawn again on a zoom, a scroll or a new candle; layers
+  for them wait for timing on his Mac.
+
 ## Where we are
 
 A data chart is drawn as a capture is shown. `renderdata` in
