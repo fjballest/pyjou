@@ -124,7 +124,7 @@ def paint(p, g, res, tf):
 		return
 	m = Mapper(g, res.S, tf)
 	plot = QRectF(g.L, g.T, g.pw, g.ph)
-	edge = marginedge(g)
+	edge = marginedge(g, m)
 	before = QRectF(g.L, g.T, max(0.0, edge - g.L), g.ph)	# the plot but the margin
 	def clip(into):
 		"""what is painted next kept out of the margin, unless into"""
@@ -152,12 +152,12 @@ def paint(p, g, res, tf):
 	for t in res.tables:
 		table(p, g, t)
 
-def marginedge(g):
-	"""the x where the room right of the last candle (the margin) starts:
-	the plot's right edge without one"""
-	if getattr(g, "margin", 0) > 0:
-		return g.X(g.vt1)
-	return g.L + g.pw
+def marginedge(g, m):
+	"""the x where the room right of the run's last candle (the margin, or
+	the chart's room past it, when scrolled back) starts, in the plot:
+	its right edge when that candle is past it"""
+	last = int(m.S.t[-1]) + m.shift
+	return min(g.L + g.pw, m.xof(last) + m.candlepx(last) / 2)
 
 def startsbefore(m, edge, a, b, xloc):
 	"""whether an object from bar or time a to b starts left of edge"""

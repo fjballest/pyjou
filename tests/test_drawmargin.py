@@ -35,14 +35,14 @@ def bars():
 class Chart:
 	"""a chart of the bars in hours from the first, linear, with margin
 	hours of room after the last candle"""
-	def __init__(self, t0, margin):
+	def __init__(self, t0, margin, room=0):
 		self.t0s = t0
 		self.L, self.T, self.pw, self.ph = 10, 10, 600, 300
 		self.W, self.H = 700, 400
 		self.unit, self.cw = 3600, TF / 60
 		self.vt1 = N * self.cw
 		self.margin = margin
-		self.t0, self.t1 = 0.0, self.vt1 + margin
+		self.t0, self.t1 = 0.0, self.vt1 + margin + room	# room: times past the candles in view, no margin (scrolled back)
 		self.top, self.bot = 160.0, 40.0
 		self.cut = None
 
@@ -74,8 +74,8 @@ check(r.error is None and len(r.boxes) == 2 and len(r.lines) == 2 and len(r.labe
 
 check(draw.reach(r, TF) == S.t[-1] + 12 * TF * 60000, "the room asked for: the boxes from before it, not those of bars ahead")
 
-def drawn(margin):
-	g = Chart(int(S.t[0] / 1000), margin)
+def drawn(margin, room=0):
+	g = Chart(int(S.t[0] / 1000), margin, room)
 	img = QImage(g.W, g.H, QImage.Format.Format_RGB32)
 	img.fill(QColor("white"))
 	p = QPainter(img)
@@ -90,17 +90,20 @@ def colorat(img, x, y):
 def isred(c):
 	return c[0] > 200 and c[1] < 100 and c[2] < 100
 
-g, img = drawn(4.0)
-past = draw.marginedge(g) + 0.3 * (g.L + g.pw - draw.marginedge(g))	# well inside the margin
-check(abs(draw.marginedge(g) - g.X(g.vt1)) < 1e-9, "the margin starts after the last candle")
-check(colorat(img, past, g.Y(140)) == (255, 255, 255), "a box of bars ahead: not in the margin")
-check(colorat(img, past, g.Y(120))[2] > 200 and colorat(img, past, g.Y(120))[0] < 100, "a box from before it goes on into it")
-check(colorat(img, past, g.Y(80))[1] > 100 and colorat(img, past, g.Y(80))[0] < 100, "a line extended right from before it too")
-check(colorat(img, past, g.Y(60)) == (255, 255, 255), "a line not extended stops at it")
-check(colorat(img, draw.marginedge(g) - 8, g.Y(60)) != (255, 255, 255), "drawn up to there")
-check(all(colorat(img, x, y) == (255, 255, 255) for x in range(int(draw.marginedge(g)) + 1, g.L + g.pw)
-	for y in range(int(g.Y(150)), int(g.Y(130)))), "nor a label of bars ahead")
+def edge(g):
+	return draw.marginedge(g, draw.Mapper(g, S, TF))
 
+for margin, room, how in ((4.0, 0, "a margin"), (0.0, 4.0, "scrolled back, no margin")):
+	g, img = drawn(margin, room)
+	past = edge(g) + 0.3 * (g.L + g.pw - edge(g))	# well inside the margin
+	check(abs(edge(g) - g.X(g.vt1)) < 1e-9, how + ": the room starts after the last candle")
+	check(colorat(img, past, g.Y(140)) == (255, 255, 255), "a box of bars ahead: not in the margin")
+	check(colorat(img, past, g.Y(120))[2] > 200 and colorat(img, past, g.Y(120))[0] < 100, "a box from before it goes on into it")
+	check(colorat(img, past, g.Y(80))[1] > 100 and colorat(img, past, g.Y(80))[0] < 100, "a line extended right from before it too")
+	check(colorat(img, past, g.Y(60)) == (255, 255, 255), "a line not extended stops at it")
+	check(colorat(img, edge(g) - 8, g.Y(60)) != (255, 255, 255), "drawn up to there")
+	check(all(colorat(img, x, y) == (255, 255, 255) for x in range(int(edge(g)) + 1, g.L + g.pw)
+		for y in range(int(g.Y(150)), int(g.Y(130)))), "nor a label of bars ahead")
 g, img = drawn(0.0)
-check(draw.marginedge(g) == g.L + g.pw, "without a margin, the edge of the plot")
+check(edge(g) == g.L + g.pw, "with no room past it, the edge of the plot")
 print("ALL OK")

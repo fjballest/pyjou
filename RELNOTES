@@ -1,3 +1,6 @@
+	- Indicators keep out of the room past their last candle also when
+	  the chart is scrolled back and that room isn't the margin (a
+	  study shown, then the chart moved left).
 	- Pine: the seconds of a time frame are worked out once (they were
 	  parsed on every bar of every request.security), and max/min test
 	  for na in place: about a fifth less time for NDOGs, NWOGs and
