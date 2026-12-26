@@ -220,8 +220,8 @@ class StudiesMixin:
 		if not add:
 			host.pickstudy(key, None if cur == label else label)
 			return
-		if cur is None:
-			shown = host.chartstudies(*key) + [dataview.NOSTUDY]
+		if cur is None:	# those of none too, if it has any
+			shown = host.chartstudies(*key) + ([dataview.NOSTUDY] if host.hasnostudy(*key) else [])
 		else:
 			shown = list(dataview.studylabels(cur))
 		if label in shown:
@@ -256,6 +256,10 @@ class StudiesMixin:
 			got |= m15.studiesof(pend[tf]) if tf in pend else self.data.studies(kind, d, tf)
 		order = [x for x in self.data.studyorder(kind, d) if x in got]	# as put by hand, the new ones after
 		return order + sorted(got - set(order), key=studykey)
+
+	def hasnostudy(self, kind, d):
+		"""whether the charts of day or week d have drawings of no study"""
+		return any(not sh.get("study") for dr in self.chartdrawings(kind, d).values() for sh in dr.get("shapes", []))
 
 	def chartdrawings(self, kind, d):
 		"""{tf: drawing} of the charts of day or week d (or the HTF), not

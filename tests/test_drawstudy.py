@@ -346,6 +346,18 @@ w.showhot("fit")
 check(v.pixitem.hot == "fit", "the grip under the mouse is hot, its tip shown")
 w.showhot(None)
 check(v.pixitem.hot is None, "and no more when it leaves")
+
+# ---- a shift-click out of all: none only when there are drawings of none ----
+w.pickdata(key)
+settle()
+w.pickstudy(key, None)
+settle()
+w.clickstudy(key, "london", True)
+settle()
+shown = w.studiesshown()
+check(isinstance(shown, tuple) and "london" not in shown and (dataview.NOSTUDY in shown) == w.hasnostudy(*key),
+	"london out of all: the others, none only if it has some: " + str(shown) + " " + str(w.hasnostudy(*key)))
+check("none" not in w.studybtn.text() or w.hasnostudy(*key), "the button: " + w.studybtn.text())
 img = QImage(w.datageom.L + w.datageom.pw + 120, w.datageom.T + w.datageom.ph + 60, QImage.Format.Format_ARGB32)
 for name in dataview.GRIPLOOKS:
 	box = []
