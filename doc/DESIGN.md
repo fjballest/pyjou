@@ -545,11 +545,18 @@ and the file itself when nothing is drawn.
   `setselprops` to what is selected, in one undo step; **Clear** is a
   `DeleteCmd` of every shape. The fib numbers go past the end of each line,
   and lines taken to the edge stop short to leave them room (`xs`).
-- A text box is edited in place; when it loses the focus it calls
-  `ImageView.textedited`, which makes the undo step, or removes it if empty.
-  A double click on it calls `editshape` (`TextDialog`); a click on it
-  selected (`textat`, then the release) starts writing there
-  (`TextShape.startedit(at)`). Qt's blinking caret is off (`cursorWidth`
+- A text box is edited in place; `TextShape.endedit` (Esc, a click
+  outside, the focus lost) calls `ImageView.textedited`, which makes the
+  undo step, or removes it if empty. Not being written, it takes the mouse
+  as any `QGraphicsItem` (a text item's own handling dropped the
+  selection on the click after a double click). A double click on it
+  calls `editshape` (`TextDialog`); the button held `TEXTHOLDMS` on it
+  selected (`textat`, `texthold`, `holdtext`) starts writing there
+  (`TextShape.startedit(at)`); while writing, `writeclick` moves the caret
+  to a click in it (`movecaret`), even over another drawing, or ends it.
+  A plain click on drawings that overlap picks the next under it
+  (`nextunder`, `cyclenext`). The context menu starts with `infofn`'s
+  lines, greyed (DayJournal's `drawinginfo`: study, time frame drawn on). Qt's blinking caret is off (`cursorWidth`
   0): `paint` draws its own, always, at `caretrect`. The forms share
   `textrows`, the rows of the text's size and style.
 - Every drawing made (drawn, pasted, copied, Mark Time/Price) goes in
@@ -855,8 +862,12 @@ or week in a time frame under D shows those of the same day, of its week
 (`dataview.sharedrawing`, `Geom.utcat`, the inverse of `tx`), each shape
 saying its `owner` (the `pending` name of its chart; `ImageView` keeps it
 on the item: `ownedshape`, `owneddict`, and `clearall` leaves those).
-`keepshared`, from `drawchanged`, gives each owner back its shapes when
-they changed, moved back onto its chart, pending there; `sharedchanged`
+From a lower time frame (`BOTHWAYS`, m1 to m5) fibs and lines show only
+when big enough there (`bigenough`: `MINCANDLES` candles, a fib's levels
+`MINGAP` pixels apart). `sharedshapes` gives the owner's shapes shown, in
+order, kept in `datashared`; `keepshared`, from `drawchanged`, gives each
+owner back those when they changed (the ones not shown stay as they
+were), moved back onto its chart, pending there; `sharedchanged`
 redraws the other panes of the multi-TF view that show them
 (`reloaddrawing`). Trade marks (`isshared`) are not shared.
 
@@ -869,13 +880,13 @@ shared ones (`studypart`, `instudy`), keeping all of them in `studyall`;
 `keepshared` labels the new ones and puts the study's back in their places
 (`mergestudy`), so a study shown and left unchanged is the same drawing.
 Its undo history is its own (`setimage` key `path#study`). With several
-shown (`severalshown`: a tuple, or all the drawings of a row with
-studies) new drawings go in `drawstudy`, `datadest` `(key, label)`:
-`newdrawn` (the view's `addedfn`) picks the study of the drawing nearest
-the first one (`neareststudy`, in view, not of other charts) or a new one
-(`newanon`), and `followstudy`, after each `showdata`, takes that of the
-drawings nearest the middle of the view when none of the one drawn in
-are in view (`setdrawstudy` adds it to those shown). `DataPanel.destat`
+shown (`severalshown`: a tuple, or all the drawings of a row, with studies
+or none yet) new drawings go in `drawstudy`, `datadest` `(key, label)`:
+`newdrawn` (the view's `addedfn`) puts each in the study of the drawing
+nearest it (`neareststudy`, in view, not of other charts), else in the
+one drawn in, else in a new one (`newanon`); `followstudy`, after each
+`showdata`, takes that of the drawings nearest the middle of the view
+(`setdrawstudy` adds it to those shown). `DataPanel.destat`
 gives the chip painted `DESTCOLOR`; `studybtntext` the button's
 *→ label*. `mergestudy` puts one study into another (`renamestudy` into
 it, then `pickstudy`), from `intomenu` on a chip and in the Study menu. The data list
@@ -946,7 +957,8 @@ right edges and the times near the top and bottom and pans elsewhere
 its candles there. The orange grip at the top (`cutdrag`, `Geom.cutat`,
 `paintcut`) keeps in `indcuts[(kind, d)]` the UTC time the indicators run
 up to; `Geom.cut` carries it to `indicators.needed`, which cuts `upto`
-there. In the continuous view (`contact`, the `datacontinuous` setting) `Geom(cont=True)` adds the candles of `CONTN` days or weeks each way (`addsegs`): their wall times moved by a day or a week per step (`segs`, `per`), their real UTC starts in `utcs` for `tx`, `lastend` and `cutat`; `lim` is what the view can move over, and `reanchor` shows the day or week the view's middle went into, the view moved by as many steps. ⇧ with a scroll always zooms around the mouse. `ImageView.datalike` gives the captures the same wheel zones
+there. The grip or button under the mouse (`showhot`) shows its
+`GRIPTIPS` tooltip and is painted `HOTGROW` bigger (`paintgrip`). In the continuous view (`contact`, the `datacontinuous` setting) `Geom(cont=True)` adds the candles of `CONTN` days or weeks each way (`addsegs`): their wall times moved by a day or a week per step (`segs`, `per`), their real UTC starts in `utcs` for `tx`, `lastend` and `cutat`; `lim` is what the view can move over, and `reanchor` shows the day or week the view's middle went into, the view moved by as many steps. ⇧ with a scroll always zooms around the mouse. `ImageView.datalike` gives the captures the same wheel zones
 (`wheelzone`, `stretch`, `unstretch`), off in the data view. While the chart moves (`datamoved`), indicator runs are not
 started and those going on are stopped; one second after the last move
 (`QUIET`, `dataquiet`) they run where it went.

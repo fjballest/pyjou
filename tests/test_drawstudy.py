@@ -26,7 +26,8 @@ def check(cond, what):
 		raise AssertionError(what)
 	print("ok", what)
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
+from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 app = QApplication.instance() or QApplication([])
@@ -36,7 +37,7 @@ import sandbox  # noqa: F401 (settings and sockets of its own)
 import dataview
 from util import drawbar, drawing
 from util.drawing import RectShape, TextShape
-from util.viewer import haslook
+from util.viewer import TEXTHOLDMS, haslook
 
 def settle():
 	for _ in range(15):
@@ -107,10 +108,10 @@ def draw(g, t, h=6):
 def studies():
 	return sorted((getattr(x, "study", None) or "") for x in v.shapes())
 
-# ---- a day with no studies draws with none, as before ----
+# ---- a day with no studies draws in a new one, anon ----
 g = shown()
 a = draw(g, 3)
-check(not getattr(a, "study", None) and not w.chartstudies(*key), "no studies on the day: drawn with none")
+check(a.study == "anon", "no studies on the day: drawn in anon: " + str(getattr(a, "study", None)))
 v.undo.undo()
 settle()
 
@@ -130,7 +131,7 @@ check(b.study == "nyam" and w.drawstudy() == "nyam", "drawn by nyam's: in nyam, 
 check(w.studybtn.text() == "Study: all → nyam", "the button says where drawings go: " + w.studybtn.text())
 check(w.datapanel.destat(key) == "nyam", "its chip marked")
 c = draw(g, 3.5)
-check(c.study == "nyam", "the next ones go there too, near london's or not")
+check(c.study == "london" and w.drawstudy() == "london", "drawn by london's: in london, whatever was drawn in (Dec 26): " + str(c.study))
 v.undo.undo()
 settle()
 
@@ -141,7 +142,8 @@ check(w.drawstudy() == "london", "scrolled to london's drawings only: drawn in l
 w.datazooms.clear()
 w.showdata(key, force=True)
 settle()
-check(w.drawstudy() == "london", "both in view again: it stays")
+mid = v.mapToScene(v.viewport().rect().center())
+check(w.drawstudy() == w.neareststudy(mid), "both in view again: that of those nearest the middle (Dec 26): " + str(w.drawstudy()))
 
 # ---- nothing near: a new study, anon ----
 w.datadest = None
@@ -206,7 +208,13 @@ t.setSelected(True)
 QTest.qWait(500)	# not a double click
 QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
 settle()
-check(t.editing() and not t.textCursor().hasSelection(), "a click on it selected writes in it, where clicked")
+check(not t.editing() and t.isSelected(), "a click on it selected does not write in it (Dec 26): " + str((t.editing(), t.isSelected())))
+QTest.qWait(500)
+QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+QTest.qWait(TEXTHOLDMS + 200)
+QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+settle()
+check(t.editing() and not t.textCursor().hasSelection(), "the button held on it writes in it, where held")
 cr = t.caretrect()
 check(cr.width() > 0 and cr.height() > 0 and t.boundingRect().contains(cr.center()), "its caret is drawn, in it: " + str(cr))
 c = t.textCursor()
@@ -216,6 +224,31 @@ end = t.caretrect()
 c.movePosition(c.MoveOperation.Start)
 t.setTextCursor(c)
 check(t.caretrect().x() < end.x(), "at the start left of at the end")
+over = RectShape(t.sceneBoundingRect(), "#e53935", 2.0)	# another drawing over the text
+v.additem(over)
+left = v.mapFromScene(t.mapToScene(QPointF(t.boundingRect().left() + 3, t.boundingRect().center().y())))
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, left)
+settle()
+check(t.editing() and t.textCursor().position() == 0, "a click in it, over another drawing: the caret goes there: "
+	+ str(t.textCursor().position()))
+c = t.textCursor()
+c.movePosition(c.MoveOperation.End)
+t.setTextCursor(c)
+QTest.keyClick(vp, Qt.Key.Key_Escape)
+settle()
+check(not t.editing(), "Esc ends the writing")
+v.scene().removeItem(over)
+v.scene().clearSelection()
+t.setSelected(True)
+QTest.qWait(500)
+QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+QTest.qWait(TEXTHOLDMS + 200)
+QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at)
+settle()
+check(t.editing(), "held again: written")
+QTest.mouseClick(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, at + QPoint(0, 120))
+settle()
+check(not t.editing(), "a click outside ends the writing")
 v.commitedit()
 new = TextShape(QPointF(10, 10), "", "#000000", 14)
 v.additem(new)
@@ -280,4 +313,47 @@ check(n >= 1 and any(sh.get("label") == "BRK3" and sh.get("style") == "slant" fo
 w.pickdata(other)
 settle()
 check(any(getattr(x, "label", "") == "BRK3" for x in v.shapes()), "and it shows so")
+
+# ---- the context menu says the study and the time frame drawn on ----
+it = next(x for x in v.shapes() if getattr(x, "label", "") == "BRK3")
+info = w.drawinginfo(it)
+check(info[1] == "Drawn on: " + m15.tfname(w.datashowntf) and info[0].startswith("Study: "), "its study and TF: " + str(info))
+it.owner = mainwin.DRAWPFX + "w:2026-11-30:1"
+check(w.drawinginfo(it)[1] == "Drawn on: " + m15.tfname(1) + " (its week)", "one of its week's, on m1: " + str(w.drawinginfo(it)))
+it.owner = None
+
+# ---- m1 to m5 share, but a fib or line only when big enough there ----
+class Slots:	# a chart whose candles are 4 pixels apart
+	def slot(self):
+		return 4.0
+gs = Slots()
+short = {"kind": "line", "p1": [0, 0], "p2": [8, 50]}
+check(not dataview.bigenough(short, gs) and dataview.bigenough({**short, "extend": "across"}, gs),
+	"a line over 2 candles doesn't show, extended it does")
+check(dataview.bigenough({**short, "p2": [12, 50]}, gs), "over 3 candles it does")
+fib = {"kind": "fib", "p1": [0, 0], "p2": [40, 20], "levels": [0, 0.5, 0.618, 1]}
+check(not dataview.bigenough(fib, gs) and dataview.bigenough({**fib, "p2": [40, 60]}, gs),
+	"a fib with its levels a pixel or two apart doesn't show; 7 apart it does")
+check(dataview.bigenough({"kind": "rect", "p1": [0, 0], "p2": [1, 1]}, gs), "other drawings always do")
+
+# ---- grips: a tip each, and drawn bigger under the mouse ----
+def painted(img):
+	"""the pixels painted in img"""
+	a = np.frombuffer(img.constBits(), np.uint8).reshape(img.height(), img.bytesPerLine())
+	return int(np.count_nonzero(a[:, 3:img.width() * 4:4]))
+check(set(dataview.GRIPTIPS) == set(dataview.GRIPLOOKS), "every grip has a tip")
+w.showhot("fit")
+check(v.pixitem.hot == "fit", "the grip under the mouse is hot, its tip shown")
+w.showhot(None)
+check(v.pixitem.hot is None, "and no more when it leaves")
+img = QImage(w.datageom.L + w.datageom.pw + 120, w.datageom.T + w.datageom.ph + 60, QImage.Format.Format_ARGB32)
+for name in dataview.GRIPLOOKS:
+	box = []
+	for hot in (False, True):
+		img.fill(0)
+		p = QPainter(img)
+		dataview.paintgrip(p, w.datageom, name, hot)
+		p.end()
+		box.append(painted(img))
+	check(box[1] > box[0], f"grip {name} bigger when hot: {box}")
 print("ALL OK")

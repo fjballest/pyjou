@@ -1,3 +1,21 @@
+	- Studies: with several shown (a few, or all the drawings of a day,
+	  with studies or none yet), each drawing goes in the study of the
+	  drawings nearest it, else in the one drawn in, else in anon; the
+	  one drawn in follows the drawings nearest the middle of the view as
+	  you scroll (a box drawn among New York's is New York's).
+	- Text boxes: hold the button on one selected to write in it (a click
+	  no longer does); while writing, a click in it moves the caret there,
+	  even over another drawing; a click outside or Esc ends it. A click on
+	  drawings that overlap picks the next one. A text box no longer loses
+	  its selection on the click after a double click.
+	- A drawing's right click menu says its study and the time frame it
+	  was drawn on (or capture).
+	- m1 to m5 share drawings, but fibs and lines show on a higher time
+	  frame only across 3 of its candles at least, a fib's levels 4 pixels
+	  apart there (extended lines always show). Editing one there keeps
+	  those not shown as they were.
+	- The chart buttons and grips grow a bit under the mouse and have
+	  tooltips. Chart titles say EST instead of (New York time).
 	- Studies: with several shown (a few by shift-clicks, or all the
 	  drawings of a day with studies), what is drawn goes in one of them:
 	  the first drawing in the study of the drawings nearest it in view,

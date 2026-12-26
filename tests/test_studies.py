@@ -116,7 +116,9 @@ def pend(k, tf):
 
 # ---- a study shown: only its drawings; what is drawn there is of it ----
 g = shown(key, 15)
+was, v.addedfn = v.addedfn, None	# a box from before studies: none
 draw(g, 3, "rect")
+v.addedfn = was
 check(kinds() == [("rect", "")] and not w.chartstudies(*key), "a box with no study, the day has none: " + str((kinds(), w.chartstudies(*key))))
 g = shown(key, 15, "london")
 check(w.studyshown() == "london" and not v.shapes() and "study london" in w.titlelabel.text(),
@@ -238,8 +240,10 @@ dest = w.drawstudy()
 check(dest in ("london", "nyam"), "with both shown, drawn in the one with drawings in view (Dec 26): " + str(dest))
 check("study london+nyam" in w.titlelabel.text() and w.studybtn.text() == f"Study: london+nyam → {dest}",
 	"the title says both, the button where drawings go: " + w.titlelabel.text() + " / " + w.studybtn.text())
+box = draw(w.datageom, 11, "rect")
+dest = box.study	# that of the drawings nearest it
 was = sum(1 for sh in w.data.readdrawing(*key, w.datashowntf)["shapes"] if sh.get("study") == dest)
-draw(w.datageom, 11, "rect")
+check(dest in ("london", "nyam") and w.drawstudy() == dest, "drawn in the study of those near it: " + str(dest))
 w.savedrawings()
 mine = w.data.readdrawing(*key, w.datashowntf)["shapes"]
 check(len(mine) == every + 1 and sum(1 for sh in mine if sh.get("study") == dest) == was + 1,

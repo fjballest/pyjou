@@ -112,14 +112,10 @@ class StudiesMixin:
 		return (main, *more[1])
 
 	def severalshown(self):
-		"""whether the chart shows more than one study: a few (see
-		clickstudy), or all its drawings when its row has studies (a day
-		with none draws with none, as before studies)"""
-		host = self.host or self
-		shown = host.studiesshown()
-		if shown is None:
-			return host.datakey is not None and bool(host.chartstudies(*host.datakey))
-		return isinstance(shown, tuple)
+		"""whether the chart shows more than one study: all its drawings,
+		or a few (see clickstudy)"""
+		shown = self.studiesshown()
+		return shown is None or isinstance(shown, tuple)
 
 	def drawstudy(self):
 		"""the study what is drawn goes in (see newdrawn): the one shown;
@@ -188,37 +184,31 @@ class StudiesMixin:
 
 	def newdrawn(self, it):
 		"""drawing it, just made on this window's data chart (drawn, pasted
-		or copied), goes in the study drawn in (see drawstudy); with several
-		shown and none picked yet, in that of the drawings nearest it, or,
-		with none in view, in a new one (newanon), drawn in from then on"""
+		or copied), goes in the study shown; with several shown (all the
+		drawings, or a few), in that of the drawings in view nearest it,
+		else in the study drawn in (see drawstudy), else in a new one
+		(newanon); that is the one drawn in from then on"""
 		host = self.host or self
 		if not host.datamode or self.datakey is None:
 			return
 		label = host.drawstudy()
-		if label is None and host.severalshown():
-			label = self.neareststudy(it.sceneBoundingRect().center()) or host.newanon(host.datakey)
+		if host.severalshown():
+			label = self.neareststudy(it.sceneBoundingRect().center()) or label or host.newanon(host.datakey)
 			host.setdrawstudy(label)
 		it.study = label or None	# NOSTUDY: none
 
 	def followstudy(self, w):
 		"""window w (this one, or a pane) shows its chart where it is now:
 		with several studies shown, the study drawn in becomes that of
-		the drawings in view nearest its middle, unless some of the one
-		drawn in are in view too"""
+		the drawings in view nearest its middle"""
 		host = self.host or self
 		if not host.datamode or host.datakey is None or not host.severalshown() or not w.view.hasimage():
 			return
 		v = w.view
 		mid = v.mapToScene(v.viewport().rect().center())
 		near = w.neareststudy(mid)
-		cur = host.drawstudy()
-		if near is None or near == cur:
-			return
-		if cur is not None and any(getattr(it, "study", None) == cur and it.isVisible()
-				and it.sceneBoundingRect().intersects(v.mapToScene(v.viewport().rect()).boundingRect())
-				for it in v.shapes()):
-			return
-		host.setdrawstudy(near)
+		if near is not None and near != host.drawstudy():
+			host.setdrawstudy(near)
 
 	def clickstudy(self, key, label, add):
 		"""a click on the chip of study label of row key: shows it alone,

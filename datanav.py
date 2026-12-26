@@ -6,6 +6,7 @@ import copy
 from datetime import timedelta
 import time
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
+from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
 	QApplication, QToolTip
 )
@@ -205,6 +206,12 @@ class DataNavMixin:
 		"""grip name shown under the mouse, a cursor to drag it, or none"""
 		it = self.view.pixitem
 		if isinstance(it, dataview.ChartItem):
+			if name != it.hot:
+				vp = self.view.viewport()
+				if name is None:
+					QToolTip.hideText()
+				else:
+					QToolTip.showText(QCursor.pos(), dataview.GRIPTIPS[name], vp)
 			it.sethot(name)
 		over = name is not None
 		if over != getattr(self, "gripcursor", False):

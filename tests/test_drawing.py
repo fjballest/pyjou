@@ -83,7 +83,7 @@ QTest.keyClick(vp, Qt.Key.Key_Left)	# in the text, not to the previous image
 check(w.current.name == "day261013.png", "arrows move in the text while writing")
 v.commitedit()
 check(t.toPlainText() == "EQH sweep" and t.color == "#1e63d6" and not t.editing(), "text written in blue")
-check(v.undo.count() == 4, "four undo steps")
+check(v.undo.count() == 4, "four undo steps: " + str(v.undo.count()))
 
 v.undo.undo()
 check(kinds() == ["arrow", "line", "circle"], "undo the text")

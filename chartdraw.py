@@ -10,6 +10,8 @@
 # they were (a part of MainWindow, mainwin.py).
 #
 import dataview
+import m15
+import studies
 from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, studylabels, studyof
 from PySide6.QtCore import QPointF
 
@@ -130,9 +132,9 @@ class ChartDrawMixin:
 			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow)
 			if got is None:
 				continue
-			mine, g, src = got
+			mine, g, src, shown = got
 			moved = [{**sh, "owner": n} for sh in mine]
-			self.datashared[n] = (k, t, g, src, moved)
+			self.datashared[n] = (k, t, g, src, moved, shown)
 			shapes += moved
 		if not shapes:
 			return own
@@ -170,24 +172,38 @@ class ChartDrawMixin:
 				[sh if sh.get("study") or NOSTUDY in studylabels(study) else {**sh, "study": main} for sh in own])
 		changed = []
 		gu = self.datageom.unzoomed() if shared else None
-		for n, (k, t, g, src, moved) in list(shared.items()):
+		for n, (k, t, g, src, moved, mine) in list(shared.items()):
 			now = [sh for sh in shapes if sh.get("owner") == n]
 			if M.samedrawing({"shapes": now}, {"shapes": moved}):
 				continue
-			mine = [sh for sh in src["shapes"] if self.isshared(sh) and instudy(sh, study)]
 			back = []
 			for sh in now:
 				i = next((i for i, m in enumerate(moved) if sameshape(sh, m)), None)
 				back.append(mine[i] if i is not None else keptas({"shapes": [unowned(sh)]}, gu)["shapes"][0])
-			kept = {**src, "shapes": [sh for sh in src["shapes"] if not (self.isshared(sh) and instudy(sh, study))] + back}
+			was = {id(sh) for sh in mine}	# those shown here; the rest stay as they were
+			kept = {**src, "shapes": [sh for sh in src["shapes"] if id(sh) not in was] + back}
 			saved = fitted(self.data.readdrawing(*k, t), g, t)
 			if M.samekept(kept, saved, gu):
 				self.pending.pop(n, None)
 			else:
 				self.pending[n] = kept
-			shared[n] = (k, t, g, kept, now)
+			shared[n] = (k, t, g, kept, now, back)
 			changed.append(n)
 		return ({**(data or {"version": DRAWVERSION}), "shapes": own} if own else None), changed
+
+	def drawinginfo(self, it):
+		"""what the context menu of drawing it says of it (the view's
+		infofn): its study (none, or anon on a capture, which has no
+		studies) and the time frame it was drawn on, or capture"""
+		study = getattr(it, "study", None)
+		if not self.datamode:
+			return [f"Study: {study or studies.ANONSTUDY}", "Drawn on: capture"]
+		owner = getattr(it, "owner", None)	# drawn on another chart, see sharedcharts
+		tf = int(owner.rsplit(":", 1)[1]) if owner else self.datashowntf
+		where = m15.tfname(tf)
+		if owner and owner.split(":")[1] == "w" and self.datakey[0] != "w":
+			where += " (its week)"
+		return [f"Study: {study or dataview.NONECHIP}", f"Drawn on: {where}"]
 
 	def relookall(self, kind, old, new):
 		"""Edit All of a saved look (see DrawBar.relookfn): the drawings

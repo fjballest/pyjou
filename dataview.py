@@ -1168,7 +1168,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 		days = [d] if kind == "d" else [d + timedelta(days=k) for k in range(5)]
 		hs = [(day, news.holiday(day)) for day in days if news.holiday(day)]
 		hol = "   · " + ", ".join(h if kind == "d" else f"{day:%a} {h}" for day, h in hs) if hs else ""
-	paintitle(p, g, title(data, kind, d, tf), "   (New York time)" + hol)
+	paintitle(p, g, title(data, kind, d, tf), "   EST" + hol)
 	paintmargin(p, g)
 	paintcut(p, g)
 	painthidden(p, g)
@@ -1356,6 +1356,15 @@ GRIPLOOKS = {	# grip: its path; shown darker under the mouse
 }
 # the grips that are buttons: the Geom method of the view they go to
 BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
+GRIPTIPS = {	# what each grip says under the mouse
+	"cut": "drag: the last candle the indicators run on; double click: the last one again",
+	"margin": "drag: the room right of the last candle; double click: as the indicators need",
+	"fit": "up or down to the candles shown",
+	"scale": "the prices to the candles shown",
+	"span": "the times to a week, two sessions or one",
+	"last": "to the last candle, at the same scale",
+}
+HOTGROW = 1.3	# how much bigger a grip is drawn under the mouse
 BUTTONROUND = 3	# the radius of a button's corners, pixels
 
 def paintbevel(p, r, radius, hot=False):
@@ -1378,10 +1387,19 @@ def paintbevel(p, r, radius, hot=False):
 	p.restore()
 
 def paintgrip(p, g, name, hot=False):
-	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse: a
-	button is a grey key with its glyph on it, a grip a grey triangle
-	lit from above"""
+	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse
+	(darker and HOTGROW bigger): a button is a grey key with its glyph
+	on it, a grip a grey triangle lit from above"""
 	path = GRIPLOOKS[name](g)
+	if hot:
+		c = (buttonrect(g, name) if name in BUTTONS else path.boundingRect()).center()
+		p.save()
+		p.translate(c)
+		p.scale(HOTGROW, HOTGROW)
+		p.translate(-c)
+		paintgrip(p, g, name, False)
+		p.restore()
+		return
 	if name in BUTTONS:
 		paintbevel(p, buttonrect(g, name), BUTTONROUND, hot)
 		p.setPen(Qt.PenStyle.NoPen)
@@ -1683,8 +1701,9 @@ def sharedcharts(kind, d, tf, tfsof):
 def sharedshapes(data, k, t, src, gu, study, low):
 	"""the shapes of drawing src (as read) of the chart of key k in t
 	that show on the chart of geometry gu with study (see sharedcharts),
-	moved onto it, and the geometry of chart k and src kept in times
-	and prices: (shapes, g, src), None when none. low gives the data of
+	moved onto it, and the geometry of chart k, src kept in times and
+	prices and the shapes of it shown, in the same order: (shapes, g,
+	src, shown), None when none. low gives the data of
 	the lowest time frame"""
 	if not src or not src.get("shapes"):
 		return None
@@ -1695,7 +1714,34 @@ def sharedshapes(data, k, t, src, gu, study, low):
 	mine = [sh for sh in src["shapes"] if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf)]
 	if not mine:
 		return None
-	return onchart({**src, "shapes": mine}, gu)["shapes"], g, src
+	shapes = onchart({**src, "shapes": mine}, gu)["shapes"]
+	if t < gu.tf:	# from a lower time frame (BOTHWAYS): fibs and lines only when big enough here
+		both = [(sh, m) for sh, m in zip(shapes, mine) if bigenough(sh, gu)]
+		shapes, mine = [sh for sh, _ in both], [m for _, m in both]
+		if not shapes:
+			return None
+	return shapes, g, src, mine
+
+MINCANDLES = 3	# the candles a fib or line of a lower time frame takes at least to show on a higher one
+MINGAP = 4	# and the pixels between a fib's levels there
+
+def bigenough(sh, g):
+	"""whether shape sh (in the pixels of the chart of g), of a chart of
+	a lower time frame, shows on it (see BOTHWAYS): a fib or a line only
+	across MINCANDLES of its candles at least, a fib's levels MINGAP
+	pixels apart; a line extended always does"""
+	kind = sh.get("kind")
+	if kind not in ("fib", "line") or (kind == "line" and sh.get("extend")):
+		return True
+	(x1, y1), (x2, y2) = sh["p1"], sh["p2"]
+	if abs(x2 - x1) < MINCANDLES * g.slot():
+		return False
+	if kind == "fib":
+		levels = sorted(set(sh.get("levels", [])))
+		gaps = [b - a for a, b in zip(levels, levels[1:])]
+		if gaps and min(gaps) * abs(y2 - y1) < MINGAP:
+			return False
+	return True
 
 def reaches(sh, t, tf):
 	"""whether shape sh of a chart in t shows on one in tf: a text box

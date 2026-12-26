@@ -459,7 +459,7 @@ horizontal or vertical.
   circle).
 - **Rect**: a corner, then the opposite one.
 - **Text**: click where the box goes and type; click elsewhere or press Esc
-  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Double click a text box (or right click ▸ **Look…**) to set its color, **Text size**, **Text style** (Normal, Bold, Slant, Bold slant), **Frame** and **Background** (a color, or none to see through it), and type a name in **Save as** to keep it. A click on a text box already selected writes in it, where clicked: its caret, always shown while writing, says where the keys go.
+  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Double click a text box (or right click ▸ **Look…**) to set its color, **Text size**, **Text style** (Normal, Bold, Slant, Bold slant), **Frame** and **Background** (a color, or none to see through it), and type a name in **Save as** to keep it. Hold the button down on a text box already selected (half a second) to write in it, there: its caret, always shown while writing, says where the keys go. While writing, a click in the text moves the caret there, even over another drawing; a click outside it or **Esc** ends the writing. A plain click on drawings that overlap picks the next one under the mouse.
 
 After each drawing the tool is **Select** again, so the next clicks don't
 draw another one: press **Tab** to take the tool you drew with again (Tab
@@ -649,7 +649,7 @@ within about 16 pixels of a point of a drawing moves that point, selected or
 not, rather than the whole drawing; on a trade position, a drag on or near
 the line of its stop, target or entry, or anywhere inside its stop or
 target zone, moves only that level, up or down. Drag from elsewhere inside
-it (by its exit area) to move all of it. **Undo** puts it back. Click a text box selected to change its text (a double click opens its look); emptying it
+it (by its exit area) to move all of it. **Undo** puts it back. Hold the button on a text box selected to change its text (a double click opens its look); emptying it
 removes it. Dragging the image itself moves around it, as before.
 
 The color button (black at first), the width list (2 px at first), the line style list (solid, dashed,
@@ -754,7 +754,7 @@ What is drawn on a chart in a time frame shows also on the charts of the
 same moment in that time frame and in those below it (under D): a level
 drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
-its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5). It stays the drawing of the chart it was made on:
+its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there); an extended line always shows. It stays the drawing of the chart it was made on:
 moved, changed or deleted on a lower one, it changes there, and **Save**
 saves it there. **Clear** clears only the chart's own drawings. The marks
 of trades (positions, IN and OUT lines) are not shared.
@@ -1037,13 +1037,19 @@ Study menu shows only those of none, and what is drawn there is of none
 too.
 
 With several studies shown (a few, by shift-clicks, or all the drawings of
-a day that has studies), what is drawn goes in one of them, whose chip is
-light blue (as the New York morning in the profiles) and named on the
-Study button (*Study: all → nyam*). The first drawing goes in the study
-of the drawings nearest it in view, or, with none in view, in a new study,
-*anon* (*anon2*… when taken), to rename later. Scrolling to a part with
-drawings of another study (and none of the one drawn in) makes that one the
-study drawn in. A day with no studies draws with none, as before.
+a day, with studies or none yet), what is drawn goes in one of them, whose
+chip is light blue (as the New York morning in the profiles) and named on
+the Study button (*Study: all → nyam*). A drawing goes in the study of the
+drawings nearest it in view, or, with none in view, in a new study,
+*anon* (*anon2*… when taken), to rename later. Scrolling makes the study
+of the drawings nearest the middle of the view the one drawn in: drawn
+in the middle of the New York ones, a box is New York's, whatever was
+drawn in before.
+
+The right click menu of a drawing says, greyed, at its top, the study it
+is in (*Study: nyam*, *none*, or *anon* on a capture) and the time frame
+it was drawn on (*Drawn on: m1*, *(its week)* when drawn on the week's
+chart), or *capture*.
 
 The **Study** button on the toolbar, in the data view, says the study
 shown (*Study: all* for all the drawings). Its menu shows all the
@@ -1157,6 +1163,10 @@ are for the prices, the two under it for the times:
   at the last candle of its day or week (of the period, in D, W or M; of the
   now, in a pane of the multi-TF view), up or down to show the last candles
   that fit.
+
+Under the mouse, a button or a grip grows a bit and darkens, and its
+tooltip says what it does. The chart's title gives its times in EST (New
+York time).
 
 The **Page** button of the toolbar (a sheet; in the data view only) picks
 how charts go on past their day or week. As pages, scrolling or dragging
