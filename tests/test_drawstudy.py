@@ -253,4 +253,31 @@ if True:
 	bar.editsaved("rect")
 	settle()
 	check(r1.label == "Break" and r2.label == "BRK", "Edit All… in Edit Saved: the drawing with that look changed too")
+# ---- Edit All reaches every day: the journal's files and what isn't saved ----
+import json
+w.savedrawings()
+other = ("d", date(2026, 12, 3))
+w.pickdata(other)
+settle()
+g = w.datageom
+r3 = RectShape(QRectF(g.L + 20, g.T + 20, 60, 30), "#33af58", 2.0, label="BRK", labelcolor="#000000")
+v.additem(r3)
+v.pushadd(r3)
+settle()
+w.savedrawings()
+path = w.data.drawpath(*other)
+check(any(sh.get("label") == "BRK" for sh in json.load(open(path, encoding="utf-8"))["shapes"]), "a BRK box saved on another day")
+w.pickdata(key)
+settle()
+look2 = dict(look, label="Nowhere")
+n = w.relookall("rect", look2, dict(look2, label="BRK3"))
+saved = json.load(open(path, encoding="utf-8"))["shapes"]
+check(n == 0 and not any(sh.get("label") == "BRK3" for sh in saved), "a look no drawing has changes none")
+n = w.relookall("rect", look, dict(look, label="BRK3", style="slant"))
+saved = json.load(open(path, encoding="utf-8"))["shapes"]
+check(n >= 1 and any(sh.get("label") == "BRK3" and sh.get("style") == "slant" for sh in saved),
+	"Edit All gives the new look to the day not shown, in its file: " + str(n))
+w.pickdata(other)
+settle()
+check(any(getattr(x, "label", "") == "BRK3" for x in v.shapes()), "and it shows so")
 print("ALL OK")

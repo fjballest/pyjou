@@ -1485,6 +1485,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		self.drawbar = tb
 		tb.frontfn = self.tfaction	# the time frame, first in the tools at the mouse
 		tb.viewsfn = lambda: [w.view for _, w in self.multiwins()] if self.multion() else [self.view]	# Edit All: every pane
+		tb.relookfn = self.relookall	# and every file of the journal
 		self.toolacts = tb.toolacts
 		self.undoact, self.redoact, self.delact = tb.undoact, tb.redoact, tb.delact
 		self.copyimgact = tb.copyimgact

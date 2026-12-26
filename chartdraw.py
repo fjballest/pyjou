@@ -14,7 +14,7 @@ from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, stud
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
-from util.drawing import DRAWVERSION, LineShape
+from util.drawing import DRAWVERSION, LineShape, relook, relookfiles
 from util.viewer import namekey
 
 import mainwin as M
@@ -188,6 +188,29 @@ class ChartDrawMixin:
 			shared[n] = (k, t, g, kept, now)
 			changed.append(n)
 		return ({**(data or {"version": DRAWVERSION}), "shapes": own} if own else None), changed
+
+	def relookall(self, kind, old, new):
+		"""Edit All of a saved look (see DrawBar.relookfn): the drawings
+		of kind with look old in the journal's files (captures and data
+		charts) get look new, saved, and so do those not saved yet; how
+		many"""
+		host = self.host or self
+		if host.journal is None:
+			return 0
+		try:
+			n = relookfiles(host.journal.dir, kind, old, new)
+		except OSError as x:
+			host.statusBar().showMessage(f"DayJournal: Edit All: can't write a drawing: {x}", 10000)
+			return 0
+		for w in [host] + list(host.panes.values()):
+			for name, v in list(w.pending.items()):
+				if isinstance(v, dict) and v.get("shapes"):
+					w.pending[name], k = relook(v, kind, old, new)
+					n += k
+		host.updatetitle()
+		host.statusBar().showMessage(f"Edit All: {n} drawing{'s' if n != 1 else ''} of the journal given the new look "
+			"(those shown can be undone; the others are saved)", 10000)
+		return n
 
 	def sharedchanged(self, names):
 		"""the drawings of the charts names were changed in this pane of

@@ -13,8 +13,9 @@
 	- Drawings: labels and fib levels have a text style (Normal, Bold,
 	  Slant, Bold slant); rectangles' forms ask for their label's size
 	  too; saved looks keep both. The built-in rectangles label in 14,
-	  bold. Edit Saved… has Edit All…: the drawings shown (every pane)
-	  with that look get the new one too, in one Undo.
+	  bold. Edit Saved… has Edit All…: every drawing of the journal with
+	  that look (every day, week and capture) gets the new one too: those
+	  shown (every pane) in one Undo, the others saved at once.
 	- Text boxes: a double click opens their look; a click on one
 	  selected writes in it, where clicked, and the caret is always
 	  shown while writing (it didn't show at first, and all the text

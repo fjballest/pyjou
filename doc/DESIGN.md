@@ -514,7 +514,10 @@ and the file itself when nothing is drawn.
   Edit does and keeps `(old, new)` in `applied`; on OK `editsaved` calls
   `ImageView.applylook` on the views of `DrawBar.viewsfn` (DayJournal's:
   every pane), which gives `new` to the drawings that have all of `old`
-  (`haslook`), in one undo step. A fib set may keep `width`, `dash` and `color`
+  (`haslook`), in one undo step, and `DrawBar.relookfn` (DayJournal's
+  `relookall`: the journal's directory; RoadBook's: its graphs'), which
+  rewrites the drawing files with it (`drawing.relookfiles`, `relook`)
+  and the drawings not saved yet. A fib set may keep `width`, `dash` and `color`
   (`fibpreset`, `fibstyle`), which `ImageView.fibstyle` uses for the next
   fibs and `applyfib` gives the ones selected.
   The context menu of a drawing (`ImageView.contextMenuEvent`) is filled by
