@@ -1,3 +1,24 @@
+	- Studies: with several shown (a few by shift-clicks, or all the
+	  drawings of a day with studies), what is drawn goes in one of them:
+	  the first drawing in the study of the drawings nearest it in view,
+	  else in a new one, anon (anon2… when taken), to rename later;
+	  scrolling to drawings of another study makes it the one drawn in.
+	  Its chip is light blue (as the NY AM session in the profiles) and
+	  the Study button names it (Study: all → nyam). A day with no
+	  studies draws with none, as before. Drawings of none shown with
+	  other studies stay of none (they were moved to the first one).
+	- Studies: Put <study> Into, on a chip's menu and in the Study menu:
+	  its drawings go to the other study picked, it goes, and that one
+	  is shown.
+	- Drawings: labels and fib levels have a text style (Normal, Bold,
+	  Slant, Bold slant); rectangles' forms ask for their label's size
+	  too; saved looks keep both. The built-in rectangles label in 14,
+	  bold. Edit Saved… has Edit All…: the drawings shown (every pane)
+	  with that look get the new one too, in one Undo.
+	- Text boxes: a double click opens their look; a click on one
+	  selected writes in it, where clicked, and the caret is always
+	  shown while writing (it didn't show at first, and all the text
+	  was selected).
 	- Charts: a scroll at the center of a chart (or a capture) moves it
 	  like anywhere else, as expected; only ⇧-scroll zooms now.
 	- Clear Indicator Cache is in the File menu, once: macOS put one more

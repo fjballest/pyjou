@@ -104,7 +104,7 @@ def draw(g, t, kind="line"):
 	else:
 		it = RectShape(QRectF(QPointF(g.X(t), y - 20), QPointF(g.X(t + 2), y + 20)), "#2962ff", 2)
 	v.additem(it)
-	v.undo.push(AddCmd(v.scene(), it))
+	v.pushadd(it)	# as drawn: put in the study drawn in
 	settle()
 	return it
 
@@ -117,7 +117,7 @@ def pend(k, tf):
 # ---- a study shown: only its drawings; what is drawn there is of it ----
 g = shown(key, 15)
 draw(g, 3, "rect")
-check(kinds() == [("rect", "")] and not w.chartstudies(*key), "a box with no study, the day has none")
+check(kinds() == [("rect", "")] and not w.chartstudies(*key), "a box with no study, the day has none: " + str((kinds(), w.chartstudies(*key))))
 g = shown(key, 15, "london")
 check(w.studyshown() == "london" and not v.shapes() and "study london" in w.titlelabel.text(),
 	"shown as london: none of the others, the title says so")
@@ -234,12 +234,16 @@ settle()
 both = sorted(sh.get("study") or "" for sh in w.view.drawingdata()["shapes"])
 check(w.studiesshown() == ("london", "nyam") and set(both) == {"london", "nyam"} and len(both) > ldn,
 	"a shift-click adds nyam to london: " + str(both))
-check("study london+nyam" in w.titlelabel.text() and w.studybtn.text() == "Study: london+nyam", "the title says both: " + w.titlelabel.text())
+dest = w.drawstudy()
+check(dest in ("london", "nyam"), "with both shown, drawn in the one with drawings in view (Dec 26): " + str(dest))
+check("study london+nyam" in w.titlelabel.text() and w.studybtn.text() == f"Study: london+nyam → {dest}",
+	"the title says both, the button where drawings go: " + w.titlelabel.text() + " / " + w.studybtn.text())
+was = sum(1 for sh in w.data.readdrawing(*key, w.datashowntf)["shapes"] if sh.get("study") == dest)
 draw(w.datageom, 11, "rect")
 w.savedrawings()
 mine = w.data.readdrawing(*key, w.datashowntf)["shapes"]
-check(len(mine) == every + 1 and sum(1 for sh in mine if sh.get("study") == "london") == ldn + 1,
-	"drawn with both shown: in the first, the others kept")
+check(len(mine) == every + 1 and sum(1 for sh in mine if sh.get("study") == dest) == was + 1,
+	"drawn with both shown: in the one drawn in, the others kept")
 v.undo.undo()
 settle()
 w.savedrawings()
@@ -333,7 +337,7 @@ w.pending = {}
 
 # ---- ⌘A and the Study button of the toolbar ----
 g = shown(key, 15, None)
-check(w.studybtnact.isVisible() and w.studybtn.text() == "Study: all", "the Study button, on the data, says all")
+check(w.studybtnact.isVisible() and w.studybtn.text().startswith("Study: all"), "the Study button, on the data, says all: " + w.studybtn.text())
 v.scene().clearSelection()
 w.selallact.trigger()
 seen = v.mapToScene(v.viewport().rect()).boundingRect()
@@ -346,7 +350,7 @@ w.fillstudies(m)
 texts = [a.text() for a in m.actions()]
 check(texts[:5] == ["All Drawings", "None", "london", "nyam", "New Study…"] and m.actions()[0].isChecked(),
 	"the menu: all of them (checked), none, the chart's studies, a new one: " + str(texts))
-put = next(a.menu() for a in m.actions() if a.menu() is not None)
+put = next(a.menu() for a in m.actions() if a.menu() is not None and "Selected" in a.text())
 check(not put.isEnabled(), "putting in a study needs drawings selected")
 next(a for a in m.actions() if a.text() == "nyam").trigger()
 settle()
@@ -355,7 +359,7 @@ w.fillstudies(m)
 check(next(a for a in m.actions() if a.text() == "nyam").isChecked(), "and checked")
 w.selallact.trigger()
 w.fillstudies(m)
-put = next(a.menu() for a in m.actions() if a.menu() is not None)
+put = next(a.menu() for a in m.actions() if a.menu() is not None and "Selected" in a.text())
 check(put.isEnabled() and "No Study" not in [a.text() for a in put.actions()], "with some selected: put them in one (not in none, as nyam)")
 next(a for a in put.actions() if a.text() == "london").trigger()
 settle()
@@ -536,7 +540,7 @@ w.selallact.trigger()
 sel = [x.sceneBoundingRect().center().x() for x in v.scene().selectedItems()]
 check(len(sel) == 1, "⌘A: only what is in view, not the box scrolled out of it: " + str(len(sel)))
 w.fillstudies(m)
-put = next(x.menu() for x in m.actions() if x.menu() is not None)
+put = next(x.menu() for x in m.actions() if x.menu() is not None and "Selected" in x.text())
 next(x for x in put.actions() if x.text() == "london").trigger()
 settle()
 got = sorted((s.get("study"), s["kind"]) for s in pend(key, 15) if s["kind"] == "rect" and s.get("study") in ("sel", "london"))

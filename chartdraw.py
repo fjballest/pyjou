@@ -14,7 +14,7 @@ from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, stud
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
-from util.drawing import DRAWVERSION, AddCmd, LineShape
+from util.drawing import DRAWVERSION, LineShape
 from util.viewer import namekey
 
 import mainwin as M
@@ -72,7 +72,7 @@ class ChartDrawMixin:
 		d.update(extend="across", mark=True)
 		it = LineShape(a, b, color, width, **d)
 		v.additem(it)
-		v.undo.push(AddCmd(v.scene(), it))
+		v.pushadd(it)
 	def tocanon(self, data):
 		"""a data chart's drawing data as kept: as on the whole chart,
 		whatever the zoom (see ImageView.canon). A shape as it was put
@@ -167,7 +167,7 @@ class ChartDrawMixin:
 		main = self.studyshown()	# what is drawn goes in it
 		if study is not None:
 			own = mergestudy(getattr(self, "studyall", []), study,
-				[sh if sh.get("study") or main == NOSTUDY else {**sh, "study": main} for sh in own])
+				[sh if sh.get("study") or NOSTUDY in studylabels(study) else {**sh, "study": main} for sh in own])
 		changed = []
 		gu = self.datageom.unzoomed() if shared else None
 		for n, (k, t, g, src, moved) in list(shared.items()):

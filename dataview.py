@@ -1638,6 +1638,7 @@ CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between tw
 ALLCHIP = "all"	# the chip of all the drawings of a chart
 NOSTUDY = ""	# the study of the drawings of no study: shown alone, no study's are (its chip NONECHIP)
 NONECHIP = "none"
+DESTCOLOR = QColor(41, 98, 255, 45)	# the chip of the study drawn in: as the NY AM session in the profiles (m15.SESSIONS)
 
 def studyof(sh):
 	"""the study of shape (or part hidden) sh: NOSTUDY when it has none"""
@@ -1805,14 +1806,21 @@ class DataDelegate(QStyledItemDelegate):
 		drop = self.panel.dragto if self.panel.chipdown and self.panel.chipdown[0] == key else None
 		pal = option.palette
 		cur = self.panel.studyat(key)
+		dest = self.panel.destat(key)
 		painter.save()
 		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 		for (label, box), text in zip(chips, texts):
 			on = cur is not None and cur[0] is not None and label in studylabels(cur[0])
-			painter.setPen(QPen(pal.color(QPalette.ColorRole.Highlight if on else QPalette.ColorRole.Mid), 1))
-			painter.setBrush(pal.color(QPalette.ColorRole.Highlight) if on else Qt.BrushStyle.NoBrush)
+			edge = pal.color(QPalette.ColorRole.Highlight if on else QPalette.ColorRole.Mid)
+			if label == dest:	# where drawings go: light, framed as shown or not
+				painter.setPen(QPen(edge, 2 if on else 1))
+				painter.setBrush(DESTCOLOR)
+			else:
+				painter.setPen(QPen(edge, 1))
+				painter.setBrush(pal.color(QPalette.ColorRole.Highlight) if on else Qt.BrushStyle.NoBrush)
 			painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
-			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if on else QPalette.ColorRole.Text))
+			lit = on and label != dest
+			painter.setPen(pal.color(QPalette.ColorRole.HighlightedText if lit else QPalette.ColorRole.Text))
 			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 		if drop is not None:	# where the chip dragged goes
 			rest = [b for l, b in chips if l != self.panel.chipdown[1]]
@@ -2094,6 +2102,14 @@ class DataPanel(QWidget):
 			return None
 		return (win.studiesshown(),)
 
+	def destat(self, key):
+		"""the study what is drawn on row key goes in (see drawstudy), or
+		None when it isn't shown or that isn't known yet"""
+		win = self.win
+		if key is None or getattr(win, "datakey", None) != key or not hasattr(win, "drawstudy"):
+			return None
+		return win.drawstudy()
+
 	def chipat(self, pos):
 		"""(key, study) of the chip of a study at viewport point pos, or None"""
 		idx = self.tree.indexAt(pos)
@@ -2128,7 +2144,7 @@ class DataPanel(QWidget):
 
 	def rowmenu(self, pos):
 		"""the right button on a row: New Study… there; on a study's chip,
-		show, rename or remove it"""
+		show, rename or remove it, or put it into another"""
 		idx = self.tree.indexAt(pos)
 		key = idx.data(KEYROLE) if idx.isValid() else None
 		if not key or key[0] not in ("d", "w", "h") or not hasattr(self.win, "newstudy"):
@@ -2140,6 +2156,7 @@ class DataPanel(QWidget):
 			m.addAction(f"Show {label}", lambda: (self.select(key), self.picked.emit(key[0], key[1], label)))
 			m.addAction("Rename…", lambda: self.editchip(key, label))
 			m.addAction(f"Remove {label}", lambda: self.win.removestudy(key, label))
+			self.win.intomenu(m, key, label)
 			m.addSeparator()
 		m.addAction("New Study…", lambda: self.win.newstudy(key))
 		if self.studiesof(key):

@@ -783,7 +783,7 @@ check((u.style, u.border, u.bg, u.size) == (t.style, t.border, t.bg, t.size), "i
 old = drawing.fromdict({"kind": "text", "pos": [0, 0], "text": "x", "color": "#000000", "size": 18})
 check(old.border and old.bg == drawing.TEXTBG and old.style == "normal", "old text boxes as they were")
 def textform(dl):
-	dl.style.setCurrentIndex(dl.style.findData("boldslant"))
+	dl.textstyle.setCurrentIndex(dl.textstyle.findData("boldslant"))
 	dl.border.setChecked(False)
 	dl.hasbg.setChecked(False)
 	dl.namebox.setText("Loud")

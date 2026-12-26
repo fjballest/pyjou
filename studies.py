@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from util.busy import Busy
 
+import datamode
 import dataview
 import hides
 import m15
@@ -34,6 +35,7 @@ CAPSTUDIESKEY = "capturestudies"	# the setting with those typed last
 STUDYPAD = 0.15	# of the times of a study's drawings, shown before and after them
 STUDYMIN = 6	# candles shown at least before and after them
 CAPTURESTUDY = "capture"	# the study of a capture past those: capture<its place>
+ANONSTUDY = "anon"	# the study started for a drawing with no study near it (anon2, anon3… when taken)
 
 studykey = dataview.studykey
 
@@ -108,6 +110,115 @@ class StudiesMixin:
 		if main is None or not more or more[0] != host.datakey:
 			return main
 		return (main, *more[1])
+
+	def severalshown(self):
+		"""whether the chart shows more than one study: a few (see
+		clickstudy), or all its drawings when its row has studies (a day
+		with none draws with none, as before studies)"""
+		host = self.host or self
+		shown = host.studiesshown()
+		if shown is None:
+			return host.datakey is not None and bool(host.chartstudies(*host.datakey))
+		return isinstance(shown, tuple)
+
+	def drawstudy(self):
+		"""the study what is drawn goes in (see newdrawn): the one shown;
+		with several, the one picked for the row (datadest: by the drawings
+		near the first one drawn, or those scrolled to), None till then"""
+		host = self.host or self
+		shown = host.studiesshown()
+		if not host.severalshown():
+			return shown
+		d = getattr(host, "datadest", None)
+		if d is None or d[0] != host.datakey or (shown is not None and d[1] not in shown):
+			return None
+		return d[1]
+
+	def setdrawstudy(self, label):
+		"""the study what is drawn goes in, with several shown: label, one
+		of them (added to those shown, if it isn't)"""
+		host = self.host or self
+		key = host.datakey
+		shown = host.studiesshown()
+		host.datadest = (key, label)
+		if isinstance(shown, tuple) and label not in shown:
+			host.datamore = (key, tuple(shown[1:]) + (label,))
+		if host.datamode:
+			host.datapanel.tree.viewport().update()
+			host.showstudybtn()
+
+	def showstudybtn(self):
+		"""the Study button says the study shown and the one drawn in"""
+		host = self.host or self
+		host.studybtn.setText(datamode.studybtntext(host.studiesshown(), host.drawstudy()))
+
+	def newanon(self, key):
+		"""the label of a new study of row key for drawings with none near
+		them: anon, else anon2, anon3…"""
+		have = set(self.chartstudies(*key))
+		n = 1
+		while (ANONSTUDY if n == 1 else f"{ANONSTUDY}{n}") in have:
+			n += 1
+		return ANONSTUDY if n == 1 else f"{ANONSTUDY}{n}"
+
+	def neareststudy(self, p, inview=True):
+		"""the study of the drawing of this window's chart nearest scene
+		point p, of those of studies shown (not of none, nor those of other
+		charts shown here), in view when inview; None without one"""
+		host = self.host or self
+		shown = host.studiesshown()
+		v = self.view
+		seen = v.mapToScene(v.viewport().rect()).boundingRect()
+		best = None
+		for it in v.shapes():
+			label = getattr(it, "study", None)
+			if not label or getattr(it, "owner", None) or not it.isVisible():
+				continue
+			if isinstance(shown, tuple) and label not in shown:
+				continue
+			r = it.sceneBoundingRect()
+			if inview and not r.intersects(seen):
+				continue
+			dx = max(r.left() - p.x(), 0, p.x() - r.right())
+			dy = max(r.top() - p.y(), 0, p.y() - r.bottom())
+			d = dx * dx + dy * dy
+			if best is None or d < best[0]:
+				best = (d, label)
+		return best[1] if best else None
+
+	def newdrawn(self, it):
+		"""drawing it, just made on this window's data chart (drawn, pasted
+		or copied), goes in the study drawn in (see drawstudy); with several
+		shown and none picked yet, in that of the drawings nearest it, or,
+		with none in view, in a new one (newanon), drawn in from then on"""
+		host = self.host or self
+		if not host.datamode or self.datakey is None:
+			return
+		label = host.drawstudy()
+		if label is None and host.severalshown():
+			label = self.neareststudy(it.sceneBoundingRect().center()) or host.newanon(host.datakey)
+			host.setdrawstudy(label)
+		it.study = label or None	# NOSTUDY: none
+
+	def followstudy(self, w):
+		"""window w (this one, or a pane) shows its chart where it is now:
+		with several studies shown, the study drawn in becomes that of
+		the drawings in view nearest its middle, unless some of the one
+		drawn in are in view too"""
+		host = self.host or self
+		if not host.datamode or host.datakey is None or not host.severalshown() or not w.view.hasimage():
+			return
+		v = w.view
+		mid = v.mapToScene(v.viewport().rect().center())
+		near = w.neareststudy(mid)
+		cur = host.drawstudy()
+		if near is None or near == cur:
+			return
+		if cur is not None and any(getattr(it, "study", None) == cur and it.isVisible()
+				and it.sceneBoundingRect().intersects(v.mapToScene(v.viewport().rect()).boundingRect())
+				for it in v.shapes()):
+			return
+		host.setdrawstudy(near)
 
 	def clickstudy(self, key, label, add):
 		"""a click on the chip of study label of row key: shows it alone,
@@ -196,6 +307,8 @@ class StudiesMixin:
 		"""remove study label of row key: its drawings, in every time frame, not saved yet"""
 		host = self.host or self
 		n = host.restudy(key, lambda sh: None if sh.get("study") == label else sh)
+		if getattr(host, "datadest", None) == (key, label):
+			host.datadest = None
 		if host.datastudy == (key, label):
 			host.pickstudy(key, None)
 		elif key == host.datakey and label in dataview.studylabels(host.studiesshown()):
@@ -216,12 +329,34 @@ class StudiesMixin:
 			host.data.savestudyorder(*key, list(dict.fromkeys(order)))
 		if host.datastudy == (key, old):
 			host.datastudy = (key, new)
+		if getattr(host, "datadest", None) == (key, old):
+			host.datadest = (key, new)
 		more = getattr(host, "datamore", None)
 		if more is not None and more[0] == key:
 			host.datamore = (key, tuple(dict.fromkeys(new if x == old else x for x in more[1])))
 		n = host.restudy(key, lambda sh: {**sh, "study": new} if sh.get("study") == old else sh)
 		usedstudy(new)
 		return n
+
+	def mergestudy(self, key, label, into):
+		"""study label of row key put into study into: its drawings are
+		into's, it goes, and into is shown; not saved yet. How many moved"""
+		host = self.host or self
+		n = host.renamestudy(key, label, into)
+		host.pickstudy(key, into)
+		host.statusBar().showMessage(f"Study {label} put into {into}, {n} drawing{'s' if n != 1 else ''}: "
+			"not saved yet", 8000)
+		return n
+
+	def intomenu(self, m, key, label):
+		"""add to menu m Put label Into, the other studies of row key: see mergestudy"""
+		host = self.host or self
+		others = [x for x in host.chartstudies(*key) if x != label]
+		into = m.addMenu(f"Put {label} Into")
+		into.setToolTip("its drawings go to the study picked, shown then, and it goes")
+		into.setEnabled(bool(others))
+		for x in others:
+			into.addAction(x, lambda x=x: host.mergestudy(key, label, x))
 
 	def movestudy(self, key, label, at):
 		"""study label of row key moved to place at among the others in the list"""
@@ -391,6 +526,9 @@ class StudiesMixin:
 		for x in own:
 			add(m, x, lambda x=x: host.pickstudy(key, x), x == shown)
 		add(m, "New Study…", lambda: host.newstudy(key))
+		mine = shown if isinstance(shown, str) else host.drawstudy()	# with several, the one drawn in
+		if isinstance(mine, str) and dataview.isstudy(mine):
+			host.intomenu(m, key, mine)
 		m.addSeparator()
 		sel = self.selecteddrawings()
 		put = m.addMenu(f"Put {len(sel)} Selected In" if sel else "Put Selected In")

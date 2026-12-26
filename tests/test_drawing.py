@@ -362,10 +362,12 @@ v.undo.undo()
 check("(unsaved)" not in w.windowTitle(), "undoing it is not")
 # editing a text box
 t = [s for s in v.shapes() if isinstance(s, TextShape)][0]
+was = t.toPlainText()
 t.startedit()
-QTest.keyClicks(vp, "liquidity")
+check(t.textCursor().position() == len(was) and not t.textCursor().hasSelection(), "writing starts at its end, nothing selected")
+QTest.keyClicks(vp, " liquidity")
 v.commitedit()
-check(t.toPlainText() == "liquidity" and v.undo.count() == 1, "edit a text box")
+check(t.toPlainText() == was + " liquidity" and v.undo.count() == 1, "edit a text box")
 # the bug: Qt drew its dashed focus frame inside the blue one while writing
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QGraphicsTextItem, QStyle, QStyleOptionGraphicsItem
@@ -387,7 +389,8 @@ v.undo.undo()
 check(t.toPlainText() == "EQH sweep", "undo the edit")
 # emptying a text box deletes it
 t.startedit()
-QTest.keyClick(vp, Qt.Key.Key_Delete)
+for _ in t.toPlainText():
+	QTest.keyClick(vp, Qt.Key.Key_Backspace)
 v.commitedit()
 check("text" not in kinds(), "an emptied text box goes")
 v.undo.undo()

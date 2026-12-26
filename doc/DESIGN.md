@@ -510,7 +510,11 @@ and the file itself when nothing is drawn.
   built-in sets are listed first and can be edited as well: what changed
   of them is kept apart (`edited`, `setedited`: `editedfibs`,
   `editedrects`) and `builtinsets` lays it over `FIBSETS` and `RECTSETS`;
-  Remove drops the change. A fib set may keep `width`, `dash` and `color`
+  Remove drops the change. **Edit All…** (`SavedDialog.editall`) edits as
+  Edit does and keeps `(old, new)` in `applied`; on OK `editsaved` calls
+  `ImageView.applylook` on the views of `DrawBar.viewsfn` (DayJournal's:
+  every pane), which gives `new` to the drawings that have all of `old`
+  (`haslook`), in one undo step. A fib set may keep `width`, `dash` and `color`
   (`fibpreset`, `fibstyle`), which `ImageView.fibstyle` uses for the next
   fibs and `applyfib` gives the ones selected.
   The context menu of a drawing (`ImageView.contextMenuEvent`) is filled by
@@ -520,12 +524,14 @@ and the file itself when nothing is drawn.
   `from2` (the **From 2** box) starts its lines at `p2` (`FibShape.start`);
   it goes with its levels and diagonal everywhere (`LevelsCmd`, the custom
   rows, the sets saved). The form of a fib drawn (`fibform`'s `style`)
-  also asks for its look (`FibShape.LOOK`: width, dash, color, label size
-  and `labelat`, left or right), a `PropsCmd` in the same undo step, and
+  also asks for its look (`FibShape.LOOK`: width, dash, color, label size,
+  `labelat`, left or right, and text `style`), a `PropsCmd` in the same undo step, and
   for a fib drawn its `extend` (a `GeomCmd`);
   `RectDialog` asks for the border's width and dash too.
 - Every shape but the text boxes has a `dash` (solid, dash, dot); lines,
-  arrows, circles and rectangles a `label` with its `size` and
+  arrows, circles and rectangles a `label` with its `size`, `style`
+  (`TEXTSTYLES`, `LABELSTYLE` bold when kept without one; fibs' levels
+  normal, `FibShape.STYLE`; `textfont`, `labelfont`) and
   `labelcolor`, placed by `labelrect` (lines and circles also by `valign`
   and `align`; a label past the right end is kept on the image by
   `inscene`, and `clipout` keeps the line from crossing it). `PROPS` lists
@@ -538,6 +544,14 @@ and the file itself when nothing is drawn.
   and lines taken to the edge stop short to leave them room (`xs`).
 - A text box is edited in place; when it loses the focus it calls
   `ImageView.textedited`, which makes the undo step, or removes it if empty.
+  A double click on it calls `editshape` (`TextDialog`); a click on it
+  selected (`textat`, then the release) starts writing there
+  (`TextShape.startedit(at)`). Qt's blinking caret is off (`cursorWidth`
+  0): `paint` draws its own, always, at `caretrect`. The forms share
+  `textrows`, the rows of the text's size and style.
+- Every drawing made (drawn, pasted, copied, Mark Time/Price) goes in
+  through `ImageView.pushadd`, which shows it to `addedfn` first (on a
+  DayJournal data chart, `newdrawn`, which puts it in a study).
 - Keys on the view: Del deletes, Esc deselects, S/P/L/A/C/R/T/F pick the tool,
   and the arrows, Home, End and W (`navkeys`) are sent as `navigate` to the window,
   unless a text box is being edited.
@@ -851,7 +865,17 @@ asks its host). `chartdrawing` shows only that study's own shapes and
 shared ones (`studypart`, `instudy`), keeping all of them in `studyall`;
 `keepshared` labels the new ones and puts the study's back in their places
 (`mergestudy`), so a study shown and left unchanged is the same drawing.
-Its undo history is its own (`setimage` key `path#study`). The data list
+Its undo history is its own (`setimage` key `path#study`). With several
+shown (`severalshown`: a tuple, or all the drawings of a row with
+studies) new drawings go in `drawstudy`, `datadest` `(key, label)`:
+`newdrawn` (the view's `addedfn`) picks the study of the drawing nearest
+the first one (`neareststudy`, in view, not of other charts) or a new one
+(`newanon`), and `followstudy`, after each `showdata`, takes that of the
+drawings nearest the middle of the view when none of the one drawn in
+are in view (`setdrawstudy` adds it to those shown). `DataPanel.destat`
+gives the chip painted `DESTCOLOR`; `studybtntext` the button's
+*→ label*. `mergestudy` puts one study into another (`renamestudy` into
+it, then `pickstudy`), from `intomenu` on a chip and in the Study menu. The data list
 draws the chips (`dataview.studychips`, `DataDelegate.paintchips`) from
 `chartstudies`, the saved ones (`Data.studies`, cached by the file's time)
 and the pending ones; `DataPanel.eventFilter` takes a click on one and

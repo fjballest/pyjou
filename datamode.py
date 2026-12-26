@@ -58,6 +58,14 @@ def studyname(study):
 	"""how study is named on the chart: none for NOSTUDY, several joined by +"""
 	return "+".join(dataview.NONECHIP if s == dataview.NOSTUDY else s for s in dataview.studylabels(study))
 
+def studybtntext(study, dest):
+	"""the text of the Study button: the study shown (all for all the
+	drawings), and, when several are, the one drawn in (dest), if known"""
+	text = f"Study: {studyname(study) if study is not None else 'all'}"
+	if dest is not None and (study is None or isinstance(study, tuple)):
+		text += f" → {studyname(dest)}"
+	return text
+
 class DataModeMixin:
 	"""the data view of the main window: data loaded and imported, the charts drawn, indicators, strategies, queries and swing times on them"""
 	# ---- the data view ----
@@ -543,6 +551,7 @@ class DataModeMixin:
 			self.showlayoutname()
 			self.view.datalike = True
 			self.view.pricefn = None
+			self.view.addedfn = None
 			self.view.setsnap(None)
 			self.leftstack.setCurrentIndex(0)
 			self.markcalendar()
@@ -667,8 +676,9 @@ class DataModeMixin:
 		self.notes.blockSignals(False)
 		self.notes.setEnabled(True)
 		self.datapanel.select(key)
+		(self.host or self).followstudy(self)
 		if self.host is None:
-			self.studybtn.setText(f"Study: {studyname(study) if study is not None else 'all'}")
+			self.showstudybtn()
 		if kind != "h":
 			self.calendar.blockSignals(True)
 			self.calendar.setSelectedDate(QDate(d.year, d.month, d.day))
@@ -803,6 +813,7 @@ class DataModeMixin:
 		self.view.plotfn = self.chartplot
 		self.view.roomfn = self.chartroom
 		self.view.crossfn = self.crossohlc
+		self.view.addedfn = self.newdrawn	# in the study drawn in
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
 		return img

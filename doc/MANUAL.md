@@ -459,7 +459,7 @@ horizontal or vertical.
   circle).
 - **Rect**: a corner, then the opposite one.
 - **Text**: click where the box goes and type; click elsewhere or press Esc
-  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Right click a text box ▸ **Look…** to set its color, size, Normal/Bold/Slant, **Frame** and **Background** (a color, or none to see through it), and type a name in **Save as** to keep it.
+  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Double click a text box (or right click ▸ **Look…**) to set its color, **Text size**, **Text style** (Normal, Bold, Slant, Bold slant), **Frame** and **Background** (a color, or none to see through it), and type a name in **Save as** to keep it. A click on a text box already selected writes in it, where clicked: its caret, always shown while writing, says where the keys go.
 
 After each drawing the tool is **Select** again, so the next clicks don't
 draw another one: press **Tab** to take the tool you drew with again (Tab
@@ -579,7 +579,7 @@ set with fibs selected changes their levels instead. Double click a fib
 (on one of its lines) to open its levels, checked, and change them, or
 draw its diagonal, or set the **Width**, **Style** and **Color** of its lines,
 whether its levels go at the **Right** of the lines or at their **Left**
-(**Labels**) and their **Size**, and whether its lines go on to the right
+(**Labels**), their **Size** and style (Normal, Bold, Slant), and whether its lines go on to the right
 edge (**Extend right**, as a double click on its last point does); a name
 there keeps them in the menu too (all but Extend right). The fib shows
 the levels as you check or type them, and so do the fibs selected while the
@@ -597,13 +597,16 @@ renaming in **Edit Saved…**; only Plain and Custom can't be used.
 
 Rectangles, lines, arrows and circles can be kept the same way: double click
 one, set how it looks, and type a name in **Save as**. Its color, width,
-style, fill, middle line and label (not its size or place) go to the menu of
-its tool, and picking it there draws the next ones like it (or changes the
+style, fill, middle line and label, with the label's **Text size** and
+**Text style** (Normal, Bold, Slant; labels start bold), not its size or
+place, go to the menu of its tool, and picking it there draws the next ones like it (or changes the
 ones selected). **Plain**, first in each menu, draws with the color, width
 and style chosen on the bar. **Edit Saved…** at the end of each menu lists
 the ones saved there, to change (**Edit…** opens its form: the levels of
 a fib, or the color, style, label... of a rectangle, line, arrow or
-circle), rename (double click) or remove them. The ones saved are kept
+circle; **Edit All…** does the same and, on OK, gives the new look to
+the drawings shown that had the old one, in one Undo), rename (double
+click) or remove them. The built-in rectangles label in 14, bold. The ones saved are kept
 sorted by name, ignoring case and punctuation. They are
 shared by DayJournal and RoadBook. Lines keep **Extend** too. A fib set's
 form there also has its line **Width**, **Style** and **Color**, and so does
@@ -645,7 +648,7 @@ within about 16 pixels of a point of a drawing moves that point, selected or
 not, rather than the whole drawing; on a trade position, a drag on or near
 the line of its stop, target or entry, or anywhere inside its stop or
 target zone, moves only that level, up or down. Drag from elsewhere inside
-it (by its exit area) to move all of it. **Undo** puts it back. Double click a text box to change its text; emptying it
+it (by its exit area) to move all of it. **Undo** puts it back. Click a text box selected to change its text (a double click opens its look); emptying it
 removes it. Dragging the image itself moves around it, as before.
 
 The color button (black at first), the width list (2 px at first), the line style list (solid, dashed,
@@ -1022,7 +1025,7 @@ has, when its charts have studies, a chip for each on its second line:
 a click on a chip shows that study, another click on it, or one on the
 row itself, all the drawings again. A shift-click on a chip adds its
 study to those shown, or takes it out of them: the chart shows the
-drawings of all of them, and what is drawn goes in the first one. When their labels
+drawings of all of them. When their labels
 don't fit in the row, the chips say *a*, *b*, *c*… instead, in the same
 order; the mouse kept on a chip shows its study's label. Shown as a study,
 the chart has only its drawings, those of the lower time frames of the
@@ -1031,6 +1034,15 @@ which. The others are kept as they were. Drawings made before there were
 studies are of none: they show with all the drawings. **None** in the
 Study menu shows only those of none, and what is drawn there is of none
 too.
+
+With several studies shown (a few, by shift-clicks, or all the drawings of
+a day that has studies), what is drawn goes in one of them, whose chip is
+light blue (as the New York morning in the profiles) and named on the
+Study button (*Study: all → nyam*). The first drawing goes in the study
+of the drawings nearest it in view, or, with none in view, in a new study,
+*anon* (*anon2*… when taken), to rename later. Scrolling to a part with
+drawings of another study (and none of the one drawn in) makes that one the
+study drawn in. A day with no studies draws with none, as before.
 
 The **Study** button on the toolbar, in the data view, says the study
 shown (*Study: all* for all the drawings). Its menu shows all the
@@ -1061,7 +1073,10 @@ after it). The **Studies** box over the list, by **Days** and **Weeks**,
 shows the chips of every row or hides them (kept for next time); a click
 on a row's ✎ does the other for that row only.
 The right button on a row offers **New Study…** there, and on a chip,
-showing, renaming or removing that study.
+showing, renaming or removing that study, or **Put** it **Into** another:
+its drawings go to the other one, it goes, and the other one is shown.
+The Study menu has the same for the study shown (with several, the one
+drawn in).
 
 **Edit ▸ Captures to Studies…** puts the drawings of the captures of the
 days in the list (as the search leaves it) on the data of their days, each

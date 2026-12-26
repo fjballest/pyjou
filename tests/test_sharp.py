@@ -192,7 +192,7 @@ settle()
 for ch in "typing":
 	QTest.keyClick(vp, ch)
 	vp.repaint()
-check(txt.toPlainText() == "typing", "the text typed")
+check(txt.toPlainText() == "hityping", "the text typed, after what it had")
 check(not calls, f"the chart (candles, indicators) not painted again for 6 keys: {len(calls)}")
 vp.repaint(QRect(10, 10, 50, 50))
 check(not calls, "nor for a part painted again")
