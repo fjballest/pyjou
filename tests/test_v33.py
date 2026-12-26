@@ -99,23 +99,23 @@ check(any(k.get("prices") for k in calls), "on again")
 def scene2view(x, y):
 	return QPointF(w.view.mapFromScene(QPointF(x, y)))
 
-def wheel(x, y, dy=120, dx=0, pixels=False):
+def wheel(x, y, dy=120, dx=0, pixels=False, mods=Qt.KeyboardModifier.NoModifier):
 	at = scene2view(x, y)
 	ev = QWheelEvent(at, QPointF(w.view.viewport().mapToGlobal(at.toPoint())), QPoint(dx, dy) if pixels else QPoint(),
-		QPoint(0, 0) if pixels else QPoint(dx, dy), Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+		QPoint(0, 0) if pixels else QPoint(dx, dy), Qt.MouseButton.NoButton, mods,
 		Qt.ScrollPhase.NoScrollPhase, False)
 	return ev
 
 g = w.datageom
 cx, cy = g.L + g.pw / 2, g.T + g.ph / 2
-check(w.wheelzone(g, QPointF(cx, cy)) == "z", "a scroll at the center zooms")
+check(w.wheelzone(g, QPointF(cx, cy)) == "s", "a scroll at the center scrolls")
 check(w.wheelzone(g, QPointF(g.L + 5, cy)) == "p" and w.wheelzone(g, QPointF(g.L + g.pw - 5, cy)) == "p", "by the left and right edges it scales the prices")
 check(w.wheelzone(g, QPointF(cx, g.T + 5)) == "t" and w.wheelzone(g, QPointF(cx, g.T + g.ph - 5)) == "t", "by the top and bottom ones the times")
 check(w.wheelzone(g, QPointF(g.L + g.pw * 0.15, g.T + g.ph * 0.15)) == "s", "elsewhere it scrolls")
 check(w.wheelzone(g, QPointF(g.L + g.pw + 30, cy)) == "p" and w.wheelzone(g, QPointF(cx, g.T + g.ph + 20)) == "t", "and the axes still scale")
 
 key = ("d", d, w.datashowntf)
-check(w.dataaxis(wheel(cx, cy)), "the center taken")
+check(w.dataaxis(wheel(cx, cy, mods=Qt.KeyboardModifier.ShiftModifier)), "shift at the center taken")
 settle()
 v = w.datazooms.get(key)
 check(v is not None and v[0] - v[1] < g.top - g.bot and v[3] - v[2] < g.t1 - g.t0, "zoomed in on both axes")
@@ -140,6 +140,14 @@ w.dataaxis(wheel(g4.L + g4.pw * 0.15, g4.T + g4.ph * 0.15, 0, -60, True))
 settle()
 v5 = w.datazooms.get(key)
 check(v5[2] > v4[2] and abs((v5[3] - v5[2]) - (v4[3] - v4[2])) < 1e-6, "and sideways the times")
+g5 = w.datageom
+w.dataaxis(wheel(g5.L + g5.pw / 2, g5.T + g5.ph / 2, -40, 0, True))
+settle()
+v6 = w.datazooms.get(key)
+check(abs((v6[0] - v6[1]) - (v5[0] - v5[1])) < 1e-6 and v6[0] < v5[0] and v6[2:] == v5[2:], "a scroll at the center moves it too, no zoom")
+w.datazooms[key] = v5
+w.showdata(("d", d), force=True)
+settle()
 g5 = w.datageom
 at = scene2view(g5.L + g5.pw + 30, g5.T + g5.ph / 2)
 dc = QMouseEvent(QEvent.Type.MouseButtonDblClick, at, QPointF(w.view.viewport().mapToGlobal(at.toPoint())),
@@ -213,7 +221,7 @@ check(g.margin > 0 and g.t1 > g.vt1 and g.lastend() == g0.lastend(), "room kept 
 need = g.tx(g.lastend()) + 12 * g.cw
 check(g.t1 >= need - 1e-9 or g.margin >= dataview.MAXMARGIN * (g.vt1 - g.t0) - 1e-9, "enough for it, or as much as is allowed")
 check(g.view() is None and g.mapped(), "the whole day, its drawings moved there")
-w.dataaxis(wheel(g.L + g.pw / 2, g.T + g.ph / 2))
+w.dataaxis(wheel(g.L + g.pw / 2, g.T + g.ph / 2, mods=Qt.KeyboardModifier.ShiftModifier))
 settle()
 g = w.datageom
 check(g.view() is not None and g.margin > 0 and g.lastend() < g0.lastend(), "zoomed in, as the last candle shown, with room after it")
@@ -251,7 +259,7 @@ settle()
 before = len(runs)
 g = w.datageom
 for k in range(4):
-	w.dataaxis(wheel(g.L + g.pw / 2, g.T + g.ph / 2, 60))
+	w.dataaxis(wheel(g.L + g.pw / 2, g.T + g.ph / 2, 60, mods=Qt.KeyboardModifier.ShiftModifier))
 	end = time.time() + 0.1
 	while time.time() < end:
 		app.processEvents()

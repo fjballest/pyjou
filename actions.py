@@ -7,7 +7,7 @@ from PySide6.QtGui import (
 	QAction, QActionGroup, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap
 )
 from PySide6.QtWidgets import (
-	QApplication, QComboBox, QMenu, QStyle, QToolBar, QToolButton
+	QApplication, QComboBox, QMenu, QProxyStyle, QStyle, QStyleOptionToolButton, QToolBar, QToolButton
 )
 from util.drawbar import STYLES, applystyle, glyph
 from util.winlayout import windowmenu
@@ -16,6 +16,15 @@ from util import keyhelp
 import dataview
 
 import mainwin as M
+
+class UncheckedText(QProxyStyle):
+	"""the style of a tool button whose text is drawn as when it is not
+	checked: macOS draws a checked one's white (the Multi-TF button)"""
+	def drawControl(self, el, opt, p, w=None):
+		if el == QStyle.ControlElement.CE_ToolButtonLabel:
+			opt = QStyleOptionToolButton(opt)
+			opt.state &= ~QStyle.StateFlag.State_On
+		super().drawControl(el, opt, p, w)
 
 class ActionsMixin:
 	"""the actions of the main window, its toolbar and its menus"""
@@ -170,7 +179,7 @@ class ActionsMixin:
 		self.settingsact.setMenuRole(QAction.MenuRole.PreferencesRole)
 		self.clearcacheact = self.mkaction("Clear Indicator Cache", lambda: self.clearindcache(), None, None,
 			"forget the indicator runs kept in the journal (its indcache folder), so they are all made again")
-		self.clearcacheact.setMenuRole(QAction.MenuRole.ApplicationSpecificRole)	# in the DayJournal menu on macOS
+		self.clearcacheact.setMenuRole(QAction.MenuRole.NoRole)	# in File: macOS put one in its app menu for each window
 		self.quitact = self.mkaction("&Quit", lambda: M.quitall(), None, QKeySequence.StandardKey.Quit)
 		self.quitact.setMenuRole(QAction.MenuRole.QuitRole)
 		# cut, copy and paste captures in the list, between journals too
@@ -300,6 +309,9 @@ class ActionsMixin:
 		self.layoutsbtn.setDefaultAction(self.multitfact)
 		self.layoutsbtn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
 		self.layoutsbtn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+		style = UncheckedText()
+		style.setParent(self.layoutsbtn)
+		self.layoutsbtn.setStyle(style)	# its text black when on, too
 		self.layoutsmenu = QMenu(self.layoutsbtn)
 		self.layoutsmenu.aboutToShow.connect(lambda: self.filllayouts(self.layoutsmenu))
 		self.layoutsbtn.setMenu(self.layoutsmenu)

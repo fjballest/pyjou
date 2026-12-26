@@ -1219,8 +1219,9 @@ class DataModeMixin:
 	def wheelzone(self, g, q):
 		"""what a scroll at scene point q of the chart of g does: "p" scale
 		the prices (on the price axis, or by the left or right edge), "t"
-		the times (on the time axis, or by the top or bottom edge), "z"
-		zoom (around the center), "s" scroll, None off the chart"""
+		the times (on the time axis, or by the top or bottom edge), "s"
+		scroll (elsewhere), None off the chart; shift makes it zoom, "z"
+		(see datawheel)"""
 		where = g.inplot(q.x(), q.y())
 		if where != "c":
 			return where
@@ -1230,8 +1231,7 @@ class DataModeMixin:
 		side, edge = min(dl, dr) / bx, min(dt, db) / by
 		if min(side, edge) < 1:
 			return "p" if side <= edge else "t"
-		cx, cy = (q.x() - g.L) / g.pw - 0.5, (q.y() - g.T) / g.ph - 0.5
-		return "z" if abs(cx) < 0.25 and abs(cy) < 0.25 else "s"
+		return "s"
 
 	def datazoom(self, factor, at=None):
 		"""zoom the data chart by factor on both axes around viewport point

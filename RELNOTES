@@ -1,3 +1,8 @@
+	- Charts: a scroll at the center of a chart (or a capture) moves it
+	  like anywhere else, as expected; only ⇧-scroll zooms now.
+	- Clear Indicator Cache is in the File menu, once: macOS put one more
+	  in the DayJournal menu for each window opened.
+	- The Multi-TF button keeps its text black when it is on.
 v4.9 2026-12-25
 	- Indicators: the triangle of their end never goes right of the
 	  margin's; labels drawn in the margin start there, cut at the edge,

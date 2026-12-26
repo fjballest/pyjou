@@ -28,20 +28,20 @@ v.setimage(p)
 app.processEvents()
 v.fit()
 
-def wheel(x, y, dy):
+def wheel(x, y, dy, mods=Qt.KeyboardModifier.NoModifier):
 	at = QPointF(x, y)
 	ev = QWheelEvent(at, QPointF(v.viewport().mapToGlobal(at.toPoint())), QPoint(0, dy), QPoint(0, dy),
-		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+		Qt.MouseButton.NoButton, mods, Qt.ScrollPhase.NoScrollPhase, False)
 	v.wheelEvent(ev)
 
 t = v.transform()
 w, h = v.viewport().width(), v.viewport().height()
-check(v.wheelzone(QPoint(w // 2, h // 2)) == "z" and v.wheelzone(QPoint(5, h // 2)) == "p"
+check(v.wheelzone(QPoint(w // 2, h // 2)) == "s" and v.wheelzone(QPoint(5, h // 2)) == "p"
 	and v.wheelzone(QPoint(w // 2, 5)) == "t" and v.wheelzone(QPoint(w // 5, h // 2)) == "s", "the zones")
 s0 = t.m11()
-wheel(w // 2, h // 2, 120)
+wheel(w // 2, h // 2, 120, Qt.KeyboardModifier.ShiftModifier)
 t = v.transform()
-check(t.m11() > s0 and abs(t.m11() - t.m22()) < 1e-9, "the center zooms in")
+check(t.m11() > s0 and abs(t.m11() - t.m22()) < 1e-9, "shift zooms in at the center")
 wheel(5, h // 2, 120)
 t = v.transform()
 check(t.m22() > t.m11(), "the left edge stretches it up and down")

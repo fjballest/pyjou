@@ -150,7 +150,7 @@ import indworker
 kept = os.path.join(w.data.dir, indworker.CACHEDIR)
 check(os.listdir(kept), "the runs kept in the journal")
 from PySide6.QtGui import QAction
-check(w.clearcacheact.menuRole() == QAction.MenuRole.ApplicationSpecificRole, "Clear Indicator Cache in the DayJournal menu")
+check(w.clearcacheact.menuRole() == QAction.MenuRole.NoRole, "Clear Indicator Cache in File only: macOS put one in its app menu per window")
 redraw = w.indicatorschanged
 w.indicatorschanged = lambda: None	# seen before they are run again
 w.clearcacheact.trigger()

@@ -76,8 +76,8 @@ class DataNavMixin:
 
 	def dataaxis(self, ev):
 		"""a scroll on the price or time axis of a data chart, or by its
-		edges, scales it there; around its center it zooms, and elsewhere
-		it scrolls the chart; a double click on an axis shows all of it
+		edges, scales it there; elsewhere (its center too) it scrolls the
+		chart, and with shift it zooms; a double click on an axis shows all of it
 		again; True when taken"""
 		g = self.datageom
 		if not self.datamode or g is None or self.datakey is None or self.adjuster is not None or not self.view.hasimage():

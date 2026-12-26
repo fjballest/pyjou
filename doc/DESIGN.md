@@ -910,8 +910,8 @@ the wheel (`drawnby`), zooms and the panes moved to a time (`startat`).
 `render` squeezes its own `Geom` when the one it is given does.
 
 The wheel on a chart (`wheelzone`) scales the prices near the left and
-right edges and the times near the top and bottom, zooms both at the
-center and pans elsewhere; each makes a new view (`Geom.zoomed`,
+right edges and the times near the top and bottom and pans elsewhere
+(with ⇧ it zooms both); each makes a new view (`Geom.zoomed`,
 `zoomedat`). A scroll or drag past the start or end of its day or week
 (`Geom.atedge`) adds up in `edgepush`; past `EDGEPUSH` pixels,
 `toneighbour` shows the row before or after of the same kind with
@@ -1269,7 +1269,7 @@ Every run is kept on disk too, in the journal's `indcache/`
 (`indworker.keeprun`, `readrun`; the latest `CACHEFILES`, keyed by the
 run key and `codekey`, the Pine runtime's code), so a chart seen before
 needs no run, after a restart too; **Clear Indicator Cache** (in the
-DayJournal menu) forgets them
+File menu) forgets them
 (`forget`); `cancel` changes a shared `epoch`, which stops the runs going
 on (`indworker.Stop`). A job of data that isn't on disk as it is in the
 program (`run` gives None), or any when the processes can't be started,

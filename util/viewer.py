@@ -484,16 +484,15 @@ class ImageView(QGraphicsView):
 	def wheelzone(self, at):
 		"""what a scroll at viewport point at does, as on a data chart: "p"
 		stretch it up and down (by the left or right edge), "t" stretch it
-		sideways (by the top or bottom edge), "z" zoom (around the center),
-		"s" scroll. With shift a scroll zooms anywhere (see datawheel)"""
+		sideways (by the top or bottom edge), "s" scroll (elsewhere). With
+		shift a scroll zooms anywhere, "z" (see datawheel)"""
 		r = self.viewport().rect()
 		w, h = max(1, r.width()), max(1, r.height())
 		bx, by = min(self.BORDER, w / 5), min(self.BORDER, h / 5)
 		side, edge = min(at.x(), w - at.x()) / bx, min(at.y(), h - at.y()) / by
 		if min(side, edge) < 1:
 			return "p" if side <= edge else "t"
-		cx, cy = at.x() / w - 0.5, at.y() / h - 0.5
-		return "z" if abs(cx) < 0.25 and abs(cy) < 0.25 else "s"
+		return "s"
 
 	def stretch(self, fx, fy, at):
 		"""scale the image by fx sideways and fy up and down, keeping the

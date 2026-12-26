@@ -353,8 +353,7 @@ Searching, the arrows and the calendar move through the images listed.
 −** (a magnifier with + or −) zoom. On a trackpad, a double tap with two
 fingers zooms in, zooms in again, and fits again, keeping the point tapped
 in place, and pinching zooms in and out. Drag to move around. Scrolling
-works as on the data charts: around the center it zooms in or out there;
-by the left or right edge it stretches the image up and down, and by the
+works as on the data charts: by the left or right edge it stretches the image up and down, and by the
 top or bottom edge sideways; anywhere else it scrolls. With ⇧ held,
 scrolling anywhere zooms in or out around the mouse. A double click by
 an edge makes the image as tall as wide again, and **Fit** fits it
@@ -1116,8 +1115,7 @@ the chart by its left or right edge, shows more or fewer prices around the
 one under the mouse; scrolling over the time axis (its bottom edge), or
 inside by the top or bottom edge, shows more or fewer hours, down to half
 an hour of a day or two hours of a week, which then label their hours.
-Scrolling around the center of the chart zooms in or out on both, there.
-Scrolling anywhere else moves the chart: up and down over its prices,
+Scrolling anywhere else, the center too, moves the chart: up and down over its prices,
 sideways over its times. With ⇧ held, scrolling anywhere zooms in or out on
 both, around the mouse. A double click on an axis shows all of it again.
 The four grey buttons by the price axis move or scale the chart; each chart
@@ -1388,7 +1386,7 @@ drawn again as their new runs are done (a capture waits for them). Each
 script runs on its own, at the same time as the others (as many as the
 computer has cores for), and what it draws shows as soon as it is done.
 Runs are kept in the journal's `indcache` folder, so a day seen before
-shows its indicators at once, after quitting too; **DayJournal ▸ Clear
+shows its indicators at once, after quitting too; **File ▸ Clear
 Indicator Cache** (or **Reload Indicators**) forgets them, so all are run
 again; **Settings ▸ Indicators ▸ Use indicator cache** (on by default)
 turned off keeps none and always runs them.
