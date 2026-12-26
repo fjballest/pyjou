@@ -425,6 +425,7 @@ class ActionsMixin:
 		e.addAction(self.delcapact)
 		e.addAction(self.askdelact)
 		e.addAction(self.copyimgact)
+		e.addAction(self.looksact)
 		e.addAction(self.scaleact)
 		e.addAction(self.cropact)
 		e.addAction(self.studyact)

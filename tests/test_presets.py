@@ -805,6 +805,44 @@ next(a for a in pm.actions() if a.text() == "plain").trigger()
 check(not t.border and t.bg == "", "picking one there changes it")
 v.scene().removeItem(t)
 
+# ---- Edit Looks: many looks at once, and the drawings with them ----
+dl = drawbar.SavedDialog("line", (), w)
+check(all(l.wordWrap() for l in dl.findChildren(drawbar.QLabel)), "the Edit Saved text in lines, not a wide form")
+dl.deleteLater()
+drawbar.saveshape("line", "Brown", {"color": "#8d6e63", "width": 2.0, "size": 14.0, "label": "x"})
+bl = LineShape(v.mapToScene(QPoint(300, 600)), v.mapToScene(QPoint(500, 620)), "#8d6e63", 2.0, label="x")
+bl.size = 14.0
+other = LineShape(v.mapToScene(QPoint(300, 700)), v.mapToScene(QPoint(500, 720)), "#000000", 2.0)
+for it in (bl, other):
+	v.additem(it)
+done = bar.applylooks([("line", "Brown", False), ("rect", "BRK", True), ("fib", "OTE", True)],
+	{"size": 20.0, "width": 3.0, "border": False}, True)
+check(len(done) == 3, "three looks changed: " + str(len(done)))
+brown = drawbar.savedshapes("line")["Brown"]
+check(brown["size"] == 20.0 and brown["width"] == 3.0 and "border" not in brown and brown["label"] == "x",
+	"a saved line look gets size and width, not a text box's frame: " + str(brown))
+brk = bar.shapesets("rect")["BRK"]
+check(brk["size"] == 20.0 and brk["width"] == 3.0 and drawing.RECTSETS["BRK"]["size"] == 14, "a built-in one edited: " + str(brk))
+ote = bar.fibsets()["OTE"]
+check(ote["width"] == 3.0 and ote["size"] == 20.0 and ote["levels"] == list(drawing.FIBSETS["OTE"]), "a fib set too, its levels kept")
+check(bl.size == 20.0 and bl.width == 3.0 and other.width == 2.0, "the drawing with the look changed, the other not")
+v.undo.undo()
+check(bl.size == 14.0, "which can be undone")
+def looksform(dl):
+	dl.check("text")
+	c, box = dl.fields["size"]
+	c.setChecked(True)
+	box.setCurrentIndex(box.findData(22.0))
+	dl.accept()
+later(looksform)
+bar.looksact.trigger()
+check(drawbar.savedshapes("text")["Loud"]["size"] == 22.0 and bar.shapesets("text")["note"]["size"] == 22.0,
+	"the form: all the text looks, saved and built-in, get size 22")
+check(drawbar.savedshapes("line")["Brown"]["size"] == 20.0, "the others not")
+check(w.looksact in [a for m in w.menuBar().actions() if m.menu() for a in m.menu().actions()], "in the Edit menu")
+for it in (bl, other):
+	v.scene().removeItem(it)
+
 w.pending = {}
 w.close()
 print("ALL OK")

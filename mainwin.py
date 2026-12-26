@@ -1490,6 +1490,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		self.toolacts = tb.toolacts
 		self.undoact, self.redoact, self.delact = tb.undoact, tb.redoact, tb.delact
 		self.copyimgact = tb.copyimgact
+		self.looksact = tb.looksact
 		self.copyimgact.setText("Copy Image")
 		self.copyimgact.setIconText("Copy")
 		self.setcolor = tb.setcolor
