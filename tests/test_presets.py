@@ -839,6 +839,34 @@ bar.looksact.trigger()
 check(drawbar.savedshapes("text")["Loud"]["size"] == 22.0 and bar.shapesets("text")["note"]["size"] == 22.0,
 	"the form: all the text looks, saved and built-in, get size 22")
 check(drawbar.savedshapes("line")["Brown"]["size"] == 20.0, "the others not")
+fib = FibShape(v.mapToScene(QPoint(600, 300)), v.mapToScene(QPoint(800, 500)), list(drawing.FIBSETS["OTE"]), "#000000", 1.0)
+v.additem(fib)
+def applyform(dl):
+	dl.check("line")	# Line checked whole: every line, whatever its look
+	dl.check("fib")
+	c, box = dl.fields["size"]
+	c.setChecked(True)
+	box.setCurrentIndex(box.findData(12.0))
+	dl.drawingsbox.setChecked(True)
+	dl.applybtn.click()
+	got.append((bl.size, other.size, fib.size, dl.isVisible()))
+	box.setCurrentIndex(box.findData(16.0))
+	dl.applybtn.click()
+	got.append((bl.size, other.size, fib.size))
+	dl.reject()
+got = []
+later(applyform)
+bar.looksact.trigger()
+check(got[0] == (12.0, 12.0, 12.0, True), "Apply: every line and fib, of a look or none, gets 12, the form stays: " + str(got))
+check(got[1] == (16.0, 16.0, 16.0) and drawbar.savedshapes("line")["Brown"]["size"] == 16.0,
+	"Apply again: 16, and Cancel after it keeps what was applied: " + str(got))
+v.scene().removeItem(fib)
+green = LineShape(v.mapToScene(QPoint(300, 800)), v.mapToScene(QPoint(500, 820)), "#2e7d32", 3.0, label="x")
+v.additem(green)
+bar.applylooks([("line", "Brown", False)], {"size": 18.0}, True)
+check(green.size == 18.0 and green.color == "#2e7d32" and other.size == 16.0,
+	"a look's drawings go by its label, even changed by hand, and get only what was checked")
+v.scene().removeItem(green)
 check(w.looksact in [a for m in w.menuBar().actions() if m.menu() for a in m.menu().actions()], "in the Edit menu")
 for it in (bl, other):
 	v.scene().removeItem(it)
