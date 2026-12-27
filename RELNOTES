@@ -1,7 +1,7 @@
-	- File ▸ Export in the multi-TF view saves each study as one chart,
 	- Export from the multi-TF view: the first study too is drawn at
 	  the single chart's size (it was grabbed before the window was
 	  laid out again, squeezed).
+	- File ▸ Export in the multi-TF view saves each study as one chart,
 	  as out of that view, to share it; the view comes back after.
 	- File ▸ Save As… saves a copy of the journal to use on another
 	  machine: a folder, or, with Compress, zip files of at most a
