@@ -488,6 +488,38 @@ class Geom:
 		price = min(self.ohlc(k), key=lambda p: abs(self.Y(p) - y))
 		return (self.X(float(mid[k])), self.Y(price))
 
+	def barof(self, s):
+		"""the index of the candle drawn that UTC time s (seconds) is in, or
+		None"""
+		n = self.shownbars()
+		if not n or self.periods:
+			return None
+		tt = (self.bars[0][:n] - self.bars[5]) / self.unit
+		t = self.tx(s)
+		k = int(np.searchsorted(tt, t + 1e-9, "right")) - 1
+		if 0 <= k and t < tt[k] + self.cw:
+			return k
+		return None
+
+	def swingat(self, s, price):
+		"""whether price at UTC time s is a swing of this chart: "high" when
+		it is at the high of its candle (see SWINGNEAR) and that is not
+		under those of the SWINGSIDE candles each side of it, "low" the same
+		way down, else None. Candles not there yet (the last ones of a day
+		going on) don't count against it"""
+		k = self.barof(s)
+		if k is None:
+			return None
+		n = self.shownbars()
+		h, l = self.bars[2][:n], self.bars[3][:n]
+		near = SWINGNEAR * (h[k] - l[k]) + 1e-9 * abs(price)
+		a, b = max(0, k - SWINGSIDE), min(n, k + SWINGSIDE + 1)
+		if abs(price - h[k]) <= near and h[k] >= h[a:b].max():
+			return "high"
+		if abs(price - l[k]) <= near and l[k] <= l[a:b].min():
+			return "low"
+		return None
+
 	def pricesin(self, t0, t1):
 		"""(top, bottom) that show the candles between times t0 and t1, with
 		some room; None with none there"""
@@ -1804,6 +1836,14 @@ def sharedshapes(data, k, t, src, gu, study, low):
 			return None
 	return shapes, g, src, mine
 
+SWINGSIDE = 1	# the candles each side of a swing high (low) that are not over (under) it, as in a 3-candle swing
+SWINGNEAR = 0.1	# of its candle's range, how near its high (low) a price is taken as at it
+
+def isswing(g, s, price, side):
+	"""whether price at UTC time s (seconds) is still a swing of side
+	("high" or "low") on the chart of geometry g (see Geom.swingat)"""
+	return g.swingat(s, price) == side
+
 MINCANDLES = 3	# the candles a fib or line of a lower time frame takes at least to show on a higher one
 MINGAP = 4	# and the pixels between a fib's levels there
 
@@ -1827,8 +1867,9 @@ def bigenough(sh, g):
 
 def reaches(sh, t, tf):
 	"""whether shape sh of a chart in t shows on one in tf: a text box
-	only up to TEXTREACH times t"""
-	return sh.get("kind") != "text" or tf <= TEXTREACH * t
+	only up to TEXTREACH times t, unless it is a note (see labels.py,
+	which says when those show)"""
+	return sh.get("kind") != "text" or bool(sh.get("note")) or tf <= TEXTREACH * t
 
 def studykey(label):
 	"""to sort labels as people do: trade2 before trade10"""

@@ -367,6 +367,9 @@ the mouse, across the whole image, so you can see the same level or time at
 other places of the chart. It hides while you draw, drag the image or write
 a text, and comes back when you move the mouse again. It is always on. On
 the data charts its price and time are shown on the price and time axes.
+While DayJournal waits for you to give it points (drawing a line or a
+fib, picking what a note is for, scaling or cropping a panel) the cross
+of the mouse is red.
 
 **Hide** on the drawing bar (or H with the image focused) hides all the
 drawings, to see the image as it is; the button then says **Show**, and
@@ -769,7 +772,20 @@ What is drawn on a chart in a time frame shows also on the charts of the
 same moment in that time frame and in those below it (under D): a level
 drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
-its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there); an extended line always shows. It stays the drawing of the chart it was made on:
+its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there); an extended line always shows. A text box never hides candles: when a
+change of scale or time frame puts candles under it, it is shown at the
+nearest place clear of them, and kept where you put it.
+
+A text box can be a note for drawings, swings and candles: right click
+it ▸ **Note for…**, then click the drawings (a click again drops one),
+click a high or low for its swing, and drag across candles for those
+times; a double click or Return ends, Esc or the right button drops it
+all. The menu then says what it is a note for, and **Not a Note** makes
+it a plain text box again. A note shows on higher time frames while all
+it is for shows there: its drawings, its swings still swings, and its
+candles three or more there.
+
+It stays the drawing of the chart it was made on:
 moved, changed or deleted on a lower one, it changes there, and **Save**
 saves it there. **Clear** clears only the chart's own drawings. The marks
 of trades (positions, IN and OUT lines) are not shared.

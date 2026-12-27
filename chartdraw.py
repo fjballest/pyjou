@@ -15,6 +15,7 @@ import dataview
 import m15
 import studies
 from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, studylabels, studyof
+from labels import clearofcandles
 from PySide6.QtCore import QPointF
 
 from util.drawbar import savedshapes
@@ -98,7 +99,7 @@ class ChartDrawMixin:
 		self.canonof = []	# [(shape as shown, as kept)]
 		if not self.datamode or g is None or not g.mapped() or not data:
 			return data
-		moved = mapdrawing(data, g.unzoomed(), g)
+		moved = clearofcandles(mapdrawing(data, g.unzoomed(), g), g)	# text boxes hide no candle
 		self.canonof = list(zip(moved["shapes"], data["shapes"]))
 		return moved
 
@@ -153,6 +154,7 @@ class ChartDrawMixin:
 		study = self.studiesshown()
 		own = self.studypart(own)
 		shapes = list((own or {}).get("shapes", []))
+		starts = {}	# name -> where its shapes start in shapes
 		for k, t in self.sharedcharts(kind, d, tf) + self.globalcharts(gu, tf):
 			n = self.drawkey(k, t)
 			src = self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
@@ -162,7 +164,14 @@ class ChartDrawMixin:
 			mine, g, src, shown = got
 			moved = [{**sh, "owner": n} for sh in mine]
 			self.datashared[n] = (k, t, g, src, moved, shown)
+			starts[n] = len(shapes)
 			shapes += moved
+		shows = self.notesshown(shapes, gu, tf)
+		if not all(shows):	# notes of lower time frames whose targets don't show here
+			for n, (k, t, g, src, moved, shown) in list(self.datashared.items()):
+				keep = [i for i in range(len(moved)) if shows[starts[n] + i]]
+				self.datashared[n] = (k, t, g, src, [moved[i] for i in keep], [shown[i] for i in keep])
+			shapes = [sh for sh, on in zip(shapes, shows) if on]
 		if not shapes:
 			return own
 		return {**(own or {"version": DRAWVERSION}), "shapes": shapes}
