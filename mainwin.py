@@ -55,6 +55,7 @@ from datamode import DataModeMixin
 from panes import PanesMixin
 from datanav import DataNavMixin
 from chartdraw import ChartDrawMixin
+from labels import LabelsMixin
 from hides import HidesMixin
 from studies import StudiesMixin
 from captures import CapturesMixin
@@ -1240,7 +1241,7 @@ def mkchild(path, view, indon):
 	w.updatetitle()
 	return w
 
-class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
+class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, StudiesMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, WinSetsMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
 		"""a window on journal path (the last one used without it),
@@ -1487,6 +1488,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		tb.viewsfn = lambda: [w.view for _, w in self.multiwins()] if self.multion() else [self.view]	# Edit All: every pane
 		tb.relookfn = self.relookall	# and every file of the journal
 		self.view.infofn = self.drawinginfo	# its study and time frame in its context menu
+		self.view.menufn = self.notemenu	# Note for… on a text box
 		self.toolacts = tb.toolacts
 		self.undoact, self.redoact, self.delact = tb.undoact, tb.redoact, tb.delact
 		self.copyimgact = tb.copyimgact

@@ -1,3 +1,16 @@
+	- The cross of the mouse is red while DayJournal waits for points:
+	  drawing a line, fib or any shape, picking what a note is for,
+	  scaling or cropping a panel.
+	- Text boxes on the data charts never hide candles: when a change
+	  of scale or time frame puts candles under one, it is shown at the
+	  nearest place clear of them, and kept where it was put.
+	- A text box can be a note: right click ▸ Note for… picks the
+	  drawings (click), swings (click a high or low) and candles (drag
+	  across them) it is for, ended by a double click or Return (Esc or
+	  the right button drop it). A note shows on higher time frames
+	  while all it is for shows there (its drawings shown, its swings
+	  still swings, three candles or more of its spans), not only up to
+	  twice its own time frame. Not a Note makes it plain again.
 	- Whether a point is still a swing high or low on a chart
 	  (dataview.isswing, Geom.swingat): at the high (low) of its candle,
 	  not under (over) the candles next to it.

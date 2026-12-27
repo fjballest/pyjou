@@ -899,6 +899,25 @@ with every study. `hasglobalmonth` marks the month rows
 Global…) moves the drawings made before, once, after a copy of `DRAWDIR`.
 The phone page shows them too (`phone.chartshapes`).
 
+Text boxes of the data charts (`labels.py`, `LabelsMixin`):
+`fromcanon` moves each one shown to the place nearest it, within
+`CLEARREACH`, that hides no candle (`clearofcandles`, `clearat` on the
+candles in view, `candleboxes`); `tocanon` keeps it where it was put,
+unless it was moved by hand. A text box can be a note: its `note` is a
+list of targets, `{"nid": id}` (a drawing, which gets that `nid`),
+`{"swing": [utc, price, side, tf]}` and `{"span": [utc0, utc1]}`, both
+kept on the items (`viewer.KEPTKEYS`). **Note for…** in its context
+menu (`notemenu`, the view's `menufn`) starts `ImageView.startpick`:
+clicks pick drawings or points, a drag a span, a double click or
+Return calls `setnote` (`NoteCmd`, one undo step), Esc or the right
+button drop it. `dataview.reaches` lets notes past `TEXTREACH`, and
+`chartdrawing` keeps a note of a lower time frame only while
+`shownote` holds there: its drawings shown (`notesshown`), its swings
+still swings (`dataview.isswing`), its spans `NOTECANDLES` candles or
+more. While the view waits for points (a drawing tool, picking,
+scaling, cropping: `wantspoints`) the cursor is a red cross
+(`pointcursor`).
+
 Studies (`studies.py`) are a `study` label on the shapes, kept on the
 item as the owner is (`util/viewer.py` `KEPTKEYS`), so the files stay as
 they were and old drawings are of none. The window's `datastudy` is
