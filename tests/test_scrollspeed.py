@@ -155,6 +155,7 @@ settle(w)
 for _, p in other.multiwins():
 	settle(p)
 drawn = []	# the panes drawn while it scrolls: none, they follow once it stops (they are drawn in this process)
+w.FOLLOWMS = 2000	# a stop longer than any step, even with the machine busy
 for _, p in other.multiwins():
 	p.renderdata = (lambda f, p=p: lambda *a, **k: (drawn.append(p), f(*a, **k))[1])(p.renderdata)
 withmulti = steps(w)

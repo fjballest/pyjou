@@ -79,7 +79,7 @@ CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has arou
 WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
 NIGHTCANDLES = 2	# the candles' width at most the hour the market is closed (17:00 to 18:00) is drawn
 GAPCOLOR = QColor(235, 237, 240)	# the band over that hour, squeezed
-SQUEEZEFIT = 6	# the steps that find where a view starts for a time to be drawn so far across (see startat)
+SQUEEZEFIT = 40	# the halvings that find where a view starts for a time to be drawn so far across (see startat)
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
 FOLLOWSLOPE = 1 / 3	# a move in time with less of a move in price than this (as shares of the view) takes the prices along
 LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
@@ -273,13 +273,18 @@ class Geom:
 		"""the start of a view full long (in t) where time t is drawn fx
 		across it: t - fx * full, or, with times squeezed in it, where
 		it is so as drawn"""
-		t0 = t - fx * full
-		for _ in range(SQUEEZEFIT):	# how far across t is depends on what is squeezed in it
-			if not self.squeezes():
-				break
-			drawn = self.shown(t0 + full) - self.shown(t0)
-			t0 = self.unshown(self.shown(t) - fx * drawn)
-		return t0
+		if not self.squeezes() or not 0 <= fx <= 1:
+			return t - fx * full
+		lo, hi = t - full, t	# how far across t is falls as the start moves right: halve till it is fx
+		st = self.shown(t)
+		for _ in range(SQUEEZEFIT):
+			t0 = (lo + hi) / 2
+			s0 = self.shown(t0)
+			if st - s0 > fx * (self.shown(t0 + full) - s0):
+				lo = t0
+			else:
+				hi = t0
+		return (lo + hi) / 2
 
 	def drawnby(self, dv):
 		"""the dt that moves the view dv as drawn (in t): over a squeezed

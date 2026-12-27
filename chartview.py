@@ -83,18 +83,35 @@ def marginfor(g, share=None, far=None, room=False):
 		return min(max(0.0, g.tx(far) + 3 * g.cw - g.vt1), dataview.MAXMARGIN * g.drawnspan())
 	return 0
 
-def tfview(was, g, span):
+def tfview(was, g, span, at=None):
 	"""the view of chart g, in another time frame than chart was, showing
-	span of times (candles as wide as was's) ending where was ended; None
-	to show all of it, as always"""
+	span of times (candles as wide as was's) ending where was ended, or
+	with at, (hours, fx), time hours (see Geom.when) fx across it, as it
+	was in was (see anchoredview); None to show all of it, as always"""
 	if span is None or not g.ok:
 		return None
+	v = anchoredview(g, span, at) if at is not None else None
+	if v is not None:
+		return v
 	t1 = min(was.vt1, g.lim[1])
 	t0 = max(g.lim[0], t1 - span)
 	p = g.pricesin(t0, t1)
 	if p is None or t1 - t0 >= g.lim[1] - g.lim[0] - 1e-9:
 		return None
 	return (*p, t0, t1)
+
+def anchoredview(g, span, at):
+	"""the view of chart g showing span of times with at, (hours, fx),
+	time hours (see Geom.when) fx across it, kept in the times it can
+	show, its prices fit to the candles; None when g doesn't have it"""
+	hours, fx = at
+	t = g.tat(hours)
+	if t is None or not g.ok:
+		return None
+	w0, w1 = g.lim
+	t0 = min(max(g.startat(t, fx, span), w0), max(w0, w1 - span))
+	p = g.pricesin(t0, t0 + span)
+	return None if p is None else (*p, t0, t0 + span)
 
 def weekview(g, tf):
 	"""the view of week chart g in tf from its start: whole in m15 and

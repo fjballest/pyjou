@@ -303,7 +303,7 @@ class ActionsMixin:
 		self.tfcombo.setToolTip("the time frame of the data charts; a lower one than m15 takes data of it "
 			"(File ▸ Import Data… with an m1 CSV)")
 		self.tfcombo.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-		self.tfcombo.activated.connect(lambda i: self.setdatatf(self.tfcombo.itemData(i)))
+		self.tfcombo.activated.connect(lambda i: self.setdatatf(self.tfcombo.itemData(i), "middle"))
 		self.tfcomboact = tb.addWidget(self.tfcombo)
 		self.tfcomboact.setVisible(False)	# in the data view
 		tb.addAction(self.contact)

@@ -10,7 +10,7 @@ import os
 import sys
 from PySide6.QtCore import QDate, QPointF, QPropertyAnimation, QRectF, Qt, QUrl
 from PySide6.QtGui import (
-	QAction, QDesktopServices, QPainter, QPalette, QPixmap
+	QAction, QCursor, QDesktopServices, QPainter, QPalette, QPixmap
 )
 from PySide6.QtWidgets import (
 	QApplication, QFileDialog, QGraphicsOpacityEffect, QLineEdit, QMenu, QMessageBox, QInputDialog, QWidget
@@ -138,10 +138,10 @@ class DataModeMixin:
 			a = self.tfmenu.addAction(m15.tfname(t))
 			a.setCheckable(True)
 			a.setData(t)
-			a.triggered.connect(lambda _=False, t=t: self.setdatatf(t))
+			a.triggered.connect(lambda _=False, t=t: self.setdatatf(t, "middle"))
 		self.tfcombo.addItem("Other…", 0)
 		self.tfmenu.addSeparator()
-		self.tfmenu.addAction("Other…").triggered.connect(lambda: self.setdatatf(0))
+		self.tfmenu.addAction("Other…").triggered.connect(lambda: self.setdatatf(0, "middle"))
 		i = self.tfcombo.findData(tf)
 		if i >= 0:
 			self.tfcombo.setCurrentIndex(i)
@@ -157,6 +157,8 @@ class DataModeMixin:
 			return None
 		host = self.host or self
 		cur = self.datashowntf
+		q = self.view.viewport().mapFromGlobal(QCursor.pos())
+		at = self.tfanchor(self.view.mapToScene(q))	# where the mouse is, as the tools come up there
 		m = QMenu(parent)
 		a = QAction(m15.tfname(cur), parent)
 		a.setToolTip("the time frame of the chart: pick another (or turn the wheel on it)")
@@ -165,31 +167,51 @@ class DataModeMixin:
 			x = m.addAction(m15.tfname(t))
 			x.setCheckable(True)
 			x.setChecked(t == cur)
-			x.triggered.connect(lambda _=False, t=t: self.picktf(t))
+			x.triggered.connect(lambda _=False, t=t, at=at: self.picktf(t, at))
 		return a
 
-	def picktf(self, tf):
-		"""the chart shown to time frame tf: a pane's, in the multi-TF view"""
+	def picktf(self, tf, keep=None):
+		"""the chart shown to time frame tf: a pane's, in the multi-TF view;
+		keep as setdatatf's"""
 		host = self.host or self
 		if host.multion():
-			host.setpanetf(self, tf)
+			host.setpanetf(self, tf, keep)
 		else:
-			self.setdatatf(tf)
+			self.setdatatf(tf, keep)
 
-	def setdatatf(self, tf):
+	def tfanchor(self, q=None):
+		"""(hours, fx): the time (see Geom.when) a change of time frame keeps
+		in place and how far across the view it is: at scene point q of
+		the chart, else in its middle; None off a data chart"""
+		g = self.datageom
+		if not self.datamode or g is None or not g.ok or g.periods or self.datakey is None:
+			return None
+		if q is not None and g.inplot(q.x(), q.y()) == "c":
+			t = min(max(g.t(q.x()), g.t0), g.vt1)
+		else:	# as drawn, the night squeezed
+			t = g.unshown((g.shown(g.t0) + g.shown(g.vt1)) / 2)
+		span = g.drawnspan()
+		fx = (g.shown(t) - g.shown(g.t0)) / span if span > 0 else 0.5
+		return g.when(g.X(t), g.T)[0], fx
+
+	def setdatatf(self, tf, keep=None):
 		"""draw the charts of the data view in time frame tf; in the
-		multi-TF view, the chart of the pane selected"""
+		multi-TF view, the chart of the pane selected. keep, the time the
+		new view has where the old one had it: "middle", that of its
+		middle (picked on the menus), (hours, fx) of tfanchor (the mouse's,
+		picked at it), None to end it where it ended"""
 		if not tf:	# Other…: typed as TradingView writes them
 			tf = self.asktf()
 			if tf is None:
 				self.settfs(None, (getattr(self, "selected", self) if self.multion() else self).datatf)
 				return
 		if self.multion():
-			return self.setpanetf(getattr(self, "selected", self), tf)
+			return self.setpanetf(getattr(self, "selected", self), tf, keep)
 		if tf == self.datatf:
 			return
 		if self.adjuster is not None:
 			self.adjuster.finish(False)
+		at = self.tfanchor() if keep == "middle" else keep
 		span = self.keptspan(tf)
 		was = self.datageom
 		self.datatf = tf
@@ -198,7 +220,8 @@ class DataModeMixin:
 			kind, d = self.datakey
 			width, height = self.datasize(kind, tf)
 			g = Geom(self.data, kind, d, tf, self.getlow() if m15.needslow(tf) else None, None, 0, width, self.continuous(), self.contn, height)
-			v = chartview.tfview(was, g, span)
+			g.squeezenights()	# as it is drawn: the mouse's time where the mouse is
+			v = chartview.tfview(was, g, span, at)
 			if v is not None:	# else all of it, as always
 				self.datazooms[(kind, d, tf)] = v
 		if self.datamode:

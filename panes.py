@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from util.drawbar import DrawBar
 from shiboken6 import isValid
 import m15
+import chartview
 import dataview
 
 import mainwin as M
@@ -868,9 +869,11 @@ class PanesMixin:
 			return slot if slot < multitf.NEW and self.hasdatatf(slot) else 15
 		return tf if tf > 0 else 15
 
-	def setpanetf(self, w, tf):
+	def setpanetf(self, w, tf, keep=None):
 		"""show pane w (or this window, the middle one) of the multi-TF view
-		in time frame tf, kept for its place in the layout"""
+		in time frame tf, kept for its place in the layout; keep as
+		setdatatf's: the others stay as they are, else all are aligned
+		to the now again"""
 		import multitf
 		if tf == w.datatf:
 			return
@@ -879,13 +882,31 @@ class PanesMixin:
 		if w.adjuster is not None:
 			w.adjuster.finish(False)
 		w.view.commitedit()
+		at = w.tfanchor() if keep == "middle" else keep
 		span = w.keptspan(tf)	# its candles as wide as now
 		w.datatf = tf
 		w.contn = multitf.spec(tf)[1]
 		self.settfs(None, tf)
 		key = self.datakey if self.datakey is not None and self.datakey[0] == "d" else self.dayrow()
-		if key is not None:
-			self.alignpanes(key, self.multiend or self.multiendof(key), spans={w: span} if span else None)
+		if key is None:
+			return
+		end = self.multiend or self.multiendof(key)
+		if at is None:
+			self.alignpanes(key, end, spans={w: span} if span else None)
+			return
+		self.alignpane(w, end, getattr(self, "tradeshown", None), self.getlow(), getattr(self, "multiweek", None), span)
+		self.multititles()
+		g = w.datageom
+		if g is None or not g.ok or w.datakey is None:
+			return
+		cur = w.pendinggeom(g)
+		if cur.tat(at[0]) is None and not self.paneto(w, at[0]):
+			return
+		cur = w.pendinggeom(w.datageom)
+		v = chartview.anchoredview(cur, cur.vt1 - cur.t0, at)
+		if v is not None:
+			w.datazooms[(*w.datakey, w.datashowntf)] = v
+			w.showdata(w.datakey, force=True)
 
 	def savemulti(self, path, pane=None):
 		"""save the multi-TF view as it is, the indicators run for it, at
