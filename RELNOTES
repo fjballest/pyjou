@@ -6,6 +6,10 @@
 	  the m15 pane and the panes stayed). They follow a moment after,
 	  so the chart scrolled doesn't wait for them. A chart held at the
 	  end of the days it has takes more of them, so it scrolls on.
+	- Global study: a global drawing put in a study (london) becomes
+	  that chart's own, shown with that study on that day; one put in
+	  global goes to its month's global drawings (before, the label
+	  changed but it stayed in the month's file). Undo puts it back.
 	- Moving a data chart in time (scroll, drag, a synced window
 	  following) moves its prices with the candles, as far apart, so
 	  they stay in view: all of them when they fit, else filling the

@@ -141,6 +141,30 @@ gp = dataview.Geom(w.data, "d", date(2026, 12, 3), 15)
 got = phone.chartshapes(w.data, w.getlow, "d", date(2026, 12, 3), 15, gp)
 check(sum(1 for sh in got if sh.get("study") == dataview.GLOBALSTUDY) == 2, "and on the phone page")
 
+# ---- a global drawing put in a study: the day's own then, and back ----
+day3 = w.drawkey(("d", date(2026, 12, 3)), 15)
+x = next(x for x in globals_(date(2026, 12, 3)) if x.owner == decname)	# the level extended from 2 Dec
+v.scene().clearSelection()
+x.setSelected(True)
+w.putinstudy("london")
+settle()
+check(x.owner is None and x.study == "london", "put in london: no longer global")
+check([sh["kind"] for sh in w.pending[decname]["shapes"]] == ["rect"] and
+	[sh.get("study") for sh in w.pending.get(day3, {}).get("shapes", [])] == ["london"],
+	"kept with 3 Dec's own drawings now, gone from December's: " + str((w.pending.get(decname), w.pending.get(day3))))
+v.undo.undo()
+settle()
+def decshapes():
+	return (w.pending.get(decname) or w.data.readdrawing(*dec, 15))["shapes"]
+check(x.owner == decname and len(decshapes()) == 2, "undo: global again, December's, as saved")
+v.undo.redo()
+settle()
+x.setSelected(True)
+w.putinstudy(dataview.GLOBALSTUDY)
+settle()
+check(x.owner == decname and len(decshapes()) == 2 and not (w.pending.get(day3) or {}).get("shapes"),
+	"put in global: its month's again")
+
 # ---- deleted on another day: gone from its month ----
 x = next(x for x in globals_(date(2026, 12, 3)) if x.owner == novname)
 x.setSelected(True)

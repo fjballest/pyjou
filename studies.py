@@ -76,19 +76,23 @@ def isofrow(e, key):
 	return not e.week and not e.htf and e.day == d
 
 class StudyCmd(QUndoCommand):
-	"""drawings put in a study (None: in none)"""
-	def __init__(self, items, study):
+	"""drawings put in a study (None: in none), with the owner each one
+	gets: owners(it), as it goes in or out of the global study (see
+	StudiesMixin.studyowner)"""
+	def __init__(self, items, study, owners):
 		super().__init__(f"Study {study}" if study else "No study")
-		self.items = [(it, getattr(it, "study", None)) for it in items]
+		self.items = [(it, getattr(it, "study", None), getattr(it, "owner", None), owners(it)) for it in items]
 		self.study = study
 
 	def redo(self):
-		for it, _ in self.items:
+		for it, _, _, owner in self.items:
 			it.study = self.study
+			it.owner = owner
 
 	def undo(self):
-		for it, was in self.items:
+		for it, was, owner, _ in self.items:
 			it.study = was
+			it.owner = owner
 
 def drawnas(drawing):
 	"""what drawing (a capture's) draws, the same for two with the same
@@ -553,6 +557,16 @@ class StudiesMixin:
 			if hasattr(it, "todict"):
 				it.setSelected(it.isVisible() and it.sceneBoundingRect().intersects(seen))
 
+	def studyowner(self, it, label):
+		"""the owner of drawing it of this window's chart put in study
+		label: into the global study, its month's global drawings; out
+		of it, this chart (none); else the one it has"""
+		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
+		owner = getattr(it, "owner", None)
+		if label == dataview.GLOBALSTUDY:
+			return owner if owner and owner.startswith(pfx) else self.globalowner(it, self.datashowntf)
+		return None if owner and owner.startswith(pfx) else owner
+
 	def putinstudy(self, label):
 		"""put the drawings selected in study label ("" none), as one undo step"""
 		host = self.host or self
@@ -565,7 +579,8 @@ class StudiesMixin:
 				"pick all the drawings to take them out of it", 6000)
 			return
 		usedstudy(label)
-		self.studypane().view.undo.push(StudyCmd(sel, label or None))
+		w = self.studypane()
+		w.view.undo.push(StudyCmd(sel, label or None, lambda it: w.studyowner(it, label)))
 		what = f"in study {label}" if label else "out of their study"
 		host.statusBar().showMessage(f"{len(sel)} drawing{'s' if len(sel) > 1 else ''} put {what}"
 			+ (", shown till the chart is shown again" if shown and label != shown else ""), 6000)

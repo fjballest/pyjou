@@ -891,7 +891,9 @@ frame or above, whose times (`reach`, `timespan`, cached by file with
 `Data.digest`; `Data.drawnof` lists them) reach the chart's
 (`Geom.lim`), and `chartdrawing` shows them as shared ones (`sharedshapes`
 takes them as kept, with no geometry). `keepshared` gives a month its
-first one even when none of its drawings were shown. `instudy` shows them
+first one even when none of its drawings were shown. `StudyCmd` changes
+the owner with the study (`studyowner`): out of global, the chart's own;
+into it, its month's. `instudy` shows them
 with every study. `hasglobalmonth` marks the month rows
 (`DataDelegate.paintglobal`), and `drawingstoglobal` (Edit ▸ Drawings to
 Global…) moves the drawings made before, once, after a copy of `DRAWDIR`.
