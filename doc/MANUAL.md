@@ -775,26 +775,29 @@ What is drawn on a chart in a time frame shows also on the charts of the
 same moment in that time frame and in those below it (under D): a level
 drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
-its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there), a fib also only
-when its points 1 and 2 are still swing highs or lows there; an
-extended line always shows. Fibs, lines and notes go higher still, on
-any time frame under D (an m1 fib on h1), by those same rules; other
-drawings of m1 to m5 stop at m5. In the multi-TF view a drawing shows only on
+its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs, lines and boxes, which show on a higher one only when they take three of its candles at least (an extended line, the part drawn; a fib's levels a few pixels apart there), a fib also only
+when its points 1 and 2 are still swing highs or lows there, a line
+or box only when its label takes half its length (width) at most there,
+and a box only when its top and bottom are each a few ticks at most
+from an open, high, low or close of a candle there. Fibs, lines, boxes
+and notes go higher still, on any time frame under D (an m1 fib on
+h1), by those same rules; other drawings of m1 to m5 stop at m5. In the multi-TF view a drawing shows only on
 the pane of the time frame it was drawn on, or of the nearest one (m3
 is nearer m5 than m1), global ones too; other windows show them as
 said. A text box never hides candles: when a
 change of scale or time frame puts candles under it, it is shown at the
 nearest place clear of them, and kept where you put it.
 
-A text box can be a note for drawings, swings and candles: right click
-it ▸ **Note for…**, then click the drawings (a click again drops one),
+A text box, a line or a box can be a note for drawings, swings and
+candles (an EQHs level a note for its two highs, a box for a fib):
+right click it ▸ **Note for…**, then click the drawings (a click again drops one),
 click a high or low for its swing, and drag across candles for those
 times (the chart doesn't move meanwhile). Where drawings overlap, a
 click again at the same place drops what the last one picked and picks
 the next drawing under it, then the swing there, then nothing, round
 again; a double click or Return ends, Esc or the right button drops it
 all. The menu then says what it is a note for, and **Not a Note** makes
-it a plain text box again. A note shows on higher time frames while all
+it a plain one again. A note shows on higher time frames while all
 it is for shows there: its drawings, its swings still swings (a high
 or low not under or over the candles next to it; a point a candle off
 it still finds it), and its candles three or more there.
@@ -1109,7 +1112,10 @@ drawn in before.
 The right click menu of a drawing says, greyed, at its top, the study it
 is in (*Study: nyam*, *none*, or *anon* on a capture) and the time frame
 it was drawn on (*Drawn on: m1*, *(its week)* when drawn on the week's
-chart), or *capture*.
+chart), or *capture*. Drawn on another time frame, that entry is
+*Drawn on: m1, Move Here (m15)*: it makes the drawing one of the time
+frame shown, as if drawn there (global on m15 and above, as said
+below), and shows by its rules from then on; Undo puts it back.
 
 The **Study** button on the toolbar, in the data view, says the study
 shown (*Study: all* for all the drawings). Its menu shows all the

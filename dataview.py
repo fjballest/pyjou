@@ -25,7 +25,7 @@ import numpy as np
 import m15
 from journal import weekmonth
 from rail import withrail
-from util.drawing import extendside
+from util.drawing import extendside, fromdict, labelfont
 
 EPOCH1 = date(1970, 1, 1).toordinal()
 
@@ -544,6 +544,18 @@ class Geom:
 		if l[bot] <= l[around(bot)].min() and abs(price - l[bot]) <= SWINGNEAR * (h[bot] - l[bot]) + 1e-9 * abs(price):
 			return "low"
 		return None
+
+	def candleprices(self, u0, u1):
+		"""the opens, highs, lows and closes of the candles drawn from UTC
+		time u0 (the one it is in too) to u1 (s, inf: to the last one),
+		as one array"""
+		n = self.shownbars()
+		if not n or self.periods:
+			return np.zeros(0)
+		tt = (self.bars[0][:n] - self.bars[5]) / self.unit
+		a = max(0, int(np.searchsorted(tt, self.tx(u0), "right")) - 1)
+		b = n if math.isinf(u1) else int(np.searchsorted(tt, self.tx(u1), "right"))
+		return np.concatenate([self.bars[j][a:b] for j in (1, 2, 3, 4)])
 
 	def pricesin(self, t0, t1):
 		"""(top, bottom) that show the candles between times t0 and t1, with
@@ -1760,6 +1772,12 @@ def instudy(sh, study):
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
 BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings all show on each other's (m1 to m5); higher, only some (see goesup)
 TEXTREACH = 2	# a text box shows on time frames up to this many times its own (m1's on m2, not m5: too big there)
+NOTEKINDS = ("text", "line", "rect")	# the shapes that can be a note for others (see labels.py)
+
+def isnote(sh):
+	"""whether shape sh is a note: a text box, line or box for something
+	(its targets, see labels.shownote)"""
+	return sh.get("kind") in NOTEKINDS and bool(sh.get("note"))
 
 def isshared(sh):
 	"""whether shape sh shows on the charts that share its own: not the
@@ -1858,8 +1876,9 @@ def sharedshapes(data, k, t, src, gu, study, low):
 	if not mine:
 		return None
 	shapes = onchart({**src, "shapes": mine}, gu)["shapes"]
-	if t < gu.tf:	# from a lower time frame: fibs and lines only when big enough here, fibs on its swings
-		both = [(sh, m) for sh, m in zip(shapes, mine) if bigenough(sh, gu) and onswings(m, gu)]
+	if t < gu.tf:	# from a lower time frame: fibs, lines and boxes only when big enough here (see goesup)
+		both = [(sh, m) for sh, m in zip(shapes, mine)
+			if bigenough(sh, gu) and labelfits(sh) and onswings(m, gu) and onprices(m, gu)]
 		shapes, mine = [sh for sh, _ in both], [m for _, m in both]
 		if not shapes:
 			return None
@@ -1873,17 +1892,21 @@ def isswing(g, s, price, side):
 	("high" or "low") on the chart of geometry g (see Geom.swingat)"""
 	return g.swingat(s, price) == side
 
-MINCANDLES = 3	# the candles a fib or line of a lower time frame takes at least to show on a higher one
+MINCANDLES = 3	# the candles a fib, line or box of a lower time frame takes at least to show on a higher one
 MINGAP = 4	# and the pixels between a fib's levels there
+LABELSHARE = 0.5	# and of the length of a line (the width of a box) its label takes at most there
+BOXTICKS = 4	# and the ticks (m15.TICK) a box's top and bottom are at most from a price of a candle there
 
 def bigenough(sh, g):
 	"""whether shape sh (in the pixels of the chart of g), of a chart of
-	a lower time frame, shows on it (see BOTHWAYS): a fib or a line only
-	across MINCANDLES of its candles at least, a fib's levels MINGAP
-	pixels apart; a line extended always does"""
+	a lower time frame, shows on it (see BOTHWAYS): a fib, line or box
+	only across MINCANDLES of its candles at least (an extended one, the
+	part drawn), a fib's levels MINGAP pixels apart"""
 	kind = sh.get("kind")
-	if kind not in ("fib", "line") or (kind == "line" and sh.get("extend")):
+	if kind not in ("fib", "line", "rect"):
 		return True
+	if kind == "rect":
+		return sh["rect"][2] >= MINCANDLES * g.slot()
 	(x1, y1), (x2, y2) = sh["p1"], sh["p2"]
 	if abs(x2 - x1) < MINCANDLES * g.slot():
 		return False
@@ -1894,14 +1917,34 @@ def bigenough(sh, g):
 			return False
 	return True
 
+def labelfits(sh):
+	"""whether the label of line or box sh (in the pixels of a chart), of
+	a chart of a lower time frame, fits on it: LABELSHARE of the length
+	of the line (the width of the box) at most, the part drawn of an
+	extended one; the other shapes always do"""
+	kind = sh.get("kind")
+	if kind not in ("line", "rect") or not sh.get("label"):
+		return True
+	it = fromdict(sh)
+	if it is None:
+		return True
+	w = QFontMetricsF(labelfont(it)).horizontalAdvance(sh["label"])
+	if kind == "rect":
+		room = sh["rect"][2]
+	else:
+		(x1, y1), (x2, y2) = sh["p1"], sh["p2"]
+		room = math.hypot(x2 - x1, y2 - y1)
+	return w <= LABELSHARE * room
+
 def goesup(sh, t, tf):
 	"""whether shape sh of a chart in t can show on one in tf (see
 	sharedshapes): any of tf and below, and of BOTHWAYS each other's;
 	from further down only those with rules for when they hide there:
-	fibs and lines (bigenough, onswings) and notes (labels.shownote)"""
+	fibs, lines and boxes (bigenough, labelfits, onswings, onprices)
+	and notes (labels.shownote)"""
 	if tf <= t or {t, tf} <= BOTHWAYS:
 		return True
-	return sh.get("kind") in ("fib", "line") or (sh.get("kind") == "text" and bool(sh.get("note")))
+	return sh.get("kind") in ("fib", "line", "rect") or isnote(sh)
 
 def onswings(sh, g):
 	"""whether shape sh (kept in times and prices), of a chart of a lower
@@ -1911,6 +1954,21 @@ def onswings(sh, g):
 	if sh.get("kind") != "fib":
 		return True
 	return all(g.swingat(*sh[k]) is not None for k in ("p1", "p2"))
+
+def onprices(sh, g):
+	"""whether shape sh (kept in times and prices), of a chart of a lower
+	time frame, still has its edges on prices of the candles of the chart
+	of g: a box only when its top and bottom are each BOXTICKS at most
+	from an open, high, low or close of a candle there across its times
+	(see Geom.candleprices); the others always do"""
+	if sh.get("kind") != "rect":
+		return True
+	u, p, du, dp = sh["rect"]
+	near = BOXTICKS * m15.TICK + 1e-9
+	prices = g.candleprices(u, math.inf if sh.get("extend") else u + du)
+	if not len(prices):
+		return False
+	return all(np.abs(prices - y).min() <= near for y in (p, p + dp))
 
 def reaches(sh, t, tf):
 	"""whether shape sh of a chart in t shows on one in tf: a text box

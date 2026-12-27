@@ -34,7 +34,7 @@ import sandbox  # noqa: F401 (settings and sockets of its own)
 import dataview
 import labels
 from util import viewer
-from util.drawing import LineShape, TextShape
+from util.drawing import LineShape, RectShape, TextShape
 
 def settle():
 	for _ in range(10):
@@ -137,6 +137,14 @@ v.picker["spans"].append((g.X(g.tx(rows[70][0])), g.X(g.tx(rows[90][0]))))
 v.endpick(True)
 settle()
 check(len(got) == 1 and got[0][0] == [line], "picked the line, a point and a span")
+m = QMenu()
+w.notemenu(m, line)
+check([a.text() for a in m.actions() if a.text()] == ["Note for…"], "a line can be a note too, as an EQHs level (Dec 27)")
+m = QMenu()
+w.notemenu(m, add(RectShape(QRectF(g.X(g.tx(rows[10][0])), g.Y(1030), 40, 20), "#2962ff", 2)))
+check([a.text() for a in m.actions() if a.text()] == ["Note for…"], "and a box")
+v.undo.undo()	# the box
+settle()
 w.setnote(t, *got[0])
 settle()
 note = t.note
@@ -148,6 +156,10 @@ check(any(sh.get("note") == note for sh in saved) and any(sh.get("nid") == line.
 
 # ---- on higher time frames: while what it is for shows there ----
 check(not labels.shownote({"note": [{"nid": "gone"}]}, g, set()), "a note for a drawing not shown doesn't show")
+owner = w.drawkey(("d", DAY), 1)
+check(w.notesshown([{"kind": "line", "note": [{"nid": "gone"}], "owner": owner},
+	{"kind": "rect", "note": [{"nid": "gone"}], "owner": owner}, {"kind": "line", "owner": owner}], g, 5) == [False, False, True],
+	"nor does a line or box that is a note, on a higher time frame; a plain line by its own rules")
 check(not dataview.reaches({"kind": "text"}, 1, 5), "a plain m1 text box doesn't show on m5")
 g = shown(5)
 check(len(texts()) == 1, "the note does, its line, swing and span shown there")

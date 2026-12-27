@@ -4,10 +4,11 @@
 # charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; m1 to m5 show each other's too (dataview.BOTHWAYS); fibs, lines
-# and notes go higher still while their rules hold (dataview.goesup):
-# lines and fibs big enough there, fibs on its swings. In the multi-TF view, a drawing shows only on
-# the pane of its time frame, or the nearest one. Changed there, it
+# week; m1 to m5 show each other's too (dataview.BOTHWAYS); fibs, lines,
+# boxes and notes go higher still while their rules hold (dataview.goesup):
+# big enough there, labels that fit, fibs on its swings, boxes on prices.
+# In the multi-TF view, a drawing shows only on the pane of its time
+# frame, or the nearest one. Move Here makes it one of another. Changed there, it
 # changes on its own chart. A chart can show one study only, the
 # drawings with that label (see studies.py), and the others are kept as
 # they were (a part of MainWindow, mainwin.py).
@@ -20,6 +21,7 @@ import studies
 from dataview import NOSTUDY, fitted, instudy, keptas, mapdrawing, onchart, studylabels, studyof
 from labels import clearofcandles
 from PySide6.QtCore import QPointF
+from PySide6.QtGui import QUndoCommand
 
 from util.drawbar import savedshapes
 from util.drawing import DRAWVERSION, LineShape, relook, relookfiles
@@ -35,6 +37,26 @@ def sameshape(a, b):
 def unowned(sh):
 	"""shape sh without its owner (see viewer.ownedshape)"""
 	return {k: v for k, v in sh.items() if k != "owner"}
+
+def drawnname(n):
+	"""the chart and time frame of the name of a drawing in pending (see
+	drawkey): ((kind, date), tf)"""
+	kind, d, t = n[len(M.DRAWPFX):].split(":")
+	return (kind, date.fromisoformat(d)), int(t)
+
+class MoveCmd(QUndoCommand):
+	"""drawing it moved to the drawing of another chart, owner (None:
+	that shown), with study: as if drawn there (see movehere)"""
+	def __init__(self, it, owner, study):
+		super().__init__("Move Here")
+		self.it, self.now = it, (owner, study)
+		self.was = (getattr(it, "owner", None), getattr(it, "study", None))
+
+	def redo(self):
+		self.it.owner, self.it.study = self.now
+
+	def undo(self):
+		self.it.owner, self.it.study = self.was
 
 def mergestudy(shapes, study, shown):
 	"""shapes with those of study (a label, or a tuple of them) replaced by
@@ -224,12 +246,14 @@ class ChartDrawMixin:
 		and those of the others stay as they were"""
 		shared = getattr(self, "datashared", {})
 		shapes = (data or {}).get("shapes", [])
-		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
-		for n in {sh.get("owner") for sh in shapes if str(sh.get("owner", "")).startswith(pfx)} - set(shared):
-			d, t = n[len(pfx):].split(":")	# a month's global drawings not shown here yet: the first one drawn
-			k, t = (dataview.GLOBALKIND, date.fromisoformat(d)), int(t)
+		for n in {sh.get("owner") for sh in shapes if sh.get("owner")} - set(shared):
+			k, t = drawnname(n)	# a drawing not shown here yet: a month's first global one, or one moved there
 			src = self.pending.get(n) or self.data.readdrawing(*k, t) or {"version": DRAWVERSION, "space": dataview.TIMEPRICE, "shapes": []}
-			shared[n] = (k, t, None, src, [], [])
+			g = None
+			if k[0] != dataview.GLOBALKIND:
+				g = dataview.Geom(self.data, *k, t, self.getlow() if m15.needslow(t) else None)
+				src = fitted(src, g, t)
+			shared[n] = (k, t, g, src, [], [])
 		self.datashared = shared
 		own = [unowned(sh) for sh in shapes if sh.get("owner") not in shared]
 		study = self.studiesshown()
@@ -270,7 +294,29 @@ class ChartDrawMixin:
 		where = m15.tfname(tf)
 		if owner and owner.split(":")[1] == "w" and self.datakey[0] != "w":
 			where += " (its week)"
-		return [f"Study: {study or dataview.NONECHIP}", f"Drawn on: {where}"]
+		drawn = f"Drawn on: {where}"
+		if tf != self.datashowntf and dataview.isshared({"kind": it.kind, "label": getattr(it, "label", "")}):
+			drawn = (f"{drawn}, Move Here ({m15.tfname(self.datashowntf)})", lambda: self.movehere(it))
+		return [f"Study: {study or dataview.NONECHIP}", drawn]
+
+	def movehere(self, it):
+		"""drawing it, of another time frame's chart, made one of the time
+		frame shown, as if drawn here: global on m15 and above (GLOBALTF,
+		see newdrawn), else of its chart (day or week) in this time frame,
+		in its study (a global one in the study drawn in); one undo step"""
+		tf, owner, study = self.datashowntf, getattr(it, "owner", None), getattr(it, "study", None)
+		if tf >= dataview.GLOBALTF:
+			owner, study = self.globalowner(it, tf), dataview.GLOBALSTUDY
+		elif owner is None or drawnname(owner)[0][0] == dataview.GLOBALKIND:
+			host = self.host or self
+			owner = None
+			if study == dataview.GLOBALSTUDY:
+				study = host.drawstudy() or None
+		else:
+			owner = self.drawkey(drawnname(owner)[0], tf)
+		if owner == self.drawkey(self.datakey, tf):
+			owner = None
+		self.view.undo.push(MoveCmd(it, owner, study))
 
 	def relookall(self, kind, old, new):
 		"""Edit All of a saved look (see DrawBar.relookfn): the drawings

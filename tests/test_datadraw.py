@@ -638,8 +638,10 @@ w.pending = {w.drawkey(("d", day), 1): {"shapes": []}, w.drawkey(("d", day), 15)
 check((("d", day), 1) in w.sharedcharts("d", day, 5), "what is drawn on m1 shows on m5")
 import dataview
 check((("d", day), 1) in w.sharedcharts("d", day, 15), "on m15 the m1 chart shares too (only fibs, lines and notes, see goesup)")
-check(dataview.goesup({"kind": "rect"}, 1, 5) and not dataview.goesup({"kind": "rect"}, 1, 15)
-	and dataview.goesup({"kind": "fib"}, 1, 60) and dataview.goesup({"kind": "rect"}, 60, 15), "but not boxes")
+check(dataview.goesup({"kind": "rect"}, 1, 5) and dataview.goesup({"kind": "rect"}, 1, 15)
+	and not dataview.goesup({"kind": "circle"}, 1, 15)
+	and dataview.goesup({"kind": "fib"}, 1, 60) and dataview.goesup({"kind": "rect"}, 60, 15),
+	"boxes too, by their rules (Dec 27), not circles")
 check((("d", day), 15) in w.sharedcharts("d", day, 5), "m15 shows on m5, as before")
 check(all((("d", day), 1) in w.sharedcharts("d", day, t) for t in (2, 3, 4, 5)), "m1 shows on m2 to m5 (Francisco, Dec 25)")
 check(dataview.reaches({"kind": "text"}, 1, 2) and not dataview.reaches({"kind": "text"}, 1, 5)

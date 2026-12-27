@@ -882,10 +882,13 @@ or week in a time frame under D shows those of the same day, of its week
 saying its `owner` (the `pending` name of its chart; `ImageView` keeps it
 on the item: `ownedshape`, `owneddict`, and `clearall` leaves those).
 From a lower time frame (all kinds within `BOTHWAYS`, m1 to m5; from
-further down only fibs, lines and notes, `goesup`, global ones too in
-`globalcharts`) fibs and lines show only
-when big enough there (`bigenough`: `MINCANDLES` candles, a fib's levels
-`MINGAP` pixels apart), fibs only with points 1 and 2 on swings there
+further down only fibs, lines, boxes and notes, `goesup`, global ones
+too in `globalcharts`) fibs, lines and boxes show only
+when big enough there (`bigenough`: `MINCANDLES` candles, the part
+drawn of an extended one, a fib's levels `MINGAP` pixels apart), lines
+and boxes with labels of `LABELSHARE` of them at most (`labelfits`),
+boxes with top and bottom within `BOXTICKS` of a price of the candles
+across them (`onprices`, `Geom.candleprices`), fibs only with points 1 and 2 on swings there
 (`onswings`, `Geom.swingat`, `isswing`: at the high or low of the
 highest or lowest candle within `SWINGSIDE` of it, one not under or over
 the `SWINGSIDE` candles each side). In the multi-TF
@@ -912,7 +915,12 @@ frame or above, whose times (`reach`, `timespan`, cached by file with
 takes them as kept, with no geometry). `keepshared` gives a month its
 first one even when none of its drawings were shown. `StudyCmd` changes
 the owner with the study (`studyowner`): out of global, the chart's own;
-into it, its month's. `instudy` shows them
+into it, its month's. **Move Here**, an entry `drawinginfo` gives the
+view's `infofn` as `(text, fn)`, makes a drawing of another time frame
+one of that shown (`movehere`, `MoveCmd`, one undo step): global on
+`GLOBALTF` and above, else of its chart (day or week) in this time
+frame; `keepshared` makes an entry in `datashared` for an owner not
+shown yet (`drawnname`). `instudy` shows them
 with every study. `hasglobalmonth` marks the month rows
 (`DataDelegate.paintglobal`), and `drawingstoglobal` (Edit ▸ Drawings to
 Global…) moves the drawings made before, once, after a copy of `DRAWDIR`.
@@ -922,7 +930,8 @@ Text boxes of the data charts (`labels.py`, `LabelsMixin`):
 `fromcanon` moves each one shown to the place nearest it, within
 `CLEARREACH`, that hides no candle (`clearofcandles`, `clearat` on the
 candles in view, `candleboxes`); `tocanon` keeps it where it was put,
-unless it was moved by hand. A text box can be a note: its `note` is a
+unless it was moved by hand. A text box, line or box
+(`dataview.NOTEKINDS`, `isnote`) can be a note: its `note` is a
 list of targets, `{"nid": id}` (a drawing, which gets that `nid`),
 `{"swing": [utc, price, side, tf]}` and `{"span": [utc0, utc1]}`, both
 kept on the items (`viewer.KEPTKEYS`). **Note for…** in its context

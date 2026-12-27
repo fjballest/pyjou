@@ -1,3 +1,17 @@
+	- Lines and boxes can be notes too (Note for… in their menu): an
+	  EQHs level a note for its two highs, a box for a fib or the
+	  swings near it; they show on higher time frames while what they
+	  are for does, besides their own rules.
+	- Boxes of a lower time frame go up to every higher one (under D)
+	  while they take three candles there, their label half their width
+	  at most, and their top and bottom are each within a few ticks of
+	  an open, high, low or close of a candle there (dataview.onprices).
+	- Lines of a lower time frame show on a higher one only with their
+	  label taking half their length at most there (labelfits), and an
+	  extended one only when the part drawn takes three candles there.
+	- The menu of a drawing of another time frame says "Drawn on: m1,
+	  Move Here (m15)": it makes it one of the time frame shown, as if
+	  drawn there (global on m15 and above); Undo puts it back.
 	- Fibs, lines and notes drawn on a lower time frame show on every
 	  higher one under D (an m1 fib on h1, an m15 level on h4), while
 	  the rules for hiding them hold there: lines and fibs over three

@@ -1,7 +1,8 @@
 #
 # The text boxes of the data charts: shown clear of the candles, and
-# notes. A note is a text box for some drawings, swings and spans of
-# candles (its targets, picked with Note for… in its context menu): on
+# notes. A note is a text box, line or box for some drawings, swings
+# and spans of candles (its targets, picked with Note for… in its
+# context menu): on
 # the charts of higher time frames it shows while all of them do (see
 # shownote), not only up to dataview.TEXTREACH times its own. A part of
 # MainWindow (mainwin.py).
@@ -89,9 +90,7 @@ def clearofcandles(data, g):
 		out.append(sh)
 	return {**data, "shapes": out}
 
-def isnote(sh):
-	"""whether shape sh is a note: a text box for something"""
-	return sh.get("kind") == "text" and bool(sh.get("note"))
+isnote = dataview.isnote	# whether a shape is a note: a text box, line or box for something
 
 def candlesin(g, u0, u1):
 	"""how many candles of the chart of g start from UTC time u0 to u1"""
@@ -119,7 +118,7 @@ def notetext(note):
 	return ", ".join(f"{n[k]} {w}{'s' if n[k] != 1 else ''}" for k, w in words if n[k])
 
 class NoteCmd(QUndoCommand):
-	"""text box it made a note for targets (none: not a note), its
+	"""text box, line or box it made a note for targets (none: not a note), its
 	drawings given the ids they are known by (nids: [(item, nid)])"""
 	def __init__(self, it, note, nids):
 		super().__init__("Note for" if note else "Not a note")
@@ -140,8 +139,8 @@ class LabelsMixin:
 	"""the text boxes of the data charts: clear of the candles, and notes"""
 	def notemenu(self, m, it):
 		"""add Note for… to menu m, the context menu of drawing it, on a
-		data chart's text box (the view's menufn)"""
-		if not self.datamode or self.datageom is None or getattr(it, "kind", "") != "text":
+		data chart's text box, line or box (dataview.NOTEKINDS)"""
+		if not self.datamode or self.datageom is None or getattr(it, "kind", "") not in dataview.NOTEKINDS:
 			return
 		m.addSeparator()
 		note = getattr(it, "note", None)
@@ -154,12 +153,12 @@ class LabelsMixin:
 			x.triggered.connect(lambda _=False: self.view.undo.push(NoteCmd(it, None, [])))
 
 	def picknote(self, it):
-		"""pick what text box it is a note for (see ImageView.startpick)"""
+		"""pick what text box, line or box it is a note for (see ImageView.startpick)"""
 		self.view.startpick(lambda items, points, spans: self.setnote(it, items, points, spans),
 			"Note for: click drawings or swings, drag across candles; double click or Return ends, Esc drops")
 
 	def setnote(self, it, items, points, spans):
-		"""text box it made a note for drawings items, the swings at points
+		"""text box, line or box it made a note for drawings items, the swings at points
 		(the high or low of the candle there nearest each) and the candles
 		across spans (x0, x1), of the chart shown: one undo step"""
 		g = self.datageom

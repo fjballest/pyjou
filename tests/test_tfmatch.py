@@ -171,4 +171,19 @@ def on15(*shapes):
 	return got[3] if got else []
 box = {"kind": "rect", "rect": [START + 600, 1000, 1200, 10], "color": "#000000", "width": 1}
 level = {**line, "extend": "after"}
-check(on15(level, box) == [level], "an m1 level shows on m15, a box doesn't")
+check(on15(level, box) == [], "an m1 level across 34 minutes doesn't show on m15 (Dec 27), nor a box with no candle at its edges")
+level = {**line, "p1": [START + 30, 1000], "p2": [START + 60 * 55 + 30, 1000], "extend": "after"}
+check(on15(level) == [level], "one drawn across three m15 candles does")
+check(on15({**level, "label": "H"}) == [{**level, "label": "H"}], "with a short label too")
+check(on15({**level, "label": "EQHs"}) == [], "not with one wider than half of its 68 pixels there")
+long = {**level, "label": "a label far longer than half the line drawn " * 3}
+check(on15(long) == [], "not with a label longer than half the line")
+box = {"kind": "rect", "rect": [START, 999, 60 * 50, 29], "color": "#000000", "width": 1}
+check(on15(box) == [box], "an m1 box across three m15 candles shows there, its top and bottom a high and a low")
+check(on15({**box, "rect": [START, 999.75, 60 * 50, 28.5]}) == [{**box, "rect": [START, 999.75, 60 * 50, 28.5]}],
+	"a few ticks off them still")
+check(on15({**box, "rect": [START, 999, 60 * 50, 21]}) == [], "not with its top at no price of a candle")
+check(on15({**box, "rect": [START, 999, 60 * 25, 29]}) == [], "nor across two candles")
+check(on15({**box, "label": "a label far longer than half the box " * 3}) == [], "nor with a label longer than half the box")
+check(dataview.isnote({"kind": "line", "note": [{"nid": "x"}]}) and dataview.isnote({"kind": "rect", "note": [{"nid": "x"}]})
+	and not dataview.isnote({"kind": "fib", "note": [{"nid": "x"}]}), "lines and boxes can be notes, fibs not")

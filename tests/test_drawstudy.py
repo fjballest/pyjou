@@ -320,7 +320,19 @@ it = next(x for x in v.shapes() if getattr(x, "label", "") == "BRK3")
 info = w.drawinginfo(it)
 check(info[1] == "Drawn on: " + m15.tfname(w.datashowntf) and info[0].startswith("Study: "), "its study and TF: " + str(info))
 it.owner = mainwin.DRAWPFX + "w:2026-11-30:1"
-check(w.drawinginfo(it)[1] == "Drawn on: " + m15.tfname(1) + " (its week)", "one of its week's, on m1: " + str(w.drawinginfo(it)))
+drawn = w.drawinginfo(it)[1]
+here = m15.tfname(w.datashowntf)
+check(drawn[0] == f"Drawn on: {m15.tfname(1)} (its week), Move Here ({here})", "one of its week's, on m1: " + str(drawn))
+was = it.study
+drawn[1]()
+if w.datashowntf >= dataview.GLOBALTF:
+	check(it.owner == w.globalowner(it, w.datashowntf) and it.study == dataview.GLOBALSTUDY,
+		"Move Here makes it global on m15 and above, as if drawn here (Francisco, Dec 27)")
+else:
+	check(it.owner == w.drawkey(("w", date(2026, 11, 30)), w.datashowntf), "Move Here: of its week, in this time frame")
+check(w.drawinginfo(it)[1] == "Drawn on: " + here + " (its week)", "drawn here now, still its week's")
+v.undo.undo()
+check(it.owner == mainwin.DRAWPFX + "w:2026-11-30:1" and it.study == was, "undone")
 it.owner = None
 
 # ---- m1 to m5 share, but a fib or line only when big enough there ----
@@ -329,13 +341,15 @@ class Slots:	# a chart whose candles are 4 pixels apart
 		return 4.0
 gs = Slots()
 short = {"kind": "line", "p1": [0, 0], "p2": [8, 50]}
-check(not dataview.bigenough(short, gs) and dataview.bigenough({**short, "extend": "across"}, gs),
-	"a line over 2 candles doesn't show, extended it does")
+check(not dataview.bigenough(short, gs) and not dataview.bigenough({**short, "extend": "across"}, gs),
+	"a line over 2 candles doesn't show, extended neither (Dec 27)")
 check(dataview.bigenough({**short, "p2": [12, 50]}, gs), "over 3 candles it does")
 fib = {"kind": "fib", "p1": [0, 0], "p2": [40, 20], "levels": [0, 0.5, 0.618, 1]}
 check(not dataview.bigenough(fib, gs) and dataview.bigenough({**fib, "p2": [40, 60]}, gs),
 	"a fib with its levels a pixel or two apart doesn't show; 7 apart it does")
-check(dataview.bigenough({"kind": "rect", "p1": [0, 0], "p2": [1, 1]}, gs), "other drawings always do")
+check(dataview.bigenough({"kind": "circle", "p1": [0, 0], "p2": [1, 1]}, gs), "other drawings always do")
+check(not dataview.bigenough({"kind": "rect", "rect": [0, 0, 8, 5]}, gs) and dataview.bigenough({"kind": "rect", "rect": [0, 0, 12, 5]}, gs),
+	"a box over 3 candles at least")
 
 # ---- grips: a tip each, and drawn bigger under the mouse ----
 def painted(img):

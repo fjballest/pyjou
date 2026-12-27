@@ -84,9 +84,9 @@ def box(g, t):
 	y = g.T + g.ph / 2
 	return add(RectShape(QRectF(QPointF(g.X(t), y - 20), QPointF(g.X(t + 0.5), y + 20)), "#2962ff", 2))
 
-def level(g, t, extend="after"):
+def level(g, t, extend="after", span=1):
 	y = g.T + g.ph / 3
-	return add(LineShape(QPointF(g.X(t), y), QPointF(g.X(t + 1), y), "#e53935", 2, extend=extend))
+	return add(LineShape(QPointF(g.X(t), y), QPointF(g.X(t + span), y), "#e53935", 2, extend=extend))
 
 def globals_(day, tf=15):
 	"""the global drawings shown on the chart of day"""
@@ -114,13 +114,13 @@ check(len(globals_(date(2026, 12, 2))) == 1, "shown with london too")
 g = shown(date(2026, 12, 3))
 check(not globals_(date(2026, 12, 3)), "not on the next day: its times don't reach it")
 g = shown(date(2026, 12, 2))
-lv = level(g, 5)
+lv = level(g, 5, span=12)
 g = shown(date(2026, 12, 3))
 check(len(globals_(date(2026, 12, 3))) == 1, "a level extended right does, the next day")
 
 # ---- across months: November's level on December's charts ----
 g = shown(date(2026, 11, 30))
-nl = level(g, 4)
+nl = level(g, 4, span=12)
 check(nl.owner == novname, "drawn on 30 Nov: November's")
 g = shown(date(2026, 12, 3))
 check(len(globals_(date(2026, 12, 3))) == 2, "November's level shows on 3 Dec too: storage is not a boundary")
@@ -199,6 +199,27 @@ check([sh.get("label") for sh in left] == ["IN"], "the trade's mark stays with i
 check(any(n.startswith(m15.DRAWDIR + ".bak-") for n in os.listdir(j)), "a copy of the drawings folder kept")
 check(w.drawingstoglobal() == 0, "run again: nothing more to move")
 check(dataview.GLOBALTF == 15, "global from m15")
+
+# ---- Move Here: one of m5 shown on m15 made global, as if drawn there (Francisco, Dec 27) ----
+w.pending = {}
+day = date(2026, 12, 2)
+g = shown(day, tf=5)
+lv5 = level(g, 2, span=12)
+m5name = w.drawkey(("d", day), 5)
+check(getattr(lv5, "owner", None) is None and len(w.pending[m5name]["shapes"]) == 1, "a level drawn on m5, the day's")
+g = shown(day, tf=15)
+it = next(x for x in v.shapes() if getattr(x, "owner", None) == m5name)
+drawn = w.drawinginfo(it)[1]
+check(drawn[0] == "Drawn on: m5, Move Here (m15)", "its menu offers to move it here: " + drawn[0])
+drawn[1]()
+settle()
+check(it.study == dataview.GLOBALSTUDY and it.owner == w.globalowner(it, 15), "global now: " + str(it.owner))
+check(not w.pending.get(m5name, {}).get("shapes")
+	and len(w.pending[w.globalowner(it, 15)]["shapes"]) == len(w.data.readdrawing(*dec, 15)["shapes"]) + 1,
+	"out of the m5 drawing, into December's global ones")
+v.undo.undo()
+settle()
+check(it.owner == m5name and len(w.pending[m5name]["shapes"]) == 1, "undone: back on m5")
 w.pending = {}
 w.close()
 print("ALL OK")
