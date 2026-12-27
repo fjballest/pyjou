@@ -2,6 +2,13 @@
 	  following) moves its prices with the candles, as far apart, so
 	  they stay in view: all of them when they fit, else filling the
 	  chart (a move mostly up or down still goes where it is taken).
+	- Global study: what is drawn on m15 and above goes in "global",
+	  kept by month, shown with every study on every chart of its time
+	  frame and below whose times it reaches, of any day or month (an h4
+	  level extended right shows on the days after, across months). The
+	  data list marks the months with some (a global chip). Edit ▸
+	  Drawings to Global… moves the ones made before (asks, keeps a copy
+	  of the drawings folder). The phone page shows them too.
 	- Continuous data charts are a window on all the data: a chart
 	  wider than the days or weeks around its own (an h4 week zoomed
 	  out) scrolls on to the first and last candles (before, it

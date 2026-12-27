@@ -35,6 +35,7 @@ import m15
 import mainwin
 import sandbox  # noqa: F401 (settings and sockets of its own)
 import dataview
+dataview.GLOBALTF = 10 ** 9	# drawn on m15 as before the global study (see test_globalstudy)
 from util import drawbar, drawing
 from util.drawing import RectShape, TextShape
 from util.viewer import TEXTHOLDMS, haslook

@@ -9,6 +9,8 @@
 # drawings with that label (see studies.py), and the others are kept as
 # they were (a part of MainWindow, mainwin.py).
 #
+from datetime import date
+
 import dataview
 import m15
 import studies
@@ -37,7 +39,7 @@ def mergestudy(shapes, study, shown):
 	more = iter(shown)
 	out = []
 	for sh in shapes:
-		if studyof(sh) not in studylabels(study):
+		if not instudy(sh, study):	# not shown (global ones are)
 			out.append(sh)
 			continue
 		n = next(more, None)
@@ -113,6 +115,31 @@ class ChartDrawMixin:
 			return set(self.data.drawntfs(*k)) | {int(n[len(pfx):]) for n in self.pending if n.startswith(pfx)}
 		return dataview.sharedcharts(kind, d, tf, tfsof)
 
+	def globalcharts(self, gu, tf):
+		"""the global drawings (dataview.GLOBALKIND, by month) that show on
+		the chart of geometry gu in tf: those drawn on tf or above whose
+		times reach it, of any month, saved or not: [(key, tf)]"""
+		if self.data is None:
+			return []
+		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
+		pend = {}
+		for n, v in self.pending.items():
+			if n.startswith(pfx):
+				d, t = n[len(pfx):].split(":")
+				pend[((dataview.GLOBALKIND, date.fromisoformat(d)), int(t))] = v
+		def reachof(k, t):
+			return dataview.reach(pend[(k, t)]) if (k, t) in pend else self.data.digest(*k, t, dataview.reach)
+		kept = set(self.data.drawnof(dataview.GLOBALKIND)) | set(pend)
+		return dataview.globalcharts(gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1]), tf, kept, reachof)
+
+	def globalowner(self, it, tf):
+		"""the pending name of the global drawings drawing it (on the chart
+		shown, in tf) goes in: those of the month of its first time"""
+		g = self.datageom
+		r = it.sceneBoundingRect()
+		day = m15.dayof(g.utcof(g.t(r.left()))) if g is not None and g.mapped() else self.datakey[1]
+		return self.drawkey(dataview.monthkey(day), tf)
+
 	def chartdrawing(self, kind, d, tf, gu):
 		"""the drawing of the chart of day or week d in tf, of geometry gu
 		(the whole chart), as kept, with those of the charts it shares (see
@@ -126,7 +153,7 @@ class ChartDrawMixin:
 		study = self.studiesshown()
 		own = self.studypart(own)
 		shapes = list((own or {}).get("shapes", []))
-		for k, t in self.sharedcharts(kind, d, tf):
+		for k, t in self.sharedcharts(kind, d, tf) + self.globalcharts(gu, tf):
 			n = self.drawkey(k, t)
 			src = self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
 			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow)
@@ -164,6 +191,13 @@ class ChartDrawMixin:
 		and those of the others stay as they were"""
 		shared = getattr(self, "datashared", {})
 		shapes = (data or {}).get("shapes", [])
+		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
+		for n in {sh.get("owner") for sh in shapes if str(sh.get("owner", "")).startswith(pfx)} - set(shared):
+			d, t = n[len(pfx):].split(":")	# a month's global drawings not shown here yet: the first one drawn
+			k, t = (dataview.GLOBALKIND, date.fromisoformat(d)), int(t)
+			src = self.pending.get(n) or self.data.readdrawing(*k, t) or {"version": DRAWVERSION, "space": dataview.TIMEPRICE, "shapes": []}
+			shared[n] = (k, t, None, src, [], [])
+		self.datashared = shared
 		own = [unowned(sh) for sh in shapes if sh.get("owner") not in shared]
 		study = self.studiesshown()
 		main = self.studyshown()	# what is drawn goes in it
@@ -238,7 +272,8 @@ class ChartDrawMixin:
 			if w is self or w.datakey is None or w.datageom is None or not w.view.hasimage():
 				continue
 			tf = w.datashowntf
-			mine = [w.drawkey(w.datakey, tf)] + [w.drawkey(k, t) for k, t in w.sharedcharts(*w.datakey, tf)]
+			others = w.sharedcharts(*w.datakey, tf) + w.globalcharts(w.datageom.unzoomed(), tf)
+			mine = [w.drawkey(w.datakey, tf)] + [w.drawkey(k, t) for k, t in others]
 			if set(names) & set(mine):
 				w.reloaddrawing()
 

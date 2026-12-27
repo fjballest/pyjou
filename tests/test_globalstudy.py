@@ -1,0 +1,178 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_globalstudy.py
+# what is drawn on m15 and above goes in the global study (Francisco,
+# Dec 27): kept by month (g261201-h1.drw), shown with every study, on
+# every chart its times reach, of any month (the month only says where
+# it is kept); the months with some marked in the data list.
+#
+import json
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+import time
+from datetime import date
+
+import numpy as np
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtWidgets import QApplication
+app = QApplication.instance() or QApplication([])
+import m15
+import mainwin
+import sandbox  # noqa: F401 (settings and sockets of its own)
+import dataview
+from util.drawing import LineShape, RectShape
+
+def settle():
+	for _ in range(15):
+		app.processEvents()
+		time.sleep(0.02)
+
+# m15 of a week from Monday 30 Nov to Friday 4 Dec: two months
+j = tempfile.mkdtemp()
+src = tempfile.mkdtemp()
+rng = np.random.default_rng(3)
+rows = []
+p = 1000.0
+mon = date(2026, 11, 30)
+for day in range(5):
+	for k in range(92):
+		t = int(m15.daystart([m15.Data.dayn(mon) + day])[0]) + k * 900
+		o = p
+		p = round(p + rng.normal(0, 2), 2)
+		rows.append((t, o, max(o, p) + 1, min(o, p) - 1, p))
+with open(os.path.join(src, "MNQ.m15.csv"), "w") as fd:
+	fd.write("time,open,high,low,close\n")
+	for row in rows:
+		fd.write("%d,%g,%g,%g,%g\n" % row)
+m15.importfile(j, os.path.join(src, "MNQ.m15.csv"))
+
+w = mainwin.MainWindow(j)
+w.resize(1500, 850)
+w.show()
+w.setdatamode(True)
+v = w.view
+
+def shown(day, tf=15, study=None):
+	key = ("d", day)
+	w.datatf = tf
+	w.pickdata(key)
+	w.datastudy = (key, study) if study else None
+	w.datamore = None
+	w.showdata(key, force=True)
+	settle()
+	return w.datageom
+
+def add(it):
+	v.additem(it)
+	v.pushadd(it)
+	settle()
+	return it
+
+def box(g, t):
+	y = g.T + g.ph / 2
+	return add(RectShape(QRectF(QPointF(g.X(t), y - 20), QPointF(g.X(t + 0.5), y + 20)), "#2962ff", 2))
+
+def level(g, t, extend="after"):
+	y = g.T + g.ph / 3
+	return add(LineShape(QPointF(g.X(t), y), QPointF(g.X(t + 1), y), "#e53935", 2, extend=extend))
+
+def globals_(day, tf=15):
+	"""the global drawings shown on the chart of day"""
+	return [x for x in v.shapes() if getattr(x, "study", None) == dataview.GLOBALSTUDY]
+
+dec = ("g", date(2026, 12, 1))
+nov = ("g", date(2026, 11, 1))
+decname, novname = w.drawkey(dec, 15), w.drawkey(nov, 15)
+
+# ---- drawn on m15: global, kept with its month's ----
+g = shown(date(2026, 12, 2))
+b = box(g, 3)
+check(b.study == dataview.GLOBALSTUDY and b.owner == decname, "a box on m15 is global, of December's: " + str(b.owner))
+kept = w.pending.get(decname, {})
+check(len(kept.get("shapes", [])) == 1 and dataview.istimeprice(kept), "kept with December's, in times and prices")
+check(not w.pending.get(w.drawkey(("d", date(2026, 12, 2)), 15), {}).get("shapes"), "not with the day's")
+check(w.hasglobalmonth(2026, 12) and not w.hasglobalmonth(2026, 11), "December has global drawings, November not")
+b.moveBy(10, 0)
+settle()
+check(len(w.pending[decname]["shapes"]) == 1, "moved: still one")
+
+# ---- shown with any study, on the charts its times reach ----
+g = shown(date(2026, 12, 2), study="london")
+check(len(globals_(date(2026, 12, 2))) == 1, "shown with london too")
+g = shown(date(2026, 12, 3))
+check(not globals_(date(2026, 12, 3)), "not on the next day: its times don't reach it")
+g = shown(date(2026, 12, 2))
+lv = level(g, 5)
+g = shown(date(2026, 12, 3))
+check(len(globals_(date(2026, 12, 3))) == 1, "a level extended right does, the next day")
+
+# ---- across months: November's level on December's charts ----
+g = shown(date(2026, 11, 30))
+nl = level(g, 4)
+check(nl.owner == novname, "drawn on 30 Nov: November's")
+g = shown(date(2026, 12, 3))
+check(len(globals_(date(2026, 12, 3))) == 2, "November's level shows on 3 Dec too: storage is not a boundary")
+g = shown(date(2026, 12, 3), tf=60)
+check(not globals_(date(2026, 12, 3), 60), "not on h1: drawn on m15, they show on m15 and below")
+
+# ---- saved by month, read back ----
+w.savedrawings()
+for k in (dec, nov):
+	path = w.data.drawpath(*k, 15)
+	check(os.path.exists(path) and json.load(open(path, encoding="utf-8"))["shapes"], "saved: " + os.path.basename(path))
+w.pending.clear()
+g = shown(date(2026, 12, 3))
+check(len(globals_(date(2026, 12, 3))) == 2, "read back from the files")
+import phone
+import studies
+gp = dataview.Geom(w.data, "d", date(2026, 12, 3), 15)
+got = phone.chartshapes(w.data, w.getlow, "d", date(2026, 12, 3), 15, gp)
+check(sum(1 for sh in got if sh.get("study") == dataview.GLOBALSTUDY) == 2, "and on the phone page")
+
+# ---- deleted on another day: gone from its month ----
+x = next(x for x in globals_(date(2026, 12, 3)) if x.owner == novname)
+x.setSelected(True)
+v.deleteselected()
+settle()
+check(not w.pending.get(novname, {}).get("shapes"), "deleted on 3 Dec: gone from November's")
+
+# ---- a trade's marks stay with their chart ----
+g = shown(date(2026, 12, 3))
+mark = add(LineShape(QPointF(g.X(2), g.T + 50), QPointF(g.X(3), g.T + 50), "#000000", 1, label="IN"))
+check(getattr(mark, "owner", None) is None and getattr(mark, "study", None) != dataview.GLOBALSTUDY, "an IN line is not global")
+
+# ---- drawings made before: moved to the global study, once asked ----
+w.savedrawings()
+day4 = ("d", date(2026, 12, 4))
+old = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [
+	{"kind": "rect", "rect": [float(rows[-40][0]), 990.0, 3600.0, 20.0], "color": "#2962ff", "width": 2, "study": "london"},
+	{"kind": "line", "p1": [float(rows[-30][0]), 1000.0], "p2": [float(rows[-20][0]), 1000.0], "color": "#000000",
+		"width": 1, "label": "IN"}]}
+w.data.savedrawing(*day4, old, 60)
+before = w.data.readdrawing(*dec, 60)
+was = len(before["shapes"]) if before else 0
+asked = []
+studies.QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or studies.QMessageBox.StandardButton.Yes)
+n = w.drawingstoglobal()
+check(n == 1 and asked, "the box of 4 Dec's h1 moved, asked first: " + str((n, asked)))
+check(len(w.data.readdrawing(*dec, 60)["shapes"]) == was + 1, "into December's h1 global drawings")
+left = w.data.readdrawing(*day4, 60)["shapes"]
+check([sh.get("label") for sh in left] == ["IN"], "the trade's mark stays with its chart")
+check(any(n.startswith(m15.DRAWDIR + ".bak-") for n in os.listdir(j)), "a copy of the drawings folder kept")
+check(w.drawingstoglobal() == 0, "run again: nothing more to move")
+check(dataview.GLOBALTF == 15, "global from m15")
+w.pending = {}
+w.close()
+print("ALL OK")

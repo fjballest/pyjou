@@ -5,6 +5,7 @@
 # view instead of a capture.
 #
 import copy
+import math
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -24,6 +25,7 @@ import numpy as np
 import m15
 from journal import weekmonth
 from rail import withrail
+from util.drawing import extendside
 
 EPOCH1 = date(1970, 1, 1).toordinal()
 
@@ -1673,6 +1675,9 @@ CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between tw
 ALLCHIP = "all"	# the chip of all the drawings of a chart
 NOSTUDY = ""	# the study of the drawings of no study: shown alone, no study's are (its chip NONECHIP)
 NONECHIP = "none"
+GLOBALSTUDY = "global"	# the study of what is drawn on m15 and above (GLOBALTF): shown with every study
+GLOBALTF = 15	# the time frame from which drawings go in GLOBALSTUDY
+GLOBALKIND = "g"	# the key of a month's global drawings, (GLOBALKIND, its first day), one file a time frame
 DESTCOLOR = QColor(41, 98, 255, 45)	# the chip of the study drawn in: as the NY AM session in the profiles (m15.SESSIONS)
 
 def studyof(sh):
@@ -1685,8 +1690,10 @@ def studylabels(study):
 
 def instudy(sh, study):
 	"""whether shape sh shows when the chart shows study (None: all its
-	drawings, NOSTUDY: those of none, a tuple of labels: those of any)"""
-	return study is None or studyof(sh) in studylabels(study)
+	drawings, NOSTUDY: those of none, a tuple of labels: those of any);
+	those of GLOBALSTUDY always do"""
+	label = studyof(sh)
+	return study is None or label == GLOBALSTUDY or label in studylabels(study)
 
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
 BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings show on each other's (m1 to m5); the rest show on those below only
@@ -1715,6 +1722,53 @@ def sharedcharts(kind, d, tf, tfsof):
 			and t < m15.DAILY and (k, t) != ((kind, d), tf)]
 	return got
 
+def monthkey(d):
+	"""the key of the global drawings of the month of day d"""
+	return (GLOBALKIND, date(d.year, d.month, 1))
+
+def globalcharts(u0, u1, tf, kept, reachof):
+	"""the global drawings that show on a chart of tf from UTC time u0
+	to u1: of any month (the month only says where they are kept), drawn
+	on tf or above, whose times reach it (reachof(key, t): the times
+	its drawings cover, see reach); kept: the (key, t) there are.
+	[(key, t)]"""
+	got = []
+	for k, t in sorted(kept):
+		if t >= tf:
+			a, b = reachof(k, t)
+			if a <= u1 and b >= u0:
+				got.append((k, t))
+	return got
+
+def reach(drawing):
+	"""the UTC times the shapes of drawing (kept in times and prices)
+	cover, together (see timespan); (inf, -inf) with none"""
+	spans = [timespan(sh) for sh in (drawing or {}).get("shapes", [])]
+	return (min((a for a, _ in spans), default=math.inf), max((b for _, b in spans), default=-math.inf))
+
+def timespan(sh):
+	"""the UTC times shape sh (kept in times and prices) covers: (from,
+	to), going on to the past or the future as it extends"""
+	ts = [q[0] for k in ("p1", "p2", "pos") if k in sh for q in [sh[k]]]
+	ts += [q[0] for q in sh.get("points", [])]
+	if "rect" in sh:
+		ts += [sh["rect"][0], sh["rect"][0] + sh["rect"][2]]
+	if not ts:
+		return (-math.inf, math.inf)
+	a, b = min(ts), max(ts)
+	ext = extendside(sh.get("extend")) if sh.get("kind") == "line" else ""
+	if sh.get("kind") == "fib" and sh.get("extend"):
+		ext = "after"
+	if sh.get("kind") == "rect" and sh.get("extend"):	# to the right edge
+		ext = "after"
+	if ext and a == b and sh.get("kind") == "line":	# vertical: up or down, not in time
+		ext = ""
+	if ext in ("before", "across"):
+		a = -math.inf
+	if ext in ("after", "across"):
+		b = math.inf
+	return a, b
+
 def sharedshapes(data, k, t, src, gu, study, low):
 	"""the shapes of drawing src (as read) of the chart of key k in t
 	that show on the chart of geometry gu with study (see sharedcharts),
@@ -1724,11 +1778,17 @@ def sharedshapes(data, k, t, src, gu, study, low):
 	the lowest time frame"""
 	if not src or not src.get("shapes"):
 		return None
-	g = Geom(data, *k, t, low() if m15.needslow(t) else None)
-	if not g.ok:
-		return None
-	src = fitted(src, g, t)	# in times and prices: put on this chart as they are
-	mine = [sh for sh in src["shapes"] if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf)]
+	if k[0] == GLOBALKIND:	# kept in times and prices: those whose times reach the chart
+		g = None
+		u0, u1 = gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1])
+		mine = [sh for sh in src["shapes"] if timespan(sh)[0] <= u1 and timespan(sh)[1] >= u0]
+	else:
+		g = Geom(data, *k, t, low() if m15.needslow(t) else None)
+		if not g.ok:
+			return None
+		src = fitted(src, g, t)	# in times and prices: put on this chart as they are
+		mine = src["shapes"]
+	mine = [sh for sh in mine if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf)]
 	if not mine:
 		return None
 	shapes = onchart({**src, "shapes": mine}, gu)["shapes"]
@@ -1846,6 +1906,9 @@ class DataDelegate(QStyledItemDelegate):
 			mainwin.unsaveddot(painter, opt)
 		key = index.data(KEYROLE)
 		data = self.panel.data
+		group = index.data(GROUPROLE)
+		if group and group[0] == "m" and hasattr(win, "hasglobalmonth") and win.hasglobalmonth(*group[1:]):
+			self.paintglobal(painter, option)
 		if not key or data is None:
 			return
 		self.paintchips(painter, option, key)
@@ -1858,6 +1921,23 @@ class DataDelegate(QStyledItemDelegate):
 		box = QRectF(r.right() - w - 4, r.top() + 3, w, r.height() - 6)
 		if pts and box.height() >= 6:
 			drawpts(painter, box, kind, pts, option.palette, bool(option.state & QStyle.StateFlag.State_Selected))
+
+	def paintglobal(self, painter, option):
+		"""the chip of a month with global drawings (GLOBALSTUDY), at the
+		right of its row"""
+		fm = option.fontMetrics
+		w, h = fm.horizontalAdvance(GLOBALSTUDY) + 2 * CHIPPAD, fm.height() + 2
+		r = option.rect
+		box = QRectF(r.right() - w - 6, r.top() + (r.height() - h) / 2, w, h)
+		pal = option.palette
+		painter.save()
+		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+		painter.setPen(QPen(pal.color(QPalette.ColorRole.Mid), 1))
+		painter.setBrush(DESTCOLOR)
+		painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
+		painter.setPen(pal.color(QPalette.ColorRole.Text))
+		painter.drawText(box, Qt.AlignmentFlag.AlignCenter, GLOBALSTUDY)
+		painter.restore()
 
 	def paintchips(self, painter, option, key):
 		"""the chips of the studies of row key (see studychips), the one shown filled"""

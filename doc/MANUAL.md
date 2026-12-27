@@ -1051,6 +1051,17 @@ studies are of none: they show with all the drawings. **None** in the
 Study menu shows only those of none, and what is drawn there is of none
 too.
 
+What is drawn on m15 and above (h1, h4, D...) goes in the **global**
+study, not in the one shown: it shows with every study, on every chart of
+its time frame and below whose times it reaches, whatever the day, week
+or month (an h4 level extended right shows on the days after it, across
+months too); only hiding the drawings hides it. It is kept by month (the
+month of its first time), and the data list marks the months that have
+some with a *global* chip. **Edit ▸ Drawings to Global…** moves the
+drawings made on m15 and above before (but a trade's marks) to it, once:
+it asks first, saves the drawings and keeps a copy of the drawings folder
+(*m15draw.bak-…*).
+
 With several studies shown (a few, by shift-clicks, or all the drawings of
 a day, with studies or none yet), what is drawn goes in one of them, whose
 chip is light blue (as the New York morning in the profiles) and named on

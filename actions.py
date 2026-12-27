@@ -155,6 +155,9 @@ class ActionsMixin:
 		self.capstudiesact = self.mkaction("Captures to Studies…", self.capturestudies, None, None,
 			"put the drawings of the captures of the days in the list on their data, each as a study: "
 			"london, nyam, nypm… by their order in the day, or the capture's title")
+		self.globalact = self.mkaction("Drawings to Global…", self.drawingstoglobal, None, None,
+			"move the drawings made on m15 and above before the global study into it, kept by month "
+			"and shown with every study (a copy of the drawings folder is kept)")
 		self.studycapact = self.mkaction("Study to Capture", self.studytocapture, None, None,
 			"add a capture of the study shown, in its time frame, titled as the study")
 		self.allstudycapact = self.mkaction("All Studies to Captures…", self.studiestocaptures, None, None,
@@ -432,6 +435,7 @@ class ActionsMixin:
 		e.addAction(self.studycapact)
 		e.addAction(self.allstudycapact)
 		e.addAction(self.capstudiesact)
+		e.addAction(self.globalact)
 		e.addAction(self.matchact)
 		e.addAction(self.matchdayact)
 		e.addAction(self.adjustact)
