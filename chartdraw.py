@@ -37,7 +37,7 @@ def mergestudy(shapes, study, shown):
 	more = iter(shown)
 	out = []
 	for sh in shapes:
-		if studyof(sh) not in studylabels(study):
+		if not instudy(sh, study):	# not shown (global ones are)
 			out.append(sh)
 			continue
 		n = next(more, None)

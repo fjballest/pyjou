@@ -1656,6 +1656,8 @@ CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between tw
 ALLCHIP = "all"	# the chip of all the drawings of a chart
 NOSTUDY = ""	# the study of the drawings of no study: shown alone, no study's are (its chip NONECHIP)
 NONECHIP = "none"
+GLOBALSTUDY = "global"	# the study of what is drawn on m15 and above (GLOBALTF): shown with every study
+GLOBALTF = 15	# the time frame from which drawings go in GLOBALSTUDY
 DESTCOLOR = QColor(41, 98, 255, 45)	# the chip of the study drawn in: as the NY AM session in the profiles (m15.SESSIONS)
 
 def studyof(sh):
@@ -1668,8 +1670,10 @@ def studylabels(study):
 
 def instudy(sh, study):
 	"""whether shape sh shows when the chart shows study (None: all its
-	drawings, NOSTUDY: those of none, a tuple of labels: those of any)"""
-	return study is None or studyof(sh) in studylabels(study)
+	drawings, NOSTUDY: those of none, a tuple of labels: those of any);
+	those of GLOBALSTUDY always do"""
+	label = studyof(sh)
+	return study is None or label == GLOBALSTUDY or label in studylabels(study)
 
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
 BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings show on each other's (m1 to m5); the rest show on those below only

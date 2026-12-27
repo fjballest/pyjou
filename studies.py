@@ -159,8 +159,9 @@ class StudiesMixin:
 
 	def neareststudy(self, p, inview=True):
 		"""the study of the drawing of this window's chart nearest scene
-		point p, of those of studies shown (not of none, nor those of other
-		charts shown here), in view when inview; None without one"""
+		point p, of those of studies shown (not of none, nor global, nor
+		those of other charts shown here), in view when inview; None
+		without one"""
 		host = self.host or self
 		shown = host.studiesshown()
 		v = self.view
@@ -168,7 +169,7 @@ class StudiesMixin:
 		best = None
 		for it in v.shapes():
 			label = getattr(it, "study", None)
-			if not label or getattr(it, "owner", None) or not it.isVisible():
+			if not label or label == dataview.GLOBALSTUDY or getattr(it, "owner", None) or not it.isVisible():
 				continue
 			if isinstance(shown, tuple) and label not in shown:
 				continue
@@ -184,12 +185,16 @@ class StudiesMixin:
 
 	def newdrawn(self, it):
 		"""drawing it, just made on this window's data chart (drawn, pasted
-		or copied), goes in the study shown; with several shown (all the
+		or copied), goes in the global study on m15 and above (GLOBALTF),
+		else in the study shown; with several shown (all the
 		drawings, or a few), in that of the drawings in view nearest it,
 		else in the study drawn in (see drawstudy), else in a new one
 		(newanon); that is the one drawn in from then on"""
 		host = self.host or self
 		if not host.datamode or self.datakey is None:
+			return
+		if self.datashowntf >= dataview.GLOBALTF:	# m15 and above: global, shown with every study
+			it.study = dataview.GLOBALSTUDY
 			return
 		label = host.drawstudy()
 		if host.severalshown():
@@ -246,7 +251,8 @@ class StudiesMixin:
 
 	def chartstudies(self, kind, d):
 		"""the labels of the studies of the charts of day or week d (or all
-		the data, kind h), in any time frame, saved or not, sorted"""
+		the data, kind h), in any time frame, saved or not, sorted; not
+		the global one"""
 		if self.data is None:
 			return []
 		pfx = M.DRAWPFX + f"{kind}:{d.isoformat()}:"
@@ -254,8 +260,22 @@ class StudiesMixin:
 		got = set()
 		for tf in set(self.data.drawntfs(kind, d)) | set(pend):
 			got |= m15.studiesof(pend[tf]) if tf in pend else self.data.studies(kind, d, tf)
+		got.discard(dataview.GLOBALSTUDY)	# always shown: not one to pick (see hasglobal)
 		order = [x for x in self.data.studyorder(kind, d) if x in got]	# as put by hand, the new ones after
 		return order + sorted(got - set(order), key=studykey)
+
+	def hasglobal(self, kind, d):
+		"""whether the charts of day or week d have drawings of the global
+		study (on m15 and above, see newdrawn)"""
+		if self.data is None:
+			return False
+		pfx = M.DRAWPFX + f"{kind}:{d.isoformat()}:"
+		pend = {int(n[len(pfx):]): v for n, v in self.pending.items() if n.startswith(pfx)}
+		for tf in set(self.data.drawntfs(kind, d)) | set(pend):
+			got = m15.studiesof(pend[tf]) if tf in pend else self.data.studies(kind, d, tf)
+			if dataview.GLOBALSTUDY in got:
+				return True
+		return False
 
 	def hasnostudy(self, kind, d):
 		"""whether the charts of day or week d have drawings of no study"""
