@@ -1,3 +1,9 @@
+	- Note for…: a drag across candles picks them, it no longer moves
+	  the chart; a click again at the same place drops what the last
+	  click there picked and picks the next drawing under it, then the
+	  swing there, then nothing, round again. A point put a candle off
+	  a swing high or low (a fib's, a note's) still finds it on the
+	  higher time frames.
 	- Charts in sync follow where a chart scrolled by hand is when they
 	  follow it, not where it was: a change of day just after a scroll
 	  sent them back to the old time (test_news failed now and then).

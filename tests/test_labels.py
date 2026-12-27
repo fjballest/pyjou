@@ -175,4 +175,53 @@ settle()
 g = shown(5)
 check(not texts(), "a span of under three candles there: not shown")
 
+# ---- picking, Francisco's Dec 27 bugs: a drag picks candles, it doesn't
+# move the chart; clicks at the same place go round what is there
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtTest import QTest
+g = shown(1)
+w.setdataview((g.top, g.bot, g.t0 + (g.vt1 - g.t0) * 0.1, g.vt1 - (g.vt1 - g.t0) * 0.1))
+settle()
+g = w.datageom
+was = (g.t0, g.vt1)
+a = v.mapFromScene(QPointF(g.X(g.tx(rows[70][0])), g.Y(990)))
+b = a + QPoint(120, 0)
+v.startpick(lambda *x: got.append(x))
+vp = v.viewport()
+QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, a)
+for k in range(1, 7):	# QTest.mouseMove says no button is down
+	q = QPointF(a + QPoint(20 * k, 0))
+	QApplication.sendEvent(vp, QMouseEvent(QEvent.Type.MouseMove, q, QPointF(vp.mapToGlobal(q.toPoint())),
+		Qt.MouseButton.NoButton, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier))
+	settle()
+QTest.mouseRelease(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, b)
+settle()
+g = w.datageom
+check(len(v.picker["spans"]) == 1 and (g.t0, g.vt1) == was, "a drag while picking: a span, the chart stays")
+v.endpick(False)
+settle()
+mid = QPointF(g.X(g.tx(rows[120][0])), g.Y(1000))
+l1 = add(LineShape(mid - QPointF(60, 30), mid + QPointF(60, 30), "#2962ff", 2))
+l2 = add(LineShape(mid - QPointF(60, -30), mid + QPointF(60, -30), "#e53935", 2))
+at = v.mapFromScene(mid)
+v.startpick(lambda *x: got.append(x))
+steps = []
+for _ in range(5):
+	v.pickat(at)
+	pk = v.picker
+	steps.append((len(pk["items"]), len(pk["points"])))
+check(set(v.picker["items"]) <= {l1, l2} and steps[:4] == [(1, 0), (1, 0), (0, 1), (0, 0)],
+	"clicks there go round: a line, the other, the point, none " + str(steps))
+first = v.picker["items"][0]	# the 5th click: round again
+v.pickat(at)
+check(v.picker["items"] == [l1 if first is l2 else l2], "and the other line again")
+v.endpick(False)
+settle()
+
+# a point a candle off its swing still finds it
+gp = dataview.Geom(w.data, "d", DAY, 1, w.getlow())
+check(gp.swingat(rows[61][0], rows[60][2]) == "high", "a candle after the high: still the swing high")
+check(gp.swingat(rows[63][0], rows[60][2]) is None, "three after: not")
+
 print("ALL OK")

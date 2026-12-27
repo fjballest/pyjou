@@ -523,20 +523,25 @@ class Geom:
 
 	def swingat(self, s, price):
 		"""whether price at UTC time s is a swing of this chart: "high" when
-		it is at the high of its candle (see SWINGNEAR) and that is not
-		under those of the SWINGSIDE candles each side of it, "low" the same
-		way down, else None. Candles not there yet (the last ones of a day
-		going on) don't count against it"""
+		the highest candle of that one and the SWINGSIDE each side of it
+		(a point put a candle off still finds it) is a swing high, its high
+		not under those of the SWINGSIDE candles each side of it, and price
+		is at that high (see SWINGNEAR); "low" the same way down, else None.
+		Candles not there yet (the last ones of a day going on) don't count
+		against it"""
 		k = self.barof(s)
 		if k is None:
 			return None
 		n = self.shownbars()
 		h, l = self.bars[2][:n], self.bars[3][:n]
-		near = SWINGNEAR * (h[k] - l[k]) + 1e-9 * abs(price)
-		a, b = max(0, k - SWINGSIDE), min(n, k + SWINGSIDE + 1)
-		if abs(price - h[k]) <= near and h[k] >= h[a:b].max():
+		def around(j):
+			return slice(max(0, j - SWINGSIDE), min(n, j + SWINGSIDE + 1))
+		near = around(k)
+		top = near.start + int(np.argmax(h[near]))
+		if h[top] >= h[around(top)].max() and abs(price - h[top]) <= SWINGNEAR * (h[top] - l[top]) + 1e-9 * abs(price):
 			return "high"
-		if abs(price - l[k]) <= near and l[k] <= l[a:b].min():
+		bot = near.start + int(np.argmin(l[near]))
+		if l[bot] <= l[around(bot)].min() and abs(price - l[bot]) <= SWINGNEAR * (h[bot] - l[bot]) + 1e-9 * abs(price):
 			return "low"
 		return None
 

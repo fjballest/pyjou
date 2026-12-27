@@ -787,11 +787,17 @@ nearest place clear of them, and kept where you put it.
 A text box can be a note for drawings, swings and candles: right click
 it ▸ **Note for…**, then click the drawings (a click again drops one),
 click a high or low for its swing, and drag across candles for those
-times; a double click or Return ends, Esc or the right button drops it
+times (the chart doesn't move meanwhile). Where drawings overlap, a
+click again at the same place drops what the last one picked and picks
+the next drawing under it, then the swing there, then nothing, round
+again; a double click or Return ends, Esc or the right button drops it
 all. The menu then says what it is a note for, and **Not a Note** makes
 it a plain text box again. A note shows on higher time frames while all
-it is for shows there: its drawings, its swings still swings, and its
-candles three or more there.
+it is for shows there: its drawings, its swings still swings (a high
+or low not under or over the candles next to it; a point a candle off
+it still finds it), and its candles three or more there. What is drawn
+on m1 to m5 shows only up to m5, so a note for it shows only up to m5
+too.
 
 It stays the drawing of the chart it was made on:
 moved, changed or deleted on a lower one, it changes there, and **Save**

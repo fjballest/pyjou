@@ -343,6 +343,8 @@ MATCHCOLOR = QColor("#e53935")
 DATAPFX = "m15:"	# a week of the m15 data in Match Week: m15:2026-11-16
 NOTESPFX = "notes:"	# notes not saved yet in pending: notes:day221010.png, notes:m15:w:2026-11-16 (a data row)
 DRAWPFX = "m15draw:"	# the drawing of a data chart in pending: m15draw:w:2026-11-16:15 (its time frame)
+PICKMOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
+	QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu)	# the events of the mouse a view picking takes alone
 UNSAVEDCOLOR = QColor(Qt.GlobalColor.darkBlue)	# the labels of the rows with changes not saved
 UNSAVEDDOTCOLOR = QColor(30, 100, 230)	# and their dots (see unsaveddot)
 
@@ -1522,6 +1524,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 					QTimer.singleShot(0, self.sendcross)
 			if t == QEvent.Type.Leave and self.datamode:
 				self.showhot(None)
+			if self.view.picker is not None and t in PICKMOUSE:	# picking (see startpick): the view takes the mouse
+				return False
 			if (self.datamode and t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
 					QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu) and self.hidemouse(ev)):
 				return True
