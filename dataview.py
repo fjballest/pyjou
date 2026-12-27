@@ -79,6 +79,7 @@ NIGHTCANDLES = 2	# the candles' width at most the hour the market is closed (17:
 GAPCOLOR = QColor(235, 237, 240)	# the band over that hour, squeezed
 SQUEEZEFIT = 6	# the steps that find where a view starts for a time to be drawn so far across (see startat)
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
+FOLLOWSLOPE = 1 / 3	# a move in time with less of a move in price than this (as shares of the view) takes the prices along
 LASTPAD = 0.04	# the share of the chart's height kept above and below the candles (see lastview, fitview)
 SPANPX = 4	# the pixels a candle takes at least in the times the span button shows (see spanview)
 SESSIONPARTS = ((-6, -1), (-1, 7), (7, 17))	# hours of a session from its day's midnight: evening, night and London, New York
@@ -738,8 +739,24 @@ class Geom:
 		w0, w1 = self.lim
 		span = t1 - t0
 		t0 = min(max(t0, w0), w1 - span)
+		if abs(dp) / (top - bot) < FOLLOWSLOPE * abs(dt) / span:	# moved in time: the prices go with the candles
+			top, bot = self.withcandles(top, bot, t0, t0 + span)
 		v = (top, bot, t0, t0 + span)
 		return None if all(abs(a - b) < 1e-9 for a, b in zip(v, self.whole)) else v
+
+	def withcandles(self, top, bot, t0, t1):
+		"""prices top to bot moved, as far apart, to show the candles from
+		t0 to t1: all of them when they fit, else filling the chart with
+		them; as they were when there are none there"""
+		p = self.pricesin(t0, t1)
+		if p is None:
+			return top, bot
+		hi, lo = p
+		if hi - lo <= top - bot:	# the least move that has them all
+			shift = max(0, hi - top) + min(0, lo - bot)
+		else:	# the least that has no room above or below them
+			shift = min(0, hi - top) + max(0, lo - bot)
+		return top + shift, bot + shift
 
 	def atedge(self, dt):
 		"""whether the view can't move dt in time: at the start of its day or

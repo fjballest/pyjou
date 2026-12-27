@@ -95,6 +95,31 @@ w2.setdatatf(240)
 w2.pickdata(("w", wk))
 settle()
 
+def candlesin(w):
+	"""whether candles of w's chart are in its view, and its prices span"""
+	g = w.pendinggeom(w.datageom)
+	p = g.pricesin(g.t0, g.vt1)
+	return p is not None and p[1] < g.top and p[0] > g.bot, round(g.top - g.bot, 6)
+
+# moving in time, the prices go with the candles, as far apart
+g = w1.pendinggeom(w1.datageom)
+mid = (g.top + g.bot) / 2
+w1.setdataview((mid + 15, mid - 15, g.t0 + (g.vt1 - g.t0) / 2, g.vt1))
+settle()
+spans = set()
+for _ in range(30):
+	pan(w1, -0.4, 1)
+	ok, ps = candlesin(w1)
+	spans.add(ps)
+	check(ok, f"candles in view, m15 on {w1.datakey[1]}")
+check(spans == {30}, "the prices as far apart all the way")
+g = w1.pendinggeom(w1.datageom)
+w1.setdataview(g.panned(0, 200))
+settle()
+check(not candlesin(w1)[0], "moved up by hand: no candles, as asked")
+w1.pickdata(("d", last - timedelta(days=1)))
+settle()
+
 # a week chart in h4 three weeks wide goes on back to the first candles
 g = w2.pendinggeom(w2.datageom)
 w2.setdataview((g.top, g.bot, g.vt1 - 14, g.vt1))
@@ -126,6 +151,7 @@ mid = w1.viewhours()
 check(w2.datakey[1] < wk, "h4 named after the week before")
 check(abs((now[1] - now[0]) - span) < 3600 * 2 and w2.datageom.where(mid, w2.datageom.bot) is not None,
 	"h4 shows m15's time, as many hours as before")
+check(candlesin(w2) == (True, round(was[2] - was[3], 6)), "its candles in view, prices as far apart")
 
 # Return on h4 at a time m15 doesn't show: m15 moves there, h4 stays
 g = w2.datageom

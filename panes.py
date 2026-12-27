@@ -888,7 +888,7 @@ class PanesMixin:
 		shown) shown at the times and prices shown now, its scales kept:
 		the same place, named after another day or week. With at, a time
 		(see Geom.when) not in that view, moved to have it in the middle,
-		its prices fit around its candles. The one way a continuous chart
+		its prices moved to its candles (see Geom.withcandles). The one way a continuous chart
 		goes to another day or week as it moves (scrolled, following
 		another window, synced); True when it did, False when it can't
 		(not continuous, another kind, nowhere to put it)"""
@@ -898,7 +898,7 @@ class PanesMixin:
 			return False
 		cur = self.pendinggeom(g)
 		top, bot, t0now, t1now = cur.top, cur.bot, cur.t0, cur.vt1
-		span, pspan = t1now - t0now, top - bot
+		span = t1now - t0now
 		seg = next((sg for sg in g.segs if sg[1] == to[1]), None)
 		v, t, off = None, None, 0	# off: the t of to's day in cur's
 		tf = self.datashowntf
@@ -917,10 +917,7 @@ class PanesMixin:
 			cur, off = ng, 0
 		if t is not None and (v is None or not v[2] <= t <= v[3]):
 			t0 = t - span / 2
-			p = cur.pricesin(t0 + off, t0 + off + span) or (v or (top, bot))[:2]
-			mid = (p[0] + p[1]) / 2
-			pspan = max(pspan, p[0] - p[1])
-			v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + span)
+			v = (*cur.withcandles(top, bot, t0 + off, t0 + off + span), t0, t0 + span)
 		if to == self.datakey:
 			if v != (top, bot, t0now, t1now):
 				self.setdataview(v)

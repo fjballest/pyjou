@@ -1,3 +1,7 @@
+	- Moving a data chart in time (scroll, drag, a synced window
+	  following) moves its prices with the candles, as far apart, so
+	  they stay in view: all of them when they fit, else filling the
+	  chart (a move mostly up or down still goes where it is taken).
 	- Continuous data charts are a window on all the data: a chart
 	  wider than the days or weeks around its own (an h4 week zoomed
 	  out) scrolls on to the first and last candles (before, it
