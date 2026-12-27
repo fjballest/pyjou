@@ -1,3 +1,7 @@
+	- The arrows of the buttons with a menu are smaller (look.ARROW).
+	- test_scrollspeed waits for the windows to settle (resizes too)
+	  before timing, and guards against hitches and slower steps
+	  than now (tighter bounds).
 	- One look for the chrome (Slate, util/look.py, shared with
 	  RoadBook): the toolbars' tools in white boxes on a light bar,
 	  all icons Phosphor duotone in slate ink with a blue fill (no

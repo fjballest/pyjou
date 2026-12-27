@@ -5,7 +5,10 @@
 # 2026: a guard so a change doesn't make it slow again). The steps are
 # timed against the same chart without indicators, so a slower machine
 # doesn't fail it: what is checked is what the indicators and the other
-# window add, and an upper bound for a step.
+# window add, that no step is a hitch (much slower than the others), and
+# an upper bound for a step. The bounds are what it takes now with some
+# room (Dec 27 2026, his ask: never perceived slower than now). Windows
+# are timed only once settled: indicators run, panes resized and drawn.
 #
 import faulthandler
 faulthandler.dump_traceback_later(400, exit=True)
@@ -40,9 +43,10 @@ import query
 
 STEPS = 30	# wheel steps timed, each a burst drawn once
 STEPPX = 40	# pixels a step scrolls
-MAXSTEP = 0.4	# seconds a step may take at most, whatever the machine
-INDSLOWER = 5.0	# times slower than without indicators a step may be (about 3 now)
-MULTISLOWER = 2.0	# and with a multi-TF window open too (about 1.3 now; 2.5 before Dec 25)
+MAXSTEP = 0.25	# seconds a step may take at most (about 0.1 now in the container)
+INDSLOWER = 6.0	# times slower than without indicators a step may be (4 to 4.7 now: the bare step is short, so noisy)
+MULTISLOWER = 1.5	# and with a multi-TF window open too (about 1.1 now; 2.5 before Dec 25)
+HITCH = 2.5	# times the median step the slowest one may take (about 1.2 now)
 
 # a journal of 10 trading days of m1 candles (m15 made from them)
 days = [n for n in range(query.dayn(date(2026, 3, 2)), query.dayn(date(2026, 3, 16))) if (n + 3) % 7 < 5]
@@ -83,15 +87,31 @@ for name, text in SCRIPTS.items():
 	with open(p, "w", encoding="utf-8") as f:
 		f.write(text)
 
+def busy(w):
+	"""whether window w (or pane) still has work queued: indicators to
+	run, a move to draw or a resize to fill"""
+	timer = getattr(w, "resizetimer", None)
+	return (getattr(w, "datamoving", False) or getattr(w, "datapending", False)
+		or (timer is not None and timer.isActive()))
+
 def settle(w, limit=120):
-	"""till the window's indicators are run and drawn"""
+	"""till window w and its panes have their indicators run and are
+	drawn at their sizes"""
 	end = time.time() + limit
 	while time.time() < end:
 		app.processEvents()
-		if not getattr(w, "datamoving", False) and not getattr(w, "datapending", False):
+		wins = [w] + [p for _, p in w.multiwins()] if w.multion() else [w]
+		if not any(busy(x) for x in wins):
 			break
 		time.sleep(0.02)
 	app.processEvents()
+
+def smooth(took, what):
+	"""steps took (seconds) without a hitch and under MAXSTEP"""
+	m = statistics.median(took)
+	check(max(took) <= max(HITCH * m, m + 0.02) and max(took) <= MAXSTEP,
+		f"{what}: no step a hitch, the slowest {1000 * max(took):.0f} ms (median {1000 * m:.0f} ms)")
+	return m
 
 def window(tf, multi=False):
 	w = mainwin.MainWindow(J)
@@ -137,7 +157,7 @@ indicators.setfolders([src])
 for name in SCRIPTS:	# as the Indicators menu does: off in this window
 	w.setindicator(name, False)
 settle(w)
-bare = statistics.median(steps(w))
+bare = smooth(steps(w), "without indicators")
 for name in SCRIPTS:
 	w.setindicator(name, True)
 settle(w)
@@ -145,24 +165,23 @@ check(w.dataoverlay is not None, "the indicators drawn on the chart")
 del saves[:]
 withind = steps(w)
 check(not saves, f"no image saved while it scrolls: {len(saves)}")
-ind = statistics.median(withind)
-check(ind <= max(INDSLOWER * bare, bare + 0.02) and max(withind) <= MAXSTEP,
-	f"a step with indicators: {1000 * ind:.0f} ms (without {1000 * bare:.0f} ms, the slowest {1000 * max(withind):.0f} ms)")
+ind = smooth(withind, "with indicators")
+check(ind <= max(INDSLOWER * bare, bare + 0.02),
+	f"a step with indicators: {1000 * ind:.0f} ms (without {1000 * bare:.0f} ms)")
 check(not w.datapending or w.datamoving, "the indicators are not run while it moves")
 other = window(15, multi=True)
 check(other.multion() and len(list(other.multiwins())) == 6, "another window in the multi-TF view, its indicators run")
 settle(w)
-for _, p in other.multiwins():
-	settle(p)
+settle(other)
 drawn = []	# the panes drawn while it scrolls: none, they follow once it stops (they are drawn in this process)
 w.FOLLOWMS = 2000	# a stop longer than any step, even with the machine busy
 for _, p in other.multiwins():
 	p.renderdata = (lambda f, p=p: lambda *a, **k: (drawn.append(p), f(*a, **k))[1])(p.renderdata)
 withmulti = steps(w)
 check(not drawn, f"no pane drawn while it scrolls: {len(drawn)}")
-multi = statistics.median(withmulti)
-check(multi <= max(MULTISLOWER * ind, ind + 0.02) and max(withmulti) <= MAXSTEP,
-	f"with it open: {1000 * multi:.0f} ms a step (alone {1000 * ind:.0f} ms, the slowest {1000 * max(withmulti):.0f} ms)")
+multi = smooth(withmulti, "with it open")
+check(multi <= max(MULTISLOWER * ind, ind + 0.02),
+	f"with it open: {1000 * multi:.0f} ms a step (alone {1000 * ind:.0f} ms)")
 check(not any(p.datapending for _, p in other.multiwins()), "its panes were not stopped and drawn again")
 print("ALL OK")
 os._exit(0)
