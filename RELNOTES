@@ -1,3 +1,5 @@
+	- File ▸ Export in the multi-TF view saves each study as one chart,
+	  as out of that view, to share it; the view comes back after.
 	- File ▸ Save As… saves a copy of the journal to use on another
 	  machine: a folder, or, with Compress, zip files of at most a
 	  size each (1000 MB by default) that unzipped together give it

@@ -438,8 +438,8 @@ class CapturesMixin:
 	def export(self, every):
 		"""save the captures shown (every) or selected as PNGs, with their
 		drawings, in a zip file the user picks; in the data view, its
-		studies instead (exportstudies). From a pane of the multi-TF view
-		it is its window's"""
+		studies instead (exportstudies), each as one chart. From a pane of
+		the multi-TF view it is its window's"""
 		host = self.host or self
 		if host.journal is None:
 			return

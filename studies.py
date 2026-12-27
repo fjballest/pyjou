@@ -794,9 +794,9 @@ class StudiesMixin:
 
 	def exportstudies(self, every):
 		"""File ▸ Export in the data view: a PNG of each study of the rows of
-		the list (every) or of the row shown, as the chart (or the multi-TF
-		view) shows it, indicators run, in a zip file the user picks. The
-		row shown with no studies: its chart as it is"""
+		the list (every) or of the row shown, as the chart shows it (out of
+		the multi-TF view, for sharing), indicators run, in a zip file the
+		user picks. The row shown with no studies: its chart as it is"""
 		host = self.host or self
 		keys = [k for k in host.datapanel.keys() if k[0] in ("d", "w", "h")]
 		if not every:
@@ -828,12 +828,15 @@ class StudiesMixin:
 		tmp = tempfile.mkdtemp(prefix="dj-export-")
 		png = os.path.join(tmp, "chart.png")
 		names = []
+		multi = host.multion()
 		try:
+			if multi:	# each as one chart, as out of the multi-TF view
+				host.showgrid(False)
 			with busy(), zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
 				for i, (k, s) in enumerate(todo):
 					host.statusBar().showMessage(f"Exporting {i + 1} of {len(todo)}…")
 					host.pickstudy(k, s)
-					ok = host.savemulti(png) if host.multion() else host.savechart(png)
+					ok = host.savechart(png)
 					if not ok:
 						raise OSError(f"can't draw the chart of {rowname(k)}")
 					arc = rowname(k) + (f"-{s}" if s else "") + ".png"
@@ -841,6 +844,8 @@ class StudiesMixin:
 					names.append(arc)
 		finally:
 			shutil.rmtree(tmp, ignore_errors=True)
+			if multi:
+				host.showgrid(True)
 		return names
 
 	def askstudy(self):

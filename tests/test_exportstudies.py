@@ -3,7 +3,7 @@
 # File ▸ Export in the data view (studies.py exportstudies): a PNG of each
 # study of the row shown (Export Selected) or of the rows of the list
 # (Export All), named as the row's captures; from a pane of the multi-TF
-# view too; the study shown before comes back; nothing to export says so.
+# view too, each as one chart; the study shown before comes back; nothing to export says so.
 #
 import os
 import sys
@@ -22,6 +22,13 @@ import zipfile
 from datetime import date
 
 import numpy as np
+
+def samepixels(a, b):
+	"""the share of the pixels of images a and b (of one size) that are the same"""
+	pa, pb = (x.convertToFormat(QImage.Format.Format_RGB32) for x in (a, b))
+	na = np.frombuffer(pa.constBits(), np.uint32, pa.width() * pa.height())
+	nb = np.frombuffer(pb.constBits(), np.uint32, pb.width() * pb.height())
+	return float(np.mean(na == nb))
 
 def check(cond, what):
 	if not cond:
@@ -127,12 +134,13 @@ check(got is not None and sorted(got) == ["day261202-london.png", "day261202-nya
 	f"Export Selected: a PNG of each study of the day shown: {got and sorted(got)}")
 check(all(not x.isNull() and x.width() > 100 for x in got.values()), "each a chart")
 check(w.datakey == wed and w.studyshown() == "nyam", "the study shown before is shown again")
+single = got["day261202-london.png"]
 got = zipped(True)
 check(got is not None and sorted(got) == ["day261202-london.png", "day261202-nyam.png", "day261203-london.png"]
 	and asked[-1] == os.path.basename(j) + ".zip", f"Export All: those of every row: {got and sorted(got)}")
 check(not told, "no message when there is something to export")
 
-# ---- the multi-TF view: from a pane, of the whole view ----
+# ---- the multi-TF view: from a pane, the window's, each as one chart ----
 w.setmultitf(True)
 settle()
 pane = next(x for tf, x in w.multiwins() if x is not w)
@@ -140,7 +148,12 @@ got = zipped(False, pane)
 check(got is not None and sorted(got) == ["day261202-london.png", "day261202-nyam.png"],
 	f"from a pane of the multi-TF view: the window's export: {got and sorted(got)}")
 img = got["day261202-london.png"]
-check(img.width() > pane.width() * 1.5, f"the whole multi-TF view in each ({img.width()} wide, a pane {pane.width()})")
+check(img.width() > pane.width() * 1.5, f"one chart of the window in each, not a pane ({img.width()} wide, "
+	f"a pane {pane.width()})")
+check(img.size() == single.size() and samepixels(img, single) > 0.95,
+	f"each as out of the multi-TF view ({img.width()}x{img.height()}, one chart {single.width()}x{single.height()}, "
+	f"{samepixels(img, single):.0%} the same)")
+check(w.multion() and w.datakey == wed and w.studyshown() == "nyam", "the multi-TF view shown again, as it was")
 w.setmultitf(False)
 settle()
 
