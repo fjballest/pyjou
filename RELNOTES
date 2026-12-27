@@ -1,3 +1,8 @@
+	- bin/releaseprj vX.Y of a version already pushed (its commit
+	  "release vX.Y" on the branch) whose release did not come out
+	  makes no new commit: it waits for that release's run, or runs
+	  again its failed jobs (a new run when GitHub will not), and
+	  sees it through to published; when it is out, it says so.
 v4.11 2026-12-27
 	- Keys on the image: ← goes up, from a day to its week profile
 	  and on to the HTF, → back down the way it came (else from a
