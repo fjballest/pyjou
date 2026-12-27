@@ -280,9 +280,12 @@ class PanesMixin:
 
 	def savelayout(self, lay):
 		import multitf
+		was = getattr(self, "layout_", None)
 		self.layout_ = lay
 		M.settings().setValue("multilayout", multitf.dumps(lay))
 		self.showlayoutname()
+		if self.multion() and multitf.tfset(was) != multitf.tfset(lay):	# drawings show on the panes of other time frames now
+			self.redrawpanes()
 
 	# ---- layouts saved under a name (named.py, multitf.namedtext) ----
 	def layoutdir(self):

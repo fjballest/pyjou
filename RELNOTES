@@ -1,6 +1,14 @@
-	- Whether a point is still a swing high or low on a chart
-	  (dataview.isswing, Geom.swingat): at the high (low) of its candle,
-	  not under (over) the candles next to it.
+	- Drawings match across time frames. With the magnet on, a point
+	  put on a higher time frame goes to the first m1 candle making
+	  that price (the first at the high or low, the first or last for
+	  the open or close), so it is on the right candle on m1 too.
+	- Fibs of a lower time frame (m1 to m5) show on a higher one only
+	  when their points 1 and 2 are still swing highs or lows there
+	  (at the high or low of their candle, not under or over the
+	  candles next to it, dataview.isswing).
+	- In the multi-TF view a drawing shows only on the pane of the time
+	  frame it was drawn on, or the nearest one (m3 is nearer m5 than
+	  m1), global ones too; other windows show them as before.
 	- A change of time frame keeps a time in place: from View ▸ Time
 	  Frame or the toolbar, the time in the middle of the chart (in the
 	  multi-TF view, of the pane selected) stays in the middle; from the

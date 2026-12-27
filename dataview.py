@@ -473,10 +473,13 @@ class Geom:
 			return k
 		return None
 
-	def snap(self, x, y):
+	def snap(self, x, y, low=None):
 		"""(x, y) of the open, high, low or close nearest to y of the candle
 		drawn nearest to x, for the magnet of the drawings; None with no
-		candle within a candle's width of x, or x out of the plot"""
+		candle within a candle's width of x, or x out of the plot. x is
+		the middle of the candle, or, given the data of a lower time frame
+		low, that of its first candle making that price (see finest), so
+		the point is there on the charts of that time frame too"""
 		n = self.shownbars()
 		if not n or not self.ok or not self.L <= x <= self.L + self.pw:
 			return None
@@ -485,8 +488,25 @@ class Geom:
 		k = int(np.argmin(np.abs(mid - t)))
 		if abs(mid[k] - t) > self.cw:
 			return None
-		price = min(self.ohlc(k), key=lambda p: abs(self.Y(p) - y))
-		return (self.X(float(mid[k])), self.Y(price))
+		prices = self.ohlc(k)
+		which = min(range(4), key=lambda i: abs(self.Y(prices[i]) - y))
+		at = self.finest(k, which, low)
+		x = self.X(self.tx(at)) if at is not None else self.X(float(mid[k]))
+		return (x, self.Y(prices[which]))
+
+	def finest(self, k, which, low):
+		"""the UTC time (s) of the middle of the first candle of data low
+		in candle k making its open, high, low or close (which: 0 to 3):
+		its first, the first at its highest, its lowest, its last. None
+		with no such data, of a time frame not lower"""
+		if low is None or self.periods or low.tf >= self.tf or not len(low):
+			return None
+		u0 = self.barutc(k)
+		i, j = np.searchsorted(low.t, [u0, u0 + self.tf * 60], "left")
+		if j <= i:
+			return None
+		m = (0, int(np.argmax(low.h[i:j])), int(np.argmin(low.l[i:j])), j - i - 1)[which]
+		return int(low.t[i + m]) + low.tf * 30
 
 	def barof(self, s):
 		"""the index of the candle drawn that UTC time s (seconds) is in, or
@@ -1759,6 +1779,11 @@ def sharedcharts(kind, d, tf, tfsof):
 			and t < m15.DAILY and (k, t) != ((kind, d), tf)]
 	return got
 
+def nearesttf(tf, tfs):
+	"""the time frame of tfs nearest to tf, as a ratio (m3 is nearer m5
+	than m1); the lower one of two as near"""
+	return min(sorted(tfs), key=lambda t: abs(math.log(t / tf)))
+
 def monthkey(d):
 	"""the key of the global drawings of the month of day d"""
 	return (GLOBALKIND, date(d.year, d.month, 1))
@@ -1829,8 +1854,8 @@ def sharedshapes(data, k, t, src, gu, study, low):
 	if not mine:
 		return None
 	shapes = onchart({**src, "shapes": mine}, gu)["shapes"]
-	if t < gu.tf:	# from a lower time frame (BOTHWAYS): fibs and lines only when big enough here
-		both = [(sh, m) for sh, m in zip(shapes, mine) if bigenough(sh, gu)]
+	if t < gu.tf:	# from a lower time frame (BOTHWAYS): fibs and lines only when big enough here, fibs on its swings
+		both = [(sh, m) for sh, m in zip(shapes, mine) if bigenough(sh, gu) and onswings(m, gu)]
 		shapes, mine = [sh for sh, _ in both], [m for _, m in both]
 		if not shapes:
 			return None
@@ -1864,6 +1889,15 @@ def bigenough(sh, g):
 		if gaps and min(gaps) * abs(y2 - y1) < MINGAP:
 			return False
 	return True
+
+def onswings(sh, g):
+	"""whether shape sh (kept in times and prices), of a chart of a lower
+	time frame, still has its points on swings on the chart of g: a fib
+	only when its points 1 and 2 are each a swing high or low there (see
+	Geom.swingat); the others always do"""
+	if sh.get("kind") != "fib":
+		return True
+	return all(g.swingat(*sh[k]) is not None for k in ("p1", "p2"))
 
 def reaches(sh, t, tf):
 	"""whether shape sh of a chart in t shows on one in tf: a text box

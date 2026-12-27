@@ -856,7 +856,7 @@ class DataModeMixin:
 		g = self.datageom
 		if g is None or not self.datamode or not g.ok:
 			return None
-		q = g.snap(p.x(), p.y())
+		q = g.snap(p.x(), p.y(), self.getlow() if g.tf < m15.DAILY else None)
 		return QPointF(*q) if q is not None else None
 
 	def overgrips(self, p):

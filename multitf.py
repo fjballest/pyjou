@@ -184,6 +184,10 @@ def leaves(l):
 	walk(l["tree"])
 	return out
 
+def tfset(l):
+	"""the time frames of the panes of layout l (none for None)"""
+	return {tf for _, tf in leaves(l)} if l else set()
+
 def node(l, path):
 	n = l["tree"]
 	for i in path:

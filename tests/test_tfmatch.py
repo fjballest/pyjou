@@ -16,7 +16,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["HOME"] = tempfile.mkdtemp()
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+import time
 from datetime import date
+
+import numpy as np
 
 def check(cond, what):
 	if not cond:
@@ -28,6 +31,9 @@ app = QApplication.instance() or QApplication([])
 import m15
 import sandbox  # noqa: F401 (settings and sockets of its own)
 import dataview
+import mainwin
+import multitf
+from util.drawing import LineShape
 
 DAY = date(2026, 12, 1)	# a Tuesday
 START = int(m15.daystart([m15.Data.dayn(DAY)])[0])
@@ -35,15 +41,15 @@ N = 60	# m1 candles: twelve of m5
 
 def m1rows():
 	"""m1 candles going up to a high at m1 candle 27 (the 3rd of m5
-	candle 5, made again at 28), then down to a low at 41, up after"""
+	candle 5, made again at 28), then down to a low at 44, up after"""
 	rows = []
 	for k in range(N):
 		if k <= 27:
 			p = 1000 + k
-		elif k <= 41:
-			p = 1027 - (k - 27) * 2
+		elif k <= 44:
+			p = 1027 - (k - 27) * 1.5
 		else:
-			p = 999 + (k - 41)
+			p = 1001.5 + (k - 44)
 		hi = p + 1
 		if k == 28:
 			hi = 1028	# the same high again, later
@@ -58,6 +64,7 @@ def journal(rows):
 		for r in rows:
 			f.write("%d,%g,%g,%g,%g\n" % r)
 	m15.importfile(j, path)
+	m15.writerows(os.path.join(j, m15.filename("MNQ", rows[0][0], 15)), m15.resample(np.array(rows, dtype=float), 15))
 	return j
 
 j = journal(m1rows())
@@ -68,11 +75,90 @@ check(g5.shownbars() == N // 5, "twelve m5 candles")
 
 # ---- swings
 top = START + 60 * 27 + 30
+BOTTOM = START + 60 * 44 + 30
 check(dataview.isswing(g1, top, 1028, "high"), "the m1 high is a swing high on m1")
 check(dataview.isswing(g5, top, 1028, "high"), "and on m5")
 check(not dataview.isswing(g5, top, 1028, "low"), "not a low")
 check(not dataview.isswing(g5, START + 60 * 12, 1013, "high"), "a high on the way up is not one on m5")
 check(not dataview.isswing(g1, START + 60 * 12, 1013, "high"), "nor on m1")
-check(dataview.isswing(g5, START + 60 * 41 + 30, 998, "low"), "the low is a swing low on m5")
-check(not dataview.isswing(g5, START + 60 * 41, 1010, "low"), "but not at another price")
+check(dataview.isswing(g5, BOTTOM, 1000.5, "low"), "the low is a swing low on m5")
+check(not dataview.isswing(g5, BOTTOM, 1010, "low"), "but not at another price")
 check(g5.swingat(START - 3600, 1000) is None, "no candle there: no swing")
+
+# ---- the magnet on the first m1 candle making the price
+k = 5	# the m5 candle of the high: m1 candles 25 to 29
+x, y = g5.snap(g5.X(g5.candlet(g5.barutc(k))), g5.Y(1028), low)
+check(abs(y - g5.Y(1028)) < 1e-6, "the magnet takes the m5 high")
+check(abs(g5.utcof(g5.t(x)) - top) < 1, "at the first m1 candle making it (27, not 28)")
+x, y = g5.snap(g5.X(g5.candlet(g5.barutc(k))), g5.Y(1028))
+check(abs(g5.utcof(g5.t(x)) - (g5.barutc(k) + 150)) < 1, "without m1 data, the middle of the m5 candle")
+op = g5.ohlc(k)[0]
+x, _ = g5.snap(g5.X(g5.candlet(g5.barutc(k))), g5.Y(op) + 0.01, low)
+check(abs(g5.utcof(g5.t(x)) - (START + 60 * 25 + 30)) < 1, "the open at the first m1 candle")
+x, _ = g1.snap(g1.X(g1.candlet(top)), g1.Y(1028), low)
+check(abs(g1.utcof(g1.t(x)) - top) < 1, "on m1 itself, the middle of the candle")
+
+# ---- fibs of m1 on m5 only on its swings
+def fib(p1, p2):
+	return {"kind": "fib", "p1": list(p1), "p2": list(p2), "levels": [0, 0.5, 1], "color": "#000000", "width": 1}
+
+def shownon(g, *shapes):
+	src = {"version": 1, "space": dataview.TIMEPRICE, "shapes": list(shapes)}
+	got = dataview.sharedshapes(low, ("d", DAY), 1, src, g.unzoomed(), None, lambda: low)
+	return got[3] if got else []
+
+on = fib((top, 1028), (BOTTOM, 1000.5))
+off = fib((START + 60 * 10 + 30, 1011), (BOTTOM, 1000.5))
+check(dataview.bigenough(dataview.onchart({"space": dataview.TIMEPRICE, "shapes": [off]}, g5)["shapes"][0], g5),
+	"the fib not on swings is big enough on m5")
+check(shownon(g5, on, off) == [on], "an m1 fib shows on m5 only with both points on its swings")
+line = {"kind": "line", "p1": [START + 60 * 10 + 30, 1011], "p2": [BOTTOM, 1000.5], "color": "#000000", "width": 1}
+check(shownon(g5, line) == [line], "lines need no swings")
+
+# ---- in the multi-TF view, on the pane of its time frame or the nearest
+check(dataview.nearesttf(3, {1, 5, 15}) == 5 and dataview.nearesttf(2, {1, 5}) == 1, "m3 is nearer m5, m2 nearer m1")
+check(dataview.nearesttf(240, {1, 5, 15, 60}) == 60 and dataview.nearesttf(5, {5, 15}) == 5, "its own when there")
+
+def settle():
+	for _ in range(15):
+		app.processEvents()
+		time.sleep(0.02)
+
+w = mainwin.MainWindow(j)
+w.resize(1500, 850)
+w.show()
+w.setdatamode(True)
+w.pickdata(("d", DAY))
+w.showdata(("d", DAY), force=True)
+settle()
+w.pending[w.drawkey(("d", DAY), 1)] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [line]}
+w.setmultitf(True)
+settle()
+check(set(multitf.tfset(w.multilayout())) >= {1, 5}, "the layout has m1 and m5 panes")
+
+def has(win, tf):
+	shapes = (win.chartdrawing("d", DAY, tf, win.datageom.unzoomed()) or {}).get("shapes", [])
+	return any(sh.get("kind") == "line" for sh in shapes)
+
+m1, m5 = w.panes[1], w.panes[5]
+check(has(m1, 1) and not has(m5, 5), "the m1 line on the m1 pane only")
+check(not [it for it in m5.view.scene().items() if isinstance(it, LineShape)], "not drawn on the m5 pane")
+w.setpanetf(m1, 2)
+settle()
+check(has(m5, 5) is False and has(m1, 2), "m2 is nearer m1 than m5 is: on the m2 pane")
+m3 = w.panes[3]
+check(has(m1, 2) and not has(m3, 3), "nor on the m3 pane, further")
+w.setpanetf(m1, 30)
+w.setpanetf(m3, 30)
+settle()
+check(has(m5, 5), "with no pane under m5, on the m5 one")
+lines = lambda win: [it for it in win.view.scene().items() if isinstance(it, LineShape)]
+check(len(lines(m5)) == 1, "drawn there as the time frames change")
+w.setpanetf(m1, 1)
+w.setpanetf(m3, 3)
+w.setmultitf(False)
+settle()
+w.datatf = 5
+w.showdata(("d", DAY), force=True)
+settle()
+check(has(w, 5), "out of the multi-TF view, on m5 as before")

@@ -4,7 +4,9 @@
 # charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; m1 to m5 show each other's too (dataview.BOTHWAYS). Changed there, it
+# week; m1 to m5 show each other's too (dataview.BOTHWAYS), fibs only on
+# swings of the higher one. In the multi-TF view, a drawing shows only on
+# the pane of its time frame, or the nearest one. Changed there, it
 # changes on its own chart. A chart can show one study only, the
 # drawings with that label (see studies.py), and the others are kept as
 # they were (a part of MainWindow, mainwin.py).
@@ -153,7 +155,10 @@ class ChartDrawMixin:
 		study = self.studiesshown()
 		own = self.studypart(own)
 		shapes = list((own or {}).get("shapes", []))
+		panes = self.panetfs()
 		for k, t in self.sharedcharts(kind, d, tf) + self.globalcharts(gu, tf):
+			if panes and dataview.nearesttf(t, panes) != tf:	# on the pane of its own time frame
+				continue
 			n = self.drawkey(k, t)
 			src = self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
 			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow)
@@ -166,6 +171,24 @@ class ChartDrawMixin:
 		if not shapes:
 			return own
 		return {**(own or {"version": DRAWVERSION}), "shapes": shapes}
+
+	def panetfs(self):
+		"""the time frames of the panes of the multi-TF view this chart is
+		in, where a drawing shows only on the pane of its time frame or the
+		nearest one (see dataview.nearesttf); None out of one, where the
+		charts that share it show it (see sharedcharts)"""
+		import multitf
+		host = self.host or self
+		if not host.multion():
+			return None
+		return multitf.tfset(host.multilayout())
+
+	def redrawpanes(self):
+		"""the drawings of the panes of the multi-TF view shown again: its
+		time frames changed (see panetfs)"""
+		for _, w in self.multiwins():
+			if w.datakey is not None and w.datageom is not None and w.view.hasimage():
+				w.reloaddrawing()
 
 	def studypart(self, own):
 		"""the part of drawing own (the chart's own, as kept) the chart
