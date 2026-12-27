@@ -1493,6 +1493,29 @@ name    := (letter | '_') (letter | digit | '_')*
 comment := '//' text                # to the end of the line, anywhere
 ```
 
+### Measurements of the indicators' runs
+
+Measured on 2026-12-25, before the runs were kept on disk and sent back
+without their bars, with a copy of a real journal (117585 m15 candles)
+and six scripts on (FVGS+IFVG+OTE4, ICTday, NWOGs and NDOGs on 20000
+bars, RTHOGs, ICTcotas):
+
+| chart, a week | the six scripts | sent back pickled |
+|---|---|---|
+| m15 | 3.5 s (FVGS 1.06, NWOGs 0.66, NDOGs 0.64, ICTday 0.54, RTHOGs 0.32, ICTcotas 0.28) | about 7 MB |
+| h1 | 2.8 s | about 7 MB |
+| h4 | 1.8 s | about 4.8 MB |
+
+Most of what was sent back was `Result.S`, the bars, which the program
+has: RTHOGs on h4 drew nothing and sent 420 KB. Since a run's key has
+`upto`, a chart runs again from its first bar whenever the last candle
+shown changes. All six scripts look at the last bar
+(`barstate.islast`, `last_bar_index`, `barstate.isrealtime`), so a run
+up to now does not tell what a chart cut earlier shows. Keeping the
+scripts' state in the processes at the end of each day would let a chart
+up to a day run at most a day of bars, about 92 on m15: tens of ms
+instead of 3.5 s.
+
 ## Strategies
 
 `pine/strategy.py` makes a script declaring `strategy(...)` a strategy:
