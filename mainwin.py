@@ -2091,13 +2091,15 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		following = True
 		try:
 			for w in group:
-				w.follow(*k)
+				w.follow(*k, self.viewhours())
 		finally:
 			following = False
 
-	def follow(self, kind, d):
+	def follow(self, kind, d, at=None):
 		"""go to day or week d as another window did, staying on days or
-		weeks as this one shows them"""
+		weeks as this one shows them; at, the time (see Geom.when) in the
+		middle of that one: a continuous chart keeps its place and scales,
+		moved only to show at when it doesn't (see carryview)"""
 		monday = d - timedelta(days=d.weekday())
 		mine = self.shownkey()
 		if self.datamode:
@@ -2110,7 +2112,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 				if mine is not None and mine[1] - timedelta(days=mine[1].weekday()) == monday:
 					return
 				to = next((k for k in sorted(keys) if k[0] == "d" and monday <= k[1] < monday + timedelta(days=5)), None)
-			if to is not None and to in keys and to != self.datakey:
+			if to is None or to not in keys:
+				return
+			if at is not None and self.carryview(to, at):
+				return
+			if to != self.datakey:
 				self.pickdata(to)
 			return
 		if self.journal is None:

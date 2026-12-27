@@ -761,8 +761,11 @@ class PanesMixin:
 		grown = False
 		if t is None and w is not self and self.paneto(w, hours):	# its chart, of another day
 			grown = True
-		elif t is None and w is self and not self.multion() and ("d", tradingday(hours)) in self.datapanel.rows:
-			self.pickdata(("d", tradingday(hours)))
+		elif t is None and w is self and not self.multion():	# a window: on to the day or week of hours
+			d = tradingday(hours)
+			to = ("w", d - timedelta(days=d.weekday())) if w.datakey[0] == "w" else ("d", d)
+			if to in self.datapanel.rows and not self.carryview(to, hours) and to[0] == "d":
+				self.pickdata(to)
 		if t is None:
 			if w.datageom is None or not w.datageom.ok:
 				return grown
@@ -874,33 +877,75 @@ class PanesMixin:
 			return False
 		r0, r1 = dataview.trange(g.kind)
 		per = g.per()
-		mid = (v[2] + v[3]) / 2
-		k = round((mid - (r0 + r1) / 2) / per)
-		if k == 0:
-			return False
+		k = round(((v[2] + v[3]) / 2 - (r0 + r1) / 2) / per)
 		seg = next((sg for sg in g.segs if sg[0] == k), None)
-		if seg is None:
+		if k == 0 or seg is None:
 			return False
-		to = (g.kind, seg[1])
+		return self.carryview((g.kind, seg[1]))
+
+	def carryview(self, to, at=None):
+		"""in the continuous view, the chart of data row to (of the kind
+		shown) shown at the times and prices shown now, its scales kept:
+		the same place, named after another day or week. With at, a time
+		(see Geom.when) not in that view, moved to have it in the middle,
+		its prices fit around its candles. The one way a continuous chart
+		goes to another day or week as it moves (scrolled, following
+		another window, synced); True when it did, False when it can't
+		(not continuous, another kind, nowhere to put it)"""
+		g = self.datageom
+		if (not self.continuous() or g is None or not g.ok or g.periods or self.datakey is None
+				or to[0] != self.datakey[0] or not g.segs):
+			return False
+		cur = self.pendinggeom(g)
+		top, bot, t0now, t1now = cur.top, cur.bot, cur.t0, cur.vt1
+		span, pspan = t1now - t0now, top - bot
+		seg = next((sg for sg in g.segs if sg[1] == to[1]), None)
+		v, t, off = None, None, 0	# off: the t of to's day in cur's
 		tf = self.datashowntf
-		self.datazooms[(*to, tf)] = (v[0], v[1], v[2] - k * per, v[3] - k * per)
+		if seg is not None:	# around the one shown: the same t, less its days before
+			off = seg[0] * g.per()
+			v = (top, bot, t0now - off, t1now - off)
+			t = cur.tat(at) if at is not None else None
+			t = t - off if t is not None else None
+		if t is None and (at is not None or v is None):	# out of the days it has: those of to
+			width, height = self.datasize(to[0], tf)
+			low = self.getlow() if m15.needslow(tf) else None
+			ng = dataview.Geom(self.data, to[0], to[1], tf, low, None, 0, width, True, self.contn, height)
+			t = ng.tat(at) if at is not None else None
+			if t is None and v is None:
+				return False
+			cur, off = ng, 0
+		if t is not None and (v is None or not v[2] <= t <= v[3]):
+			t0 = t - span / 2
+			p = cur.pricesin(t0 + off, t0 + off + span) or (v or (top, bot))[:2]
+			mid = (p[0] + p[1]) / 2
+			pspan = max(pspan, p[0] - p[1])
+			v = (mid + pspan / 2, mid - pspan / 2, t0, t0 + span)
+		if to == self.datakey:
+			if v != (top, bot, t0now, t1now):
+				self.setdataview(v)
+			return True
 		self.datazooms.pop((*self.datakey, tf), None)
+		self.datazooms[(*to, tf)] = v
 		self.showdata(to)
 		return True
 
-	MAXCONTN = 120	# the trading days each way a pane's continuous chart can grow to (see widenpane)
+	MAXCONTN = 120	# the trading days each way a continuous chart can grow to (see widen)
 
-	def widenpane(self, v):
-		"""in a pane of the multi-TF view, which doesn't reanchor, view v
-		of its chart near the start of the days it has: twice as many of
-		them, the chart drawn again, so the candles go on to the left; True
-		when it did"""
+	def widen(self, v):
+		"""view v of the continuous chart within half its width of the
+		first or last day the chart has (the last one only in a window,
+		as a pane ends at its now): twice as many days each way, the chart
+		drawn again, so the candles go on; True when it did"""
 		g = self.datageom
-		if not (self.host is not None or self.multion()) or v is None or g is None or not g.segs or self.datakey is None:
+		if v is None or g is None or not g.segs or self.datakey is None or g.contn >= self.MAXCONTN:
 			return False
-		if v[2] > g.lim[0] + (v[3] - v[2]) / 2 or g.contn >= self.MAXCONTN:
-			return False
-		if min(k for k, _, _ in g.segs) > -g.contn:	# no days before those it has
+		pane = self.host is not None or self.multion()
+		half = (v[3] - v[2]) / 2
+		ks = [k for k, _, _ in g.segs]
+		early = v[2] < g.lim[0] + half and min(ks) <= -g.contn	# and there may be days before those it has
+		late = not pane and v[3] > g.lim[1] - half and max(ks) >= g.contn
+		if not early and not late:
 			return False
 		self.contn = min(self.MAXCONTN, g.contn * 2)
 		self.showdata(self.datakey, force=True)

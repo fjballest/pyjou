@@ -1264,7 +1264,7 @@ class DataModeMixin:
 
 	def continuous(self):
 		"""whether the data charts are continuous (see contact) instead of pages"""
-		if self.contn or self.multion():
+		if self.host is not None or self.multion():	# the panes of the multi-TF view always are
 			return True
 		return M.settings().value("datacontinuous", False) in (True, "true", "1")
 

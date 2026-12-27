@@ -5,6 +5,14 @@
 	  data list marks the months with some (a global chip). Edit ▸
 	  Drawings to Global… moves the ones made before (asks, keeps a copy
 	  of the drawings folder). The phone page shows them too.
+	- Continuous data charts are a window on all the data: a chart
+	  wider than the days or weeks around its own (an h4 week zoomed
+	  out) scrolls on to the first and last candles (before, it
+	  stopped); a synced window keeps its place and scales while the
+	  other moves inside what it shows, and pans to it, scales kept,
+	  only when it goes out of it (before, it jumped to the other day
+	  and was scaled again); Return on a chart moves the others to it
+	  and leaves that one as it was.
 v4.10 2026-12-26
 	- Edit Looks: an Apply button keeps the form open (OK applies and
 	  closes). With the drawings box, a kind checked whole (Line, All)
