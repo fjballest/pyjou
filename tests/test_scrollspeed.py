@@ -9,6 +9,11 @@
 # an upper bound for a step. The bounds are what it takes now with some
 # room (Dec 27 2026, his ask: never perceived slower than now). Windows
 # are timed only once settled: indicators run, panes resized and drawn.
+# Those bounds are relative to the bare chart, so the steps are also
+# timed in units of a fixed drawing of the test's own (refdraw), which a
+# slower or faster machine moves as well: the bare step, the step with
+# indicators, alone or with the other window, its slowest steps, and how
+# long the panes that follow take to catch up once it stops.
 #
 import faulthandler
 faulthandler.dump_traceback_later(400, exit=True)
@@ -31,8 +36,8 @@ def check(cond, what):
 		raise AssertionError(what)
 	print("ok", what)
 
-from PySide6.QtCore import QPoint, QPointF, Qt
-from PySide6.QtGui import QImage, QWheelEvent
+from PySide6.QtCore import QLineF, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QWheelEvent
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import sandbox  # noqa: F401 (settings and sockets of its own)
@@ -47,6 +52,17 @@ MAXSTEP = 0.25	# seconds a step may take at most (about 0.1 now in the container
 INDSLOWER = 6.0	# times slower than without indicators a step may be (4 to 4.7 now: the bare step is short, so noisy)
 MULTISLOWER = 1.5	# and with a multi-TF window open too (about 1.1 now; 2.5 before Dec 25)
 HITCH = 2.5	# times the median step the slowest one may take (about 1.2 now)
+
+# What a step may take in units of refdraw (2.2 ms on Francisco's Mac):
+# what it takes now (Dec 27 2026) and a third more, about what starts
+# to be felt; the slowest steps (SLOWQ of them) too, seen as stutter.
+BARESTEPS = 3.8	# a step without indicators (2.8 now)
+INDSTEPS = 13.0	# with the indicators on, alone or with a multi-TF window open (10 now)
+SLOWSTEPS = 14.0	# the slowest steps with indicators (10.5 now)
+CATCHUP = 46.0	# the panes that follow, drawn once it stops (FOLLOWMS later; 34 now)
+SLOWQ = 0.9	# the quantile of the steps taken as the slowest ones
+REFRUNS = 31	# runs of refdraw for its median
+SLACK = 0.001	# seconds added to each bound, for machines so fast refdraw is noise
 
 # a journal of 10 trading days of m1 candles (m15 made from them)
 days = [n for n in range(query.dayn(date(2026, 3, 2)), query.dayn(date(2026, 3, 16))) if (n + 3) % 7 < 5]
@@ -113,6 +129,34 @@ def smooth(took, what):
 		f"{what}: no step a hitch, the slowest {1000 * max(took):.0f} ms (median {1000 * m:.0f} ms)")
 	return m
 
+def refdraw():
+	"""seconds of a fixed drawing like a chart's (boxes, lines, text, made
+	in Python), the median of a few: the unit of the bounds above"""
+	img = QImage(1600, 950, QImage.Format.Format_ARGB32_Premultiplied)
+	fill, took = QColor(20, 120, 200, 120), []
+	for _ in range(REFRUNS):
+		t = time.perf_counter()
+		img.fill(QColor("white"))
+		p = QPainter(img)
+		p.setRenderHint(QPainter.RenderHint.Antialiasing)
+		for i in range(1500):
+			x, y = (i * 37) % 1580, (i * 53) % 930
+			p.fillRect(QRectF(x, y, 6, 20 + i % 30), fill)
+			p.drawLine(QLineF(x, y, x + 12, y + 3))
+			if i % 10 == 0:
+				p.drawText(QPointF(x, y), str(i))
+		p.end()
+		took.append(time.perf_counter() - t)
+	return statistics.median(took)
+
+def slowest(took):
+	"""the time of the slowest steps of took (see SLOWQ)"""
+	return sorted(took)[int(SLOWQ * (len(took) - 1))]
+
+def units(t, bound, what):
+	"""t seconds is no more than bound units of refdraw"""
+	check(t <= bound * REF + SLACK, f"{what}: {1000 * t:.1f} ms, {t / REF:.1f} units (at most {bound})")
+
 def window(tf, multi=False):
 	w = mainwin.MainWindow(J)
 	w.resize(1600, 950)
@@ -133,15 +177,15 @@ def counted(img, *args):
 	return realsave(img, *args)
 QImage.save = counted
 
-def steps(w):
-	"""the seconds each wheel step over the chart of window w takes, drawn
-	(left then right, so it stays in the day)"""
+def steps(w, n=STEPS, turn=5):
+	"""the seconds each of n wheel steps over the chart of window w takes,
+	drawn (turn of them left, then right, so it stays in the day)"""
 	vp = w.view.viewport()
 	g = w.datageom
 	at = w.view.mapFromScene(QPointF(g.L + g.pw * 0.4, g.T + g.ph * 0.5))
 	took = []
-	for i in range(STEPS):
-		dx = STEPPX if (i // 5) % 2 == 0 else -STEPPX
+	for i in range(n):
+		dx = STEPPX if (i // turn) % 2 == 0 else -STEPPX
 		ev = QWheelEvent(QPointF(at), QPointF(vp.mapToGlobal(at)), QPoint(dx, 0), QPoint(3 * dx, 0),
 			Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.ScrollUpdate, False)
 		t = time.perf_counter()
@@ -152,12 +196,16 @@ def steps(w):
 		took.append(time.perf_counter() - t)
 	return took
 
+refdraw()	# warm
+REF = refdraw()	# taken again before the catch-up: the least of both, the machine may have sped up
+print(f"refdraw {1000 * REF:.2f} ms")
 w = window(2)
 indicators.setfolders([src])
 for name in SCRIPTS:	# as the Indicators menu does: off in this window
 	w.setindicator(name, False)
 settle(w)
 bare = smooth(steps(w), "without indicators")
+units(bare, BARESTEPS, "a step without indicators")
 for name in SCRIPTS:
 	w.setindicator(name, True)
 settle(w)
@@ -168,6 +216,8 @@ check(not saves, f"no image saved while it scrolls: {len(saves)}")
 ind = smooth(withind, "with indicators")
 check(ind <= max(INDSLOWER * bare, bare + 0.02),
 	f"a step with indicators: {1000 * ind:.0f} ms (without {1000 * bare:.0f} ms)")
+units(ind, INDSTEPS, "a step with indicators")
+units(slowest(withind), SLOWSTEPS, "its slowest steps")
 check(not w.datapending or w.datamoving, "the indicators are not run while it moves")
 other = window(15, multi=True)
 check(other.multion() and len(list(other.multiwins())) == 6, "another window in the multi-TF view, its indicators run")
@@ -182,6 +232,19 @@ check(not drawn, f"no pane drawn while it scrolls: {len(drawn)}")
 multi = smooth(withmulti, "with it open")
 check(multi <= max(MULTISLOWER * ind, ind + 0.02),
 	f"with it open: {1000 * multi:.0f} ms a step (alone {1000 * ind:.0f} ms)")
+units(multi, INDSTEPS, "a step with it open")
+units(slowest(withmulti), SLOWSTEPS, "its slowest steps")
 check(not any(p.datapending for _, p in other.multiwins()), "its panes were not stopped and drawn again")
+del drawn[:]
+steps(w, 8, turn=8)	# away from where it was: the panes have to move (the steps above end where they began)
+w.followtimer.stop()	# it stopped: the panes follow now, as when FOLLOWMS is up
+t = time.perf_counter()
+w.follownow()
+app.processEvents()
+caught = time.perf_counter() - t
+check(drawn, f"panes followed it: {len(set(map(id, drawn)))} of 6")
+REF = min(REF, refdraw())
+units(caught, CATCHUP, "they caught up")
 print("ALL OK")
+sys.stdout.flush()	# os._exit doesn't: the lines above were lost when piped
 os._exit(0)

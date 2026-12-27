@@ -1,3 +1,8 @@
+	- test_scrollspeed also times the steps in units of a fixed drawing
+	  of its own, so a slower chart without indicators fails it too,
+	  their slowest steps as well, and how long the panes that follow
+	  take to catch up once it stops (bounds: now and a third more);
+	  its lines are no longer lost when its output is piped.
 	- The arrows of the buttons with a menu are smaller (look.ARROW).
 	- test_scrollspeed waits for the windows to settle (resizes too)
 	  before timing, and guards against hitches and slower steps
