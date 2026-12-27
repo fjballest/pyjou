@@ -22,7 +22,7 @@ import json
 
 from PySide6.QtGui import QAction, QUndoCommand
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from util.busy import Busy, busy
 from util.drawing import DRAWVERSION
@@ -832,6 +832,7 @@ class StudiesMixin:
 		try:
 			if multi:	# each as one chart, as out of the multi-TF view
 				host.showgrid(False)
+				QApplication.processEvents()	# laid out at its size before the first is drawn
 			with busy(), zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
 				for i, (k, s) in enumerate(todo):
 					host.statusBar().showMessage(f"Exporting {i + 1} of {len(todo)}…")
