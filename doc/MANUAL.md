@@ -37,6 +37,23 @@ another one picked. These settings are kept in the journal, in
 `journal.txt` (a `name = value` line each), and can be changed in Settings; a journal without them gets
 them from its folder's name and its data.
 
+**File ▸ Save As…** saves a copy of the journal open, its drawings and
+notes saved first, to use somewhere else or on another machine; the
+journal open stays the one open. The copy is a folder (next to the
+journal by default, `DayJournalNQ-copy`), or, with **Compress**, zip files
+in a folder, to send: as many as it takes for none to be over the size
+given (1000 MB by default), `DayJournalNQ-1of3.zip` and so on, each with
+whole files under the journal's folder name, so unzipping them all in
+one place gives the journal back. The copy takes with it what the journal
+needs that DayJournal keeps for every journal (in `~/lib/dayjournal`):
+the conditions and aliases, the news dates and holidays fetched, the
+indicators (imported or from folders of your own) with their saved
+configurations, and which of them are on with their inputs. It keeps
+them in its `lib` folder, and the DayJournal opening it takes each one
+where it has none of its own yet (its own settings win). The indicator
+runs kept (`indcache`) are left out, as they are made again, and so are
+the backups of the studies.
+
 **File ▸ New Window** (⌥⌘N) opens another window on the same journal and
 image. Use it to look at two images at once, or open another journal in it.
 Each window has its own search, list and drawings; notes and drawings saved
@@ -2450,6 +2467,15 @@ list, or, with a year, month or week selected, the captures shown in it.
 Each one is a PNG with its drawings on it, at the image's size, named as
 the capture (`day261014.png`); drawings not saved yet are included, and so
 are hidden ones. A capture with nothing drawn goes as it is.
+
+In the data view, the same two save its studies instead, one PNG for each,
+drawn as picking its chip shows it, in its time frame, the indicators run,
+and always as one chart, also in the multi-TF view, to share them: **Export All…** those of every day,
+week and HTF row of the list, **Export Selected…** those of the row shown,
+or its chart as it is when it has none. They are named as the row's
+captures, with the study after a dash (`day261202-london.png`). The study
+shown before comes back when it is done. From a pane of the multi-TF view
+they do the same, and with nothing to export a message says so.
 
 ## Notes
 

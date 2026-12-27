@@ -5,6 +5,25 @@
 	  a time frame typed and Return changes it, as if picked in the
 	  tools at the mouse, the time under the mouse kept: 1 5 Return
 	  is m15, 4 h h4, 1 d days, 1 w weeks (also with those tools up).
+	- Export from the multi-TF view: the first study too is drawn at
+	  the single chart's size (it was grabbed before the window was
+	  laid out again, squeezed).
+	- File ▸ Export in the multi-TF view saves each study as one chart,
+	  as out of that view, to share it; the view comes back after.
+	- File ▸ Save As… saves a copy of the journal to use on another
+	  machine: a folder, or, with Compress, zip files of at most a
+	  size each (1000 MB by default) that unzipped together give it
+	  back. It carries in its lib folder what it needs from
+	  ~/lib/dayjournal (conditions, aliases, news dates, indicators,
+	  their configurations and settings), taken by the DayJournal
+	  opening it where it has none of its own; the indicator runs
+	  (indcache) and studies' backups are left out.
+	- File ▸ Export in the data view saves a PNG of each study
+	  (Export All: of every row of the list; Export Selected: of the
+	  row shown, or its chart when it has none), named day261202-london.png,
+	  in the multi-TF view the six panes; from a pane of the multi-TF view
+	  it did nothing before, and with nothing to export it now says so
+	  in a message instead of the status bar.
 	- DESIGN.md keeps the measurements of the indicators' runs of
 	  2026-12-25 (Indicators and Pine).
 	- test_scrollspeed steady on a noisy machine: the fastest of three

@@ -14,17 +14,21 @@ import contextlib
 import math
 import os
 import shutil
+import tempfile
 import time
+import zipfile
 from datetime import date
 import json
 
 from PySide6.QtGui import QAction, QUndoCommand
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
-from util.busy import Busy
+from util.busy import Busy, busy
 from util.drawing import DRAWVERSION
 
+from capture import weekname
+from journal import capturename
 import datamode
 import dataview
 import hides
@@ -74,6 +78,13 @@ def isofrow(e, key):
 	if kind == "w":
 		return e.week and e.weekmonday() == d
 	return not e.week and not e.htf and e.day == d
+
+def rowname(key):
+	"""the name of data row key in exports, as that of its captures:
+	day261202, day261129weekprof (its week), htf261130"""
+	kind, d = key
+	week = kind == "w"
+	return capturename(weekname(d) if week else d, week, htf=kind == "h")[:-len(".png")]
 
 class StudyCmd(QUndoCommand):
 	"""drawings put in a study (None: in none), with the owner each one
@@ -779,6 +790,63 @@ class StudiesMixin:
 		if back[0] is not None:
 			host.pickstudy(*back)
 		host.statusBar().showMessage(f"Added {len(names)} capture{'s' if len(names) != 1 else ''} of studies", 8000)
+		return names
+
+	def exportstudies(self, every):
+		"""File ▸ Export in the data view: a PNG of each study of the rows of
+		the list (every) or of the row shown, as the chart shows it (out of
+		the multi-TF view, for sharing), indicators run, in a zip file the
+		user picks. The row shown with no studies: its chart as it is"""
+		host = self.host or self
+		keys = [k for k in host.datapanel.keys() if k[0] in ("d", "w", "h")]
+		if not every:
+			keys = [host.datakey] if host.datakey in keys else []
+		todo = [(k, s) for k in keys for s in host.chartstudies(*k)]
+		if not todo and not every and keys:
+			todo = [(keys[0], None)]
+		if not todo:
+			what = "the days and weeks of the list have none; Export Selected exports the chart shown" if every \
+				else "show a day or week of the data first"
+			QMessageBox.information(host, "Export", f"No studies to export: {what}.")
+			return []
+		name = None if every else rowname(todo[0][0])
+		path = host.askzip("Export Studies", name)
+		if not path:
+			return []
+		back = host.datakey, host.studyshown()
+		names = host.exportstudiesto(path, todo)
+		if back[0] is not None:
+			host.pickstudy(*back)
+		host.statusBar().showMessage(f"{len(names)} stud{'ies' if len(names) != 1 else 'y'} exported to "
+			f"{os.path.basename(path)}", 5000)
+		return names
+
+	def exportstudiesto(self, path, todo):
+		"""write a PNG of each (row key, study) of todo, shown as picking it
+		does, to the zip file path: the names written"""
+		host = self.host or self
+		tmp = tempfile.mkdtemp(prefix="dj-export-")
+		png = os.path.join(tmp, "chart.png")
+		names = []
+		multi = host.multion()
+		try:
+			if multi:	# each as one chart, as out of the multi-TF view
+				host.showgrid(False)
+				QApplication.processEvents()	# laid out at its size before the first is drawn
+			with busy(), zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+				for i, (k, s) in enumerate(todo):
+					host.statusBar().showMessage(f"Exporting {i + 1} of {len(todo)}…")
+					host.pickstudy(k, s)
+					ok = host.savechart(png)
+					if not ok:
+						raise OSError(f"can't draw the chart of {rowname(k)}")
+					arc = rowname(k) + (f"-{s}" if s else "") + ".png"
+					z.write(png, arc)
+					names.append(arc)
+		finally:
+			shutil.rmtree(tmp, ignore_errors=True)
+			if multi:
+				host.showgrid(True)
 		return names
 
 	def askstudy(self):

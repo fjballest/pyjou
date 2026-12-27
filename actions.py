@@ -51,6 +51,8 @@ class ActionsMixin:
 		self.saveact = self.mkaction("&Save", self.savedrawings, "save",
 			QKeySequence.StandardKey.Save, "save the drawings and notes written")
 		self.saveact.setIconText("Save")
+		self.saveasact = self.mkaction("Save &As…", self.saveas, None, None,
+			"save a copy of the journal, to use on another machine: a folder, or zip files to send")
 		self.aliasact = self.mkaction("&Aliases…", self.editaliases, None, None,
 			"words a search word also finds, like news: NFP, PPI, CPI")
 		self.saveact.setEnabled(False)
@@ -124,9 +126,11 @@ class ActionsMixin:
 		self.lateract = self.mkaction("Multi-TF &Later", lambda: self.multistep(1), None, "Ctrl+Alt+Right",
 			"move the end of the multi-TF view five minutes on")
 		self.exportselact = self.mkaction("&Export Selected…", lambda: self.export(False), None, "Ctrl+E",
-			"save the capture selected, or those of the week, month or year selected, as PNGs with their drawings in a zip file")
+			"save the capture selected, or those of the week, month or year selected, as PNGs with their drawings in a zip file; "
+			"in the data view, a PNG of each study of the row shown")
 		self.exportallact = self.mkaction("Export &All…", lambda: self.export(True), None, "Ctrl+Shift+E",
-			"save the captures shown, as the search and the Days and Weeks boxes leave them, as PNGs with their drawings in a zip file")
+			"save the captures shown, as the search and the Days and Weeks boxes leave them, as PNGs with their drawings in a zip file; "
+			"in the data view, a PNG of each study of the rows of the list")
 		self.scaleact = self.mkaction("Scale &Panel…", self.scalepanel, None, "Ctrl+Shift+S",
 			"scale one of two charts of a capture vertically, so its price levels match the other one")
 		self.cropact = self.mkaction("Cro&p Panel…", self.croppanel, None, "Ctrl+Alt+C",
@@ -385,6 +389,7 @@ class ActionsMixin:
 		f.addAction(self.openact)
 		f.addMenu(self.recentmenu)
 		f.addAction(self.saveact)
+		f.addAction(self.saveasact)
 		f.addAction(self.stopeditact)	# while trades of RoadBook are edited
 		f.addAction(self.addact)
 		f.addAction(self.trashact)
