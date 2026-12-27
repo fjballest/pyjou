@@ -152,7 +152,13 @@ check(not w.datapending or w.datamoving, "the indicators are not run while it mo
 other = window(15, multi=True)
 check(other.multion() and len(list(other.multiwins())) == 6, "another window in the multi-TF view, its indicators run")
 settle(w)
+for _, p in other.multiwins():
+	settle(p)
+drawn = []	# the panes drawn while it scrolls: none, they follow once it stops (they are drawn in this process)
+for _, p in other.multiwins():
+	p.renderdata = (lambda f, p=p: lambda *a, **k: (drawn.append(p), f(*a, **k))[1])(p.renderdata)
 withmulti = steps(w)
+check(not drawn, f"no pane drawn while it scrolls: {len(drawn)}")
 multi = statistics.median(withmulti)
 check(multi <= max(MULTISLOWER * ind, ind + 0.02) and max(withmulti) <= MAXSTEP,
 	f"with it open: {1000 * multi:.0f} ms a step (alone {1000 * ind:.0f} ms, the slowest {1000 * max(withmulti):.0f} ms)")

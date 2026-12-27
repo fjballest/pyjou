@@ -1,3 +1,8 @@
+	- The charts in sync follow a scroll once it stops for 0.15 s, not
+	  while it goes on: they are drawn in the same process, and
+	  following on the way made scrolling slow with a multi-TF view
+	  open. Moving on the same day or week no longer makes the other
+	  windows follow on every step.
 	- Continuous data charts in sync follow each other the same way
 	  everywhere: scrolling any pane of a multi-TF view (not only its
 	  m15 one) or any window moves the other panes and the synced

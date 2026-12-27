@@ -2085,6 +2085,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, StudiesMixin, Hide
 		if following or not self.isVisible():	# a window being made doesn't move the others
 			return
 		k = self.shownkey()
+		if self.datamode and k == getattr(self, "followedkey", None):
+			return	# moved on the same day or week: they follow its time (see followtime)
+		self.followedkey = k
 		group = self.syncgroup()
 		if k is None or not group:
 			return

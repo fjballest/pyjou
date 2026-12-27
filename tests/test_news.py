@@ -241,8 +241,9 @@ check(w2.view.cross is None, "and gone with the mouse")
 # the other window in the multi-TF view: the crosshair in its panes too
 w2.showdata(("d", date(2026, 11, 13)))
 w2.setmultitf(True)
-for _ in range(20):
+for _ in range(20):	# and the charts following the last scroll of w (see followtime) drawn
 	app.processEvents()
+	time.sleep(0.02)
 g = w.datageom
 w.view.cross = QPointF(g.X(9.5), g.Y(1015))
 w.sendcross()

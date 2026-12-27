@@ -758,25 +758,28 @@ class PanesMixin:
 			charts += [w for _, w in o.multiwins()] if o.multion() else [o]
 		return charts
 
-	FOLLOWMS = 60	# ms after a move by hand the charts in sync with it follow: a burst of moves, once
+	FOLLOWMS = 150	# ms without moves by hand before the charts in sync with this one follow it
 
 	def followtime(self):
 		"""this chart moved by hand: every chart in sync with it (see
 		synccharts) shows the time in the middle of its view, moved only
-		when it doesn't, its scales kept (see showtime); soon, not now,
-		so this one scrolls on without waiting for them"""
+		when it doesn't, its scales kept (see showtime); once this one
+		stops for FOLLOWMS: they are drawn in this process, so while it
+		moves on it doesn't wait for them"""
 		if M.following:
 			return
 		self.followat = self.viewhours()
-		if not getattr(self, "followsoon", False):
-			self.followsoon = True
-			QTimer.singleShot(self.FOLLOWMS, self.follownow)
+		t = getattr(self, "followtimer", None)
+		if t is None:
+			t = self.followtimer = QTimer(self)
+			t.setSingleShot(True)
+			t.timeout.connect(self.follownow)
+		t.start(self.FOLLOWMS)
 
 	def follownow(self):
 		"""the charts in sync moved to show the time followtime left"""
 		if not isValid(self):
 			return
-		self.followsoon = False
 		at = getattr(self, "followat", None)
 		if at is None or M.following:
 			return
