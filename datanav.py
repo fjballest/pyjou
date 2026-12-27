@@ -26,6 +26,15 @@ class DataNavMixin:
 		cur.t1 = cur.vt1
 		return cur
 
+	def viewhours(self):
+		"""the time (see Geom.when) in the middle of the data chart's view,
+		None out of the data view"""
+		g = self.datageom
+		if not self.datamode or g is None or not g.ok or self.datakey is None:
+			return None
+		cur = self.pendinggeom(g)
+		return cur.when(cur.X((cur.t0 + cur.vt1) / 2), cur.T)[0]
+
 	QUIET = 1000	# ms without scrolls or drags before the indicators are run on where the chart went
 
 	def datamoved(self):
@@ -58,7 +67,7 @@ class DataNavMixin:
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
-		if self.reanchor(v) or self.widenpane(v):
+		if self.reanchor(v) or self.widen(v):
 			return
 		if getattr(self, "dataviewsoon", False):	# drawn when the last one is a moment old
 			self.dataviewdirty = True
@@ -519,7 +528,7 @@ class DataNavMixin:
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
-		if self.reanchor(v) or self.widenpane(v):	# on into the day or week around, or more days: the drag goes on from there
+		if self.reanchor(v) or self.widen(v):	# on into the day or week around, or more days: the drag goes on from there
 			p.update(g=self.datageom, key=(*self.datakey, self.datashowntf), at=p.get("last", p["at"]), view=None,
 				prev=p.get("last", p["at"]), acc=QPointF(0, 0))
 			return
