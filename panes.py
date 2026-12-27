@@ -30,6 +30,14 @@ def tradingday(hours):
 	return d
 
 FOLLOWEDGE = 0.1	# of the width, how far in from its edge a chart following another shows its time
+FOLLOWROOM = 3	# and the candles it shows at least past that time, on the side it moves to
+
+def followroom(span, cw):
+	"""the room (in the times of a chart, t) a chart following another
+	keeps between the time it follows and the edge it moves to, in a view
+	span wide of candles cw wide: FOLLOWEDGE of it, FOLLOWROOM candles
+	at least, half of it at most"""
+	return min(max(FOLLOWEDGE * span, FOLLOWROOM * cw), span / 2)
 
 class PanesMixin:
 	"""the multi-TF view: the panes of time frames, made, laid out, kept in sync, captured"""
@@ -981,9 +989,11 @@ class PanesMixin:
 		"""in the continuous view, the chart of data row to (of the kind
 		shown) shown at the times and prices shown now, its scales kept:
 		the same place, named after another day or week. With at, a time
-		(see Geom.when) not in that view, moved just past it, FOLLOWEDGE
-		in from the edge it went out by (in the middle when the view
-		isn't near), its prices moved to its candles (see Geom.withcandles). The one way a continuous chart
+		(see Geom.when) not in that view, or with less than its room
+		(followroom) to an edge, moved just past it, that room in from the
+		edge it went out by (in the middle when the view isn't near), and
+		its prices moved to its candles as a scroll by hand does (see
+		Geom.withcandles), moved in time or not. The one way a continuous chart
 		goes to another day or week as it moves (scrolled, following
 		another window, synced); True when it did, False when it can't
 		(not continuous, another kind, nowhere to put it)"""
@@ -1010,10 +1020,17 @@ class PanesMixin:
 			if t is None and v is None:
 				return False
 			cur, off = ng, 0
-		if t is not None and (v is None or not v[2] <= t <= v[3]):
-			fx = 0.5 if v is None else FOLLOWEDGE if t < v[2] else 1 - FOLLOWEDGE
-			t0 = t - fx * span
-			v = (*cur.withcandles(top, bot, t0 + off, t0 + off + span), t0, t0 + span)
+		room = followroom(span, cur.cw)
+		if t is not None and (v is None or not v[2] + room <= t <= v[3] - room - cur.cw):
+			if v is None:
+				t0 = t - 0.5 * span
+			elif t < v[2] + room:
+				t0 = t - room
+			else:
+				t0 = t + cur.cw + room - span
+			v = (top, bot, t0, t0 + span)
+		if at is not None and v is not None:
+			v = (*cur.withcandles(v[0], v[1], v[2] + off, v[3] + off), v[2], v[3])
 		if to == self.datakey:
 			if v != (top, bot, t0now, t1now):
 				self.setdataview(v)

@@ -784,7 +784,19 @@ and notes go higher still, on any time frame under D (an m1 fib on
 h1), by those same rules; other drawings of m1 to m5 stop at m5. In the multi-TF view a drawing shows only on
 the pane of the time frame it was drawn on, or of the nearest one (m3
 is nearer m5 than m1), global ones too; other windows show them as
-said. A text box never hides candles: when a
+said.
+
+The form of a drawing on a data chart (a double click on it) has two
+rows more. **Show up to** picks the highest time frame it shows on
+(under D): there and below, it shows whatever the rules above say (a
+short level with a long label, a box on no prices, an ellipse), and
+never above it; *By the rules* goes back to them. An extended vertical
+line shown up to a time frame shows on every pane of the multi-TF view
+up to it, not only on that of its own. **Drawn at** makes it a drawing
+of another time frame, as if drawn there (as Move Here does, below).
+Both are one undo step with the rest of the form.
+
+A text box never hides candles: when a
 change of scale or time frame puts candles under it, it is shown at the
 nearest place clear of them, and kept where you put it.
 
@@ -1382,7 +1394,11 @@ it: its list and notes are closed (**List** and **Notes** open them). Its
 main window and the other synced ones: going to a day or week in any of
 them takes the others there, each staying on days or on weeks as it shows
 them, and on the data charts the crosshair of one shows in the others at
-the same time and price. A new window on the data is synced; one on a
+the same time and price. Scrolling a continuous chart moves the others
+(and the panes of the multi-TF view) to show its time when they don't,
+with a few candles of room past it (three, or a tenth of the view) on
+the side they move to, and each one moves its prices to its candles as
+a scroll of its own does. A new window on the data is synced; one on a
 capture is not. In the data view, the menu of the **Window** button on the
 toolbar opens a new window in another time frame, on the same chart: this
 window and those it opened so are then laid out together, this one on the

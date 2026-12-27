@@ -1,3 +1,14 @@
+	- The form of a drawing on a data chart has Show up to: the highest
+	  time frame it shows on, there and below whatever the rules for
+	  hiding it (By the rules: as before); an extended vertical line
+	  with it shows on every pane of the multi-TF view up to it.
+	- And Drawn at: the time frame it is a drawing of, as Move Here
+	  does to any time frame; one undo step with the rest of the form.
+	- Charts that follow one scrolled keep a few candles of room (three,
+	  or a tenth of the view) past its time on the side they move to,
+	  and fit their prices to their candles as a scroll of their own
+	  does, also when they don't move in time; candles past a pane's now
+	  no longer count in that fit.
 	- Lines and boxes can be notes too (Note for… in their menu): an
 	  EQHs level a note for its two highs, a box for a fib or the
 	  swings near it; they show on higher time frames while what they

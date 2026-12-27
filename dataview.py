@@ -560,9 +560,11 @@ class Geom:
 	def pricesin(self, t0, t1):
 		"""(top, bottom) that show the candles between times t0 and t1, with
 		some room; None with none there"""
+		n = self.shownbars()	# those drawn: a pane's end at its now
 		wall, o, h, l, c, zero = self.bars
-		tt = (wall - zero) / self.unit
+		tt = (wall[:n] - zero) / self.unit
 		on = (tt + self.cw > t0) & (tt < t1)
+		h, l = h[:n], l[:n]
 		if not on.any():
 			return None
 		hi, lo = float(h[on].max()), float(l[on].min())
@@ -1853,13 +1855,14 @@ def timespan(sh):
 		b = math.inf
 	return a, b
 
-def sharedshapes(data, k, t, src, gu, study, low):
+def sharedshapes(data, k, t, src, gu, study, low, keep=None):
 	"""the shapes of drawing src (as read) of the chart of key k in t
 	that show on the chart of geometry gu with study (see sharedcharts),
 	moved onto it, and the geometry of chart k, src kept in times and
 	prices and the shapes of it shown, in the same order: (shapes, g,
 	src, shown), None when none. low gives the data of
-	the lowest time frame"""
+	the lowest time frame; keep(shape), if given, those taken at all
+	(see allpanes)"""
 	if not src or not src.get("shapes"):
 		return None
 	if k[0] == GLOBALKIND:	# kept in times and prices: those whose times reach the chart
@@ -1872,13 +1875,14 @@ def sharedshapes(data, k, t, src, gu, study, low):
 			return None
 		src = fitted(src, g, t)	# in times and prices: put on this chart as they are
 		mine = src["shapes"]
-	mine = [sh for sh in mine if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf) and goesup(sh, t, gu.tf)]
+	mine = [sh for sh in mine if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf)
+		and goesup(sh, t, gu.tf) and (keep is None or keep(sh))]
 	if not mine:
 		return None
 	shapes = onchart({**src, "shapes": mine}, gu)["shapes"]
 	if t < gu.tf:	# from a lower time frame: fibs, lines and boxes only when big enough here (see goesup)
-		both = [(sh, m) for sh, m in zip(shapes, mine)
-			if bigenough(sh, gu) and labelfits(sh) and onswings(m, gu) and onprices(m, gu)]
+		both = [(sh, m) for sh, m in zip(shapes, mine) if shownupto(m) or (bigenough(sh, gu)
+			and labelfits(sh) and onswings(m, gu) and onprices(m, gu))]
 		shapes, mine = [sh for sh, _ in both], [m for _, m in both]
 		if not shapes:
 			return None
@@ -1941,10 +1945,30 @@ def goesup(sh, t, tf):
 	sharedshapes): any of tf and below, and of BOTHWAYS each other's;
 	from further down only those with rules for when they hide there:
 	fibs, lines and boxes (bigenough, labelfits, onswings, onprices)
-	and notes (labels.shownote)"""
-	if tf <= t or {t, tf} <= BOTHWAYS:
+	and notes (labels.shownote). One shown up to a time frame (see
+	shownupto) shows there and below, whatever it is, and not above"""
+	if tf <= t:
+		return True
+	if shownupto(sh):
+		return tf <= shownupto(sh)
+	if {t, tf} <= BOTHWAYS:
 		return True
 	return sh.get("kind") in ("fib", "line", "rect") or isnote(sh)
+
+def shownupto(sh):
+	"""the time frame (minutes) shape sh shows up to, set by hand (its
+	Show up to): there and below, with none of the rules for when it
+	hides (see goesup); None when it goes by them"""
+	return sh.get("upto") or None
+
+def allpanes(sh):
+	"""whether shape sh (kept in times and prices) shows on every pane
+	of the multi-TF view (up to its time frame, see shownupto), not just
+	on that of its time frame or the nearest one: an extended vertical
+	line shown up to a time frame"""
+	if sh.get("kind") != "line" or not sh.get("extend") or not shownupto(sh):
+		return False
+	return sh["p1"][0] == sh["p2"][0]
 
 def onswings(sh, g):
 	"""whether shape sh (kept in times and prices), of a chart of a lower
@@ -1973,7 +1997,9 @@ def onprices(sh, g):
 def reaches(sh, t, tf):
 	"""whether shape sh of a chart in t shows on one in tf: a text box
 	only up to TEXTREACH times t, unless it is a note (see labels.py,
-	which says when those show)"""
+	which says when those show) or shown up to a time frame (shownupto)"""
+	if shownupto(sh):
+		return tf <= max(t, shownupto(sh))
 	return sh.get("kind") != "text" or bool(sh.get("note")) or tf <= TEXTREACH * t
 
 def studykey(label):

@@ -195,11 +195,12 @@ class LabelsMixin:
 	def notesshown(self, shapes, gu, tf):
 		"""of shapes, those of other charts (their owner) that show on the
 		chart of gu in tf: the notes of lower time frames only while their
-		targets show (see shownote); whether each one shows"""
+		targets show (see shownote), unless shown up to a time frame by
+		hand (see dataview.shownupto); whether each one shows"""
 		nids = {sh["nid"] for sh in shapes if sh.get("nid")}
 		def shows(sh):
 			owner = sh.get("owner")
-			if not owner or not isnote(sh) or int(owner.rsplit(":", 1)[1]) >= tf:
+			if not owner or not isnote(sh) or dataview.shownupto(sh) or int(owner.rsplit(":", 1)[1]) >= tf:
 				return True
 			return shownote(sh, gu, nids)
 		return [shows(sh) for sh in shapes]

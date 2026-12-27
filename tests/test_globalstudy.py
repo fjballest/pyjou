@@ -220,6 +220,41 @@ check(not w.pending.get(m5name, {}).get("shapes")
 v.undo.undo()
 settle()
 check(it.owner == m5name and len(w.pending[m5name]["shapes"]) == 1, "undone: back on m5")
+
+# ---- its form: Show up to and Drawn at (Francisco, Dec 27) ----
+from PySide6.QtCore import QTimer
+def setform(upto, drawn, ok=True):
+	"""the form of the drawing being edited given upto and drawn, then closed"""
+	def go():
+		dlg = v.shapedlg
+		dlg.uptobox.setCurrentIndex(dlg.uptobox.findData(upto))
+		dlg.drawnbox.setCurrentIndex(dlg.drawnbox.findData(drawn))
+		dlg.accept() if ok else dlg.reject()
+	QTimer.singleShot(100, go)
+it = next(x for x in v.shapes() if getattr(x, "owner", None) == m5name)
+setform(60, 5, ok=False)
+v.editshape(it)
+check(getattr(it, "upto", None) is None and it.owner == m5name, "the form cancelled changes nothing")
+n = v.undo.index()
+setform(60, 15)
+v.editshape(it)
+settle()
+check(it.upto == 60 and it.study == dataview.GLOBALSTUDY and it.owner == w.globalowner(it, 15),
+	"shown up to h1, and drawn at m15: global now")
+check(v.undo.index() == n + 1 and v.undo.undoText() == "Change drawing", "one undo step: " + v.undo.undoText())
+check(any(sh.get("upto") == 60 for sh in w.pending[w.globalowner(it, 15)]["shapes"]), "kept with what it shows up to")
+v.undo.undo()
+settle()
+check(getattr(it, "upto", None) is None and it.owner == m5name, "undone, both")
+bar = v.fibform.__self__
+seen = []
+def fibrows():
+	dlg = bar.fibdlg
+	seen.append(dlg is not None and hasattr(dlg, "uptobox") and hasattr(dlg, "drawnbox"))
+	dlg.reject()
+QTimer.singleShot(100, fibrows)
+v.fibform([0, 1], False, more=lambda dlg: w.drawingform(dlg, it))
+check(seen == [True], "a fib's form has them too")
 w.pending = {}
 w.close()
 print("ALL OK")

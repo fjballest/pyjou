@@ -1493,6 +1493,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		tb.relookfn = self.relookall	# and every file of the journal
 		self.view.infofn = self.drawinginfo	# its study and time frame in its context menu
 		self.view.menufn = self.notemenu	# Note for… on a text box
+		self.view.formfn = self.drawingform	# Show up to and Drawn at in a drawing's form
 		self.toolacts = tb.toolacts
 		self.undoact, self.redoact, self.delact = tb.undoact, tb.redoact, tb.delact
 		self.copyimgact = tb.copyimgact

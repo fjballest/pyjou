@@ -145,8 +145,15 @@ check(len(keys) >= 3, "m15 went over days")
 
 # out of it, to the week before: h4 pans to it, its scales kept
 span = was[1] - was[0]
+import panes as P
+def roomy(w, at):
+	"""whether time at is in w's chart with FOLLOWROOM candles (or its share) of room each side"""
+	g = w.pendinggeom(w.datageom)
+	t, room = g.tat(at), P.followroom(g.vt1 - g.t0, g.cw)
+	return t is not None and g.t0 + room - 1e-6 <= t and t + g.cw <= g.vt1 - room + 1e-6
 for _ in range(15):
 	pan(w1, -0.3, 1)
+	check(roomy(w2, w1.viewhours()), "h4 keeps room past m15's time, on the side it goes (Francisco, Dec 27)")
 now = place(w2)
 mid = w1.viewhours()
 check(w2.datakey[1] < wk, "h4 named after the week before")
@@ -198,6 +205,20 @@ p.setdataview(g.panned((g.vt1 - g.t0) * -0.3, 0))
 w1.showdata(other)
 settle()
 check(shows(w2, p.viewhours()) and all(shows(q, p.viewhours()) for q in panes.values()), "followed where it is when they follow")
+
+# a chart that follows fits its prices to its candles as a scroll by hand
+# does, even when the time it follows is in view (Francisco, Dec 27)
+w1.setmultitf(False)
+settle()
+g = w2.pendinggeom(w2.datageom)
+mainwin.following = True	# moved by itself, not followed
+w2.setdataview((g.top + 3000, g.bot + 3000, g.t0, g.vt1))
+settle()
+mainwin.following = False
+check(not candlesin(w2)[0], "h4 moved off its candles")
+times = place(w2)[:2]
+pan(w1, 0.02, 1)
+check(place(w2)[:2] == times and candlesin(w2)[0], "m15 moved a bit: h4 stays in time, its prices on its candles")
 w1.setmultitf(False)
 w2.close()
 w1.close()

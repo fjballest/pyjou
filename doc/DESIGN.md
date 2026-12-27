@@ -893,7 +893,15 @@ across them (`onprices`, `Geom.candleprices`), fibs only with points 1 and 2 on 
 highest or lowest candle within `SWINGSIDE` of it, one not under or over
 the `SWINGSIDE` candles each side). In the multi-TF
 view (`chartdraw.panetfs`) a chart takes only those of the time frames
-its own is the nearest pane to (`nearesttf`), global ones too;
+its own is the nearest pane to (`nearesttf`), global ones too, but for
+`allpanes` (`sharedshapes(keep=)`). A shape's `upto` (Show up to,
+`shownupto`, kept on the item by `KEPTKEYS`) takes it up to that time
+frame with none of those rules (nor `reaches`, nor `notesshown`), and
+not above; an extended vertical line with it goes on every pane
+(`allpanes`). `ImageView.formfn` (`chartdraw.drawingform`) adds Show up
+to and Drawn at to a drawing's form (`viewer.addrow`, `fibform(more=)`)
+and gives the undo commands (`AttrCmd`; Drawn at by `movecmd`) that
+`editshape` and `editfib` push with the rest in one step (`pushall`);
 `savelayout` calls `redrawpanes` when the time frames of the panes
 change. The magnet (`Geom.snap`) puts a point on the first candle of
 the lowest time frame making that price (`Geom.finest`). `sharedshapes` gives the owner's shapes shown, in
@@ -917,7 +925,7 @@ first one even when none of its drawings were shown. `StudyCmd` changes
 the owner with the study (`studyowner`): out of global, the chart's own;
 into it, its month's. **Move Here**, an entry `drawinginfo` gives the
 view's `infofn` as `(text, fn)`, makes a drawing of another time frame
-one of that shown (`movehere`, `MoveCmd`, one undo step): global on
+one of that shown (`movehere`, `movecmd`, `AttrCmd`, one undo step): global on
 `GLOBALTF` and above, else of its chart (day or week) in this time
 frame; `keepshared` makes an entry in `datashared` for an owner not
 shown yet (`drawnname`). `instudy` shows them
@@ -1033,7 +1041,7 @@ its candles there. The orange grip at the top (`cutdrag`, `Geom.cutat`,
 `paintcut`) keeps in `indcuts[(kind, d)]` the UTC time the indicators run
 up to; `Geom.cut` carries it to `indicators.needed`, which cuts `upto`
 there. The grip or button under the mouse (`showhot`) shows its
-`GRIPTIPS` tooltip and is painted `HOTGROW` bigger (`paintgrip`). In the continuous view (`contact`, the `datacontinuous` setting) `Geom(cont=True)` adds the candles of `CONTN` days or weeks each way (`addsegs`): their wall times moved by a day or a week per step (`segs`, `per`), their real UTC starts in `utcs` for `tx`, `lastend` and `cutat`; `lim` is what the view can move over, and `reanchor` shows the day or week the view's middle went into, the view moved by as many steps. ⇧ with a scroll always zooms around the mouse. `ImageView.datalike` gives the captures the same wheel zones
+`GRIPTIPS` tooltip and is painted `HOTGROW` bigger (`paintgrip`). In the continuous view (`contact`, the `datacontinuous` setting) `Geom(cont=True)` adds the candles of `CONTN` days or weeks each way (`addsegs`): their wall times moved by a day or a week per step (`segs`, `per`), their real UTC starts in `utcs` for `tx`, `lastend` and `cutat`; `lim` is what the view can move over, and `reanchor` shows the day or week the view's middle went into, the view moved by as many steps. The charts in sync follow one scrolled (`followtime`, `follownow`, `showtime`) by `carryview(to, at)`: moved only when its time is out of view or nearer an edge than `followroom` (`FOLLOWEDGE` of the view, `FOLLOWROOM` candles at least), to that room in from the edge it goes to, and its prices always put on its candles as a scroll by hand does (`Geom.withcandles`, the candles drawn only, `shownbars`). ⇧ with a scroll always zooms around the mouse. `ImageView.datalike` gives the captures the same wheel zones
 (`wheelzone`, `stretch`, `unstretch`), off in the data view. While the chart moves (`datamoved`), indicator runs are not
 started and those going on are stopped; one second after the last move
 (`QUIET`, `dataquiet`) they run where it went.

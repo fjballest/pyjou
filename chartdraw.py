@@ -8,10 +8,13 @@
 # boxes and notes go higher still while their rules hold (dataview.goesup):
 # big enough there, labels that fit, fibs on its swings, boxes on prices.
 # In the multi-TF view, a drawing shows only on the pane of its time
-# frame, or the nearest one. Move Here makes it one of another. Changed there, it
-# changes on its own chart. A chart can show one study only, the
-# drawings with that label (see studies.py), and the others are kept as
-# they were (a part of MainWindow, mainwin.py).
+# frame, or the nearest one. Show up to, in its form, takes it up to a
+# time frame whatever the rules (an extended vertical line, on every pane
+# up to it). Move Here and Drawn at make it one of another time frame.
+# Changed there, it changes on its own chart. A
+# chart can show one study only, the drawings with that label (see
+# studies.py), and the others are kept as they were (a part of
+# MainWindow, mainwin.py).
 #
 from datetime import date
 
@@ -25,7 +28,7 @@ from PySide6.QtGui import QUndoCommand
 
 from util.drawbar import savedshapes
 from util.drawing import DRAWVERSION, LineShape, relook, relookfiles
-from util.viewer import namekey
+from util.viewer import addrow, combo, namekey
 
 import mainwin as M
 
@@ -44,19 +47,22 @@ def drawnname(n):
 	kind, d, t = n[len(M.DRAWPFX):].split(":")
 	return (kind, date.fromisoformat(d)), int(t)
 
-class MoveCmd(QUndoCommand):
-	"""drawing it moved to the drawing of another chart, owner (None:
-	that shown), with study: as if drawn there (see movehere)"""
-	def __init__(self, it, owner, study):
-		super().__init__("Move Here")
-		self.it, self.now = it, (owner, study)
-		self.was = (getattr(it, "owner", None), getattr(it, "study", None))
+class AttrCmd(QUndoCommand):
+	"""what a window says of drawing it (see viewer.KEPTKEYS) changed to
+	those of now, {name: value}, called text: its owner and study moved
+	to another chart (see movecmd), the time frame it shows up to"""
+	def __init__(self, it, now, text):
+		super().__init__(text)
+		self.it, self.now = it, dict(now)
+		self.was = {k: getattr(it, k, None) for k in now}
 
 	def redo(self):
-		self.it.owner, self.it.study = self.now
+		for k, v in self.now.items():
+			setattr(self.it, k, v)
 
 	def undo(self):
-		self.it.owner, self.it.study = self.was
+		for k, v in self.was.items():
+			setattr(self.it, k, v)
 
 def mergestudy(shapes, study, shown):
 	"""shapes with those of study (a label, or a tuple of them) replaced by
@@ -182,11 +188,12 @@ class ChartDrawMixin:
 		panes = self.panetfs()
 		starts = {}	# name -> where its shapes start in shapes
 		for k, t in self.sharedcharts(kind, d, tf) + self.globalcharts(gu):
+			keep = None
 			if panes and dataview.nearesttf(t, panes) != tf:	# on the pane of its own time frame
-				continue
+				keep = dataview.allpanes	# but for those on all of them
 			n = self.drawkey(k, t)
 			src = self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
-			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow)
+			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow, keep)
 			if got is None:
 				continue
 			mine, g, src, shown = got
@@ -290,7 +297,7 @@ class ChartDrawMixin:
 		if not self.datamode:
 			return [f"Study: {study or studies.ANONSTUDY}", "Drawn on: capture"]
 		owner = getattr(it, "owner", None)	# drawn on another chart, see sharedcharts
-		tf = int(owner.rsplit(":", 1)[1]) if owner else self.datashowntf
+		tf = self.drawntf(it)
 		where = m15.tfname(tf)
 		if owner and owner.split(":")[1] == "w" and self.datakey[0] != "w":
 			where += " (its week)"
@@ -301,22 +308,62 @@ class ChartDrawMixin:
 
 	def movehere(self, it):
 		"""drawing it, of another time frame's chart, made one of the time
-		frame shown, as if drawn here: global on m15 and above (GLOBALTF,
-		see newdrawn), else of its chart (day or week) in this time frame,
-		in its study (a global one in the study drawn in); one undo step"""
-		tf, owner, study = self.datashowntf, getattr(it, "owner", None), getattr(it, "study", None)
+		frame shown, as if drawn here; one undo step"""
+		self.view.undo.push(self.movecmd(it, self.datashowntf, "Move Here"))
+
+	def movecmd(self, it, tf, text):
+		"""the undo command, called text, that makes drawing it one of time
+		frame tf, as if drawn there: global on m15 and above (GLOBALTF, see
+		newdrawn), else of its chart (day or week; for a global one, that
+		shown) in tf, in its study (a global one in the study drawn in)"""
+		owner, study = getattr(it, "owner", None), getattr(it, "study", None)
 		if tf >= dataview.GLOBALTF:
 			owner, study = self.globalowner(it, tf), dataview.GLOBALSTUDY
-		elif owner is None or drawnname(owner)[0][0] == dataview.GLOBALKIND:
-			host = self.host or self
-			owner = None
-			if study == dataview.GLOBALSTUDY:
-				study = host.drawstudy() or None
 		else:
-			owner = self.drawkey(drawnname(owner)[0], tf)
-		if owner == self.drawkey(self.datakey, tf):
+			key = self.datakey
+			if owner is not None and drawnname(owner)[0][0] != dataview.GLOBALKIND:
+				key = drawnname(owner)[0]
+			owner = self.drawkey(key, tf)
+			if study == dataview.GLOBALSTUDY:
+				study = (self.host or self).drawstudy() or None
+		if owner == self.drawkey(self.datakey, self.datashowntf):	# the chart's own
 			owner = None
-		self.view.undo.push(MoveCmd(it, owner, study))
+		return AttrCmd(it, {"owner": owner, "study": study}, text)
+
+	def drawntf(self, it):
+		"""the time frame drawing it was drawn on: its owner's, or that shown"""
+		owner = getattr(it, "owner", None)	# drawn on another chart, see sharedcharts
+		return drawnname(owner)[1] if owner else self.datashowntf
+
+	def drawingform(self, dlg, it):
+		"""the rows of the properties form dlg of drawing it on a data
+		chart (the view's formfn): Show up to, the time frame it shows up to
+		whatever the rules for when it hides (see dataview.shownupto), and
+		Drawn at, the time frame it is one of (see movecmd); what to do
+		with them when the form closes"""
+		if not self.datamode or not dataview.isshared({"kind": it.kind, "label": getattr(it, "label", "")}):
+			return None
+		tfs = [t for t in m15.TFS if t < m15.DAILY]
+		upto = getattr(it, "upto", None) or 0
+		up = combo([("By the rules", 0)] + [(m15.tfname(t), t) for t in tfs], upto)
+		up.setToolTip("the highest time frame it shows on, whatever the rules for when it hides there; "
+			"an extended vertical line shows on every pane of the multi-TF view up to it")
+		addrow(dlg, "Show up to:", up)
+		drawn = self.drawntf(it)
+		at = combo([(m15.tfname(t), t) for t in tfs], drawn)
+		at.setToolTip("the time frame it is a drawing of, as if drawn there")
+		addrow(dlg, "Drawn at:", at)
+		dlg.uptobox, dlg.drawnbox = up, at	# for the tests
+		def done(ok):
+			if not ok:
+				return []
+			cmds = []
+			if up.currentData() != upto:
+				cmds.append(AttrCmd(it, {"upto": up.currentData() or None}, "Show up to"))
+			if at.currentData() != drawn:
+				cmds.append(self.movecmd(it, at.currentData(), "Drawn at"))
+			return cmds
+		return done
 
 	def relookall(self, kind, old, new):
 		"""Edit All of a saved look (see DrawBar.relookfn): the drawings

@@ -187,3 +187,40 @@ check(on15({**box, "rect": [START, 999, 60 * 25, 29]}) == [], "nor across two ca
 check(on15({**box, "label": "a label far longer than half the box " * 3}) == [], "nor with a label longer than half the box")
 check(dataview.isnote({"kind": "line", "note": [{"nid": "x"}]}) and dataview.isnote({"kind": "rect", "note": [{"nid": "x"}]})
 	and not dataview.isnote({"kind": "fib", "note": [{"nid": "x"}]}), "lines and boxes can be notes, fibs not")
+
+# ---- Show up to: a time frame it shows up to, whatever the rules (Dec 27)
+g60 = dataview.Geom(low, "d", DAY, 60, low)
+def on60(*shapes):
+	src = {"version": 1, "space": dataview.TIMEPRICE, "shapes": list(shapes)}
+	got = dataview.sharedshapes(low, ("d", DAY), 1, src, g60.unzoomed(), None, lambda: low)
+	return got[3] if got else []
+short = {**line, "extend": "after", "label": "EQHs"}
+check(on15(short) == [], "a short level with a long label is hidden on m15 by the rules")
+check(on15({**short, "upto": 15}) == [{**short, "upto": 15}], "shown up to m15, it shows there")
+check(on60({**short, "upto": 15}) == [], "not above it")
+check(on60({**short, "upto": 60}) == [{**short, "upto": 60}], "up to h1, on h1 too")
+nobox = {"kind": "rect", "rect": [START + 600, 1000, 1200, 10], "color": "#000000", "width": 1}
+check(on15(nobox) == [] and on15({**nobox, "upto": 30}) == [{**nobox, "upto": 30}], "a box on no prices, shown up to m30")
+text = {"kind": "text", "pos": [START + 600, 1010], "text": "hi", "color": "#000000", "width": 1}
+check(on60(text) == [] and on60({**text, "upto": 60}) == [{**text, "upto": 60}], "a text box past its reach too")
+circle = {"kind": "circle", "rect": [START + 600, 1000, 1200, 10], "color": "#000000", "width": 1}
+check(not dataview.goesup(circle, 1, 15) and dataview.goesup({**circle, "upto": 15}, 1, 15),
+	"an ellipse, which has no rules, goes up when shown up to a time frame")
+check(dataview.goesup({**circle, "upto": 1}, 1, 1), "on its own time frame always")
+check(not dataview.goesup({**line, "upto": 3}, 1, 5), "and not above that time frame even of m1 to m5 (BOTHWAYS)")
+vline = {"kind": "line", "p1": [START + 600, 1000], "p2": [START + 600, 1010], "extend": "across", "color": "#000000", "width": 1}
+check(dataview.allpanes({**vline, "upto": 15}) and not dataview.allpanes(vline)
+	and not dataview.allpanes({**short, "upto": 15}), "an extended vertical line shown up to a time frame goes on every pane")
+
+# in the multi-TF view: on the m5 pane too
+w.pending[w.drawkey(("d", DAY), 1)] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [{**vline, "upto": 5}]}
+w.datatf = 1
+w.showdata(("d", DAY), force=True)
+w.setmultitf(True)
+settle()
+m1, m5 = w.panes[1], w.panes[5]
+check(has(m1, 1) and has(m5, 5), "the m1 vertical line shown up to m5 is on the m1 and m5 panes")
+w.pending[w.drawkey(("d", DAY), 1)] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [{**line, "upto": 5}]}
+check(has(m1, 1) and not has(m5, 5), "another line shown up to m5 only on its own pane")
+w.setmultitf(False)
+settle()
