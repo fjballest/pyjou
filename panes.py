@@ -772,7 +772,6 @@ class PanesMixin:
 		moves on it doesn't wait for them"""
 		if M.following:
 			return
-		self.followat = self.viewhours()
 		t = getattr(self, "followtimer", None)
 		if t is None:
 			t = self.followtimer = QTimer(self)
@@ -781,10 +780,12 @@ class PanesMixin:
 		t.start(self.FOLLOWMS)
 
 	def follownow(self):
-		"""the charts in sync moved to show the time followtime left"""
+		"""the charts in sync moved to show the time in the middle of this
+		one now: not the one of when followtime was called, which a change
+		of day since (not by hand) leaves behind"""
 		if not isValid(self):
 			return
-		at = getattr(self, "followat", None)
+		at = self.viewhours()
 		if at is None or M.following:
 			return
 		M.following = True

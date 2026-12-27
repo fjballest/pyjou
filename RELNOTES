@@ -1,3 +1,6 @@
+	- Charts in sync follow where a chart scrolled by hand is when they
+	  follow it, not where it was: a change of day just after a scroll
+	  sent them back to the old time (test_news failed now and then).
 	- Drawings match across time frames. With the magnet on, a point
 	  put on a higher time frame goes to the first m1 candle making
 	  that price (the first at the high or low, the first or last for

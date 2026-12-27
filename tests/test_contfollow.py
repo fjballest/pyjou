@@ -187,6 +187,17 @@ for mover in (w1, panes[60]):
 	check(all(abs(p.pendinggeom(p.datageom).vt1 - p.pendinggeom(p.datageom).t0 - spans[tf]) < 1e-6 for tf, p in panes.items()),
 		"the panes' scales kept")
 	check(abs(w2.pendinggeom(w2.datageom).vt1 - w2.pendinggeom(w2.datageom).t0 - w2span) < 1e-6, "and the window's")
+# a scroll by hand, then a change of day (not by hand) before the others
+# follow it: they follow the day shown then, not the time left behind
+# (test_news failed now and then on it, Dec 27)
+p = panes[60]
+day = w1.datakey[1]
+other = next(k for k in w1.datapanel.rows if k[0] == "d" and abs((k[1] - day).days) > 1)
+g = p.pendinggeom(p.datageom)
+p.setdataview(g.panned((g.vt1 - g.t0) * -0.3, 0))
+w1.showdata(other)
+settle()
+check(shows(w2, p.viewhours()) and all(shows(q, p.viewhours()) for q in panes.values()), "followed where it is when they follow")
 w1.setmultitf(False)
 w2.close()
 w1.close()
