@@ -4,7 +4,8 @@
 # days around its own still scrolls on; a synced window keeps its place
 # and scales while the other moves within what it shows, and only pans
 # to it, its scales kept, when it goes out of it; Return on a chart moves
-# the others to it and leaves that one as it was.
+# the others to it and leaves that one as it was; in the multi-TF view,
+# any pane scrolled moves the others and the synced windows the same way.
 #
 import os
 import sys
@@ -163,6 +164,30 @@ settle()
 check(place(w2) == before and w2.datakey == key, "Return on h4 leaves h4 as it was")
 check(w1.datageom.where(hours, w1.datageom.bot) is not None, "and m15 shows that time")
 check(abs(w1.datageom.when(*w1.datageom.where(hours, w1.datageom.bot))[0] - hours) < 0.01, "at that time")
+
+# the multi-TF view (m15 data only: the panes under it drawn in m15):
+# scrolling any of its charts moves every chart in sync that doesn't
+# show its time, the panes and the other window alike
+def shows(w, at):
+	g = w.pendinggeom(w.datageom)
+	t = g.tat(at)
+	return t is not None and g.t0 - 1e-6 <= t <= g.vt1 + 1e-6
+
+w1.setmultitf(True)
+settle()
+panes = {tf: p for tf, p in w1.multiwins() if p.datageom is not None and p.datageom.ok}
+check(len(panes) == 6, "six panes with charts")
+spans = {tf: p.pendinggeom(p.datageom).vt1 - p.pendinggeom(p.datageom).t0 for tf, p in panes.items()}
+w2span = w2.pendinggeom(w2.datageom).vt1 - w2.pendinggeom(w2.datageom).t0
+for mover in (w1, panes[60]):
+	for _ in range(25):
+		pan(mover, -0.3, 1)
+		at = mover.viewhours()
+		check(all(shows(p, at) for p in panes.values()) and shows(w2, at), f"{m15.tfname(mover.datatf)} moved: all show its time")
+	check(all(abs(p.pendinggeom(p.datageom).vt1 - p.pendinggeom(p.datageom).t0 - spans[tf]) < 1e-6 for tf, p in panes.items()),
+		"the panes' scales kept")
+	check(abs(w2.pendinggeom(w2.datageom).vt1 - w2.pendinggeom(w2.datageom).t0 - w2span) < 1e-6, "and the window's")
+w1.setmultitf(False)
 w2.close()
 w1.close()
 print("ALL OK")

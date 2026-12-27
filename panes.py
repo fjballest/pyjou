@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 import os
 import time
-from PySide6.QtCore import QPoint, QPointF, QRect, Qt
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt, QTimer
 from PySide6.QtGui import (
 	QAction, QKeySequence
 )
@@ -27,6 +27,8 @@ def tradingday(hours):
 	if hours - d.toordinal() * 24 > m15.DAYEND:
 		d += timedelta(days=1)
 	return d
+
+FOLLOWEDGE = 0.1	# of the width, how far in from its edge a chart following another shows its time
 
 class PanesMixin:
 	"""the multi-TF view: the panes of time frames, made, laid out, kept in sync, captured"""
@@ -702,8 +704,9 @@ class PanesMixin:
 		n = multitf.weekdays(a, b) + 1
 		if n > self.MAXCONTN:
 			return False
-		w.contn = max(w.contn or 0, n)
-		w.showdata(w.datakey, force=True)
+		if n > (w.contn or 0):	# else it has those days: drawn as it is
+			w.contn = n
+			w.showdata(w.datakey, force=True)
 		return w.datageom is not None and w.datageom.ok and w.pendinggeom(w.datageom).tat(hours) is not None
 
 	def syncdouble(self, ev):
@@ -735,12 +738,75 @@ class PanesMixin:
 		hours, price = g.when(q.x(), q.y())
 		fx, fy = (q.x() - g.L) / g.pw, (q.y() - g.T) / g.ph
 		moved = set()
-		for h, w in targets:
-			if h.movechart(w, hours, price, fx, fy):
-				moved.add(h)
+		M.following = True	# those moved don't move the others, this one included
+		try:
+			for h, w in targets:
+				if h.movechart(w, hours, price, fx, fy):
+					moved.add(h)
+		finally:
+			M.following = False
 		for h in moved:
 			h.multititles()
 		return True
+
+	def synccharts(self):
+		"""the other charts that move with this one: the panes of its
+		multi-TF view, the synced windows (see syncgroup) and their panes"""
+		host = self.host or self
+		charts = [w for _, w in host.multiwins() if w is not self] if host.multion() else []
+		for o in host.syncgroup():
+			charts += [w for _, w in o.multiwins()] if o.multion() else [o]
+		return charts
+
+	FOLLOWMS = 60	# ms after a move by hand the charts in sync with it follow: a burst of moves, once
+
+	def followtime(self):
+		"""this chart moved by hand: every chart in sync with it (see
+		synccharts) shows the time in the middle of its view, moved only
+		when it doesn't, its scales kept (see showtime); soon, not now,
+		so this one scrolls on without waiting for them"""
+		if M.following:
+			return
+		self.followat = self.viewhours()
+		if not getattr(self, "followsoon", False):
+			self.followsoon = True
+			QTimer.singleShot(self.FOLLOWMS, self.follownow)
+
+	def follownow(self):
+		"""the charts in sync moved to show the time followtime left"""
+		if not isValid(self):
+			return
+		self.followsoon = False
+		at = getattr(self, "followat", None)
+		if at is None or M.following:
+			return
+		M.following = True
+		try:
+			for w in self.synccharts():
+				w.showtime(at)
+				if getattr(w, "datamoving", False):	# moved with this one: its indicators run when this one stops too
+					w.datamoved()
+		finally:
+			M.following = False
+
+	def showtime(self, at):
+		"""time at (see Geom.when) shown in the continuous chart, its scales
+		kept: as it is when it does; a pane grows to its day, a window goes
+		to the day or week of it (see carryview)"""
+		g = self.datageom
+		if not self.datamode or not self.continuous() or g is None or not g.ok or g.periods or self.datakey is None:
+			return
+		if self.host is not None or (self.host or self).multion():
+			host, cur = self.host or self, self.pendinggeom(g)
+			first = at - (cur.vt1 - cur.t0) * FOLLOWEDGE	# its start, with at near the left (t of a day chart: hours)
+			if cur.tat(first) is None and not host.paneto(self, first) and cur.tat(at) is None:
+				return
+			self.carryview(self.datakey, at)
+			return
+		d = tradingday(at)
+		to = ("w", d - timedelta(days=d.weekday())) if self.datakey[0] == "w" else ("d", d)
+		if to in self.datapanel.rows:
+			self.carryview(to, at)
 
 	def otherwindows(self):
 		"""the other main windows in the data view on this one's journal"""
@@ -887,8 +953,9 @@ class PanesMixin:
 		"""in the continuous view, the chart of data row to (of the kind
 		shown) shown at the times and prices shown now, its scales kept:
 		the same place, named after another day or week. With at, a time
-		(see Geom.when) not in that view, moved to have it in the middle,
-		its prices moved to its candles (see Geom.withcandles). The one way a continuous chart
+		(see Geom.when) not in that view, moved just past it, FOLLOWEDGE
+		in from the edge it went out by (in the middle when the view
+		isn't near), its prices moved to its candles (see Geom.withcandles). The one way a continuous chart
 		goes to another day or week as it moves (scrolled, following
 		another window, synced); True when it did, False when it can't
 		(not continuous, another kind, nowhere to put it)"""
@@ -916,7 +983,8 @@ class PanesMixin:
 				return False
 			cur, off = ng, 0
 		if t is not None and (v is None or not v[2] <= t <= v[3]):
-			t0 = t - span / 2
+			fx = 0.5 if v is None else FOLLOWEDGE if t < v[2] else 1 - FOLLOWEDGE
+			t0 = t - fx * span
 			v = (*cur.withcandles(top, bot, t0 + off, t0 + off + span), t0, t0 + span)
 		if to == self.datakey:
 			if v != (top, bot, t0now, t1now):

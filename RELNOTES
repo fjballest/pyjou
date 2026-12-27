@@ -1,3 +1,11 @@
+	- Continuous data charts in sync follow each other the same way
+	  everywhere: scrolling any pane of a multi-TF view (not only its
+	  m15 one) or any window moves the other panes and the synced
+	  windows, each only when the time isn't in its view, kept just
+	  inside its edge, scales kept (before, the other window followed
+	  the m15 pane and the panes stayed). They follow a moment after,
+	  so the chart scrolled doesn't wait for them. A chart held at the
+	  end of the days it has takes more of them, so it scrolls on.
 	- Moving a data chart in time (scroll, drag, a synced window
 	  following) moves its prices with the candles, as far apart, so
 	  they stay in view: all of them when they fit, else filling the

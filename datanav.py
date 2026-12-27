@@ -59,7 +59,8 @@ class DataNavMixin:
 		"""show view v (see Geom) of the data chart, soon: a burst of
 		scrolls or pinches is drawn once"""
 		key = (*self.datakey, self.datashowntf)
-		if v == (self.datazooms.get(key)):
+		if v == (self.datazooms.get(key)):	# held at the end of the days it has: more of them, if there are
+			self.widen(v)
 			return
 		self.scrolledpast = True	# by hand: past its now, a pane's candles go on (see followednow)
 		self.datamoved()
@@ -67,6 +68,7 @@ class DataNavMixin:
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
+		self.followtime()
 		if self.reanchor(v) or self.widen(v):
 			return
 		if getattr(self, "dataviewsoon", False):	# drawn when the last one is a moment old
@@ -528,6 +530,7 @@ class DataNavMixin:
 			self.datazooms.pop(key, None)
 		else:
 			self.datazooms[key] = v
+		self.followtime()
 		if self.reanchor(v) or self.widen(v):	# on into the day or week around, or more days: the drag goes on from there
 			p.update(g=self.datageom, key=(*self.datakey, self.datashowntf), at=p.get("last", p["at"]), view=None,
 				prev=p.get("last", p["at"]), acc=QPointF(0, 0))
