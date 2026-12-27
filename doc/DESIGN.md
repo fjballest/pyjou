@@ -874,7 +874,14 @@ saying its `owner` (the `pending` name of its chart; `ImageView` keeps it
 on the item: `ownedshape`, `owneddict`, and `clearall` leaves those).
 From a lower time frame (`BOTHWAYS`, m1 to m5) fibs and lines show only
 when big enough there (`bigenough`: `MINCANDLES` candles, a fib's levels
-`MINGAP` pixels apart). `sharedshapes` gives the owner's shapes shown, in
+`MINGAP` pixels apart), fibs only with points 1 and 2 on swings there
+(`onswings`, `Geom.swingat`, `isswing`: at the high or low of its candle,
+not under or over the `SWINGSIDE` candles each side). In the multi-TF
+view (`chartdraw.panetfs`) a chart takes only those of the time frames
+its own is the nearest pane to (`nearesttf`), global ones too;
+`savelayout` calls `redrawpanes` when the time frames of the panes
+change. The magnet (`Geom.snap`) puts a point on the first candle of
+the lowest time frame making that price (`Geom.finest`). `sharedshapes` gives the owner's shapes shown, in
 order, kept in `datashared`; `keepshared`, from `drawchanged`, gives each
 owner back those when they changed (the ones not shown stay as they
 were), moved back onto its chart, pending there; `sharedchanged`

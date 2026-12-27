@@ -493,6 +493,9 @@ or M with the chart focused) makes the points of what is drawn, and of
 the handles dragged, go to the open, high, low or close of the candle
 nearest: that of the candle under the mouse (or next to it) nearest in
 price, when it is within a few pixels of the mouse (16 on the screen).
+On a time frame above m1 the point goes to the first m1 candle making
+that price (the first at the high or low, the first for the open, the
+last for the close), so it is on that candle on the m1 chart too.
 Points away from the candles, far above or below their prices, out in the
 margin or over the axes, stay where clicked. The magnet stays on or off for every chart until
 pressed again; it is not shown on the captures.
@@ -772,7 +775,12 @@ What is drawn on a chart in a time frame shows also on the charts of the
 same moment in that time frame and in those below it (under D): a level
 drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
-its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there); an extended line always shows. A text box never hides candles: when a
+its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there), a fib also only
+when its points 1 and 2 are still swing highs or lows there; an
+extended line always shows. In the multi-TF view a drawing shows only on
+the pane of the time frame it was drawn on, or of the nearest one (m3
+is nearer m5 than m1), global ones too; other windows show them as
+said. A text box never hides candles: when a
 change of scale or time frame puts candles under it, it is shown at the
 nearest place clear of them, and kept where you put it.
 
