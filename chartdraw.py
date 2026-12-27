@@ -4,8 +4,9 @@
 # charts of the same moment. What is drawn on
 # a chart in a time frame shows on the charts of that time frame and of
 # those below it (under a day's) of its day, its week, or the days of its
-# week; m1 to m5 show each other's too (dataview.BOTHWAYS), fibs only on
-# swings of the higher one. In the multi-TF view, a drawing shows only on
+# week; m1 to m5 show each other's too (dataview.BOTHWAYS); fibs, lines
+# and notes go higher still while their rules hold (dataview.goesup):
+# lines and fibs big enough there, fibs on its swings. In the multi-TF view, a drawing shows only on
 # the pane of its time frame, or the nearest one. Changed there, it
 # changes on its own chart. A chart can show one study only, the
 # drawings with that label (see studies.py), and the others are kept as
@@ -118,10 +119,10 @@ class ChartDrawMixin:
 			return set(self.data.drawntfs(*k)) | {int(n[len(pfx):]) for n in self.pending if n.startswith(pfx)}
 		return dataview.sharedcharts(kind, d, tf, tfsof)
 
-	def globalcharts(self, gu, tf):
+	def globalcharts(self, gu):
 		"""the global drawings (dataview.GLOBALKIND, by month) that show on
-		the chart of geometry gu in tf: those drawn on tf or above whose
-		times reach it, of any month, saved or not: [(key, tf)]"""
+		the chart of geometry gu: those whose times reach it, of any month
+		and time frame (see dataview.goesup), saved or not: [(key, tf)]"""
 		if self.data is None:
 			return []
 		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
@@ -133,7 +134,7 @@ class ChartDrawMixin:
 		def reachof(k, t):
 			return dataview.reach(pend[(k, t)]) if (k, t) in pend else self.data.digest(*k, t, dataview.reach)
 		kept = set(self.data.drawnof(dataview.GLOBALKIND)) | set(pend)
-		return dataview.globalcharts(gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1]), tf, kept, reachof)
+		return dataview.globalcharts(gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1]), kept, reachof)
 
 	def globalowner(self, it, tf):
 		"""the pending name of the global drawings drawing it (on the chart
@@ -158,7 +159,7 @@ class ChartDrawMixin:
 		shapes = list((own or {}).get("shapes", []))
 		panes = self.panetfs()
 		starts = {}	# name -> where its shapes start in shapes
-		for k, t in self.sharedcharts(kind, d, tf) + self.globalcharts(gu, tf):
+		for k, t in self.sharedcharts(kind, d, tf) + self.globalcharts(gu):
 			if panes and dataview.nearesttf(t, panes) != tf:	# on the pane of its own time frame
 				continue
 			n = self.drawkey(k, t)
@@ -304,7 +305,7 @@ class ChartDrawMixin:
 			if w is self or w.datakey is None or w.datageom is None or not w.view.hasimage():
 				continue
 			tf = w.datashowntf
-			others = w.sharedcharts(*w.datakey, tf) + w.globalcharts(w.datageom.unzoomed(), tf)
+			others = w.sharedcharts(*w.datakey, tf) + w.globalcharts(w.datageom.unzoomed())
 			mine = [w.drawkey(w.datakey, tf)] + [w.drawkey(k, t) for k, t in others]
 			if set(names) & set(mine):
 				w.reloaddrawing()

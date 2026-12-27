@@ -162,3 +162,13 @@ w.datatf = 5
 w.showdata(("d", DAY), force=True)
 settle()
 check(has(w, 5), "out of the multi-TF view, on m5 as before")
+
+# ---- fibs, lines and notes go up past m5 while their rules hold (Dec 27)
+g15 = dataview.Geom(low, "d", DAY, 15, low)
+def on15(*shapes):
+	src = {"version": 1, "space": dataview.TIMEPRICE, "shapes": list(shapes)}
+	got = dataview.sharedshapes(low, ("d", DAY), 1, src, g15.unzoomed(), None, lambda: low)
+	return got[3] if got else []
+box = {"kind": "rect", "rect": [START + 600, 1000, 1200, 10], "color": "#000000", "width": 1}
+level = {**line, "extend": "after"}
+check(on15(level, box) == [level], "an m1 level shows on m15, a box doesn't")

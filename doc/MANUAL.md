@@ -777,7 +777,9 @@ drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
 its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs and lines, which show on a higher one only when they take three of its candles at least (and a fib's levels are a few pixels apart there), a fib also only
 when its points 1 and 2 are still swing highs or lows there; an
-extended line always shows. In the multi-TF view a drawing shows only on
+extended line always shows. Fibs, lines and notes go higher still, on
+any time frame under D (an m1 fib on h1), by those same rules; other
+drawings of m1 to m5 stop at m5. In the multi-TF view a drawing shows only on
 the pane of the time frame it was drawn on, or of the nearest one (m3
 is nearer m5 than m1), global ones too; other windows show them as
 said. A text box never hides candles: when a
@@ -795,9 +797,7 @@ all. The menu then says what it is a note for, and **Not a Note** makes
 it a plain text box again. A note shows on higher time frames while all
 it is for shows there: its drawings, its swings still swings (a high
 or low not under or over the candles next to it; a point a candle off
-it still finds it), and its candles three or more there. What is drawn
-on m1 to m5 shows only up to m5, so a note for it shows only up to m5
-too.
+it still finds it), and its candles three or more there.
 
 It stays the drawing of the chart it was made on:
 moved, changed or deleted on a lower one, it changes there, and **Save**
@@ -1083,7 +1083,8 @@ too.
 
 What is drawn on m15 and above (h1, h4, D...) goes in the **global**
 study, not in the one shown: it shows with every study, on every chart of
-its time frame and below whose times it reaches, whatever the day, week
+its time frame and below whose times it reaches (its fibs, lines and
+notes also above, by the rules of lower time frames above), whatever the day, week
 or month (an h4 level extended right shows on the days after it, across
 months too); only hiding the drawings hides it. Put in a study (Study…,
 or Put Selected In), a global drawing becomes the chart's own, of that

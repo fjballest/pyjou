@@ -881,7 +881,9 @@ or week in a time frame under D shows those of the same day, of its week
 (`dataview.sharedrawing`, `Geom.utcat`, the inverse of `tx`), each shape
 saying its `owner` (the `pending` name of its chart; `ImageView` keeps it
 on the item: `ownedshape`, `owneddict`, and `clearall` leaves those).
-From a lower time frame (`BOTHWAYS`, m1 to m5) fibs and lines show only
+From a lower time frame (all kinds within `BOTHWAYS`, m1 to m5; from
+further down only fibs, lines and notes, `goesup`, global ones too in
+`globalcharts`) fibs and lines show only
 when big enough there (`bigenough`: `MINCANDLES` candles, a fib's levels
 `MINGAP` pixels apart), fibs only with points 1 and 2 on swings there
 (`onswings`, `Geom.swingat`, `isswing`: at the high or low of the

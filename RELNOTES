@@ -1,3 +1,9 @@
+	- Fibs, lines and notes drawn on a lower time frame show on every
+	  higher one under D (an m1 fib on h1, an m15 level on h4), while
+	  the rules for hiding them hold there: lines and fibs over three
+	  candles, a fib's levels apart and its points 1 and 2 on swings,
+	  a note's targets shown. Other drawings stop where they did (m1 to
+	  m5 each other's, m15 and above on their own and below).
 	- Note for…: a drag across candles picks them, it no longer moves
 	  the chart; a click again at the same place drops what the last
 	  click there picked and picks the next drawing under it, then the

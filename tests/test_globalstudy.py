@@ -125,7 +125,9 @@ check(nl.owner == novname, "drawn on 30 Nov: November's")
 g = shown(date(2026, 12, 3))
 check(len(globals_(date(2026, 12, 3))) == 2, "November's level shows on 3 Dec too: storage is not a boundary")
 g = shown(date(2026, 12, 3), tf=60)
-check(not globals_(date(2026, 12, 3), 60), "not on h1: drawn on m15, they show on m15 and below")
+check(len(globals_(date(2026, 12, 3), 60)) == 2, "on h1 too: lines go up (Francisco, Dec 27, see dataview.goesup)")
+g = shown(date(2026, 12, 2), tf=60)
+check(not [x for x in globals_(date(2026, 12, 2), 60) if isinstance(x, RectShape)], "but not the box: no rule hides it there")
 
 # ---- saved by month, read back ----
 w.savedrawings()

@@ -1758,7 +1758,7 @@ def instudy(sh, study):
 	return study is None or label == GLOBALSTUDY or label in studylabels(study)
 
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
-BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings show on each other's (m1 to m5); the rest show on those below only
+BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings all show on each other's (m1 to m5); higher, only some (see goesup)
 TEXTREACH = 2	# a text box shows on time frames up to this many times its own (m1's on m2, not m5: too big there)
 
 def isshared(sh):
@@ -1769,9 +1769,9 @@ def isshared(sh):
 def sharedcharts(kind, d, tf, tfsof):
 	"""the charts whose drawings show on that of day or week d in tf
 	too: those of d, of the week of day d or of the days of week d, in
-	tf and the time frames above it (and m1 and m5 each other's, see
-	BOTHWAYS), under a day's, with something drawn (tfsof((kind, date)):
-	the time frames drawn on that chart): [((kind, date), tf)]"""
+	any time frame under a day's (those below tf give only some of
+	their drawings, see goesup), with something drawn (tfsof((kind,
+	date)): the time frames drawn on that chart): [((kind, date), tf)]"""
 	if kind not in ("d", "w") or tf >= m15.DAILY:
 		return []
 	if kind == "d":
@@ -1780,8 +1780,7 @@ def sharedcharts(kind, d, tf, tfsof):
 		keys = [("w", d)] + [("d", d + timedelta(days=k)) for k in range(5)]
 	got = []
 	for k in keys:
-		got += [(k, t) for t in sorted(tfsof(k)) if (tf <= t or {tf, t} <= BOTHWAYS)
-			and t < m15.DAILY and (k, t) != ((kind, d), tf)]
+		got += [(k, t) for t in sorted(tfsof(k)) if t < m15.DAILY and (k, t) != ((kind, d), tf)]
 	return got
 
 def nearesttf(tf, tfs):
@@ -1793,18 +1792,18 @@ def monthkey(d):
 	"""the key of the global drawings of the month of day d"""
 	return (GLOBALKIND, date(d.year, d.month, 1))
 
-def globalcharts(u0, u1, tf, kept, reachof):
-	"""the global drawings that show on a chart of tf from UTC time u0
-	to u1: of any month (the month only says where they are kept), drawn
-	on tf or above, whose times reach it (reachof(key, t): the times
+def globalcharts(u0, u1, kept, reachof):
+	"""the global drawings that show on a chart from UTC time u0 to u1:
+	of any month (the month only says where they are kept), of any time
+	frame (those below the chart's give only some, see goesup), whose
+	times reach it (reachof(key, t): the times
 	its drawings cover, see reach); kept: the (key, t) there are.
 	[(key, t)]"""
 	got = []
 	for k, t in sorted(kept):
-		if t >= tf:
-			a, b = reachof(k, t)
-			if a <= u1 and b >= u0:
-				got.append((k, t))
+		a, b = reachof(k, t)
+		if a <= u1 and b >= u0:
+			got.append((k, t))
 	return got
 
 def reach(drawing):
@@ -1855,11 +1854,11 @@ def sharedshapes(data, k, t, src, gu, study, low):
 			return None
 		src = fitted(src, g, t)	# in times and prices: put on this chart as they are
 		mine = src["shapes"]
-	mine = [sh for sh in mine if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf)]
+	mine = [sh for sh in mine if isshared(sh) and instudy(sh, study) and reaches(sh, t, gu.tf) and goesup(sh, t, gu.tf)]
 	if not mine:
 		return None
 	shapes = onchart({**src, "shapes": mine}, gu)["shapes"]
-	if t < gu.tf:	# from a lower time frame (BOTHWAYS): fibs and lines only when big enough here, fibs on its swings
+	if t < gu.tf:	# from a lower time frame: fibs and lines only when big enough here, fibs on its swings
 		both = [(sh, m) for sh, m in zip(shapes, mine) if bigenough(sh, gu) and onswings(m, gu)]
 		shapes, mine = [sh for sh, _ in both], [m for _, m in both]
 		if not shapes:
@@ -1894,6 +1893,15 @@ def bigenough(sh, g):
 		if gaps and min(gaps) * abs(y2 - y1) < MINGAP:
 			return False
 	return True
+
+def goesup(sh, t, tf):
+	"""whether shape sh of a chart in t can show on one in tf (see
+	sharedshapes): any of tf and below, and of BOTHWAYS each other's;
+	from further down only those with rules for when they hide there:
+	fibs and lines (bigenough, onswings) and notes (labels.shownote)"""
+	if tf <= t or {t, tf} <= BOTHWAYS:
+		return True
+	return sh.get("kind") in ("fib", "line") or (sh.get("kind") == "text" and bool(sh.get("note")))
 
 def onswings(sh, g):
 	"""whether shape sh (kept in times and prices), of a chart of a lower
