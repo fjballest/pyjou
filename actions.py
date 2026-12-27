@@ -51,6 +51,8 @@ class ActionsMixin:
 		self.saveact = self.mkaction("&Save", self.savedrawings, "save",
 			QKeySequence.StandardKey.Save, "save the drawings and notes written")
 		self.saveact.setIconText("Save")
+		self.saveasact = self.mkaction("Save &As…", self.saveas, None, None,
+			"save a copy of the journal, to use on another machine: a folder, or zip files to send")
 		self.aliasact = self.mkaction("&Aliases…", self.editaliases, None, None,
 			"words a search word also finds, like news: NFP, PPI, CPI")
 		self.saveact.setEnabled(False)
@@ -387,6 +389,7 @@ class ActionsMixin:
 		f.addAction(self.openact)
 		f.addMenu(self.recentmenu)
 		f.addAction(self.saveact)
+		f.addAction(self.saveasact)
 		f.addAction(self.stopeditact)	# while trades of RoadBook are edited
 		f.addAction(self.addact)
 		f.addAction(self.trashact)

@@ -1,3 +1,11 @@
+	- File ▸ Save As… saves a copy of the journal to use on another
+	  machine: a folder, or, with Compress, zip files of at most a
+	  size each (1000 MB by default) that unzipped together give it
+	  back. It carries in its lib folder what it needs from
+	  ~/lib/dayjournal (conditions, aliases, news dates, indicators,
+	  their configurations and settings), taken by the DayJournal
+	  opening it where it has none of its own; the indicator runs
+	  (indcache) and studies' backups are left out.
 	- File ▸ Export in the data view saves a PNG of each study
 	  (Export All: of every row of the list; Export Selected: of the
 	  row shown, or its chart when it has none), named day261202-london.png,

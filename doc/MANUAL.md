@@ -37,6 +37,23 @@ another one picked. These settings are kept in the journal, in
 `journal.txt` (a `name = value` line each), and can be changed in Settings; a journal without them gets
 them from its folder's name and its data.
 
+**File ▸ Save As…** saves a copy of the journal open, its drawings and
+notes saved first, to use somewhere else or on another machine; the
+journal open stays the one open. The copy is a folder (next to the
+journal by default, `DayJournalNQ-copy`), or, with **Compress**, zip files
+in a folder, to send: as many as it takes for none to be over the size
+given (1000 MB by default), `DayJournalNQ-1of3.zip` and so on, each with
+whole files under the journal's folder name, so unzipping them all in
+one place gives the journal back. The copy takes with it what the journal
+needs that DayJournal keeps for every journal (in `~/lib/dayjournal`):
+the conditions and aliases, the news dates and holidays fetched, the
+indicators (imported or from folders of your own) with their saved
+configurations, and which of them are on with their inputs. It keeps
+them in its `lib` folder, and the DayJournal opening it takes each one
+where it has none of its own yet (its own settings win). The indicator
+runs kept (`indcache`) are left out, as they are made again, and so are
+the backups of the studies.
+
 **File ▸ New Window** (⌥⌘N) opens another window on the same journal and
 image. Use it to look at two images at once, or open another journal in it.
 Each window has its own search, list and drawings; notes and drawings saved

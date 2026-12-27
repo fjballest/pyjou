@@ -46,6 +46,7 @@ import news
 from util.upath import showpath, samepath, uniqpaths
 import autofeed
 import jconf
+import libfiles
 import indicators
 import dataview	# (mainwin.dataview, for the tests)
 from dataview import ChartItem, DataPanel, drawpts  # noqa: F401 (ChartItem: mainwin.ChartItem)
@@ -1248,9 +1249,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		host, a pane of host's multi-TF view (see mkpane) instead"""
 		super().__init__()
 		if news.FETCHED is None:	# the news dates fetched, for every journal
-			news.FETCHED = os.path.join(libdir(), "news.txt")
+			news.FETCHED = os.path.join(libdir(), news.NEWSFILE)
 		if indicators.DIR is None:	# the Pine indicators imported, for every journal
-			indicators.setup(os.path.join(libdir(), "indicators"), settings)
+			indicators.setup(os.path.join(libdir(), libfiles.INDDIR), settings)
 		self.dataoverlay = None	# what the indicators draw on the data chart
 		self.indon = list(indicators.enabled())	# the indicators on in this window (a new one starts with the last chosen)
 		self.indhidden = False	# all hidden (Show Indicators off), those on kept (see shownind)
@@ -1676,6 +1677,20 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		d = newjournal.ask(self)
 		if d:
 			self.openjournal(d)
+
+	def saveas(self):
+		"""File ▸ Save As…: a copy of the journal, its drawings and notes
+		saved first, to use elsewhere; this one stays open"""
+		import saveas
+		if self.journal is None:
+			return
+		if not self.savedrawings():
+			QMessageBox.warning(self, "Save As", "Some drawings or notes could not be saved: "
+				"the copy would not have them.")
+			return
+		written = saveas.ask(self.journal.dir, self)
+		if written:
+			self.statusBar().showMessage("Saved " + ", ".join(showpath(p) for p in written), 10000)
 
 	def choosejournal(self):
 		start = self.journal.dir if self.journal else (defaultjournals() or [None])[0]
