@@ -1901,8 +1901,9 @@ def onswings(sh, g):
 
 def reaches(sh, t, tf):
 	"""whether shape sh of a chart in t shows on one in tf: a text box
-	only up to TEXTREACH times t"""
-	return sh.get("kind") != "text" or tf <= TEXTREACH * t
+	only up to TEXTREACH times t, unless it is a note (see labels.py,
+	which says when those show)"""
+	return sh.get("kind") != "text" or bool(sh.get("note")) or tf <= TEXTREACH * t
 
 def studykey(label):
 	"""to sort labels as people do: trade2 before trade10"""
