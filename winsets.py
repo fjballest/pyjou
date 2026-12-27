@@ -3,12 +3,13 @@
 # screen), and what each shows (view, day, time frame, multi-TF and its
 # layout, indicators, panels, sync), saved under a name (named.py) as
 # JSON in ~/lib/dayjournal/winsets, to go back to them. PLAIN, DayJournal's
-# own, is one window as it opens.
+# own, is one window as it opens. Quitting while one is in use keeps the
+# windows open then, and DayJournal starts again with them.
 #
 import json
 import os
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QObject, QTimer
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from shiboken6 import isValid
 
@@ -19,6 +20,38 @@ from util import winlayout
 PLAIN = "Plain"	# one window, as DayJournal opens: no multi-TF, list and notes shown
 HEAD = "# DayJournal window configuration (JSON)"
 TITLE = "Window Configurations"
+LASTKEY = "lastwinset"	# settings: the windows open at quit, a configuration in use (see savelastwinset)
+
+quitsaved = False	# while quitting, the windows open were kept: closing them one by one keeps nothing
+
+def quitting():
+	"""DayJournal quits: the windows open are kept before any of them
+	closes, until the next turn of the event loop (it quits before it,
+	unless a window stays)"""
+	global quitsaved
+	ws = [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow) and w.host is None
+		and not w.child and isValid(w)]
+	if ws:
+		ws[0].mainof().savelastwinset()
+	quitsaved = True
+	QTimer.singleShot(0, unquit)
+
+def unquit():
+	global quitsaved
+	quitsaved = False
+
+class QuitWatch(QObject):
+	"""calls quitting on a quit not made with File ▸ Quit (macOS: the Dock's
+	Quit, logging out), which closes the windows in any order"""
+	def eventFilter(self, obj, ev):
+		if obj is QApplication.instance() and ev.type() == QEvent.Type.Quit:
+			quitting()
+		return False
+
+def watchquit(app):
+	"""quitting called on any quit of app"""
+	app.quitwatch = QuitWatch(app)
+	app.installEventFilter(app.quitwatch)
 
 def text(conf):
 	return HEAD + "\n" + json.dumps(conf, indent=1) + "\n"
@@ -46,16 +79,17 @@ class WinSetsMixin:
 			and not w.child and isValid(w)]
 		return self if self in ws or not ws else ws[0]
 
-	def winstate(self):
-		"""what this window shows, and where (see applystate)"""
-		data = self.datamode and self.datakey is not None
+	def winstate(self, newest=False):
+		"""what this window shows, and where (see applystate); with newest,
+		the newest capture or data row as M.LASTDAY"""
+		capture, datakey = self.shownkeys(newest)
 		return {
 			"main": not self.child,
 			"spot": winlayout.spotof(self),
 			"dir": self.journal.dir if self.journal else "",
 			"mode": "data" if self.datamode else "captures",
-			"capture": self.current.name if self.current else "",
-			"datakey": repr(self.datakey) if data else "",
+			"capture": capture,
+			"datakey": datakey,
 			"tf": self.datatf,
 			"multi": bool(self.multion()),
 			"indon": list(self.indon),
@@ -65,12 +99,13 @@ class WinSetsMixin:
 			"sync": self.syncact.isChecked(),
 		}
 
-	def winconf(self):
-		"""the configuration of the windows open: the main one first"""
+	def winconf(self, newest=False):
+		"""the configuration of the windows open: the main one first (see
+		winstate for newest)"""
 		main = self.mainof()
 		wins = [main] + [w for w in M.windows if isValid(w) and w.isVisible() and w is not main]
 		return {
-			"windows": [w.winstate() for w in wins],
+			"windows": [w.winstate(newest) for w in wins],
 			"continuous": self.continuous(),
 			"layout": main.multilayout(),
 			"layoutname": main.layoutname(),
@@ -129,24 +164,52 @@ class WinSetsMixin:
 			main.raise_()
 			main.activateWindow()	# macOS: the menu bar was the closed window's
 			return
+		main.applywinconf(conf)
+
+	def savelastwinset(self):
+		"""the windows open kept, for reopenwinset, while a configuration
+		other than PLAIN is in use; once only while quitting (see quitting)"""
+		if quitsaved:
+			return
+		if self.winsetname() == PLAIN:
+			M.settings().remove(LASTKEY)
+			return
+		M.settings().setValue(LASTKEY, text(self.winconf(True)))
+
+	def reopenwinset(self):
+		"""the windows open when DayJournal quit, a configuration in use
+		(see savelastwinset), made again: this one is the main one"""
+		t = M.settings().value(LASTKEY)
+		if self.winsetname() == PLAIN or not t:
+			return
+		try:
+			conf = parse(str(t))
+		except ValueError as e:
+			QMessageBox.warning(self, TITLE, f"DayJournal: can't open the windows open when it quit: {e}")
+			return
+		self.applywinconf(conf)
+
+	def applywinconf(self, conf):
+		"""the windows of configuration conf made, this one the main one
+		(the others are closed)"""
 		import multitf
-		if conf.get("continuous") is not None and bool(conf["continuous"]) != main.continuous():
-			main.contact.setChecked(bool(conf["continuous"]))
-			main.togglecont()
+		if conf.get("continuous") is not None and bool(conf["continuous"]) != self.continuous():
+			self.contact.setChecked(bool(conf["continuous"]))
+			self.togglecont()
 		if conf.get("layout"):
-			main.layout_ = None
-			main.savelayout(multitf.loads(json.dumps(conf["layout"])))
+			self.layout_ = None
+			self.savelayout(multitf.loads(json.dumps(conf["layout"])))
 			M.settings().setValue("multilayoutname", conf.get("layoutname") or multitf.DEFAULTNAME)
 		sts = conf["windows"]
-		main.applystate(sts[0])
+		self.applystate(sts[0])
 		for st in sts[1:]:
-			w = M.mkchild(st.get("dir") or (main.journal.dir if main.journal else None),
+			w = M.mkchild(st.get("dir") or (self.journal.dir if self.journal else None),
 				M.View(st.get("dir", ""), st.get("mode", "captures"), st.get("capture", ""), st.get("datakey", ""),
-					st.get("tf"), bool(st.get("multi"))), st.get("indon", main.indon))
+					st.get("tf"), bool(st.get("multi"))), st.get("indon", self.indon))
 			w.show()
 			w.applystate(st)
-		main.raise_()
-		main.activateWindow()
+		self.raise_()
+		self.activateWindow()
 
 	def plainwindow(self):
 		"""this window as DayJournal opens: one chart, the list and notes

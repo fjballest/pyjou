@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 	- Drawings match across time frames. With the magnet on, a point
 	  put on a higher time frame goes to the first m1 candle making
 	  that price (the first at the high or low, the first or last for
@@ -9,6 +10,13 @@
 	- In the multi-TF view a drawing shows only on the pane of the time
 	  frame it was drawn on, or the nearest one (m3 is nearer m5 than
 	  m1), global ones too; other windows show them as before.
+=======
+	- Quitting while a window configuration is in use (Window ▸ Window
+	  Configurations, not Plain) starts DayJournal again with all the
+	  windows open then, each where it was and showing what it showed;
+	  a window on the newest day shows the newest one. Before, it
+	  opened a single window. With Plain it starts with one window.
+>>>>>>> origin/master
 	- The cross of the mouse is red while DayJournal waits for points:
 	  drawing a line, fib or any shape, picking what a note is for,
 	  scaling or cropping a panel.

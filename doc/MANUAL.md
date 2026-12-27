@@ -1387,7 +1387,11 @@ those saved. **Plain** is one window as DayJournal opens: the others
 closed, no multi-TF view, list and notes shown, its first size in the
 middle of its screen, on the day it shows. They are kept as text files
 (JSON) in `~/lib/dayjournal/winsets`. A window with drawings not saved
-asks first, and stays open if told to.
+asks first, and stays open if told to. Quitting DayJournal while a
+configuration other than **Plain** is in use keeps the windows open then,
+and DayJournal starts again with all of them, as they were (a window on
+the newest day or capture shows the newest one); with **Plain** it starts
+with one window.
 
 **View ▸ Session Rectangles**, on by default, draws the Asia, London, NY AM and NY
 PM sessions of the days as rectangles; turned off, the charts show the

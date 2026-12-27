@@ -397,6 +397,15 @@ back to one (`usewinset`): New Window ones closed (`closechildren`), the
 main one set with `applystate` (through `showview`), the others made with
 `mkchild` (as New Window does) and set the same way. `PLAIN` is built in
 (`plainwindow`). `named.fillmenu` takes a `rename` for a Rename submenu.
+Quitting keeps the windows open (`savelastwinset`, `winconf(True)`: the
+newest day or capture as `LASTDAY`, from `shownkeys`) in the settings
+(`LASTKEY`) while a configuration other than `PLAIN` is in use, and
+`dj.py` makes them again at start (`reopenwinset`, `applywinconf`, which
+`usewinset` uses too). They are kept before any window closes: by
+`quitall` (File ▸ Quit) and by `QuitWatch` on the app's Quit event (the
+Dock's Quit, logging out), which close them in any order; `quitsaved`
+stops the main window's `closeEvent` keeping them again. Closing the main
+window alone keeps those still open.
 
 ## Drawing
 

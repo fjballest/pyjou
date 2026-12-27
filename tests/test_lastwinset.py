@@ -1,0 +1,149 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_lastwinset.py
+# Quitting while a window configuration is in use: DayJournal starts
+# again with all the windows open then (the newest day still the newest),
+# quitting with File ▸ Quit or otherwise (the Dock); with Plain, one window.
+#
+import faulthandler
+faulthandler.dump_traceback_later(80, exit=True)
+import os
+import sys
+import tempfile
+from datetime import date
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+
+import numpy as np
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+from PySide6.QtWidgets import QApplication, QMenu
+app = QApplication(sys.argv)
+import sandbox  # noqa: F401
+import m15
+import mainwin
+import named
+import query
+import winsets
+from util import winlayout
+from shiboken6 import isValid
+
+# a journal of 5 trading days of m1 candles (m15 made from them)
+days = [n for n in range(query.dayn(date(2026, 3, 2)), query.dayn(date(2026, 3, 9))) if (n + 3) % 7 < 5]
+J = tempfile.mkdtemp()
+rows = []
+for k, n in enumerate(days):
+	for c in range(23 * 60):
+		wall = n * 86400 + (-6 * 3600) + c * 60
+		t = wall - m15.nyoffset(wall + 5 * 3600)
+		p = 1000 + 40 * np.sin((k * 1380 + c) / 300.0) + k
+		rows.append([t, p, p + 1, p - 1, p + 0.25])
+rows = np.array(rows, dtype=float)
+m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 1)), rows)
+m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 15)), m15.resample(rows, 15))
+
+def settle():
+	for _ in range(5):
+		app.processEvents()
+
+def alive():
+	return [x for x in mainwin.windows if isValid(x) and x.isVisible()]
+
+mainwin.recentjournals = lambda: [J]
+from PySide6.QtCore import QEvent
+QApplication.quit = staticmethod(lambda: None)	# File ▸ Quit: the windows closed, the test goes on
+winsets.watchquit(app)	# as dj.py does
+
+def start():
+	"""DayJournal started again, as dj.py does"""
+	w = mainwin.MainWindow()
+	w.show()
+	w.reopenwinset()
+	for _ in range(20):
+		settle()
+	return w
+
+def setup():
+	"""the main window in multi-TF on the newest day and another on the
+	day before in m5, saved as two and in use"""
+	w = mainwin.MainWindow(J)
+	w.show()
+	settle()
+	w.setdatamode(True)
+	w.jump(True)
+	w.setmultitf(True)
+	settle()
+	w.move(30, 40)
+	w.resize(1200, 800)
+	c = w.newwindow(5)
+	settle()
+	c.syncact.setChecked(False)
+	keys = [k for k in c.datapanel.keys() if k[0] == "d"]
+	c.showdata(keys[-2], force=True)
+	c.move(100, 80)
+	c.resize(500, 350)
+	settle()
+	w.savewinset("two")
+	return w, c
+
+w, c = setup()
+k1, k2, spot = w.datakey, c.datakey, winlayout.spotof(c)
+check(w.winsetname() == "two" and k1 == c.datapanel.keys()[-1] and k2 != k1, "two windows, two in use")
+mainwin.quitall()
+for _ in range(20):
+	settle()
+check(not alive() and not w.isVisible(), "File ▸ Quit closes them all")
+conf = winsets.parse(str(mainwin.settings().value(winsets.LASTKEY)))
+check(len(conf["windows"]) == 2 and conf["windows"][0]["datakey"] == mainwin.LASTDAY
+	and conf["windows"][1]["datakey"] == repr(k2), "both kept, the main one on the newest day")
+
+w = start()
+cs = alive()
+check(len(cs) == 1 and w.multion() and w.datakey == k1, "started again: the main one in multi-TF on the newest day")
+c = cs[0]
+s2 = winlayout.spotof(c)
+check(c.datamode and c.datatf == 5 and c.datakey == k2 and not c.syncact.isChecked()
+	and all(s2[k] == spot[k] for k in ("screen", "x", "y", "w", "h")), "and the other one, as and where it was")
+
+# the Dock's Quit: the app's Quit event, the windows closed in any order
+c.close()
+settle()
+c = w.newwindow(15)
+settle()
+app.sendEvent(app, QEvent(QEvent.Type.Quit))
+for _ in range(20):
+	settle()
+check(not w.isVisible() and not alive(), "a quit by the Dock closes them all")
+conf = winsets.parse(str(mainwin.settings().value(winsets.LASTKEY)))
+check(len(conf["windows"]) == 2 and conf["windows"][1]["tf"] == 15, "the windows open then kept, before any closed")
+w = start()
+check(len(alive()) == 1 and alive()[0].datatf == 15, "and made again")
+
+# Plain in use: one window
+w.usewinset(winsets.PLAIN)
+for _ in range(20):
+	settle()
+w.close()
+settle()
+check(mainwin.settings().value(winsets.LASTKEY) is None, "quit with Plain: nothing kept")
+w = start()
+check(not alive() and not w.multion(), "started again: one window")
+
+# kept windows that can't be read: one window
+w.close()
+settle()
+mainwin.settings().setValue("winsetname", "two")
+mainwin.settings().setValue(winsets.LASTKEY, "nonsense")
+import PySide6.QtWidgets as QW
+told = []
+QW.QMessageBox.warning = staticmethod(lambda *a, **k: told.append(a))
+w = start()
+check(not alive() and len(told) == 1, "kept ones that can't be read: one window, and it says so")
+w.close()
+print("ALL OK")

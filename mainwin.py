@@ -61,6 +61,7 @@ from studies import StudiesMixin
 from captures import CapturesMixin
 from trades import TradesMixin
 from capturelist import CaptureListMixin
+import winsets
 from winsets import WinSetsMixin
 
 RECENTMAX = 10
@@ -110,6 +111,7 @@ autofeed.SETTINGS = lambda: settings()
 def quitall():
 	"""File ▸ Quit: every window closed, and the program ends unless one
 	stays (its question about saving was cancelled)"""
+	winsets.quitting()
 	QApplication.closeAllWindows()
 	if not any(isinstance(w, MainWindow) and w.host is None and w.isVisible() for w in QApplication.topLevelWidgets()):
 		QApplication.quit()
@@ -1594,17 +1596,25 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		window, for savedview"""
 		if self.host is not None or self.child or self.journal is None:
 			return
-		if self.datamode:
-			keys = self.datapanel.keys()
-			what = repr(self.datakey) if self.datakey is not None else ""
-			if keys and self.datakey == keys[-1]:
-				what = LASTDAY
-		else:
-			what = self.current.name if self.current else ""
-			if self.shown and self.current is self.shown[-1]:
-				what = LASTDAY
+		capture, datakey = self.shownkeys(True)
 		mode = "data" if self.datamode else "captures"
+		what = datakey if self.datamode else capture
 		settings().setValue("lastday", "\n".join((self.journal.dir, mode, what)))
+
+	def shownkeys(self, newest):
+		"""the capture shown (its name) and the data row (repr of its key,
+		"" out of the data view), as a View has them; with newest, LASTDAY
+		for the newest one, to show the newest one again"""
+		capture = self.current.name if self.current else ""
+		if newest and self.shown and self.current is self.shown[-1]:
+			capture = LASTDAY
+		datakey = ""
+		if self.datamode and self.datakey is not None:
+			keys = self.datapanel.keys()
+			datakey = repr(self.datakey)
+			if newest and keys and self.datakey == keys[-1]:
+				datakey = LASTDAY
+		return capture, datakey
 
 	def showview(self, v):
 		"""show View v, if it is for this journal (else the newest day
@@ -2168,6 +2178,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			ev.ignore()
 			return
 		self.saveday()
+		if self.host is None and not self.child:
+			self.savelastwinset()
 		self.stopocr()
 		self.savecache()
 		super().closeEvent(ev)
