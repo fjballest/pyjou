@@ -1,3 +1,10 @@
+	- Global study: what is drawn on m15 and above goes in "global",
+	  kept by month, shown with every study on every chart of its time
+	  frame and below whose times it reaches, of any day or month (an h4
+	  level extended right shows on the days after, across months). The
+	  data list marks the months with some (a global chip). Edit ▸
+	  Drawings to Global… moves the ones made before (asks, keeps a copy
+	  of the drawings folder). The phone page shows them too.
 v4.10 2026-12-26
 	- Edit Looks: an Apply button keeps the form open (OK applies and
 	  closes). With the drawings box, a kind checked whole (Line, All)

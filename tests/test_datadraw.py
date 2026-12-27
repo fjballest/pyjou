@@ -38,6 +38,7 @@ import m15
 import mainwin
 import sandbox
 import dataview
+dataview.GLOBALTF = 10 ** 9	# drawn on m15 as before the global study (see test_globalstudy)
 from util import ocrworker
 from util.drawing import AddCmd, LineShape, MoveCmd, RectShape
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])

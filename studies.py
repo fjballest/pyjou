@@ -11,6 +11,11 @@
 # MainWindow, mainwin.py).
 #
 import contextlib
+import math
+import os
+import shutil
+import time
+from datetime import date
 import json
 
 from PySide6.QtGui import QAction, QUndoCommand
@@ -18,6 +23,7 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from util.busy import Busy
+from util.drawing import DRAWVERSION
 
 import datamode
 import dataview
@@ -186,15 +192,17 @@ class StudiesMixin:
 	def newdrawn(self, it):
 		"""drawing it, just made on this window's data chart (drawn, pasted
 		or copied), goes in the global study on m15 and above (GLOBALTF),
-		else in the study shown; with several shown (all the
+		kept with the global drawings of its month, else in the study shown; with several shown (all the
 		drawings, or a few), in that of the drawings in view nearest it,
 		else in the study drawn in (see drawstudy), else in a new one
 		(newanon); that is the one drawn in from then on"""
 		host = self.host or self
 		if not host.datamode or self.datakey is None:
 			return
-		if self.datashowntf >= dataview.GLOBALTF:	# m15 and above: global, shown with every study
+		mark = not dataview.isshared({"kind": it.kind, "label": getattr(it, "label", "")})	# a trade's, of its chart
+		if self.datashowntf >= dataview.GLOBALTF and not mark:	# m15 and above: global, shown with every study
 			it.study = dataview.GLOBALSTUDY
+			it.owner = self.globalowner(it, self.datashowntf)	# kept with its month's (see keepshared)
 			return
 		label = host.drawstudy()
 		if host.severalshown():
@@ -251,8 +259,7 @@ class StudiesMixin:
 
 	def chartstudies(self, kind, d):
 		"""the labels of the studies of the charts of day or week d (or all
-		the data, kind h), in any time frame, saved or not, sorted; not
-		the global one"""
+		the data, kind h), in any time frame, saved or not, sorted"""
 		if self.data is None:
 			return []
 		pfx = M.DRAWPFX + f"{kind}:{d.isoformat()}:"
@@ -260,22 +267,71 @@ class StudiesMixin:
 		got = set()
 		for tf in set(self.data.drawntfs(kind, d)) | set(pend):
 			got |= m15.studiesof(pend[tf]) if tf in pend else self.data.studies(kind, d, tf)
-		got.discard(dataview.GLOBALSTUDY)	# always shown: not one to pick (see hasglobal)
 		order = [x for x in self.data.studyorder(kind, d) if x in got]	# as put by hand, the new ones after
 		return order + sorted(got - set(order), key=studykey)
 
-	def hasglobal(self, kind, d):
-		"""whether the charts of day or week d have drawings of the global
-		study (on m15 and above, see newdrawn)"""
+	def drawingstoglobal(self):
+		"""Edit ▸ Drawings to Global…: the drawings of the charts of days,
+		weeks and all the data on m15 and above (but a trade's marks)
+		moved to the global study, kept by month (see newdrawn), once
+		the user says so; the drawings are saved first and the drawings
+		folder copied (DRAWDIR.bak-<time>). How many moved"""
+		host = self.host or self
+		data = host.data
+		if data is None or not host.savedrawings():
+			return 0
+		charts = [(k, tf) for kind in ("d", "w", "h") for k, tf in data.drawnof(kind) if tf >= dataview.GLOBALTF]
+		moved, kept = {}, {}	# (month key, tf) -> shapes; (key, tf) -> its drawing without them
+		for k, tf in charts:
+			dr = data.readdrawing(*k, tf)
+			g = dataview.Geom(data, *k, tf, host.getlow() if m15.needslow(tf) else None)
+			if not dr or not g.ok:
+				continue
+			dr = dataview.keptas(dataview.fitted(dr, g, tf), g.unzoomed())
+			go = [sh for sh in dr.get("shapes", []) if dataview.isshared(sh)]
+			if not go:
+				continue
+			for sh in go:
+				a = dataview.timespan(sh)[0]
+				day = m15.dayof(a) if math.isfinite(a) else k[1]
+				moved.setdefault((dataview.monthkey(day), tf), []).append({**sh, "study": dataview.GLOBALSTUDY})
+			kept[(k, tf)] = {**dr, "shapes": [sh for sh in dr["shapes"] if not dataview.isshared(sh)]}
+		n = sum(len(v) for v in moved.values())
+		if not n:
+			host.statusBar().showMessage("Drawings to Global: no drawings on m15 or above to move", 8000)
+			return 0
+		dd = os.path.join(data.dir, m15.DRAWDIR)
+		bak = dd + time.strftime(".bak-%y%m%d%H%M%S")
+		if QMessageBox.question(self, "Drawings to Global",
+				f"Move {n} drawing{'s' if n != 1 else ''} made on m15 and above (of {len(kept)} charts) to the global study, "
+				f"kept by month and shown with every study? A copy of the drawings folder is kept in {os.path.basename(bak)}.") \
+				!= QMessageBox.StandardButton.Yes:
+			return 0
+		try:
+			shutil.copytree(dd, bak)
+			for (k, tf), shapes in moved.items():
+				dr = data.readdrawing(*k, tf) or {"version": DRAWVERSION, "space": dataview.TIMEPRICE, "shapes": []}
+				data.savedrawing(*k, {**dr, "shapes": dr.get("shapes", []) + shapes}, tf)
+			for (k, tf), dr in kept.items():
+				data.savedrawing(*k, dr, tf)
+		except OSError as x:
+			QMessageBox.warning(self, "Drawings to Global", f"DayJournal: can't move the drawings to the global study: {x}. "
+				f"The drawings as they were are in {bak}.")
+			return 0
+		if host.datakey is not None:
+			host.showdata(host.datakey, force=True)
+		host.statusBar().showMessage(f"Drawings to Global: {n} drawings moved (the folder as it was: {os.path.basename(bak)})", 10000)
+		return n
+
+	def hasglobalmonth(self, y, m):
+		"""whether month m of year y has global drawings (drawn on m15 and
+		above, kept by month), saved or not"""
 		if self.data is None:
 			return False
-		pfx = M.DRAWPFX + f"{kind}:{d.isoformat()}:"
-		pend = {int(n[len(pfx):]): v for n, v in self.pending.items() if n.startswith(pfx)}
-		for tf in set(self.data.drawntfs(kind, d)) | set(pend):
-			got = m15.studiesof(pend[tf]) if tf in pend else self.data.studies(kind, d, tf)
-			if dataview.GLOBALSTUDY in got:
-				return True
-		return False
+		k = (dataview.GLOBALKIND, date(y, m, 1))
+		if any(n.startswith(M.DRAWPFX + f"{k[0]}:{k[1].isoformat()}:") and (v or {}).get("shapes") for n, v in self.pending.items()):
+			return True
+		return any(key == k for key, _ in self.data.drawnof(dataview.GLOBALKIND))
 
 	def hasnostudy(self, kind, d):
 		"""whether the charts of day or week d have drawings of no study"""

@@ -881,6 +881,22 @@ were), moved back onto its chart, pending there; `sharedchanged`
 redraws the other panes of the multi-TF view that show them
 (`reloaddrawing`). Trade marks (`isshared`) are not shared.
 
+The global study (`dataview.GLOBALSTUDY`) holds what is drawn on
+`GLOBALTF` (m15) and above: `newdrawn` labels it and gives it as owner
+the drawing of its month (`globalowner`, `monthkey`: key `("g", first
+day)`, one file a time frame, `g261201-h4.drw`), kept in times and
+prices. The month is only where it is kept: `globalcharts` (`dataview`
+and `chartdraw`) gives every month's drawings, drawn on the chart's time
+frame or above, whose times (`reach`, `timespan`, cached by file with
+`Data.digest`; `Data.drawnof` lists them) reach the chart's
+(`Geom.lim`), and `chartdrawing` shows them as shared ones (`sharedshapes`
+takes them as kept, with no geometry). `keepshared` gives a month its
+first one even when none of its drawings were shown. `instudy` shows them
+with every study. `hasglobalmonth` marks the month rows
+(`DataDelegate.paintglobal`), and `drawingstoglobal` (Edit ▸ Drawings to
+Global…) moves the drawings made before, once, after a copy of `DRAWDIR`.
+The phone page shows them too (`phone.chartshapes`).
+
 Studies (`studies.py`) are a `study` label on the shapes, kept on the
 item as the owner is (`util/viewer.py` `KEPTKEYS`), so the files stay as
 they were and old drawings are of none. The window's `datastudy` is

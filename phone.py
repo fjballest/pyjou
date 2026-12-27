@@ -327,7 +327,9 @@ def chartshapes(data, low, kind, d, tf, g, study=None):
 	import dataview
 	own = dataview.onchart(dataview.fitted(data.readdrawing(kind, d, tf), g, tf), g)
 	shapes = [sh for sh in (own or {}).get("shapes", []) if dataview.instudy(sh, study)]
-	for k, t in dataview.sharedcharts(kind, d, tf, lambda k: data.drawntfs(*k)):
+	glob = dataview.globalcharts(g.utcof(g.lim[0]), g.utcof(g.lim[1]), tf, data.drawnof(dataview.GLOBALKIND),
+		lambda k, t: data.digest(*k, t, dataview.reach))	# drawn on m15 and above, of any month
+	for k, t in dataview.sharedcharts(kind, d, tf, lambda k: data.drawntfs(*k)) + glob:
 		got = dataview.sharedshapes(data, k, t, data.readdrawing(*k, t), g, study, low)
 		if got is not None:
 			shapes += got[0]

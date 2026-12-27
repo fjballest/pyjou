@@ -708,6 +708,37 @@ class Data:
 					tfs.append(tf)
 		return sorted(tfs)
 
+	def drawnof(self, kind):
+		"""the charts of kind with something drawn: [((kind, date), tf)]"""
+		got = []
+		for n in self.drawnames():
+			a, _, b = n.partition("-")
+			if len(a) != 7 or a[0] != kind or not a[1:].isdigit():
+				continue
+			tf = parsetf(b) if b else 15
+			try:
+				d = datetime.strptime(a[1:], "%y%m%d").date()
+			except ValueError:
+				continue
+			if tf is not None:
+				got.append(((kind, d), tf))
+		return got
+
+	def digest(self, kind, d, tf, fn):
+		"""fn(what is drawn on the chart of day or week d in tf), read and
+		worked out again only when its file changes; fn(None) without one"""
+		p = self.drawpath(kind, d, tf)
+		try:
+			mt = os.stat(p).st_mtime_ns
+		except OSError:
+			return fn(None)
+		if not hasattr(self, "_digests"):
+			self._digests = {}
+		got = self._digests.get((p, fn))
+		if got is None or got[0] != mt:
+			got = self._digests[(p, fn)] = (mt, fn(self.readdrawing(kind, d, tf)))
+		return got[1]
+
 	def studies(self, kind, d, tf=15):
 		"""the labels of the studies drawn on the chart of day or week d
 		in tf (see studiesof), read again when its file changes"""
