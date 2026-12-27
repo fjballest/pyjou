@@ -1055,7 +1055,10 @@ What is drawn on m15 and above (h1, h4, D...) goes in the **global**
 study, not in the one shown: it shows with every study, on every chart of
 its time frame and below whose times it reaches, whatever the day, week
 or month (an h4 level extended right shows on the days after it, across
-months too); only hiding the drawings hides it. It is kept by month (the
+months too); only hiding the drawings hides it. Put in a study (Study…,
+or Put Selected In), a global drawing becomes the chart's own, of that
+study (shown on that day, with it); put in *global*, a drawing of the
+chart goes to its month's global ones. It is kept by month (the
 month of its first time), and the data list marks the months that have
 some with a *global* chip. **Edit ▸ Drawings to Global…** moves the
 drawings made on m15 and above before (but a trade's marks) to it, once:
