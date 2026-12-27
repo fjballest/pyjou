@@ -25,6 +25,7 @@ import numpy as np
 import m15
 from journal import weekmonth
 from rail import withrail
+from util import look
 from util.drawing import extendside, fromdict, labelfont
 
 EPOCH1 = date(1970, 1, 1).toordinal()
@@ -1254,6 +1255,7 @@ def paintchart(p, g, data, kind, d, tf=15, profile=True, news=None, clip=None, o
 	if overlay is not None:
 		overlay(p, g)
 	# the title
+	paintheader(p, g)
 	f.setPixelSize(20)
 	f.setBold(True)
 	p.setFont(f)
@@ -1320,7 +1322,8 @@ def paintitle(p, g, text, more):
 		g.ohlcbox = (r, False)
 	p.setFont(f)
 
-TITLETOP, TITLEH = 2, 24	# the line of the title, over the grip at the top of the chart
+TITLETOP, TITLEH = 1, 24	# the line of the title, over the grip at the top of the chart
+HEADH = TITLETOP + TITLEH + 1	# the header strip behind it (see paintheader)
 
 OHLCPEN = QColor(90, 94, 105)	# the prices in the title
 
@@ -1339,9 +1342,9 @@ def ohlctag(g, x):
 	w = QFontMetricsF(f).horizontalAdvance(o)
 	if inchart:	# its box, wider when it has to be
 		r = QRectF(r.left(), r.top(), max(r.width(), min(g.pw - 4, w + 8)), r.height())
-		return [(r, "", f, OHLCPEN, QColor(255, 255, 255)), (r.adjusted(4, 0, 0, 0), o, f, OHLCPEN, None)]
+		return [(r, "", f, OHLCPEN, QColor("white")), (r.adjusted(4, 0, 0, 0), o, f, OHLCPEN, None)]
 	r = QRectF(r.left(), r.top(), max(r.width(), min(g.L + g.pw - r.left(), w + 2)), r.height())	# over the last one's, no more
-	return [(r, o, f, OHLCPEN, QColor(255, 255, 255))]
+	return [(r, o, f, OHLCPEN, QColor(look.HEAD))]	# on the header
 
 def cutpath(g):
 	"""the grip at the top of chart g that sets the indicators' last candle"""
@@ -1355,17 +1358,17 @@ def marginpath(g):
 	last candle"""
 	return gripath(gripx(g), g.T + g.ph + 2, 1)
 
-BUTTONSIDE, BUTTONGAP = 17, 3	# the side of a button in a corner by the price axis, and between two, pixels
+BUTTONSIDE, BUTTONGAP = 17, 3	# the side of a button in a corner by the price axis, and its room from the plot, pixels
 BUTTONCELLS = {"fit": (0, 0), "scale": (1, 0), "span": (0, 1), "last": (1, 1)}	# (column, row): prices above the price axis, times below
 
 def buttonrect(g, name):
 	"""the square of button name (see BUTTONS) of chart g, in the corners
 	right of the plot, over the price labels: two in a row above the
-	price axis (row 0), two under it, by the time axis (row 1)"""
+	price axis (row 0), two under it, by the time axis (row 1); the two
+	of a row touch, as keys of one box (see BUTTONPAIRS)"""
 	col, row = BUTTONCELLS[name]
-	step = BUTTONSIDE + BUTTONGAP
-	x = g.L + g.pw + GRIPW + 2 * BUTTONGAP + col * step	# clear of the grips at the plot's right edge
-	y = g.T - step if row == 0 else g.T + g.ph + 2 * BUTTONGAP
+	x = g.L + g.pw + GRIPW + 2 * BUTTONGAP + col * BUTTONSIDE	# clear of the grips at the plot's right edge
+	y = HEADH + 1 if row == 0 else g.T + g.ph + 2 * BUTTONGAP	# under the header, over the plot
 	return QRectF(x, y, BUTTONSIDE, BUTTONSIDE)
 
 def buttonglyph(g, name):
@@ -1432,15 +1435,6 @@ def gripath(x, y, dir):
 	path.closeSubpath()
 	return path
 
-# the look of the grips and buttons: grey, lit from above, as raised keys
-BEVELTOP, BEVELBOT = QColor(250, 251, 252), QColor(196, 200, 207)	# a button's face, top to bottom
-HOTTOP, HOTBOT = QColor(255, 255, 255), QColor(170, 176, 186)	# and under the mouse
-BEVELEDGE, HOTEDGE = QColor(118, 124, 134), QColor(60, 66, 76)	# its outline
-BEVELSHADE = QColor(0, 0, 0, 45)	# its shadow, below it
-BEVELINK, HOTINK = QColor(70, 76, 86), QColor(20, 24, 30)	# a button's glyph
-GRIPTOP, GRIPBOT = QColor(150, 156, 166), QColor(78, 84, 94)	# a grip's triangle, top to bottom
-HOTGRIPTOP, HOTGRIPBOT = QColor(110, 116, 126), QColor(30, 34, 40)
-GRIPEDGE = QColor(255, 255, 255, 230)	# a grip's outline
 GRIPLOOKS = {	# grip: its path; shown darker under the mouse
 	"cut": cutpath,	# the indicators' last candle
 	"margin": marginpath,	# the room right of the last candle
@@ -1451,6 +1445,7 @@ GRIPLOOKS = {	# grip: its path; shown darker under the mouse
 }
 # the grips that are buttons: the Geom method of the view they go to
 BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
+BUTTONPAIRS = (("fit", "scale"), ("span", "last"))	# the buttons of a box
 GRIPTIPS = {	# what each grip says under the mouse
 	"cut": "drag: the last candle the indicators run on; double click: the last one again",
 	"margin": "drag: the room right of the last candle; double click: as the indicators need",
@@ -1460,60 +1455,39 @@ GRIPTIPS = {	# what each grip says under the mouse
 	"last": "to the last candle, at the same scale",
 }
 HOTGROW = 1.3	# how much bigger a grip is drawn under the mouse
-BUTTONROUND = 3	# the radius of a button's corners, pixels
-
-def paintbevel(p, r, radius, hot=False):
-	"""a raised grey key in rectangle r (QRectF), corners radius round:
-	its shadow, a face lit from above, a highlight on its top edge and
-	an outline; hot, under the mouse, darker"""
+def paintgrip(p, g, name, hot=False):
+	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse: a
+	button is a key of a white box with its pair (BUTTONPAIRS), a grip a
+	triangle in the accent, darker and HOTGROW bigger when hot"""
+	path = GRIPLOOKS[name](g)
 	p.save()
 	p.setRenderHint(QPainter.RenderHint.Antialiasing)
-	p.setPen(Qt.PenStyle.NoPen)
-	p.setBrush(BEVELSHADE)
-	p.drawRoundedRect(r.translated(0, 1), radius, radius)
-	face = QLinearGradient(r.topLeft(), r.bottomLeft())
-	face.setColorAt(0, HOTTOP if hot else BEVELTOP)
-	face.setColorAt(1, HOTBOT if hot else BEVELBOT)
-	p.setBrush(face)
-	p.setPen(QPen(HOTEDGE if hot else BEVELEDGE, 1.0))
-	p.drawRoundedRect(r, radius, radius)
-	p.setPen(QPen(QColor(255, 255, 255, 200), 1.0))
-	p.drawLine(QPointF(r.left() + radius, r.top() + 1), QPointF(r.right() - radius, r.top() + 1))
+	if name in BUTTONS:
+		pair = next(x for x in BUTTONPAIRS if name in x)
+		i = pair.index(name) if hot else None
+		look.paintkeys(p, [buttonrect(g, n) for n in pair], i)
+		p.setPen(Qt.PenStyle.NoPen)
+		for k, n in enumerate(pair):
+			p.setBrush(look.keyink(k, i))
+			p.drawPath(GRIPLOOKS[n](g))
+	else:
+		if hot:
+			c = path.boundingRect().center()
+			p.translate(c)
+			p.scale(HOTGROW, HOTGROW)
+			p.translate(-c)
+		pen = QPen(QColor("white"), 1.0)	# light, to show over the crosshair's dark tags
+		pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+		p.setPen(pen)
+		p.setBrush(QColor(look.ACCENTDARK if hot else look.ACCENT))
+		p.drawPath(path)
 	p.restore()
 
-def paintgrip(p, g, name, hot=False):
-	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse
-	(darker and HOTGROW bigger): a button is a grey key with its glyph
-	on it, a grip a grey triangle lit from above"""
-	path = GRIPLOOKS[name](g)
-	if hot:
-		c = (buttonrect(g, name) if name in BUTTONS else path.boundingRect()).center()
-		p.save()
-		p.translate(c)
-		p.scale(HOTGROW, HOTGROW)
-		p.translate(-c)
-		paintgrip(p, g, name, False)
-		p.restore()
-		return
-	if name in BUTTONS:
-		paintbevel(p, buttonrect(g, name), BUTTONROUND, hot)
-		p.setPen(Qt.PenStyle.NoPen)
-		p.setBrush(HOTINK if hot else BEVELINK)
-		p.drawPath(path)
-	else:
-		r = path.boundingRect()
-		fill = QLinearGradient(r.topLeft(), r.bottomLeft())
-		fill.setColorAt(0, HOTGRIPTOP if hot else GRIPTOP)
-		fill.setColorAt(1, HOTGRIPBOT if hot else GRIPBOT)
-		pen = QPen(GRIPEDGE, 1.4 if hot else 1.0)	# light, to show over the crosshair's dark tags
-		pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-		p.setPen(Qt.PenStyle.NoPen)
-		p.setBrush(BEVELSHADE)
-		p.drawPath(path.translated(0, 1))
-		p.setPen(pen)
-		p.setBrush(fill)
-		p.drawPath(path)
-	p.setBrush(Qt.BrushStyle.NoBrush)
+def paintheader(p, g):
+	"""the header strip of chart g, where its title goes"""
+	p.fillRect(QRectF(0, 0, g.W, HEADH), QColor(look.HEAD))
+	p.setPen(QPen(QColor(look.DIVIDER), 1))
+	p.drawLine(QPointF(0, HEADH - 0.5), QPointF(g.W, HEADH - 0.5))
 
 def paintcut(p, g):
 	"""a line down the chart at the indicators' last candle when it is not

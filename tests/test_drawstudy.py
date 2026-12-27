@@ -375,12 +375,16 @@ check(isinstance(shown, tuple) and "london" not in shown and (dataview.NOSTUDY i
 check("none" not in w.studybtn.text() or w.hasnostudy(*key), "the button: " + w.studybtn.text())
 img = QImage(w.datageom.L + w.datageom.pw + 120, w.datageom.T + w.datageom.ph + 60, QImage.Format.Format_ARGB32)
 for name in dataview.GRIPLOOKS:
-	box = []
+	box, shots = [], []
 	for hot in (False, True):
 		img.fill(0)
 		p = QPainter(img)
 		dataview.paintgrip(p, w.datageom, name, hot)
 		p.end()
 		box.append(painted(img))
-	check(box[1] > box[0], f"grip {name} bigger when hot: {box}")
+		shots.append(img.copy())
+	if name in dataview.BUTTONS:	# a key of a box: lit, as big
+		check(box[1] == box[0] and shots[1] != shots[0], f"button {name} lit when hot: {box}")
+	else:
+		check(box[1] > box[0], f"grip {name} bigger when hot: {box}")
 print("ALL OK")

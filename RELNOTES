@@ -1,3 +1,14 @@
+	- One look for the chrome (Slate, util/look.py, shared with
+	  RoadBook): the toolbars' tools in white boxes on a light bar,
+	  all icons Phosphor duotone in slate ink with a blue fill (no
+	  more macOS color icons for Open, Save, Reload...), one accent
+	  blue for what is on or picked (tools, the pane selected, the
+	  handles of drawings, text boxes being written, crop/scale).
+	- Charts have a header strip under their title; the pane keys
+	  and the axis buttons are flat keys in one white box each, the
+	  pane's handle four dots, the grips blue triangles (no more
+	  raised grey keys). Panes not selected have a thin grey frame,
+	  the selected one blue, those joined to it blue dashed.
 	- The form of a drawing on a data chart has Show up to: the highest
 	  time frame it shows on, there and below whatever the rules for
 	  hiding it (By the rules: as before); an extended vertical line

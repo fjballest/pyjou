@@ -213,6 +213,18 @@ when the search text, the Days/Weeks boxes, or the tags change.
 The left panel (`left`) and the tags and notes (`bottom`) are hidden and
 shown by `showpanel`, kept in the settings (`showlist`, `shownotes`).
 
+The look of the chrome is `util/look.py` (shared with RoadBook, Slate):
+slate ink (`look.INK`), one accent blue (`look.ACCENT`) for what is on or
+picked, the toolbars' tool buttons in white boxes (`look.toolbar`, used by
+`mktoolbar` and `DrawBar`), small keys in one white box (`look.paintkeys`:
+`PaneFill`, and the axis buttons, `dataview.paintgrip` with
+`BUTTONPAIRS`), the four dots of `PaneHandle` (`look.paintdots`) and the
+header strip of a chart (`dataview.paintheader`, `HEADH`). Icons are
+`drawbar.glyph`'s Phosphor ones, their duotone layer in the accent
+(`phosphor.duotone`); `mkaction` takes a glyph's kind. The panes' frames
+are `panes.PANESELECTED`, `PANEJOINED` and `PANEPLAIN`. The candles and the
+drawings keep their own colors.
+
 A `QFileSystemWatcher` on the directory calls `reload` a second after a
 change: it reads the directory again and shows the current image again only
 if its file changed, so saving the notes doesn't reset the drawing or its

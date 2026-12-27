@@ -13,6 +13,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
 	QApplication, QMenu, QMessageBox, QFrame, QSplitter, QToolBar, QVBoxLayout
 )
+from util import look
 from util.drawbar import DrawBar
 from shiboken6 import isValid
 import m15
@@ -29,6 +30,11 @@ def tradingday(hours):
 		d += timedelta(days=1)
 	return d
 
+# the frames of the panes: the one selected, those joined to it and the rest,
+# all as wide (a margin makes up for a thinner border)
+PANESELECTED = f"QFrame#pane {{ border: 2px solid {look.ACCENT}; }}"
+PANEJOINED = f"QFrame#pane {{ border: 2px dashed {look.ACCENT}; }}"
+PANEPLAIN = f"QFrame#pane {{ border: 1px solid {look.EDGE}; margin: 1px; }}"
 FOLLOWEDGE = 0.1	# of the width, how far in from its edge a chart following another shows its time
 FOLLOWROOM = 3	# and the candles it shows at least past that time, on the side it moves to
 
@@ -574,9 +580,12 @@ class PanesMixin:
 		self.drawstack.setCurrentWidget(w.drawbar)
 		join = [x for x in getattr(self, "joinsel", []) if x is not w] if len(getattr(self, "joinsel", [])) > 1 else []
 		for x, f in getattr(self, "frames", {}).items():
-			f.setStyleSheet("QFrame#pane { border: 2px solid #2962ff; }" if x is w and self.multion()
-				else "QFrame#pane { border: 2px dashed #ff9800; }" if x in join and self.multion()
-				else "QFrame#pane { border: 2px solid transparent; }")
+			if x is w and self.multion():
+				f.setStyleSheet(PANESELECTED)
+			elif x in join and self.multion():
+				f.setStyleSheet(PANEJOINED)
+			else:
+				f.setStyleSheet(PANEPLAIN)
 		for _, x in self.multiwins():
 			on = x is w
 			x.undoact.setShortcut(QKeySequence.StandardKey.Undo if on else QKeySequence())

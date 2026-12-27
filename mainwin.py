@@ -38,7 +38,7 @@ from util.drawbar import STYLES, DrawBar, glyph
 from util.viewer import ImageView
 from weekprof import Profiles, similarity
 from rail import withrail
-from util import winlayout
+from util import look, winlayout
 from shiboken6 import isValid
 from version import VERSION
 import m15
@@ -943,14 +943,7 @@ class PaneHandle(QWidget):
 
 	def paintEvent(self, ev):
 		p = QPainter(self)
-		r = QRectF(0.5, 0.5, self.width() - 1.5, self.height() - 2.5)	# room for its shadow
-		dataview.paintbevel(p, r, 2.5, self.underMouse())
-		p.setPen(Qt.PenStyle.NoPen)
-		p.setBrush(dataview.BEVELINK)
-		c = r.center()
-		for dx in (-2.5, 2.5):	# a grip of four dots
-			for dy in (-2.5, 2.5):
-				p.drawEllipse(QPointF(c.x() + dx, c.y() + dy), 1.1, 1.1)
+		look.paintdots(p, QRectF(self.rect()), self.underMouse())
 		p.end()
 
 	def mousePressEvent(self, ev):
@@ -985,20 +978,20 @@ class PaneFill(QWidget):
 	"""the three little keys at the top right of a pane of the multi-TF
 	view: the chart made to fill the whole view, its row or its column
 	(multitf.FILLS, MainWindow.fillpane); the key of the fill shown is
-	drawn pressed, and a click on it puts the others back"""
+	drawn on, and a click on it puts the others back"""
 	KEYS = ("all", "row", "col")
+	KEYW = 18	# the width of a key, pixels
 	TIPS = {
 		"all": "Make this chart fill the whole window (the others hidden)",
 		"row": "Make this chart fill its row: across the window, or across the column the row is in",
 		"col": "Make this chart fill its column: down the window, or down the row the column is in",
 	}
-	GAP = 3	# pixels between keys
 
 	def __init__(self, frame, host, slot):
 		super().__init__(frame)
 		self.host, self.slot = host, slot
 		n = len(self.KEYS)
-		self.setFixedSize(n * PANEHANDLE + (n - 1) * self.GAP, PANEHANDLE)
+		self.setFixedSize(n * self.KEYW, PANEHANDLE + 2)
 		self.setMouseTracking(True)
 		self.hot = None
 		frame.installEventFilter(self)
@@ -1015,11 +1008,11 @@ class PaneFill(QWidget):
 		return False
 
 	def keyrect(self, i):
-		return QRectF(i * (PANEHANDLE + self.GAP) + 0.5, 0.5, PANEHANDLE - 1.5, PANEHANDLE - 2.5)
+		return QRectF(i * self.KEYW, 0, self.KEYW, self.height())
 
 	def keyat(self, pos):
 		for i, k in enumerate(self.KEYS):
-			if self.keyrect(i).adjusted(-1, -1, 1, 2).contains(QPointF(pos)):
+			if self.keyrect(i).contains(QPointF(pos)):
 				return k
 		return None
 
@@ -1028,11 +1021,13 @@ class PaneFill(QWidget):
 
 	def paintEvent(self, ev):
 		p = QPainter(self)
+		hot = self.KEYS.index(self.hot) if self.hot else None
+		on = next((i for i, k in enumerate(self.KEYS) if self.ison(k)), None)
+		look.paintkeys(p, [self.keyrect(i) for i in range(len(self.KEYS))], hot, on)
+		p.setRenderHint(QPainter.RenderHint.Antialiasing)
 		for i, k in enumerate(self.KEYS):
-			r = self.keyrect(i)
-			dataview.paintbevel(p, r, 2.5, self.hot == k or self.ison(k))
-			c = r.center()
-			p.setPen(QPen(dataview.BEVELINK, 1.2))
+			c = self.keyrect(i).center()
+			p.setPen(QPen(look.keyink(i, hot, on), 1.2))
 			p.setBrush(Qt.BrushStyle.NoBrush)
 			d = 2.5 if self.ison(k) else 3.5	# in when it fills: the way back
 			if k == "all":

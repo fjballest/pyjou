@@ -2,9 +2,9 @@
 # The actions of the main window, its toolbar and its menus (a part of
 # MainWindow, mainwin.py).
 #
-from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
-	QAction, QActionGroup, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap
+	QAction, QActionGroup, QKeySequence, QPalette
 )
 from PySide6.QtWidgets import (
 	QApplication, QComboBox, QMenu, QProxyStyle, QStyle, QStyleOptionToolButton, QToolBar, QToolButton
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from util.drawbar import STYLES, applystyle, glyph
 from util.winlayout import windowmenu
 from util.helpwin import addtopics, showguide
-from util import keyhelp
+from util import keyhelp, look
 import dataview
 
 import mainwin as M
@@ -30,9 +30,10 @@ class ActionsMixin:
 	"""the actions of the main window, its toolbar and its menus"""
 	# ---- building ----
 	def mkaction(self, text, fn, icon=None, shortcut=None, tip=None):
+		"""an action doing fn, its icon the glyph of kind icon"""
 		a = QAction(text, self)
 		if icon is not None:
-			a.setIcon(self.style().standardIcon(icon))
+			a.setIcon(glyph(icon, self.palette().color(QPalette.ColorRole.ButtonText)))
 		if shortcut:
 			a.setShortcut(QKeySequence(shortcut))
 		if tip:
@@ -41,31 +42,13 @@ class ActionsMixin:
 		a.triggered.connect(lambda _=False: fn())
 		return a
 
-	def dupicon(self):
-		"""two windows, one over the other, for New Window"""
-		pm = QPixmap(36, 36)
-		pm.fill(Qt.GlobalColor.transparent)
-		p = QPainter(pm)
-		p.setRenderHint(QPainter.RenderHint.Antialiasing)
-		fg = self.palette().color(QPalette.ColorRole.WindowText)
-		pen = QPen(fg, 2.5)
-		p.setPen(pen)
-		p.drawRoundedRect(QRectF(3, 3, 21, 17), 2, 2)
-		p.fillRect(QRectF(3, 3, 21, 4), fg)
-		p.setBrush(self.palette().color(QPalette.ColorRole.Window))
-		p.drawRoundedRect(QRectF(12, 15, 21, 17), 2, 2)
-		p.fillRect(QRectF(12, 15, 21, 4), fg)
-		p.end()
-		return QIcon(pm)
-
 	def mkactions(self):
-		S = QStyle.StandardPixmap
 		self.newjournalact = self.mkaction("New &Journal…", self.newjournal, None, None,
 			"make a journal in a folder, for an instrument of the list or another, with the TradingView symbol "
 			"its m1 candles are downloaded from")
-		self.openact = self.mkaction("&Open Journal…", self.choosejournal, S.SP_DirOpenIcon,
+		self.openact = self.mkaction("&Open Journal…", self.choosejournal, "open",
 			QKeySequence.StandardKey.Open, "open a journal directory")
-		self.saveact = self.mkaction("&Save", self.savedrawings, S.SP_DialogSaveButton,
+		self.saveact = self.mkaction("&Save", self.savedrawings, "save",
 			QKeySequence.StandardKey.Save, "save the drawings and notes written")
 		self.saveact.setIconText("Save")
 		self.aliasact = self.mkaction("&Aliases…", self.editaliases, None, None,
@@ -73,17 +56,17 @@ class ActionsMixin:
 		self.saveact.setEnabled(False)
 		self.addact = self.mkaction("&Add Capture…", self.choosecaptures, None, "Ctrl+I",
 			"add a capture to the journal; you can also drop it on the window")
-		self.reloadact = self.mkaction("&Reload", self.reload, S.SP_BrowserReload,
+		self.reloadact = self.mkaction("&Reload", self.reload, "reload",
 			QKeySequence.StandardKey.Refresh, "look for new images and notes")
-		self.prevact = self.mkaction("Previous", lambda: self.step(-1), S.SP_ArrowBack,
+		self.prevact = self.mkaction("Previous", lambda: self.step(-1), "back",
 			"PgUp", "the previous image (PgUp)")
-		self.nextact = self.mkaction("Next", lambda: self.step(1), S.SP_ArrowForward,
+		self.nextact = self.mkaction("Next", lambda: self.step(1), "forward",
 			"PgDown", "the next image (PgDown)")
-		self.weekact = self.mkaction("Week", self.toggleweek, S.SP_FileDialogDetailedView,
+		self.weekact = self.mkaction("Week", self.toggleweek, "week",
 			"Ctrl+W", "switch between a day and the profile of its week")
-		self.todayact = self.mkaction("Last", lambda: self.jump(True), S.SP_MediaSkipForward,
+		self.todayact = self.mkaction("Last", lambda: self.jump(True), "last",
 			"Ctrl+End", "the last image")
-		self.firstact = self.mkaction("First", lambda: self.jump(False), S.SP_MediaSkipBackward,
+		self.firstact = self.mkaction("First", lambda: self.jump(False), "first",
 			"Ctrl+Home", "the first image")
 		self.fitact = self.mkaction("Fit", lambda: self.datazoom(None) or self.view.fit(), None, "Ctrl+0", "fit the image in the window")
 		self.realact = self.mkaction("Real Size", lambda: self.view.realsize(), None, "Ctrl+1", "show the image at its size")
@@ -114,7 +97,7 @@ class ActionsMixin:
 			a.setIconText(text)
 		self.newwinact = self.mkaction("&New Window", self.newwindow, None, "Ctrl+Alt+N",
 			"open another window on this journal and image, to browse it or open another journal")
-		self.newwinact.setIcon(self.dupicon())
+		self.newwinact.setIcon(glyph("dup", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.newwinact.setIconText("Window")
 		self.syncact = self.mkaction("S&ync with Other Windows", self.syncchanged, None, None,
 			"move with the main window (and the other synced ones) to the day or week shown, "
@@ -354,6 +337,7 @@ class ActionsMixin:
 		if w is not None:
 			w.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
 		self.journaltb = tb
+		look.toolbar(tb)
 		self.addToolBar(tb)
 		self.setbuttonstyle(self.buttonstyle())
 
