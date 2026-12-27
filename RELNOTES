@@ -1,3 +1,8 @@
+	- Quitting while a window configuration is in use (Window ▸ Window
+	  Configurations, not Plain) starts DayJournal again with all the
+	  windows open then, each where it was and showing what it showed;
+	  a window on the newest day shows the newest one. Before, it
+	  opened a single window. With Plain it starts with one window.
 	- A change of time frame keeps a time in place: from View ▸ Time
 	  Frame or the toolbar, the time in the middle of the chart (in the
 	  multi-TF view, of the pane selected) stays in the middle; from the

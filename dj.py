@@ -38,6 +38,10 @@ def main():
 	args = [a for a in sys.argv[1:] if not a.startswith("-")]
 	w = MainWindow(args[0] if args else None)
 	w.show()
+	import winsets
+	if not args:	# the windows of the configuration in use when it quit
+		w.reopenwinset()
+	winsets.watchquit(app)
 	import mainwin
 	app.gotoserver = link.serve(app, lambda r: mainwin.gotorequest(r, w), mainwin.bgrequest)
 	from util.fileopen import Opener
