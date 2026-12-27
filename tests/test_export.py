@@ -13,7 +13,7 @@ os.environ["HOME"] = tempfile.mkdtemp()
 
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QApplication, QFileDialog
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 import journal
 import mainwin
@@ -75,5 +75,7 @@ check(len(zipfile.ZipFile(out).namelist()) == 3, "the captures of the year selec
 w.searchbox.setText("nothing-matches-this")
 w.applysearch()
 out = os.path.join(tempfile.mkdtemp(), "none.zip")
+told = []
+QMessageBox.information = staticmethod(lambda *a, **k: told.append(a[2]))
 w.export(True)
-check(not os.path.exists(out), "nothing shown, nothing exported")
+check(not os.path.exists(out) and told and "No captures" in told[0], "nothing shown, nothing exported, and it says so")

@@ -2442,6 +2442,15 @@ Each one is a PNG with its drawings on it, at the image's size, named as
 the capture (`day261014.png`); drawings not saved yet are included, and so
 are hidden ones. A capture with nothing drawn goes as it is.
 
+In the data view, the same two save its studies instead, one PNG for each,
+drawn as picking its chip shows it (in its time frame, the indicators run;
+in the multi-TF view, the six panes): **Export All…** those of every day,
+week and HTF row of the list, **Export Selected…** those of the row shown,
+or its chart as it is when it has none. They are named as the row's
+captures, with the study after a dash (`day261202-london.png`). The study
+shown before comes back when it is done. From a pane of the multi-TF view
+they do the same, and with nothing to export a message says so.
+
 ## Notes
 
 Write under the image. Notes are kept as you type them, also when you go

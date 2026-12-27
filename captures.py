@@ -437,29 +437,43 @@ class CapturesMixin:
 
 	def export(self, every):
 		"""save the captures shown (every) or selected as PNGs, with their
-		drawings, in a zip file the user picks"""
-		if self.journal is None:
+		drawings, in a zip file the user picks; in the data view, its
+		studies instead (exportstudies). From a pane of the multi-TF view
+		it is its window's"""
+		host = self.host or self
+		if host.journal is None:
+			return
+		if host.datamode:
+			host.exportstudies(every)
 			return
 		self.view.commitedit()
 		entries = list(self.shown) if every else self.selectedentries()
 		if not entries:
-			self.statusBar().showMessage("No captures to export", 3000)
+			QMessageBox.information(self, "Export", "No captures to export: select one, or a group of them, "
+				"or let the search show some.")
 			return
-		name = os.path.basename(os.path.normpath(self.journal.dir)) or "journal"
-		if not every and len(entries) == 1:
-			name = entries[0].base()
-		start = os.path.join(M.settings().value("exportdir", os.path.expanduser("~")), name + ".zip")
-		path, _ = QFileDialog.getSaveFileName(self, "Export Captures", start, "Zip files (*.zip)")
+		name = entries[0].base() if not every and len(entries) == 1 else None
+		path = self.askzip("Export Captures", name)
 		if not path:
 			return
-		if not path.lower().endswith(".zip"):
-			path += ".zip"
-		M.settings().setValue("exportdir", os.path.dirname(path))
 		n, bad = self.exportto(path, entries)
 		msg = f"{n} capture{'s' if n != 1 else ''} exported to {os.path.basename(path)}"
 		if bad:
 			msg += f"; can't read {', '.join(bad)}"
 		self.statusBar().showMessage(msg, 5000)
+
+	def askzip(self, title, name=None):
+		"""the zip file to export to, asked starting with name (or the
+		journal's) in the folder of the last export; None when cancelled"""
+		name = name or os.path.basename(os.path.normpath(self.journal.dir)) or "journal"
+		start = os.path.join(M.settings().value("exportdir", os.path.expanduser("~")), name + ".zip")
+		path, _ = QFileDialog.getSaveFileName(self, title, start, "Zip files (*.zip)")
+		if not path:
+			return None
+		if not path.lower().endswith(".zip"):
+			path += ".zip"
+		M.settings().setValue("exportdir", os.path.dirname(path))
+		return path
 
 	def exportto(self, path, entries):
 		"""write entries as PNGs, drawings included, to the zip file path;

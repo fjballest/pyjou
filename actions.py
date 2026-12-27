@@ -124,9 +124,11 @@ class ActionsMixin:
 		self.lateract = self.mkaction("Multi-TF &Later", lambda: self.multistep(1), None, "Ctrl+Alt+Right",
 			"move the end of the multi-TF view five minutes on")
 		self.exportselact = self.mkaction("&Export Selected…", lambda: self.export(False), None, "Ctrl+E",
-			"save the capture selected, or those of the week, month or year selected, as PNGs with their drawings in a zip file")
+			"save the capture selected, or those of the week, month or year selected, as PNGs with their drawings in a zip file; "
+			"in the data view, a PNG of each study of the row shown")
 		self.exportallact = self.mkaction("Export &All…", lambda: self.export(True), None, "Ctrl+Shift+E",
-			"save the captures shown, as the search and the Days and Weeks boxes leave them, as PNGs with their drawings in a zip file")
+			"save the captures shown, as the search and the Days and Weeks boxes leave them, as PNGs with their drawings in a zip file; "
+			"in the data view, a PNG of each study of the rows of the list")
 		self.scaleact = self.mkaction("Scale &Panel…", self.scalepanel, None, "Ctrl+Shift+S",
 			"scale one of two charts of a capture vertically, so its price levels match the other one")
 		self.cropact = self.mkaction("Cro&p Panel…", self.croppanel, None, "Ctrl+Alt+C",
