@@ -1,3 +1,6 @@
+	- test_scrollspeed steady on a noisy machine: the fastest of three
+	  runs of the steps is timed, against refdraw timed just then; the
+	  panes' catch-up is timed per pane.
 	- test_scrollspeed also times the steps in units of a fixed drawing
 	  of its own, so a slower chart without indicators fails it too,
 	  their slowest steps as well, and how long the panes that follow
