@@ -563,4 +563,5 @@ class DataNavMixin:
 	def navigate(self, what):
 		{"prev": lambda: self.step(-1), "next": lambda: self.step(1),
 			"first": lambda: self.jump(False), "last": lambda: self.jump(True),
-			"week": self.toggleweek}[what]()
+			"week": self.toggleweek, "up": lambda: self.climb(True), "down": lambda: self.climb(False),
+			"indicators": lambda: self.setindshown(not self.isindshown())}[what]()

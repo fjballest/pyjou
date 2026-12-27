@@ -1,3 +1,10 @@
+	- Keys on the image: ← goes up, from a day to its week profile
+	  and on to the HTF, → back down the way it came (else from a
+	  week to its first day); ↑/↓ stay previous/next; W is no longer
+	  the week key. I hides or shows the indicators. On a data chart
+	  a time frame typed and Return changes it, as if picked in the
+	  tools at the mouse, the time under the mouse kept: 1 5 Return
+	  is m15, 4 h h4, 1 d days, 1 w weeks (also with those tools up).
 	- DESIGN.md keeps the measurements of the indicators' runs of
 	  2026-12-25 (Indicators and Pine).
 	- test_scrollspeed steady on a noisy machine: the fastest of three

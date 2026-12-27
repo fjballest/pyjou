@@ -179,6 +179,21 @@ class DataModeMixin:
 		else:
 			self.setdatatf(tf, keep)
 
+	def typedtf(self, text):
+		"""the chart at the keys to the time frame typed there (15m, 1d):
+		as picked in the tools at the mouse, the time under it kept. A
+		number alone is minutes; d, w are days and weeks, M months"""
+		bar = (self.host or self).statusBar()
+		tf = m15.parsetf(text[:-1] + text[-1].upper() if text[-1] in "dw" else text)
+		if not self.datamode or self.datakey is None:
+			bar.showMessage("A time frame typed changes a chart of the data view", 3000)
+			return
+		if tf is None or not self.hasdatatf(tf):
+			bar.showMessage(f"“{text}” is not a time frame there is data for", 3000)
+			return
+		q = self.view.viewport().mapFromGlobal(QCursor.pos())
+		self.picktf(tf, self.tfanchor(self.view.mapToScene(q)))
+
 	def tfanchor(self, q=None):
 		"""(hours, fx): the time (see Geom.when) a change of time frame keeps
 		in place and how far across the view it is: at scene point q of

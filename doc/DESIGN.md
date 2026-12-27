@@ -594,8 +594,13 @@ and the file itself when nothing is drawn.
   through `ImageView.pushadd`, which shows it to `addedfn` first (on a
   DayJournal data chart, `newdrawn`, which puts it in a study).
 - Keys on the view: Del deletes, Esc deselects, S/P/L/A/C/R/T/F pick the tool,
-  and the arrows, Home, End and W (`navkeys`) are sent as `navigate` to the window,
-  unless a text box is being edited.
+  and the arrows, Home, End (`navkeys`) are sent as `navigate` to the window,
+  unless a text box is being edited. DayJournal sets its own `navkeys`
+  (`mainwin.NAVKEYS`: ↑/↓ prev/next, ←/→ `climb` up and down day, week,
+  HTF, I the indicators). A number typed, letters after it and Return
+  go to `typedkey` (`ImageView.typekey`; DayJournal's `typedtf` changes
+  the time frame, the time at the mouse kept); the tools at the mouse
+  hand those keys to the view (`QuickBar.keyPressEvent`).
 - `drawchanged` is emitted on every undo stack change. The window then
   compares `drawingdata()` with the saved drawing and keeps it in `pending`
   if they differ; the title says *(unsaved)* while `pending` has anything.

@@ -333,9 +333,18 @@ recovered from DayJournal.
 ## Moving around
 
 - Click an image in the list, or use ↑/↓ there.
-- With the image focused (click it): ←/→ or ↑/↓ for the previous or next
-  image, Home/End for the first or last, W for the week or day. While
+- With the image focused (click it): ↑/↓ for the previous or next
+  image, Home/End for the first or last. ← goes up, from a day to the
+  profile of its week and from a week to the HTF; → goes back down the
+  way it came (else from a week to its first day, and from the HTF of
+  the data to its last week). **I** hides or shows the indicators. While
   writing in a text box the keys go to the text.
+- On a data chart, type a time frame and Return to change it, as if
+  picked in the tools at the mouse: the time under the mouse stays
+  where it is. A number is minutes (`1` `5` Return is m15), and a
+  letter after it says hours, days or weeks (`4` `h`, `1` `d`, `1` `w`;
+  `1` ⇧`M` for months). It works with the tools at the mouse up too;
+  Esc drops what was typed, and the status bar shows it meanwhile.
 - PgUp/PgDown anywhere for the previous or next image, ⌘Home/⌘End for the
   first and last.
 - **Week** (⌘W) goes from a day to the profile of its week, and back to

@@ -523,13 +523,66 @@ class CaptureListMixin:
 			self.statusBar().showMessage("No week profile for this day" if not e.week
 				else "No days for this week", 3000)
 			return
-		if to not in self.shown:
-			# make sure the list shows it
+		self.showlisted(to)
+
+	def showlisted(self, to):
+		"""show capture to, making the list show it first"""
+		if to not in self.shown and not to.htf:
 			(self.daysbox if not to.week else self.weeksbox).setChecked(True)
-			if to not in self.shown:
-				self.searchbox.clear()
-				self.applysearch()
+		if to not in self.shown:
+			self.searchbox.clear()
+			self.applysearch()
 		self.show_(to)
+
+	def climb(self, up):
+		"""left and right: up from a day to its week and on to the HTF, or
+		back down the way it came, else to the first day of the week (and
+		from the HTF of the data, to its last week)"""
+		if self.datamode:
+			k, keys = self.datakey, self.datapanel.keys()
+			to = self.dataclimb(k, keys, up) if k is not None else None
+			if to in keys:
+				if up:
+					self.cameup[to] = k
+				self.pickdata(to)
+			return
+		e = self.current
+		to = self.captureclimb(e, up) if e is not None and self.journal is not None else None
+		if to is None:
+			self.statusBar().showMessage("Nothing above this one" if up else "Nothing below this one", 3000)
+			return
+		if up:
+			self.cameup[to.name] = e.name
+		self.showlisted(to)
+
+	def dataclimb(self, k, keys, up):
+		"""the data row above (up) or below row k of keys"""
+		if up and k[0] == "d":
+			return ("w", k[1] - timedelta(days=k[1].weekday()))
+		if up:
+			return next((x for x in keys if x[0] == "h"), None) if k[0] == "w" else None
+		back = self.cameup.get(k)
+		if back in keys:
+			return back
+		if k[0] == "h":
+			return next((x for x in reversed(keys) if x[0] == "w"), None)
+		if k[0] == "w":
+			return next((x for x in keys if x[0] == "d" and k[1] <= x[1] < k[1] + timedelta(days=7)), None)
+		return None
+
+	def captureclimb(self, e, up):
+		"""the capture above (up) or below capture e: a day, its week
+		profile, the HTF captures"""
+		j = self.journal
+		htf = next((x for x in self.shown if x.htf), None) or next((x for x in j.entries if x.htf), None)
+		if up and e.htf:
+			return None
+		if up:
+			return (j.weekof(e) if not e.week else None) or htf
+		back = j.find(self.cameup.get(e.name) or "")
+		if back is not None:
+			return back
+		return self.weektarget(e) if e.week else None
 
 	def matchweek(self):
 		"""list the weeks whose profiles look like the one shown so far: the

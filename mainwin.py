@@ -1108,11 +1108,17 @@ class DropOverlay(QWidget):
 		p.drawRect(r.adjusted(1, 1, -2, -2))
 		p.end()
 
-KEYHELP = (	# the keys of the view of its own (navkeys, enterkey), for the ? popup (util/keyhelp.py)
-	("←  ↑", "the previous day or capture"),
-	("→  ↓", "the next one"),
+# the keys of the view of its own, sent as navigate (see datanav.navigate)
+NAVKEYS = {Qt.Key.Key_Up: "prev", Qt.Key.Key_Down: "next", Qt.Key.Key_Left: "up", Qt.Key.Key_Right: "down",
+	Qt.Key.Key_Home: "first", Qt.Key.Key_End: "last", Qt.Key.Key_I: "indicators"}
+
+KEYHELP = (	# the keys of the view of its own (navkeys, enterkey, typedkey), for the ? popup (util/keyhelp.py)
+	("↑  ↓", "the previous or the next day or capture"),
+	("←", "up: from a day to its week, then to the HTF"),
+	("→", "back down: to the week or day it came from"),
 	("Home  End", "the first or the last"),
-	("W", "the week of the day shown, and back"),
+	("I", "hide or show the indicators"),
+	("15 m ⏎", "the chart to a time frame typed: 15 m, 1 h, 4 h, 1 d, 1 w (also with the tools at the mouse)"),
 	("Return", "multi-TF: the other panes to the crosshair"),
 )
 
@@ -1254,6 +1260,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.dataoverlay = None	# what the indicators draw on the data chart
 		self.indon = list(indicators.enabled())	# the indicators on in this window (a new one starts with the last chosen)
 		self.indhidden = False	# all hidden (Show Indicators off), those on kept (see shownind)
+		self.cameup = {}	# a row or capture climbed to (left) and the one it came from, to go back down (see climb)
 		self.indknown = {n for n, _ in indicators.scripts()}	# the indicators there were when it was last looked
 		self.datapending = False	# and whether runs for it are still to come
 		indicators.runner().done.connect(self.indicatorsdone)
@@ -1417,9 +1424,12 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.view.delkey = lambda: self.delpressed(True)
 		self.view.enterkey = lambda: self.syncpanes(self.view.cross)
 		self.view.keyhelp = KEYHELP
+		self.view.navkeys = NAVKEYS
+		self.view.typedkey = self.typedtf
 		self.view.dclickzoom = False	# a double tap zooms; double clicks are for the drawings
 		self.view.navigate.connect(self.navigate)
-		self.view.hint.connect(lambda t: self.statusBar().showMessage(t) if t else self.statusBar().clearMessage())
+		self.view.hint.connect(lambda t: (self.host or self).statusBar().showMessage(t) if t
+			else (self.host or self).statusBar().clearMessage())	# a pane's in its window's
 		self.view.drawchanged.connect(self.drawchanged)
 		self.view.hiddenchanged.connect(self.datahidden)
 		self.view.canon = (self.tocanon, self.fromcanon)	# a data chart's undo goes on when it is zoomed
