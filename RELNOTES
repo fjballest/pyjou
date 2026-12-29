@@ -1,3 +1,8 @@
+	- The right button on an extended line or fib, past its points,
+	  gives End Extension Here: it stops there (a line, one stop on
+	  each side) and is still extended for its label; Extend Fully
+	  Again takes it to the edges. Global drawings reach only up to
+	  their stops.
 	- bin/releaseprj vX.Y of a version already pushed (its commit
 	  "release vX.Y" on the branch) whose release did not come out
 	  makes no new commit: it waits for that release's run, or runs

@@ -537,11 +537,16 @@ color**. The label goes **Above**, **Center** (across it; the line stops
 around the label) or **Below**, and **Left** (at its left end), **Center**
 (in its middle) or **Right**. For lines and arrows, **Right** puts the label
 past the right end of the line, kept inside the image.
-A line (not an arrow) also has **Extend across the image**: a horizontal
-line then goes from the left edge to the right one, a vertical one from top
-to bottom, and any other to where it meets the edges; on a data chart, the
-edges of its plot, where the candles end (not over the title or the axes).
-Its ends stay where they were, for its handles. Extended, a horizontal
+A line (not an arrow) also has **Extend**: **Before** (left, or up for a
+vertical line), **After** (right, or down) or **Across**. Across, a
+horizontal line goes from the left edge to the right one, a vertical one
+from top to bottom, and any other to where it meets the edges; on a data
+chart, the edges of its plot, where the candles end (not over the title or
+the axes); before or after, only on that side of its points. Its ends stay
+where they were, for its handles. The right button on the part of an
+extended line or fib past its points gives **End Extension Here**: it stops
+there (one stop on each side of a line), still extended for its label and
+the rest; **Extend Fully Again** takes it to the edges again. Extended, a horizontal
 line's label goes by the left or right edge (**Left**, **Right**), above,
 across or below the line; a vertical line's by the top or the bottom
 (**Above**, **Below**: the form says **Top** and **Bottom**), left of it,
