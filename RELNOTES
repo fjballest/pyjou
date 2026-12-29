@@ -1,3 +1,6 @@
+	- retime.py [-n] journal: the drawings of data charts still kept in
+	  pixels kept in times and prices, each only when it shows in the
+	  same place on every chart (the old files kept in m15draw-pixels).
 	- Browse Objects / View ▸ Studies: a click on an object of a drawing
 	  kept in pixels (before times and prices) shows and selects that
 	  one: its points were taken as times, so the chart did not move and
