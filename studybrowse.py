@@ -10,6 +10,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from PySide6.QtCore import Qt
+from shiboken6 import isValid
 from PySide6.QtWidgets import QHeaderView, QLabel, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget
 
 import dataview
@@ -121,17 +122,26 @@ class StudyBrowseMixin:
 		host.openbrowser("Studies", host.studynodes)
 
 	def openbrowser(self, title, nodes):
-		f = StudyBrowser(self, title, nodes)
-		f.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-		self.browsers = [b for b in getattr(self, "browsers", []) if b.isVisible()] + [f]
+		"""a form of title listing nodes, the one there is of that title
+		brought up again (filled again) if open"""
+		self.browsers = [b for b in getattr(self, "browsers", []) if isValid(b) and b.isVisible()]
+		f = next((b for b in self.browsers if b.windowTitle() == title), None)
+		if f is None:
+			f = StudyBrowser(self, title, nodes)
+			f.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)	# closed: gone, a new one the next time
+			self.browsers.append(f)
+		else:
+			f.nodes = nodes
+			f.fill()
 		f.show()
 		f.raise_()
+		f.activateWindow()
 		return f
 
 	def refreshbrowsers(self):
 		"""the forms open listing again what there is now"""
 		for b in getattr(self.host or self, "browsers", []):
-			if b.isVisible():
+			if isValid(b) and b.isVisible():
 				b.fill()
 
 	def drawingsof(self, key):

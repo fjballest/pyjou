@@ -2608,7 +2608,7 @@ class DataPanel(QWidget):
 		m.addAction("Rename…", lambda: win.askrenameglobal(gk, label))
 		m.addAction("Combine With…", lambda: win.startcombine(gk, label))
 		m.addAction(f"Keep by {'Month' if other == GLOBALMONTH else 'Week'}", lambda: win.rescopeglobal(gk, label,
-			monthkey(gk[1]) if other == GLOBALMONTH else (GLOBALWEEK, gk[1])))
+			win.globalmonth(gk[1]) if other == GLOBALMONTH else (GLOBALWEEK, gk[1])))
 		m.addAction(f"Remove {label}", lambda: win.removeglobal(gk, label))
 		m.addAction("Browse Objects…", lambda: win.browseobjects(gk, label))
 		m.addSeparator()

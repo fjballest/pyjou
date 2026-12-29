@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QInputDialog
 
 import dataview
 import m15
+from journal import weekmonth
 
 class GlobalStudiesMixin:
 	"""the global studies: labels of the drawings of a week or a month
@@ -18,6 +19,14 @@ class GlobalStudiesMixin:
 	globaldest = dataview.GLOBALSTUDY	# the global study what is drawn on m15 and above goes in
 	globalpick = ("except", frozenset())	# those shown: all but some, or only some, {(key, label)}
 	combining = None	# (key, label) of the global study Combine With… puts into the one clicked next
+
+	def globalmonth(self, d):
+		"""the key of the global drawings of the month the week of day d is
+		in in the data list: that of most of its days (see weekmonth)"""
+		w = dataview.weekkey(d)[1]
+		days = self.data.daysof(w) if self.data is not None else []
+		y, m = weekmonth(days) or (w.year, w.month)
+		return (dataview.GLOBALMONTH, date(y, m, 1))
 
 	def globallabels(self, k):
 		"""the global studies of the week or month of key k, sorted"""

@@ -1,3 +1,8 @@
+	- Browse Objects… (and View ▸ Studies…) open again after their
+	  form is closed (none came), and asked while open bring it up.
+	- Keep by Month on a week's global chip keeps it in the month whose
+	  row has that week (a week from 30 Nov is December's): it went to
+	  November, which has no row, so its chips were lost from view.
 	- The time frame of a chart is a key in its title (no longer in
 	  the title's text), before the indicators' key: a click picks
 	  another for that chart or pane.

@@ -117,6 +117,18 @@ check(f.isVisible() and f.windowFlags() & _Qt.WindowType.WindowStaysOnTopHint, "
 objs = [it for _, it in rows(f)]
 check(len(objs) == 2 and all(it.text(0).startswith("box · m5") for it in objs), "its two boxes: " + str([it.text(0) for it in objs]))
 
+# closed and asked again: a form again (Francisco, Dec 29: none came)
+f.close()
+settle()
+menus[-1]["Browse Objects…"].trigger()
+settle()
+f = w.browsers[-1]
+check(f.isVisible() and len(f.items()) == 2, "closed and asked again: there again")
+menus[-1]["Browse Objects…"].trigger()
+settle()
+check(len([b for b in w.browsers if b.isVisible()]) == 1, "asked while open: the same one, brought up")
+objs = f.items()
+
 # a click shows the object, in m5, selected
 w.pickdata(("d", date(2026, 12, 3)))
 settle()

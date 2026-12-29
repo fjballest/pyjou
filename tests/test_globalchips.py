@@ -179,6 +179,18 @@ menu(dec, "htf levels")["Keep by Week"].trigger()
 settle()
 check([l for l, _ in chips(dec)] == [] and "htf levels" in [l for l, _ in chips(week)], "Keep by Week: back in its week")
 
+# ---- Keep by Month: the month whose row has the week (30 Nov's is December's), and back ----
+menu(week, "htf levels")["Keep by Month"].trigger()
+settle()
+check("htf levels" in [l for l, _ in chips(dec)] and not w.globallabels(nov),
+	"Keep by Month: in December, the month of its row, not November (Francisco, Dec 29)")
+menu(dec, "htf levels")["Keep by Week"].trigger()
+settle()
+check("htf levels" in [l for l, _ in chips(week)], "and back")
+w.savedrawings()
+names = sorted(os.listdir(os.path.join(j, m15.DRAWDIR)))
+check(not [n for n in names if n.startswith("g2")], "saved: no file for the month left empty " + str(names))
+
 # ---- combine with: the next chip clicked; Esc cancels ----
 menu(week, "htf levels")["Combine With…"].trigger()
 QTest.keyClick(tree, Qt.Key.Key_Escape)
