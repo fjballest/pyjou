@@ -1063,8 +1063,10 @@ right button (`hidemenu`; a pane adds `addhideitem` to its layout menu).
 
 Nights (`Geom.squeezenights`, called by `renderdata`'s `mk` and the
 phone's `chartpng`): `Geom.gaps` holds `(t0, t1, width)` for each
-17:00 to 18:00 between two days of the chart, drawn `NIGHTCANDLES`
-candles wide. `squeezes` merges them with the hidden times (width 0;
+17:00 to 18:00 between two days of the chart, and for any other
+`CLOSEDHOURS` or more between the end of a candle and the start of the
+next (`closedtimes`: an early close, a holiday), joined where they
+touch (`joinedtimes`), drawn `NIGHTCANDLES` candles wide. `squeezes` merges them with the hidden times (width 0;
 a night inside a hidden time is left out), and `shown`/`unshown` squeeze
 each by its width, so `X` and `t` still map both ways. A `Geom` is made
 without them and `unzoomed` drops them: drawings are kept, and shared,

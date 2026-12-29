@@ -78,7 +78,8 @@ MINW, MAXW = 1000, 4000	# the widths a chart can take to fill its window
 MAXMARGIN = 0.25	# of the times shown, at most, kept right of the last candle for what indicators draw there
 CONTN = {"d": 2, "w": 1}	# the days or weeks each way a continuous view has around its own
 WEEKPER = 5	# the t (days) from one week to the next in the continuous view: no weekend gap
-NIGHTCANDLES = 2	# the candles' width at most the hour the market is closed (17:00 to 18:00) is drawn
+NIGHTCANDLES = 2	# the candles' width at most the times the market is closed (17:00 to 18:00, early closes) are drawn
+CLOSEDHOURS = 1	# hours with no candles between two that are drawn so, as the market was closed
 GAPCOLOR = QColor(235, 237, 240)	# the band over that hour, squeezed
 SQUEEZEFIT = 40	# the halvings that find where a view starts for a time to be drawn so far across (see startat)
 MAXSHARE = 0.6	# of the chart's width, at most, the margin set by hand (see marginshare)
@@ -114,6 +115,17 @@ def squeezed(t, cuts):
 			break
 		v -= (min(t, b) - a) * (1 - w / (b - a))
 	return v
+
+def joinedtimes(spans):
+	"""the times spans [(t0, t1)] as sorted ones apart, those that
+	overlap or touch joined"""
+	out = []
+	for a, b in sorted(spans):
+		if out and a <= out[-1][1] + 1e-9:
+			out[-1] = (out[-1][0], max(out[-1][1], b))
+		else:
+			out.append((a, b))
+	return out
 
 def unsqueezed(v, cuts):
 	"""the t drawn at v (see squeezed): the end of a time hidden there"""
@@ -255,20 +267,35 @@ class Geom:
 			self.t1 = self.vt1 + self.margin
 
 	def squeezenights(self):
-		"""draw the hours the market is closed, 17:00 to 18:00 between two
-		trading days, NIGHTCANDLES candles wide at most, not a whole hour:
-		only on screen, as drawings are kept on the whole chart without it"""
+		"""draw the times the market is closed NIGHTCANDLES candles wide at
+		most: the hour from 17:00 to 18:00 between two trading days, and
+		any other CLOSEDHOURS or more with no candles between two of them
+		(an early close, a holiday); only on screen, as drawings are kept
+		on the whole chart without it"""
 		if self.periods or self.kind not in ("d", "w"):
 			return
 		hour = 1 if self.kind == "d" else 1 / 24	# t an hour
 		ks = sorted(k for k, _, _ in self.segs) or [0]
 		days = [k * 24 for k in ks] if self.kind == "d" else [k * WEEKPER + j for k in ks for j in range(5)]
 		a, b = m15.DAYEND * hour, (m15.DAYSTART + 24) * hour	# 17:00 and 18:00 from a day's start
-		keep = min(b - a, NIGHTCANDLES * self.cw)
-		self.gaps = [(n + a, n + b, keep) for n in days[:-1]] if keep < b - a else []
+		nights = [(n + a, n + b) for n in days[:-1]]
+		keep = NIGHTCANDLES * self.cw
+		closed = joinedtimes(nights + self.closedtimes(CLOSEDHOURS * hour))
+		self.gaps = [(a, b, keep) for a, b in closed if b - a > keep]
 		if self.margin > 0:	# as wide as asked for, a night in it or not
 			self.margin = min(self.margin, marginof(MAXSHARE, self.drawnspan()))
 			self.t1 = self.unshown(self.shown(self.vt1) + self.margin)
+
+	def closedtimes(self, least):
+		"""the times, least long or more (in t), from the end of a candle
+		to the start of the next one: [(t0, t1)]"""
+		wall, zero = self.bars[0], self.bars[5]
+		if len(wall) < 2:
+			return []
+		t = (wall - zero) / self.unit
+		ends = t[:-1] + self.cw
+		i = np.flatnonzero(t[1:] - ends >= least - 1e-9)
+		return list(zip(ends[i].tolist(), t[1:][i].tolist()))
 
 	def startat(self, t, fx, full):
 		"""the start of a view full long (in t) where time t is drawn fx
