@@ -191,6 +191,17 @@ w.savedrawings()
 names = sorted(os.listdir(os.path.join(j, m15.DRAWDIR)))
 check(not [n for n in names if n.startswith("g2")], "saved: no file for the month left empty " + str(names))
 
+# ---- a line extended back, kept by month, split by week: in the week of its points (Francisco, Dec 29) ----
+from datetime import datetime, timezone
+t = int(datetime(2026, 12, 3, 15, 0, tzinfo=timezone.utc).timestamp())
+back = {"kind": "line", "p1": [t, 1000.0], "p2": [t + 3600, 1000.0], "color": "#000", "width": 1, "study": "back", "extend": "before"}
+w.pending[w.drawkey(nov, 60)] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [back]}
+w.rescopeglobal(nov, "back", week)
+check("back" in w.globallabels(week) and not w.globallabels(nov), "in the week of 3 Dec, not that of the month's first day")
+check(dataview.firsttime(back) == t and dataview.timespan(back)[0] < t, "kept by its first point, not where it extends from")
+w.removeglobal(week, "back")
+check("back" not in w.globallabels(week), "and removed: no chip without objects")
+
 # ---- combine with: the next chip clicked; Esc cancels ----
 menu(week, "htf levels")["Combine With…"].trigger()
 QTest.keyClick(tree, Qt.Key.Key_Escape)

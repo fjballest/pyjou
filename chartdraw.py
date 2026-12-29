@@ -183,12 +183,14 @@ class ChartDrawMixin:
 	def globalowner(self, it, tf, label=None):
 		"""the pending name of the global drawings drawing it (on the chart
 		shown, in tf) goes in, in global study label (that drawn in, see
-		globaldest): those of the month of the week of its first time (as
+		globaldest): those of the month of the week of its first point (as
 		in the data list) when the study is kept by month there, else of
 		its week"""
 		g = self.datageom
-		r = it.sceneBoundingRect()
-		day = m15.dayof(g.utcof(g.t(r.left()))) if g is not None and g.mapped() else self.datakey[1]
+		x = dataview.firsttime(it.todict())	# its first point, not where an extended one starts
+		if x is None:
+			x = it.sceneBoundingRect().left()
+		day = m15.dayof(g.utcof(g.t(x))) if g is not None and g.mapped() else self.datakey[1]
 		label = label or (self.host or self).globaldest
 		month = self.globalmonth(day)
 		return self.drawkey(month if label in self.globallabels(month) else dataview.weekkey(day), tf)

@@ -1934,14 +1934,25 @@ def reach(drawing):
 	spans = [timespan(sh) for sh in (drawing or {}).get("shapes", [])]
 	return (min((a for a, _ in spans), default=math.inf), max((b for _, b in spans), default=-math.inf))
 
-def timespan(sh):
-	"""the UTC times shape sh (kept in times and prices) covers: (from,
-	to), going on to the past or the future as it extends, up to its
-	stops (see LineShape)"""
+def anchortimes(sh):
+	"""the times (x in the chart, for a shape as drawn there) of the
+	points shape sh is drawn by, not how far it extends"""
 	ts = [q[0] for k in ("p1", "p2", "pos") if k in sh for q in [sh[k]]]
 	ts += [q[0] for q in sh.get("points", [])]
 	if "rect" in sh:
 		ts += [sh["rect"][0], sh["rect"][0] + sh["rect"][2]]
+	return ts
+
+def firsttime(sh):
+	"""the first time shape sh is drawn at (see anchortimes), or None:
+	where a global drawing is kept, not where its extension starts"""
+	return min(anchortimes(sh), default=None)
+
+def timespan(sh):
+	"""the UTC times shape sh (kept in times and prices) covers: (from,
+	to), going on to the past or the future as it extends, up to its
+	stops (see LineShape)"""
+	ts = anchortimes(sh)
 	if not ts:
 		return (-math.inf, math.inf)
 	a, b = min(ts), max(ts)

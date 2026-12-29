@@ -11,7 +11,6 @@
 # MainWindow, mainwin.py).
 #
 import contextlib
-import math
 import os
 import shutil
 import tempfile
@@ -297,7 +296,7 @@ class StudiesMixin:
 		if data is None or not host.savedrawings():
 			return 0
 		charts = [(k, tf) for kind in ("d", "w", "h") for k, tf in data.drawnof(kind) if tf >= dataview.GLOBALTF]
-		moved, kept = {}, {}	# (month key, tf) -> shapes; (key, tf) -> its drawing without them
+		moved, kept = {}, {}	# (week key, tf) -> shapes; (key, tf) -> its drawing without them
 		for k, tf in charts:
 			dr = data.readdrawing(*k, tf)
 			g = dataview.Geom(data, *k, tf, host.getlow() if m15.needslow(tf) else None)
@@ -308,8 +307,8 @@ class StudiesMixin:
 			if not go:
 				continue
 			for sh in go:
-				a = dataview.timespan(sh)[0]
-				day = m15.dayof(a) if math.isfinite(a) else k[1]
+				a = dataview.firsttime(sh)	# where it is drawn, not where it extends from
+				day = m15.dayof(a) if a is not None else k[1]
 				moved.setdefault((dataview.weekkey(day), tf), []).append({**sh, "study": dataview.GLOBALSTUDY})
 			kept[(k, tf)] = {**dr, "shapes": [sh for sh in dr["shapes"] if not dataview.isshared(sh)]}
 		n = sum(len(v) for v in moved.values())

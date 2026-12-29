@@ -1,3 +1,7 @@
+	- A global drawing extended back (or forward) is kept in the week
+	  (or month) of its own first point, not where its extension
+	  starts: an extended line drawn in one week, or split from a
+	  month to weeks, made a chip in another week with nothing of it.
 	- Captures of DayJournal's own charts read the time frame right
 	  again: the title's key was read as m5 (the .5 of the close price
 	  beside it); the title is also told from labels under it.

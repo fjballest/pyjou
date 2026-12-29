@@ -5,7 +5,6 @@
 # study shown; their chips on the week and month rows of the data list.
 #
 from datetime import date
-import math
 
 from PySide6.QtWidgets import QInputDialog
 
@@ -163,8 +162,8 @@ class GlobalStudiesMixin:
 				return host.putglobal(into, t, shapes)
 			names = set()
 			for sh in shapes:
-				a = dataview.timespan(sh)[0]
-				day = m15.dayof(a) if math.isfinite(a) else k[1]
+				a = dataview.firsttime(sh)	# where it is drawn, not where it extends from
+				day = m15.dayof(a) if a is not None else k[1]
 				names |= host.putglobal(dataview.weekkey(day), t, [sh])
 			return names
 		host.redrawglobals(host.restudyglobal(k, label, put))
