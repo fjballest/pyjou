@@ -224,3 +224,28 @@ w.pending[w.drawkey(("d", DAY), 1)] = {"version": 1, "space": dataview.TIMEPRICE
 check(has(m1, 1) and not has(m5, 5), "another line shown up to m5 only on its own pane")
 w.setmultitf(False)
 settle()
+
+# ---- saved in one window, shown in the others (Francisco, Dec 29: an h4
+# fib drawn in the multi-TF window, saved, didn't show in his m1 window)
+from util.drawing import FibShape
+w.pending = {}
+w.datatf = 1
+w.showdata(("d", DAY), force=True)
+w2 = mainwin.MainWindow(j)
+w2.resize(1200, 700)
+w2.show()
+w2.setdatamode(True)
+w2.datatf = 1
+w2.pickdata(("d", DAY))
+w2.showdata(("d", DAY), force=True)
+settle()
+fibs = lambda win: [it for it in win.view.scene().items() if isinstance(it, FibShape)]
+check(not fibs(w2), "no fib in the other window at first")
+g4 = {"kind": "fib", "p1": [top, 1028], "p2": [top, 1000.5], "right": top + 600, "levels": [0.5], "extend": True, "study": dataview.GLOBALSTUDY,
+	"color": "#000000", "width": 1}
+w.pending[w.drawkey(dataview.monthkey(DAY), 240)] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [g4]}
+check(not fibs(w2), "not saved yet: not there")
+w.savedrawings()
+settle()
+check(len(fibs(w2)) == 1, "saved: the other window shows it")
+w2.close()

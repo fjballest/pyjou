@@ -3,6 +3,15 @@
 	  each side) and is still extended for its label; Extend Fully
 	  Again takes it to the edges. Global drawings reach only up to
 	  their stops.
+	- What is saved in one window shows at once in the other windows
+	  on the journal (and their multi-TF panes) that show it: an h4
+	  fib saved in the multi-TF window was missing from an m1 window
+	  until it moved to another day. One with changes of its own to
+	  that drawing, not saved yet, keeps them.
+	- Starting again with the windows of the configuration in use when
+	  DayJournal quit: they were lost (one window) when a window asked
+	  about drawings not saved while quitting. Any quit (the Dock's,
+	  logging out, an install) is now made as File ▸ Quit makes it.
 	- bin/releaseprj vX.Y of a version already pushed (its commit
 	  "release vX.Y" on the branch) whose release did not come out
 	  makes no new commit: it waits for that release's run, or runs

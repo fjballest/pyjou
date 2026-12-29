@@ -57,11 +57,13 @@ def alive():
 
 mainwin.recentjournals = lambda: [J]
 from PySide6.QtCore import QEvent
+realquit = QApplication.quit
 QApplication.quit = staticmethod(lambda: None)	# File ▸ Quit: the windows closed, the test goes on
 winsets.watchquit(app)	# as dj.py does
 
 def start():
 	"""DayJournal started again, as dj.py does"""
+	winsets.unquit()	# a new process: no quit made yet
 	w = mainwin.MainWindow()
 	w.show()
 	w.reopenwinset()
@@ -125,6 +127,29 @@ check(len(conf["windows"]) == 2 and conf["windows"][1]["tf"] == 15, "the windows
 w = start()
 check(len(alive()) == 1 and alive()[0].datatf == 15, "and made again")
 
+# a question while closing (drawings not saved) runs the event loop: the
+# windows kept at the start of the quit stay kept, closed in any order
+from PySide6.QtCore import QEventLoop, QTimer
+def asking(why):
+	loop = QEventLoop()
+	QTimer.singleShot(30, loop.quit)
+	loop.exec()
+	return True
+for x in alive():
+	x.close()
+c = w.newwindow(5)
+settle()
+c.keepdrawings = w.keepdrawings = asking
+winsets.quitting()	# as a quit starts (quitall, QuitWatch)
+c.close()	# that one closes first, with a question
+w.close()
+for _ in range(20):
+	settle()
+conf = winsets.parse(str(mainwin.settings().value(winsets.LASTKEY)))
+check(len(conf["windows"]) == 2, "a question while quitting: both windows still kept")
+w = start()
+check(len(alive()) == 1, "and made again")
+
 # Plain in use: one window
 w.usewinset(winsets.PLAIN)
 for _ in range(20):
@@ -145,5 +170,11 @@ told = []
 QW.QMessageBox.warning = staticmethod(lambda *a, **k: told.append(a))
 w = start()
 check(not alive() and len(told) == 1, "kept ones that can't be read: one window, and it says so")
-w.close()
+
+# a real quit, in the event loop: QApplication.quit sends a Quit event too
+QApplication.quit = realquit
+winsets.unquit()
+QTimer.singleShot(0, lambda: app.sendEvent(app, QEvent(QEvent.Type.Quit)))
+app.exec()
+check(not w.isVisible(), "the Dock's Quit ends the event loop, once")
 print("ALL OK")

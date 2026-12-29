@@ -415,11 +415,13 @@ Quitting keeps the windows open (`savelastwinset`, `winconf(True)`: the
 newest day or capture as `LASTDAY`, from `shownkeys`) in the settings
 (`LASTKEY`) while a configuration other than `PLAIN` is in use, and
 `dj.py` makes them again at start (`reopenwinset`, `applywinconf`, which
-`usewinset` uses too). They are kept before any window closes: by
-`quitall` (File ▸ Quit) and by `QuitWatch` on the app's Quit event (the
-Dock's Quit, logging out), which close them in any order; `quitsaved`
-stops the main window's `closeEvent` keeping them again. Closing the main
-window alone keeps those still open.
+`usewinset` uses too). They are kept before any window closes, by
+`quitall` (File ▸ Quit); `QuitWatch` makes any other quit of the app (its
+Quit event: the Dock's Quit, logging out, mkprj) with `quitall` too.
+`quitsaved` stops the main window's `closeEvent` keeping them again,
+until `quitall` sees a window stay (`unquit`): a question while closing
+(drawings not saved) runs the event loop, so it can't end on a timer.
+Closing the main window alone keeps those still open.
 
 ## Drawing
 
@@ -932,7 +934,9 @@ order, kept in `datashared`; `keepshared`, from `drawchanged`, gives each
 owner back those when they changed (the ones not shown stay as they
 were), moved back onto its chart, pending there; `sharedchanged`
 redraws the other panes of the multi-TF view that show them
-(`reloaddrawing`). Trade marks (`isshared`) are not shared.
+(`reloaddrawing`); `savedrawings` calls `savedchanged`, which redraws the
+other windows on the journal (and their panes) that show what was saved
+(`showsdrawings`), unless they have changes of their own to it. Trade marks (`isshared`) are not shared.
 
 The global study (`dataview.GLOBALSTUDY`) holds what is drawn on
 `GLOBALTF` (m15) and above: `newdrawn` labels it and gives it as owner

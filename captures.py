@@ -84,6 +84,7 @@ class CapturesMixin:
 		self.view.commitedit()
 		ok = True
 		self.savenotes()
+		saved = []	# the data charts whose drawings were written
 		for name, data in list(self.pending.items()):
 			if name.startswith(M.NOTESPFX):
 				if not self.writenotes(name, data):
@@ -95,6 +96,7 @@ class CapturesMixin:
 					if self.data is not None:
 						self.data.savedrawing(kind, date.fromisoformat(d), data, int(tf))
 					self.pending.pop(name)
+					saved.append(name)
 				except OSError as x:
 					ok = False
 					self.statusBar().showMessage(f"Can't save the drawing of {d}: {x}", 5000)
@@ -111,6 +113,8 @@ class CapturesMixin:
 				self.statusBar().showMessage(f"Can't save the drawing of {name}: {x}", 5000)
 		if self.data is not None:
 			self.datapanel.mark()
+		if saved:
+			self.savedchanged(saved)	# the other windows show them too
 		if ok:
 			self.statusBar().showMessage("Saved", 1500)
 		self.updatetitle()
