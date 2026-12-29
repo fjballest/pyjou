@@ -432,7 +432,7 @@ def runner():
 					from concurrent.futures import ProcessPoolExecutor
 					import indworker
 					self.pool = ProcessPoolExecutor(NPROCS, mp_context=self.ctx,
-						initializer=indworker.init, initargs=(self.epoch,))
+						initializer=indworker.init, initargs=(self.epoch, os.getpid()))
 				return self.pool
 
 			def submit(self, job):
@@ -612,11 +612,14 @@ def shutdown(timeout=2):
 	r = _runner
 	if r is None:
 		return
-	r.cancel()
-	with r.cond:
-		r.quit = True
-		r.cond.notify_all()
-	r.thread.join(timeout)
+	try:
+		r.cancel()
+		with r.cond:
+			r.quit = True
+			r.cond.notify_all()
+		r.thread.join(timeout)
+	except Exception as e:	# the processes stopped all the same
+		print("indicators: stopping their runs:", e, file=sys.stderr)
 	try:
 		procs = r.processes()
 		if r.pool is not None:

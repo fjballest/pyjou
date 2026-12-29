@@ -3,6 +3,11 @@
 	  right, before it when at the left. Level texts in the middle
 	  that would overlap others are not drawn; the top and bottom
 	  ones always are.
+	- Quitting no longer leaves the indicators' processes running: each
+	  ends by itself when DayJournal is gone, however it ended (ten of
+	  them stayed after a quit). bin/mkprj looks only for the app's
+	  own program, so those leftovers no longer read as the app still
+	  running.
 	- Global studies (what is drawn on m15 and above) are kept by week
 	  now, each with its chip on the week's row of the data list; drag
 	  a chip onto a month's row to keep it by month, and back. A click
