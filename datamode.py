@@ -300,7 +300,7 @@ class DataModeMixin:
 			QMessageBox.warning(self, "Add Chart as Capture", f"No names left for {day:%d %b %Y}")
 			return
 		try:
-			savecapture(self.journal, self.chartfile(), name)
+			savecapture(self.journal, self.chartfile(), name, facts=self.chartfacts())
 			drawing = self.view.drawingdata()	# with those of the charts it shares, as its own
 			if drawing:
 				drawing = {**drawing, "shapes": [{k: v for k, v in sh.items() if k != "owner"} for sh in drawing["shapes"]]}

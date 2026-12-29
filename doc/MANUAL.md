@@ -1261,6 +1261,16 @@ profile of its week), with what is drawn on it, which can still be edited
 there. The window flashes white when it is taken, as a phone's camera does
 (**Take Capture** of the multi-TF view too).
 
+The images DayJournal saves of its charts (these captures, Take Capture,
+and the charts it sends RoadBook for a trade) keep inside the PNG what they
+show: the symbol, the day, the time frame (or those of the panes), the
+trades drawn (entry, stop, target, exit) and the time marks. Dropped on
+DayJournal or RoadBook, they are read from there, exactly; a plain
+screenshot is read with the OCR, as any other capture. A position on a
+data chart names its levels as TradingView does (**Target: +30.00**,
+**Stop: -12.00**), with the entry's time green and the exit's red on the
+time axis, so RoadBook reads screenshots of it too.
+
 ### Candle prices
 
 The title of a data chart says, after it, smaller, the prices of its last

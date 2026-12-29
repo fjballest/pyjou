@@ -3,6 +3,7 @@
 # the image (read with the OCR), in its file name and the file's own date,
 # let the user confirm or change it, and copy it with the right name.
 #
+import json
 import os
 from util.busy import Busy
 from util.upath import showpath
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from journal import capturename, htfstem, parsename
 import dataview
+import m15
 from util.ocrworker import OCRWorker
 
 IMAGEEXTS = (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff")
@@ -89,7 +91,13 @@ def guess(path, raw=None):
 	the last date in the image that isn't after the day the file was last
 	changed, or that day when there is none. But when the image has a Sunday
 	and the Friday after it, it is a week profile and the Sunday is the
-	guess. A weekend day is a week profile, named on its Sunday."""
+	guess. A weekend day is a week profile, named on its Sunday. One of
+	DayJournal's own images says its day (see readfacts)."""
+	facts = readfacts(path) or {}
+	if facts.get("kind") in ("d", "w") and facts.get("day"):
+		d = date.fromisoformat(facts["day"])
+		where = "DayJournal's chart"
+		return (weekname(d), True, [(weekname(d), where)]) if facts["kind"] == "w" else (*kindof(d), [(d, where)])
 	fd = filedate(path)
 	inimage = datesin([t for t, _ in raw or []], fd.year)
 	cands = [(d, f"in the image ({n} time{'s' if n > 1 else ''})") for d, n in inimage.items()]
@@ -134,6 +142,7 @@ def htfguess(path, raw=None):
 
 TFTEXT = re.compile(r"(?:^|[·.•-]\s*)(\d{1,3})([hH]?)(?:\s*[·.•-]|$)")	# the time frame in TradingView's header: · 2 ·, 1h
 AXISTIME = re.compile(r"^(\d{1,2})[:.;,*](\d{2})$")	# a time on the time axis, as the OCR reads it: 01:30, 01.30
+DJTF = re.compile(r"[mMhH]\d{1,3}|[DWM]")	# the time frame as DayJournal's title key writes it: m1, h4, D (read M1 too)
 EXCHANGE = re.compile(r"^[A-Z]{2,6}$")	# the exchange after the time frame in the header: CME
 HEADER = 0.08	# TradingView's header (symbol · time frame · exchange) is above this share of a capture's height
 PRICETEXT = re.compile(r"^(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2}))?$")	# 27.560,00 27,560.00 27560.5
@@ -148,21 +157,33 @@ MATCHPX = 2	# how far (pixels) an end may be off the scale and still fit it
 
 def tfin(texts, tfs):
 	"""the time frame in minutes, one of tfs, written in texts [[text,
-	confidence]], alone (2) or in a title (Futures · 2 · CME), the surest; None"""
+	confidence]], alone (2) or in a title (Futures · 2 · CME), or as
+	DayJournal's key (m1, h4), the surest; not the decimals of a price
+	(C 26367.5); None"""
 	best, tf = 0.0, None
 	for t, conf in texts:
-		for m in TFTEXT.finditer(t.strip()):
-			n = int(m.group(1)) * (60 if m.group(2) else 1)
+		t = t.strip()
+		words = [x.strip("()[]{}|") for x in t.split()]
+		got = [m15.parsetf(x if x in "DWM" else x.lower()) for x in words if DJTF.fullmatch(x)]
+		for m in TFTEXT.finditer(t):
+			if m.start() > 0 and t[m.start() - 1].isdigit():	# after a digit and a point: a price's decimals
+				continue
+			got.append(int(m.group(1)) * (60 if m.group(2) else 1))
+		for n in got:
 			if n in tfs and conf > best:
 				best, tf = conf, n
 	return tf
 
 def titleof(raw, boxes, h):
 	"""the box of the title of the header of a capture h pixels high (the
-	text up there with the most letters: not the prices of the last
+	text on its top line with the most letters: not the prices of the last
 	candle, longer), or None"""
 	up = [(sum(c.isalpha() for c in t), b) for (t, _), b in zip(raw or [], boxes or []) if (b[1] + b[3]) / 2 <= HEADER * h]
-	return max(up)[1] if up else None
+	if not up:
+		return None
+	top = min(up, key=lambda x: x[1][1])[1]	# on the top line: not a label drawn under it (London)
+	line = [x for x in up if abs((x[1][1] + x[1][3]) / 2 - (top[1] + top[3]) / 2) <= (top[3] - top[1]) / 2]
+	return max(line)[1]
 
 def tfof(raw, boxes, h, tfs):
 	"""the time frame of a capture h pixels high: the one its title line
@@ -343,11 +364,36 @@ def weekname(d):
 		return d + timedelta(days=1)
 	return d - timedelta(days=d.weekday() + 1)
 
-def savecapture(journal, src, name, replace=(), title=""):
+FACTSKEY = "DayJournal"	# the text of a PNG DayJournal saved with what its chart shows (see chartfacts)
+FACTSVERSION = 1
+
+def withfacts(img, facts):
+	"""QImage img with facts (a dict: see DataModeMixin.chartfacts) kept in
+	it, to be saved as PNG: RoadBook and DayJournal read them back
+	(readfacts) instead of guessing from the pixels"""
+	if facts:
+		img.setText(FACTSKEY, json.dumps({**facts, "version": FACTSVERSION}, ensure_ascii=False))
+	return img
+
+def readfacts(path):
+	"""the facts DayJournal kept in the PNG at path (see withfacts), or
+	None: not one of its own, or not readable"""
+	from PySide6.QtGui import QImageReader
+	text = QImageReader(path).text(FACTSKEY)
+	if not text:
+		return None
+	try:
+		facts = json.loads(text)
+	except ValueError:
+		return None
+	return facts if isinstance(facts, dict) else None
+
+def savecapture(journal, src, name, replace=(), title="", facts=None):
 	"""copy the image at src into the journal as name, as a PNG. replace
 	are captures removed first, once the copy is made, with their drawings
 	and tags; their notes are kept for the new one. title is the one
-	shown for it in the list (HTF captures). The path saved."""
+	shown for it in the list (HTF captures); facts, what its chart shows,
+	kept in it (see withfacts). The path saved."""
 	dst = journal.file(name)
 	journal.makefolder(name)
 	replaced = [e.name for e in replace]
@@ -355,10 +401,10 @@ def savecapture(journal, src, name, replace=(), title=""):
 		raise OSError(f"{name} is already there")
 	tmp = dst + ".tmp"
 	try:
-		if src.lower().endswith(".png"):
+		if src.lower().endswith(".png") and not facts:
 			shutil.copy2(src, tmp)
 		else:
-			img = QImage(src)
+			img = withfacts(QImage(src), facts)
 			if img.isNull() or not img.save(tmp, "PNG"):
 				raise OSError(f"can't convert {os.path.basename(src)} to PNG")
 	except OSError:

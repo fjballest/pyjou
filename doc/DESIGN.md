@@ -19,6 +19,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
 | `chartdraw.py` | `ChartDrawMixin`: the drawings of the data charts, as kept whatever the zoom, and shared with the lower time frames |
 | `studies.py` | `StudiesMixin`: the studies of the data charts, drawings labelled to show apart (sessions, trades), picked by the chips of the data list |
+| `capture.py` facts | `withfacts`/`readfacts`: what a chart image shows (`chartfacts`, `multifacts` in `panes.py`: symbol, day, tf, trades, marks) kept in a PNG text (`FACTSKEY`), read by `guess`, `captureheader` and RoadBook's `graphocr.djfacts`; `tests/test_owncaptures.py` reads our own charts back with the OCR |
 | `studybrowse.py` | `StudyBrowseMixin`, `StudyBrowser`: Browse Objects… on a study's chip and View ▸ Studies…, a form on top listing studies and objects (`objectnodes`, `studynodes`): a click shows one (`showobject`, `selectobject`), ✕ removes it (`removeobject`) |
 | `globalstudies.py` | `GlobalStudiesMixin`: the global studies, what is drawn on m15 and above, kept by week or month, their chips on week and month rows (show, hide, rename, combine, remove, keep by month or week) |
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |

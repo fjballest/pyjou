@@ -1365,7 +1365,7 @@ TITLEBOXES = ("ohlcbox", "tfkey", "indkey")	# what paintitle leaves in its Geom:
 INDKEYGAP = 10	# pixels from the end of the title to the keys of its time frame and indicators
 KEYGAP = 4	# pixels between those two keys
 TFKEYPAD = 5	# pixels round the time frame's name in its key (see painttfkey)
-TFKEYPX = 13	# the pixels of the font of that name
+TFKEYPX = 15	# the pixels of the font of that name
 TITLETOP, TITLEH = 1, 24	# the line of the title, over the grip at the top of the chart
 HEADH = TITLETOP + TITLEH + 1	# the header strip behind it (see paintheader)
 

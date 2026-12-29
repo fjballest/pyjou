@@ -1,3 +1,15 @@
+	- Captures of DayJournal's own charts read the time frame right
+	  again: the title's key was read as m5 (the .5 of the close price
+	  beside it); the title is also told from labels under it.
+	- The images DayJournal saves of its charts (captures, Take
+	  Capture, those sent to RoadBook) keep inside the PNG what they
+	  show: symbol, day, time frame(s), trades and time marks; both
+	  apps read them from there. A position's levels say Target: and
+	  Stop: with their points, its entry time green and exit red on
+	  the time axis, as TradingView's, for screenshots.
+	- tests/test_owncaptures.py: our own charts (m1, m2, h1) drawn,
+	  read with the OCR, and their day, time frame and axes checked
+	  (-f: only what the OCR read before, kept in tests/data).
 	- Browse Objects… (and View ▸ Studies…) open again after their
 	  form is closed (none came), and asked while open bring it up.
 	- Keep by Month on a week's global chip keeps it in the month whose

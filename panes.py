@@ -19,6 +19,7 @@ from util.upath import samepath
 from shiboken6 import isValid
 import m15
 import chartview
+import capture
 import dataview
 
 import mainwin as M
@@ -961,8 +962,8 @@ class PanesMixin:
 		except OSError:
 			return False
 		if pane is not None:
-			return pane.view.grab().save(path, "PNG")
-		return self.grid.grab().save(path, "PNG")
+			return capture.withfacts(pane.view.grab().toImage(), pane.chartfacts()).save(path, "PNG")
+		return capture.withfacts(self.grid.grab().toImage(), self.multifacts(wins)).save(path, "PNG")
 
 	def savechart(self, path):
 		"""save the chart of the data view as it is, the indicators run for
@@ -980,7 +981,49 @@ class PanesMixin:
 			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
 		except OSError:
 			return False
-		return self.view.grab().save(path, "PNG")
+		return capture.withfacts(self.view.grab().toImage(), self.chartfacts()).save(path, "PNG")
+
+	def chartfacts(self):
+		"""what the data chart shown is about, kept in its images (see
+		capture.withfacts): its symbol, chart (kind, day), time frame, the
+		trades drawn on it (entry, stop, target, exit: [UTC s, price]) and
+		its time marks (Mark Time); None off the data view"""
+		g = self.datageom
+		if not self.datamode or self.datakey is None or g is None or not g.ok or self.data is None:
+			return None
+		def at(it, p):
+			q = it.mapToScene(p)
+			return [int(round(g.utcof(g.t(q.x())))), round(float(g.price(q.y())), 2)]
+		trades, marks = [], []
+		for it in self.view.shapes():
+			kind = getattr(it, "kind", None)
+			if kind == "trade":
+				pts = [at(it, p) for p in it.pts]
+				trades.append({"long": it.dir() > 0, "entry": pts[0], "stop": pts[1], "target": pts[2],
+					"exit": pts[3] if len(pts) > 3 else None, "label": it.label})
+			elif kind == "line" and getattr(it, "mark", False) and it.mapToScene(it.p1).x() == it.mapToScene(it.p2).x():
+				marks.append({"time": at(it, it.p1)[0], "label": getattr(it, "label", "")})
+		kind, d = self.datakey
+		return {"symbol": self.data.symbol, "kind": kind, "day": d.isoformat(), "tf": self.datashowntf,
+			"trades": trades, "marks": sorted(marks, key=lambda m: m["time"])}
+
+	def multifacts(self, wins):
+		"""chartfacts of the multi-TF view of panes wins: those of its first
+		pane, with the time frames of all (tfs), and the trades and marks
+		of all of them, once each"""
+		all_ = [f for f in (w.chartfacts() for w in wins) if f]
+		if not all_:
+			return None
+		got = {**all_[0], "tf": None, "tfs": [f["tf"] for f in all_], "trades": [], "marks": []}
+		for f in all_:
+			for t in f["trades"]:
+				if not any(t["entry"][0] == x["entry"][0] and t["long"] == x["long"] for x in got["trades"]):
+					got["trades"].append(t)
+			for m in f["marks"]:
+				if all(m["time"] != x["time"] for x in got["marks"]):
+					got["marks"].append(m)
+		got["marks"].sort(key=lambda m: m["time"])
+		return got
 
 	def reanchor(self, v):
 		"""in the continuous view, view v of the chart shown with its middle

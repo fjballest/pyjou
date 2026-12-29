@@ -60,6 +60,11 @@ check(capture.tfof(noTF, noTFboxes, 600, TFS) is None, "none when the OCR missed
 x0, y0, x1, y1 = capture.tfstrip(noTF, noTFboxes, 600)
 check(x0 < 300 and 370 < x1 < 380 and y0 < 20 and y1 > 32, "the strip from the title's end through the exchange, read again then")
 check(capture.tfin([["1", 0.8]], TFS) == 1 and capture.tfin([["7", 0.8]], TFS) is None, "what it reads there")
+# DayJournal's own title (Dec 29): the time frame is a key after it, the prices beside it
+dj = [["MNQ · Mon 26-12-14   EST", 0.9], ["m2", 0.8], ["O 26360.25 H 26370 L 26350 C 26367.5", 0.9]]
+djboxes = [[10, 2, 300, 24], [310, 4, 340, 22], [360, 4, 700, 22]]
+check(capture.tfof(dj, djboxes, 600, TFS) == 2, "DayJournal's key read: m2, not the .5 of the close")
+check(capture.tfin([["C 26367.5", 0.9]], TFS) is None, "a price's decimals are no time frame")
 check(capture.tfof([], [], 600, TFS) is None and capture.tfstrip([], [], 600) is None, "nothing when nothing was read")
 
 # the window: m15 of Wed 9 Dec 2026, and its capture

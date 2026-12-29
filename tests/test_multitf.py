@@ -589,7 +589,9 @@ app.processEvents()
 check(len([it for it in m1.view.shapes() if isinstance(it, TradeShape)]) == 1, "only the position of the trade shown")
 check(abs(w.tradeshown["sl"] - ow.ops[1].stop) < 0.01, "back on the other, as it was left")
 sh = [it for it in m1.view.shapes() if isinstance(it, TradeShape)][0]
-check(all(t[0][0] in "+-" or t[0].startswith("Short") for t in sh.tags()) and sh.textat == "right", "its tags tell only points, right of it: " + str(sh.tags()))
+check(all(t[0].split(": ")[-1][0] in "+-" or t[0].startswith("Short") for t in sh.tags()) and sh.textat == "right",
+	"its tags tell only points, right of it: " + str(sh.tags()))
+check([t[0].split(":")[0] for t in sh.tags()][:2] == ["Target", "Stop"], "named as TradingView's, for RoadBook to read")
 others = w.panes[240]
 from util.drawing import LineShape
 def lines(p):
@@ -604,6 +606,12 @@ ncap = len(w.journal.entries) if hasattr(w.journal, "entries") else None
 name = ow.takecapture()
 check(name and os.path.exists(w.journal.file(name if "." in name else name + ".png")),
 	"Take Capture adds the view to the captures: " + str(name))
+import capture
+facts = capture.readfacts(w.journal.file(name if "." in name else name + ".png"))
+check(facts and facts["symbol"] and facts["tf"] is None and len(facts["tfs"]) > 1 and len(facts["trades"]) == 1,
+	"what it shows kept in it: " + str(facts))
+tr = facts["trades"][0]
+check(abs(tr["entry"][1] - p3) < 0.05 and tr["long"] == (tr["target"][1] > tr["entry"][1]), "its trade: entry, side")
 ow.setupbox.setEditText("ICT")
 ow.notesbox.setPlainText("entered late")
 ow.table.setCurrentCell(0, 1)

@@ -1920,7 +1920,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		import settingswin
 		path = self.journal.file(e.name)
 		h = QImageReader(path).size().height()
-		tf = capture.tfof(raw, boxes, h, settingswin.viewtfs())
+		facts = capture.readfacts(path) or {}
+		tf = facts.get("tf") or capture.tfof(raw, boxes, h, settingswin.viewtfs())	# its own, said in it
 		strip = capture.tfstrip(raw, boxes, h) if tf is None else None
 		if strip is None:
 			self.statusBar().clearMessage()

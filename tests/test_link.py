@@ -101,7 +101,7 @@ mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 
 sh = [s for s in x.view.shapes() if s.kind == "trade"]
 check(x.tradeshown is None and len(sh) == 1 and sh[0].label == "Long #7", "with its points, a trade position on the chart")
 tags = [t for t, _, _ in sh[0].tags()]
-check("+2.00" in tags and "-5.00" in tags, "at its prices, telling its points from them: " + str(tags))
+check("Target: +2.00" in tags and "Stop: -5.00" in tags, "at its prices, telling its points from them, named as TradingView's: " + str(tags))
 check(x.drawkey(x.datakey, x.datashowntf) in x.pending, "kept as a drawing not saved yet")
 mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 5, "tp": 2})), w)
 check(len([s for s in x.view.shapes() if s.kind == "trade"]) == 1, "sent again, it replaces the one there")
@@ -117,7 +117,7 @@ mainwin.gotorequest(link.parse(json.dumps({**json.loads(req), "out": 2, "stop": 
 link.infer = realinfer
 sh = [s for s in x.view.shapes() if s.kind == "trade"]
 t2 = [t for t, _, _ in sh[0].tags()] if sh else []
-check(not calls and len(sh) == 1 and any(t.startswith("-5.") or t.startswith("-4.9") for t in t2),
+check(not calls and len(sh) == 1 and any(t.startswith("Stop: -5.") or t.startswith("Stop: -4.9") for t in t2),
 	"with the prices RoadBook has, those, not inferred: " + str(t2))
 x.pending.clear()
 x.grab().save(os.path.join(tempfile.gettempdir(), "link.png"))
