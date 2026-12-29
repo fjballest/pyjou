@@ -9,16 +9,40 @@ instead of one after the other. No Qt here: only m15 and pine."""
 import hashlib
 import os
 import pickle
+import threading
+import time
 
 CACHEDIR = "indcache"	# in the journal: the runs made, kept on disk (see readrun)
 CACHEFILES = 600	# the runs kept there, the latest used
 _code = None	# what says the code runs are made with (see codekey)
 _data = {}		# {(dir, tf): m15.Data}, read once in this process
 _epoch = None	# multiprocessing.Value: changed by indicators.cancel, so the runs going on stop
+ORPHANSECS = 2	# how often a process looks whether the program that started it is gone
 
-def init(epoch):
+def init(epoch, parent=None):
+	"""the start of a process: epoch says when runs stop; it ends when
+	the program parent (its pid) is gone, however that ended"""
 	global _epoch
 	_epoch = epoch
+	if parent is not None:
+		threading.Thread(target=watchparent, args=(parent,), daemon=True, name="orphan").start()
+
+def isalive(pid):
+	"""whether process pid is running"""
+	try:
+		os.kill(pid, 0)
+	except ProcessLookupError:
+		return False
+	except PermissionError:	# someone else's: the pid was taken again
+		return False
+	return True
+
+def watchparent(parent):
+	"""end this process when parent is gone or it was left to another
+	(Francisco, Dec 29: a quit left ten of them running)"""
+	while os.getppid() == parent and isalive(parent):
+		time.sleep(ORPHANSECS)
+	os._exit(0)
 
 class Stop:
 	"""set when the epoch is no longer the one the run started in"""
