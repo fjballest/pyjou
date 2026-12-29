@@ -188,6 +188,25 @@ for it in fibrows:
 	check(len(sel) == 1, "one selected")
 	xs.append(sel[0].todict()["p2"][0])
 check(xs[0] != xs[1], "each its own fib, not the first one again: " + str(xs))
+# the same fibs kept in pixels, as drawings were before times and prices: each found, in view
+n = next(k for k, dr in w.pending.items() if any(sh.get("study") == "fibs" for sh in dr.get("shapes", [])))
+dr = w.pending[n]
+w.pending[n] = dataview.onchart(dr, dataview.framed({}, w.datageom.unzoomed(), 5))
+check(not dataview.istimeprice(w.pending[n]), "kept in pixels")
+w.reloaddrawing()
+settle()
+f2.fill()
+fibrows = [it for p, it in rows(f2) if "/ fibs (2) / " in p]
+ys = []
+for it in fibrows:
+	f2.tree.itemClicked.emit(it, 0)
+	settle()
+	sel = [x for x in v.scene().selectedItems() if hasattr(x, "todict")]
+	check(len(sel) == 1, "one selected, kept in pixels")
+	r = v.mapToScene(v.viewport().rect()).boundingRect()
+	check(r.contains(sel[0].sceneBoundingRect().center()) or r.intersects(sel[0].sceneBoundingRect()), "in view")
+	ys.append(sel[0].todict()["p2"][0])
+check(ys[0] != ys[1], "each its own fib, kept in pixels: " + str(ys))
 glob = next(it for p, it in rows(f2) if p.endswith("global (1)"))
 f2.tree.itemClicked.emit(glob, 0)
 settle()

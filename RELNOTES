@@ -1,3 +1,8 @@
+	- Browse Objects / View ▸ Studies: a click on an object of a drawing
+	  kept in pixels (before times and prices) shows and selects that
+	  one: its points were taken as times, so the chart did not move and
+	  another fib was selected.
+	- A drawing selected is outlined in its own color (util, shared).
 	- Browse Objects / View ▸ Studies: a click on an object selects that
 	  one on the chart, matched by its own points: two fibs from the same
 	  swing (the same left end) selected the first one again.

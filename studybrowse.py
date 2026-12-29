@@ -243,6 +243,7 @@ class StudyBrowseMixin:
 		its chart (a global one's: the day it starts) in tf with its study,
 		in view, selected"""
 		host = self.host or self
+		dr = host.drawingsof(key).get(tf) or {}
 		a, b = dataview.timespan(sh)
 		if dataview.isglobal(key):
 			if not math.isfinite(a):
@@ -254,7 +255,11 @@ class StudyBrowseMixin:
 		if host.multion():
 			w = next((x for _, x in host.multiwins() if x.datatf == tf), host)
 		g = w.datageom
-		if g is None or not g.ok or not math.isfinite(a):
+		if g is None or not g.ok:
+			return
+		sh = dataview.fitted({**dr, "shapes": [sh]}, g, tf)["shapes"][0]	# one kept in pixels, before: in times and prices
+		a, b = dataview.timespan(sh)
+		if not math.isfinite(a):
 			return
 		b = b if math.isfinite(b) else a + OBJSPAN
 		t0, t1 = g.tx(a), g.tx(b)
