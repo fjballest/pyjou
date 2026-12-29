@@ -1,3 +1,6 @@
+	- Browse Objects / View ▸ Studies: a click on an object selects that
+	  one on the chart, matched by its own points: two fibs from the same
+	  swing (the same left end) selected the first one again.
 	- A global drawing extended back (or forward) is kept in the week
 	  (or month) of its own first point, not where its extension
 	  starts: an extended line drawn in one week, or split from a

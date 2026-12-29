@@ -268,16 +268,19 @@ class StudyBrowseMixin:
 		w.selectobject(sh)
 
 	def selectobject(self, sh):
-		"""the drawing shown that is shape sh selected: of its kind and
-		study, the nearest its time"""
+		"""the drawing shown that is shape sh selected, alone: of its kind
+		and study, the one whose points are nearest its (not its edges:
+		those of fibs and lines extended are the chart's)"""
 		g, v = self.datageom, self.view
-		a = dataview.timespan(sh)[0]
-		if g is None or not math.isfinite(a):
+		pts = dataview.anchorpoints(sh)
+		if g is None or not pts:
 			return
-		x = g.X(g.tx(a))
+		want = [(g.X(g.tx(t)), g.Y(p)) for t, p in pts]
+		def far(it):
+			got = dataview.anchorpoints(it.todict())
+			return sum(min(abs(x - a) + abs(y - b) for a, b in got) for x, y in want) if got else math.inf
 		near = [it for it in v.shapes() if hasattr(it, "todict") and it.todict().get("kind") == sh.get("kind")
 			and (getattr(it, "study", None) or "") == (dataview.studyof(sh) or "")]
-		if not near:
-			return
 		v.scene().clearSelection()
-		min(near, key=lambda it: abs(it.sceneBoundingRect().left() - x)).setSelected(True)
+		if near:
+			min(near, key=far).setSelected(True)

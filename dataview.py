@@ -1943,6 +1943,15 @@ def anchortimes(sh):
 		ts += [sh["rect"][0], sh["rect"][0] + sh["rect"][2]]
 	return ts
 
+def anchorpoints(sh):
+	"""the points (x, y: time and price, or as drawn) shape sh is drawn by"""
+	pts = [tuple(sh[k][:2]) for k in ("p1", "p2", "pos") if k in sh]
+	pts += [tuple(q[:2]) for q in sh.get("points", [])]
+	if "rect" in sh:
+		x, y, w, h = sh["rect"][:4]
+		pts += [(x, y), (x + w, y + h)]
+	return pts
+
 def firsttime(sh):
 	"""the first time shape sh is drawn at (see anchortimes), or None:
 	where a global drawing is kept, not where its extension starts"""

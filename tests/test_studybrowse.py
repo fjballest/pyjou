@@ -167,6 +167,27 @@ f2.tree.itemClicked.emit(study, 1)
 settle()
 check(not any("london" in p for p, _ in rows(f2)), "✕ on the study: removed " + str([p for p, _ in rows(f2)]))
 check(not any(sh.get("study") == "london" for sh in (w.pending.get(w.drawkey(key, 5)) or {}).get("shapes", [])), "its objects gone")
+# two extended fibs in another study: the one clicked is the one selected (Francisco, Dec 29)
+from util.drawing import FibShape
+g = shown(day, tf=5, study="fibs")
+y0, y1 = g.T + g.ph * 0.3, g.T + g.ph * 0.6
+for t in (5, 9):	# from the same swing: the same left end
+	fb = FibShape(QPointF(g.X(3), y0), QPointF(g.X(t), y1), [0, 0.5, 1], "#2962ff", 1, extend=True)
+	fb.extend = True
+	v.additem(fb)
+	v.pushadd(fb)
+	settle()
+f2.fill()
+fibrows = [it for p, it in rows(f2) if "/ fibs (2) / " in p]
+check(len(fibrows) == 2, "both fibs listed: " + str([p for p, _ in rows(f2)]))
+xs = []
+for it in fibrows:
+	f2.tree.itemClicked.emit(it, 0)
+	settle()
+	sel = [x for x in v.scene().selectedItems() if hasattr(x, "todict")]
+	check(len(sel) == 1, "one selected")
+	xs.append(sel[0].todict()["p2"][0])
+check(xs[0] != xs[1], "each its own fib, not the first one again: " + str(xs))
 glob = next(it for p, it in rows(f2) if p.endswith("global (1)"))
 f2.tree.itemClicked.emit(glob, 0)
 settle()
