@@ -208,14 +208,38 @@ class DataNavMixin:
 		self.datamoved()
 		self.showdata(self.datakey, force=True)
 
-	def onindkey(self, ev):
-		"""whether the mouse of ev is on the key of the indicators in the
-		title of the data chart (see dataview.paintindkey)"""
+	def onkey(self, ev, rectof):
+		"""whether the mouse of ev is on a key in the title of the data
+		chart, rectof(its Geom) (see dataview.paintitle)"""
 		g = self.datageom
 		if not self.datamode or g is None or not self.view.hasimage():
 			return False
-		r = dataview.indkeyrect(g)
+		r = rectof(g)
 		return r is not None and r.adjusted(-1, -1, 1, 1).contains(self.view.mapToScene(ev.position().toPoint()))
+
+	def onindkey(self, ev):
+		"""whether the mouse of ev is on the key of the indicators in the
+		title of the data chart (see dataview.paintindkey)"""
+		return self.onkey(ev, dataview.indkeyrect)
+
+	def tfkeyclick(self, ev):
+		"""the key of the time frame in the title: a click shows the time
+		frames under it, to pick another (see tfaction). True when taken"""
+		t = ev.type()
+		if t not in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseButtonRelease):
+			return False
+		if not self.onkey(ev, dataview.tfkeyrect):
+			return False
+		if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+			a = self.tfaction(self.view)
+			if a is not None:
+				r = dataview.tfkeyrect(self.datageom)
+				self.popup(a.menu(), self.view.viewport().mapToGlobal(self.view.mapFromScene(r.bottomLeft())))
+		return True
+
+	def popup(self, m, at):
+		"""menu m shown at global point at, till something is picked (the tests put their own)"""
+		m.exec(at)
 
 	def indkeydrag(self, ev):
 		"""the key of the indicators in the title: a click shows their menu
@@ -247,6 +271,8 @@ class DataNavMixin:
 		dataview.GRIPLOOKS), None when none is"""
 		if self.onindkey(ev):
 			return "ind"
+		if self.onkey(ev, dataview.tfkeyrect):
+			return "tf"
 		if self.oncut(ev):
 			return "cut"
 		if self.ongrip(ev):
@@ -379,7 +405,7 @@ class DataNavMixin:
 		"""dragging the grip on the time axis sets the room right of the last
 		candle, as a share of the chart's width; a double click on it gives
 		it back to the indicators. True when taken"""
-		if self.cutdrag(ev) or self.indkeydrag(ev):
+		if self.cutdrag(ev) or self.indkeydrag(ev) or self.tfkeyclick(ev):
 			return True
 		t = ev.type()
 		m = getattr(self, "gripping", None)

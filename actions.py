@@ -142,6 +142,9 @@ class ActionsMixin:
 		self.capstudiesact = self.mkaction("Captures to Studies…", self.capturestudies, None, None,
 			"put the drawings of the captures of the days in the list on their data, each as a study: "
 			"london, nyam, nypm… by their order in the day, or the capture's title")
+		self.studiesact = self.mkaction("Studies…", self.viewstudies, None, None,
+			"every study with objects, by month and week, in a form that stays on top: "
+			"a click shows a study or an object, ✕ removes it")
 		self.globalact = self.mkaction("Drawings to Global…", self.drawingstoglobal, None, None,
 			"move the drawings made on m15 and above before the global study into it, kept by week "
 			"and shown with every study (a copy of the drawings folder is kept)")
@@ -455,6 +458,7 @@ class ActionsMixin:
 		v.addAction(self.lateract)
 		self.indmenu = v.addMenu("&Indicators")
 		self.indmenu.aboutToShow.connect(self.fillindicators)
+		v.addAction(self.studiesact)
 		v.addAction(self.sessionsact)
 		v.addAction(self.profileact)
 		v.addAction(self.swingact)

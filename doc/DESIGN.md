@@ -19,6 +19,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
 | `chartdraw.py` | `ChartDrawMixin`: the drawings of the data charts, as kept whatever the zoom, and shared with the lower time frames |
 | `studies.py` | `StudiesMixin`: the studies of the data charts, drawings labelled to show apart (sessions, trades), picked by the chips of the data list |
+| `studybrowse.py` | `StudyBrowseMixin`, `StudyBrowser`: Browse Objects… on a study's chip and View ▸ Studies…, a form on top listing studies and objects (`objectnodes`, `studynodes`): a click shows one (`showobject`, `selectobject`), ✕ removes it (`removeobject`) |
 | `globalstudies.py` | `GlobalStudiesMixin`: the global studies, what is drawn on m15 and above, kept by week or month, their chips on week and month rows (show, hide, rename, combine, remove, keep by month or week) |
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
 | `winsets.py` | `WinSetsMixin`: window configurations, the windows open saved under a name and gone back to |
@@ -1420,7 +1421,10 @@ for every journal) and those of the folders added
 on is a list in the settings (`indicators/on`), as is each one's inputs
 changed from their defaults (`indicators/inputs/<name>`). A window keeps
 its own list (`MainWindow.indon`), changed with the Ind menu (`IndMenu`) or
-View ▸ Indicators. The key of the indicators in a chart's title
+View ▸ Indicators. The key of the time frame in a chart's title
+(`dataview.painttfkey`, `tfkeyrect`; `title` says no time frame) is a grip
+too: `DataNavMixin.tfkeyclick` pops up the menu of `tfaction`. The key of
+the indicators in a chart's title
 (`dataview.paintindkey`, its rect left in the `Geom` by `paintitle`) is
 one of the grips (`GRIPLOOKS`): `DataNavMixin.indkeydrag` shows the menu
 on a click and `DataModeMixin.dragindicators` drags the set on a drag,

@@ -164,18 +164,20 @@ def firstday(g):
 	return datetime.fromtimestamp(s, ZoneInfo("America/New_York")).date()
 
 def title(data, kind, d, tf=15):
+	"""the title of the chart of day or week d (kind) in tf; its time frame
+	is the key after it (see painttfkey)"""
 	if kind == "h":
 		first, last = data.first(), data.last()
 		tf = tf if tf in m15.PERIODS else m15.WEEKLY
 		if not first:
 			return data.symbol
-		return f"{data.symbol} {m15.tfname(tf)} · all the data, {datetext(first, False)} – {datetext(last, False)}"
+		return f"{data.symbol} · all the data, {datetext(first, False)} – {datetext(last, False)}"
 	if tf in m15.PERIODS:
 		end = d + timedelta(days=4) if kind == "w" else d
-		return f"{data.symbol} {m15.tfname(tf)} · to {datetext(end)}"
+		return f"{data.symbol} · to {datetext(end)}"
 	if kind == "w":
-		return f"{data.symbol} {m15.tfname(tf)} · Week {weektext(d)}"
-	return f"{data.symbol} {m15.tfname(tf)} · {datetext(d)}"
+		return f"{data.symbol} · Week {weektext(d)}"
+	return f"{data.symbol} · {datetext(d)}"
 
 def weektext(d):
 	"""the week of Monday d as titles say it: by its first day, 26-12-07"""
@@ -1330,12 +1332,17 @@ def paintitle(p, g, text, more):
 	small.setBold(False)
 	room = g.pw
 	fm, sm = QFontMetricsF(f), QFontMetricsF(small)
-	if o and fm.horizontalAdvance(text + more) + INDKEYGAP + BUTTONSIDE + 18 + sm.horizontalAdvance(o) > room:
+	tfw = tfkeywidth(g)
+	keys = INDKEYGAP + tfw + KEYGAP + BUTTONSIDE
+	if o and fm.horizontalAdvance(text + more) + keys + 18 + sm.horizontalAdvance(o) > room:
 		more = ""
 	head = text + more
 	p.drawText(QRectF(g.L, TITLETOP, room, TITLEH), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, head)
 	x = g.L + fm.horizontalAdvance(head) + INDKEYGAP
-	g.indkey = QRectF(x, TITLETOP + (TITLEH - BUTTONSIDE) / 2, BUTTONSIDE, BUTTONSIDE)	# painted with the grips
+	y = TITLETOP + (TITLEH - BUTTONSIDE) / 2
+	g.tfkey = QRectF(x, y, tfw, BUTTONSIDE)	# painted with the grips
+	x += tfw + KEYGAP
+	g.indkey = QRectF(x, y, BUTTONSIDE, BUTTONSIDE)
 	if not o:
 		return
 	x += BUTTONSIDE + 18
@@ -1354,8 +1361,11 @@ def paintitle(p, g, text, more):
 		g.ohlcbox = (r, False)
 	p.setFont(f)
 
-TITLEBOXES = ("ohlcbox", "indkey")	# what paintitle leaves in its Geom: the prices' box, the indicators' key
-INDKEYGAP = 10	# pixels from the end of the title to the key of its indicators (see paintindkey)
+TITLEBOXES = ("ohlcbox", "tfkey", "indkey")	# what paintitle leaves in its Geom: the prices' box, the keys
+INDKEYGAP = 10	# pixels from the end of the title to the keys of its time frame and indicators
+KEYGAP = 4	# pixels between those two keys
+TFKEYPAD = 5	# pixels round the time frame's name in its key (see painttfkey)
+TFKEYPX = 13	# the pixels of the font of that name
 TITLETOP, TITLEH = 1, 24	# the line of the title, over the grip at the top of the chart
 HEADH = TITLETOP + TITLEH + 1	# the header strip behind it (see paintheader)
 
@@ -1458,6 +1468,44 @@ def spanpath(g):
 	chart g (see Geom.spanview): bars left and right"""
 	return betweenpath(*buttonglyph(g, "span"), True)
 
+def tfkeyfont(f):
+	"""the font of the time frame's key, from font f"""
+	f = QFont(f)
+	f.setPixelSize(TFKEYPX)
+	f.setBold(True)
+	return f
+
+def tfkeywidth(g):
+	"""the width of the key of the time frame of chart g"""
+	fm = QFontMetricsF(tfkeyfont(QFont()))
+	return max(BUTTONSIDE, fm.horizontalAdvance(m15.tfname(g.tf)) + 2 * TFKEYPAD)
+
+def tfkeyrect(g):
+	"""the key of the time frame of chart g, after its title (see
+	paintitle), or None before the title is drawn"""
+	return getattr(g, "tfkey", None)
+
+def tfkeypath(g):
+	"""the key of the time frame of chart g, as a path"""
+	path = QPainterPath()
+	r = tfkeyrect(g)
+	if r is not None:
+		path.addRect(r)
+	return path
+
+def painttfkey(p, g, hot=False):
+	"""the key of the time frame in the title of chart g: its name in a
+	key, in the accent when hot (a click picks another)"""
+	r = tfkeyrect(g)
+	if r is None:
+		return
+	look.paintkeys(p, [r], 0 if hot else None)
+	p.save()
+	p.setFont(tfkeyfont(p.font()))
+	p.setPen(look.keyink(0, 0 if hot else None))
+	p.drawText(r, Qt.AlignmentFlag.AlignCenter, m15.tfname(g.tf))
+	p.restore()
+
 def indkeyrect(g):
 	"""the key of the indicators of chart g, after its title (see
 	paintitle), or None before the title is drawn"""
@@ -1501,7 +1549,9 @@ GRIPLOOKS = {	# grip: its path; shown darker under the mouse
 	"span": spanpath,	# the times to a week, two sessions or one (a click)
 	"last": lastpath,	# to the last candle (a click)
 	"ind": indkeypath,	# the indicators, in the title (a click shows them, a drag takes them: see paintindkey)
+	"tf": tfkeypath,	# the time frame, in the title (a click picks another: see painttfkey)
 }
+TITLEKEYS = {"tf": painttfkey, "ind": paintindkey}	# the grips that are keys in the title: how each is painted
 # the grips that are buttons: the Geom method of the view they go to
 BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
 BUTTONPAIRS = (("fit", "scale"), ("span", "last"))	# the buttons of a box
@@ -1514,14 +1564,15 @@ GRIPTIPS = {	# what each grip says under the mouse
 	"last": "to the last candle, at the same scale",
 	"ind": "the indicators of this chart: click to show or hide them; drag to another chart or window "
 		"to show the same ones there, with the same settings",
+	"tf": "the time frame of this chart: click to pick another",
 }
 HOTGROW = 1.3	# how much bigger a grip is drawn under the mouse
 def paintgrip(p, g, name, hot=False):
 	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse: a
 	button is a key of a white box with its pair (BUTTONPAIRS), a grip a
 	triangle in the accent, darker and HOTGROW bigger when hot"""
-	if name == "ind":
-		paintindkey(p, g, hot)
+	if name in TITLEKEYS:
+		TITLEKEYS[name](p, g, hot)
 		return
 	path = GRIPLOOKS[name](g)
 	p.save()
@@ -2559,6 +2610,7 @@ class DataPanel(QWidget):
 		m.addAction(f"Keep by {'Month' if other == GLOBALMONTH else 'Week'}", lambda: win.rescopeglobal(gk, label,
 			monthkey(gk[1]) if other == GLOBALMONTH else (GLOBALWEEK, gk[1])))
 		m.addAction(f"Remove {label}", lambda: win.removeglobal(gk, label))
+		m.addAction("Browse Objects…", lambda: win.browseobjects(gk, label))
 		m.addSeparator()
 		m.addAction("New Global Study…", win.newglobal)
 		self.popup(m, self.tree.viewport().mapToGlobal(pos))
@@ -2614,6 +2666,7 @@ class DataPanel(QWidget):
 			m.addAction(f"Show {label}", lambda: (self.select(key), self.picked.emit(key[0], key[1], label)))
 			m.addAction("Rename…", lambda: self.editchip(key, label))
 			m.addAction(f"Remove {label}", lambda: self.win.removestudy(key, label))
+			m.addAction("Browse Objects…", lambda: self.win.browseobjects(key, label))
 			self.win.intomenu(m, key, label)
 			m.addSeparator()
 		m.addAction("New Study…", lambda: self.win.newstudy(key))

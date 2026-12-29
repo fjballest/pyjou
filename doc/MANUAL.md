@@ -1217,6 +1217,18 @@ its drawings go to the other one, it goes, and the other one is shown.
 The Study menu has the same for the study shown (with several, the one
 drawn in).
 
+**Browse Objects…**, on a study's chip menu (global ones too), opens a
+small form that stays on top of the other windows. It lists the objects of
+that study, by time, each with its kind, label, time frame and start. A
+click on one shows it: its chart, in its time frame, with that study,
+scrolled to it and selected. The ✕ by one removes it. **View ▸ Studies…**
+opens the same kind of form with every study that has objects, by month
+and week (newest first), the HTF first. Each week has its global studies
+and its own, and then its days with theirs. Open or close the months and
+weeks; a click on a day or week shows it, on a study shows it, on an
+object shows the object; ✕ removes that study or object. Nothing removed
+there is saved until the drawings are.
+
 **Edit ▸ Captures to Studies…** puts the drawings of the captures of the
 days in the list (as the search leaves it) on the data of their days, each
 as a study: the 1st capture of a day as *ldn*, the 2nd as *ny*, the 3rd
@@ -1527,8 +1539,10 @@ which ones are on is kept, and turning one on shows them again. A new window sta
 from. The same **Ind** menu is at the right end of the tools at the
 mouse (**Space** on a data chart).
 
-Each data chart has a small key of its indicators in its title, after
-the title text. A click on it shows the **Ind** menu of that chart (of
+Each data chart has the key of its time frame in its title, after the
+title text (the title itself no longer says it): a click on it shows the
+time frames, to pick another for that chart (that pane, in the
+multi-TF view). After it there is a small key of its indicators. A click on it shows the **Ind** menu of that chart (of
 that pane, in the multi-TF view). Dragging it to another chart, pane or
 window shows the same indicators there, with the same settings: when
 those are the common settings, the window dropped on just turns the same

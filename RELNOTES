@@ -1,3 +1,13 @@
+	- The time frame of a chart is a key in its title (no longer in
+	  the title's text), before the indicators' key: a click picks
+	  another for that chart or pane.
+	- Browse Objects… on a study's chip (global ones too): a form on
+	  top of the windows listing its objects; a click shows one (its
+	  chart, time frame and study, scrolled to it, selected), its ✕
+	  removes it. View ▸ Studies… lists every study with objects by
+	  month and week (open or close them): a click shows a day, a
+	  study or an object, ✕ removes a study or an object. Not saved
+	  until the drawings are.
 	- Ind is also at the right end of the tools at the mouse (Space on a
 	  data chart), with the same menu as on the drawing bar.
 	- Each data chart has a small indicators key in its title, after

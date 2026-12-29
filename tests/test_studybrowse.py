@@ -1,0 +1,165 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_studybrowse.py
+# Browse Objects… on a study's chip and View ▸ Studies… (Francisco, Dec
+# 29): forms on top listing the objects of a study, or all the studies by
+# month and week; a click shows one, ✕ removes it, not saved yet.
+#
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp()
+import time
+from datetime import date
+
+import numpy as np
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QFontMetricsF
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+app = QApplication.instance() or QApplication([])
+import m15
+import mainwin
+import sandbox  # noqa: F401 (settings and sockets of its own)
+import dataview
+from util.drawing import RectShape
+
+def settle():
+	for _ in range(15):
+		app.processEvents()
+		time.sleep(0.02)
+
+# m15 of a week from Monday 30 Nov to Friday 4 Dec: two months
+j = tempfile.mkdtemp()
+src = tempfile.mkdtemp()
+rng = np.random.default_rng(5)
+rows = []
+p = 1000.0
+mon = date(2026, 11, 30)
+for day in range(5):
+	for k in range(92):
+		t = int(m15.daystart([m15.Data.dayn(mon) + day])[0]) + k * 900
+		o = p
+		p = round(p + rng.normal(0, 2), 2)
+		rows.append((t, o, max(o, p) + 1, min(o, p) - 1, p))
+with open(os.path.join(src, "MNQ.m15.csv"), "w") as fd:
+	fd.write("time,open,high,low,close\n")
+	for row in rows:
+		fd.write("%d,%g,%g,%g,%g\n" % row)
+m15.importfile(j, os.path.join(src, "MNQ.m15.csv"))
+
+w = mainwin.MainWindow(j)
+w.resize(1500, 850)
+w.show()
+w.setdatamode(True)
+v = w.view
+panel = w.datapanel
+tree = panel.tree
+vp = tree.viewport()
+asked = []
+w.askglobalname = lambda title, label: asked.pop(0) if asked else ""
+menus = []
+panel.popup = lambda m, at: menus.append({a.text(): a for a in m.actions() if a.text()})
+
+from PySide6.QtCore import Qt as _Qt
+def shown(day, tf=15, study=None):
+	key = ("d", day)
+	w.datatf = tf
+	w.pickdata(key)
+	w.datastudy = (key, study) if study else None
+	w.datamore = None
+	w.showdata(key, force=True)
+	settle()
+	return w.datageom
+
+def box(g, t):
+	y = g.T + g.ph / 2
+	it = RectShape(QRectF(QPointF(g.X(t), y - 20), QPointF(g.X(t + 0.5), y + 20)), "#2962ff", 2)
+	v.additem(it)
+	v.pushadd(it)
+	settle()
+	return it
+
+def rows(f):
+	return [(" / ".join(f.path(it)), it) for it in f.items()]
+
+w.hasdatatf = lambda tf: True	# m5 from the m15 candles: no m1 here
+day = date(2026, 12, 2)
+key = ("d", day)
+g = shown(day, tf=5, study="london")
+b1 = box(g, 10)
+b2 = box(g, 14)
+check(b1.study == "london" and b2.study == "london", "two boxes in london, on m5")
+g = shown(day, tf=15)
+gb = box(g, 20)
+check(gb.study == dataview.GLOBALSTUDY, "and a global one on m15")
+
+# ---- Browse Objects… on london's chip ----
+menus.clear()
+r = QRectF(tree.visualRect(tree.indexFromItem(panel.rows[key])))
+at = next(b for l, b in dataview.studychips(r, QFontMetricsF(tree.font()), "d", panel.chipsof(key)) if l == "london")
+panel.rowmenu(at.center().toPoint())
+check("Browse Objects…" in menus[-1], "on the chip's menu")
+menus[-1]["Browse Objects…"].trigger()
+settle()
+f = w.browsers[-1]
+check(f.isVisible() and f.windowFlags() & _Qt.WindowType.WindowStaysOnTopHint, "a form, on top")
+objs = [it for _, it in rows(f)]
+check(len(objs) == 2 and all(it.text(0).startswith("box · m5") for it in objs), "its two boxes: " + str([it.text(0) for it in objs]))
+
+# a click shows the object, in m5, selected
+w.pickdata(("d", date(2026, 12, 3)))
+settle()
+f.tree.itemClicked.emit(objs[1], 0)
+settle()
+sel = [it for it in v.scene().selectedItems() if hasattr(it, "todict")]
+check(w.datakey == key and w.datashowntf == 5, "its chart shown, in m5: " + str((w.datakey, w.datashowntf)))
+want = objs[1].data(0, _Qt.ItemDataRole.UserRole)[3]
+g = w.datageom
+x = g.X(g.tx(dataview.timespan(want)[0]))
+check(len(sel) == 1 and abs(sel[0].sceneBoundingRect().left() - x) < 10 and sel[0].study == "london",
+	"the second box selected")
+seen = v.mapToScene(v.viewport().rect()).boundingRect()
+check(seen.intersects(sel[0].sceneBoundingRect()), "and in view")
+
+# ✕ removes it
+f.tree.itemClicked.emit(f.items()[1], 1)
+settle()
+check(len(f.items()) == 1, "✕: one left in the form")
+pend = w.pending[w.drawkey(key, 5)]["shapes"]
+check(len([sh for sh in pend if sh.get("study") == "london"]) == 1, "and in the drawing, not saved yet")
+
+# ---- View ▸ Studies… ----
+w.studiesact.trigger()
+settle()
+f2 = w.browsers[-1]
+paths = [p for p, _ in rows(f2)]
+check(any(p.startswith("December 2026 / Week") and p.endswith("/ global (1)") for p in paths), "the week's global study: " + str(paths))
+check(any("Wed 02 Dec / london (1)" in p for p in paths), "the day's london, with its object")
+obj = next(it for p, it in rows(f2) if "london (1) / box" in p)
+f2.tree.itemClicked.emit(obj, 0)
+settle()
+check(w.datakey == key and w.datashowntf == 5, "a click on an object shows it")
+study = next(it for p, it in rows(f2) if p.endswith("london (1)"))
+f2.tree.itemClicked.emit(study, 1)
+settle()
+check(not any("london" in p for p, _ in rows(f2)), "✕ on the study: removed " + str([p for p, _ in rows(f2)]))
+check(not any(sh.get("study") == "london" for sh in (w.pending.get(w.drawkey(key, 5)) or {}).get("shapes", [])), "its objects gone")
+glob = next(it for p, it in rows(f2) if p.endswith("global (1)"))
+f2.tree.itemClicked.emit(glob, 0)
+settle()
+check(w.datakey == ("d", date(2026, 12, 3)) and w.datashowntf == 15,
+	"a click on the global study shows its first object, on its trading day (20:00 is the next day's)")
+w.pending = {}
+w.close()
+print("ALL OK")

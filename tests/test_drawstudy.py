@@ -383,7 +383,7 @@ for name in dataview.GRIPLOOKS:
 		p.end()
 		box.append(painted(img))
 		shots.append(img.copy())
-	if name in dataview.BUTTONS:	# a key of a box: lit, as big
+	if name in dataview.BUTTONS or name in dataview.TITLEKEYS:	# a key of a box: lit, as big
 		check(box[1] == box[0] and shots[1] != shots[0], f"button {name} lit when hot: {box}")
 	else:
 		check(box[1] > box[0], f"grip {name} bigger when hot: {box}")

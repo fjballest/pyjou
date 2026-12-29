@@ -468,7 +468,12 @@ class StudiesMixin:
 		chart's, or, in the multi-TF view, the lowest pane's, unless a pane
 		has it"""
 		host = self.host or self
-		tf = host.tfofstudy(key, study)
+		host.showtf(key, host.tfofstudy(key, study))
+
+	def showtf(self, key, tf):
+		"""show row key in tf: the chart's, or, in the multi-TF view, the
+		lowest pane's, unless a pane has it"""
+		host = self.host or self
 		if tf is None or key[0] == "h" or not host.hasdatatf(tf):
 			return
 		if host.multion():
