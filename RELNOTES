@@ -11,6 +11,10 @@
 	  their settings saved under a name, picked to show them on the
 	  chart, renamed or deleted; the one shown is checked. Kept as
 	  text files in ~/lib/dayjournal/indicators/sets.
+	- Data charts draw any time the market is closed (an early close
+	  like Christmas Eve's at 13:15, a holiday, an hour or more with no
+	  candles between two) two candles wide, as the 17:00 to 18:00
+	  night, not on the linear time scale.
 	- Fibs can have a text label (Text: in the fib form, kept in fib
 	  sets too), shown after each level when the levels are at the
 	  right, before it when at the left. Level texts in the middle
