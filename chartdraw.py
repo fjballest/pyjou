@@ -398,15 +398,18 @@ class ChartDrawMixin:
 			if w is not self and w.showsdrawings(names):
 				w.reloaddrawing()
 
-	def savedchanged(self, names):
-		"""the drawings of the charts names were saved from this window:
-		the other windows on its journal (and the panes of their multi-TF
-		views) showing them show them again, read from their files; not
-		one with changes of its own to them, not saved yet"""
-		for o in self.otherwindows():
-			for _, w in (o.multiwins() if o.multion() else [(None, o)]):
-				if w.showsdrawings(names) and not set(names) & set(w.pending):
-					w.reloaddrawing()
+	def otherschanged(self, names):
+		"""the drawings of the charts names were changed or saved from this
+		window: the other windows on its journal (and the panes of their
+		multi-TF views), which share what is not saved (journalpending),
+		show them again where they show them, and say what is not saved"""
+		host = self.host or self
+		for o in host.journalwindows():
+			if names and o.datamode:
+				for _, w in (o.multiwins() if o.multion() else [(None, o)]):
+					if w.showsdrawings(names):
+						w.reloaddrawing()
+			o.updatetitle()
 
 	def showsdrawings(self, names):
 		"""whether the chart shown has the drawings of a chart of names on

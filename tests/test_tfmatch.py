@@ -225,10 +225,12 @@ check(has(m1, 1) and not has(m5, 5), "another line shown up to m5 only on its ow
 w.setmultitf(False)
 settle()
 
-# ---- saved in one window, shown in the others (Francisco, Dec 29: an h4
-# fib drawn in the multi-TF window, saved, didn't show in his m1 window)
+# ---- drawn in one window, shown in the others (Francisco, Dec 29: an h4
+# fib drawn in the multi-TF window didn't show in his m1 window): the
+# windows on a journal share what is not saved
+from PySide6.QtCore import QPointF
 from util.drawing import FibShape
-w.pending = {}
+w.pending.clear()
 w.datatf = 1
 w.showdata(("d", DAY), force=True)
 w2 = mainwin.MainWindow(j)
@@ -239,13 +241,33 @@ w2.datatf = 1
 w2.pickdata(("d", DAY))
 w2.showdata(("d", DAY), force=True)
 settle()
+check(w2.pending is w.pending, "the windows on a journal share what is not saved")
 fibs = lambda win: [it for it in win.view.scene().items() if isinstance(it, FibShape)]
-check(not fibs(w2), "no fib in the other window at first")
-g4 = {"kind": "fib", "p1": [top, 1028], "p2": [top, 1000.5], "right": top + 600, "levels": [0.5], "extend": True, "study": dataview.GLOBALSTUDY,
-	"color": "#000000", "width": 1}
-w.pending[w.drawkey(dataview.monthkey(DAY), 240)] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [g4]}
-check(not fibs(w2), "not saved yet: not there")
+lines = lambda win: [it for it in win.view.scene().items() if isinstance(it, LineShape)]
+check(not fibs(w2) and not lines(w2), "nothing drawn in the other window at first")
+g = w.datageom
+it = LineShape(QPointF(g.X(g.tx(START + 600)), g.Y(1010)), QPointF(g.X(g.tx(START + 1800)), g.Y(1020)), "#000000", 2)
+w.view.additem(it)
+w.view.pushadd(it)
+settle()
+check(len(lines(w2)) == 1 and "(unsaved)" in w2.windowTitle(), "drawn in one: the other shows it, not saved")
+g4 = {"kind": "fib", "p1": [top, 1028], "p2": [top, 1000.5], "right": top + 600, "levels": [0.5], "extend": True,
+	"study": dataview.GLOBALSTUDY, "color": "#000000", "width": 1}
+gname = w.drawkey(dataview.monthkey(DAY), 240)
+w.pending[gname] = {"version": 1, "space": dataview.TIMEPRICE, "shapes": [g4]}
+w.otherschanged([gname])	# as drawn on an h4 chart
+settle()
+check(len(fibs(w2)) == 1, "an h4 global fib drawn in one shows in the other's m1 chart")
 w.savedrawings()
 settle()
-check(len(fibs(w2)) == 1, "saved: the other window shows it")
+check(not w2.pending and "(unsaved)" not in w2.windowTitle() and len(fibs(w2)) == 1 and len(lines(w2)) == 1,
+	"saved from one: saved for both, still shown")
+it2 = LineShape(QPointF(g.X(g.tx(START + 900)), g.Y(1005)), QPointF(g.X(g.tx(START + 2100)), g.Y(1015)), "#000000", 2)
+w2.view.additem(it2)
+w2.view.pushadd(it2)
+settle()
+check(len(lines(w)) == 2, "and drawn in the other, back in the first")
 w2.close()
+settle()
+check(not w2.isVisible() and len(lines(w)) == 2 and w.pending, "closed with the other open: nothing asked, kept there")
+w.pending.clear()

@@ -1234,6 +1234,14 @@ def verbof(why):
 	return {"quitting": "Quit", "opening": "Open", "closing": "Close", "copying": "Copy", "creating": "Create",
 		"backing": "Back Up"}.get(w, "Continue")
 
+PENDINGS = {}	# journal dir -> what its windows have not saved yet, one dict they all share (see journalpending)
+
+def journalpending(dir):
+	"""the drawings and notes not saved yet of the journal at dir, shared
+	by every window on it: drawn in one, they show in the others"""
+	key = os.path.realpath(dir)
+	return PENDINGS.setdefault(key, {})
+
 def mkchild(path, view, indon):
 	"""a window made with New Window (or for a window set, see winsets.py)
 	on journal path showing View view, with indicators indon on, not shown
@@ -1635,8 +1643,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		stays): the one place a window's view is set when it is made"""
 		if self.journal is None or not v.dir or not samepath(v.dir, self.journal.dir):
 			return
-		if v.pending is not None:
-			self.pending = dict(v.pending)
+		if v.pending is not None:	# its maker's, with what it changed for it
+			self.pending.clear()
+			self.pending.update(v.pending)
 		if v.tf is not None:
 			self.datatf = v.tf
 			self.settfs(None, v.tf)
@@ -1739,6 +1748,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			if self.watcher.directories():
 				self.watcher.removePaths(self.watcher.directories())
 			self.journal = j
+			self.pending = journalpending(j.dir)
 			self.profiles = Profiles(j.dir)
 			self.watcher.addPath(j.dir)
 			addrecent(j.dir)
@@ -1927,7 +1937,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			if self.datamode or self.current is not e:	# moved on meanwhile
 				return None
 			win = self
-			self.pending = pending
+			self.pending.clear()
+			self.pending.update(pending)
 			self.datatf = tf
 			self.settfs(None, tf)
 			keep, self.keeptf = getattr(self, "keeptf", False), True	# not the time frame of Settings ▸ Data View

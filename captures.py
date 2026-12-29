@@ -49,6 +49,7 @@ class CapturesMixin:
 				self.pending[name] = data
 				changed.append(name)
 			self.sharedchanged(changed)
+			self.otherschanged(changed)
 			self.updatetitle()
 			if getattr(self.host or self, "tradeedit", None):
 				self.positionmoved(self)
@@ -113,8 +114,7 @@ class CapturesMixin:
 				self.statusBar().showMessage(f"Can't save the drawing of {name}: {x}", 5000)
 		if self.data is not None:
 			self.datapanel.mark()
-		if saved:
-			self.savedchanged(saved)	# the other windows show them too
+		self.otherschanged(saved)	# the other windows show them as saved
 		if ok:
 			self.statusBar().showMessage("Saved", 1500)
 		self.updatetitle()
@@ -125,7 +125,7 @@ class CapturesMixin:
 		False if the user cancels"""
 		self.view.commitedit()
 		self.savenotes()
-		if not self.pending:
+		if not self.pending or (why == "quitting" and self.journalwindows()):	# the others keep them
 			return True
 		n = len({k[len(M.NOTESPFX):] if k.startswith(M.NOTESPFX) else k.replace(M.DRAWPFX, "m15:", 1).rsplit(":", 1)[0] if k.startswith(M.DRAWPFX) else k
 			for k in self.pending})
@@ -139,7 +139,7 @@ class CapturesMixin:
 			return False
 		if r == qm.StandardButton.Save:
 			return self.savedrawings()
-		self.pending = {}
+		self.pending.clear()
 		self.updatetitle()
 		return True
 

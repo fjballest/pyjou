@@ -103,7 +103,10 @@ def fakeocr(raw, boxes, strip=None):
 		"\tr['path'] = l.rstrip()\n\tprint(json.dumps(r), flush=True)" % (reply, other)])
 
 def opened(w, drawings=False):
-	"""the window Data for Capture opens from w, once the OCR is done"""
+	"""the window Data for Capture opens from w, once the OCR is done;
+	what the windows opened before did not save is dropped (the windows
+	on a journal share it, see mainwin.journalpending)"""
+	w.pending.clear()
 	before = set(mainwin.windows)
 	w.capturedata(drawings)
 	c = QApplication.overrideCursor()
@@ -220,6 +223,7 @@ w.data.rolls = []
 # Drawings to Data: the same in this window, in place of Capture
 check(w.todataact.isVisible() and not w.captureact.isVisible(), "To Data on the captures, in place of Capture")
 fakeocr(raw, boxes)
+w.pending.clear()	# what the windows opened above left (shared, see opened)
 before = set(mainwin.windows)
 w.asklabel = lambda *a, **k: "london"
 w.todataact.trigger()

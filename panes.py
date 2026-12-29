@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 from util import look
 from util.drawbar import DrawBar
+from util.upath import samepath
 from shiboken6 import isValid
 import m15
 import chartview
@@ -833,12 +834,16 @@ class PanesMixin:
 		if to in self.datapanel.rows:
 			self.carryview(to, at)
 
-	def otherwindows(self):
-		"""the other main windows in the data view on this one's journal"""
+	def journalwindows(self):
+		"""the other main windows open on this one's journal"""
 		host = self.host or self
 		return [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow) and w is not host
-			and w.host is None and w.isVisible() and w.datamode and w.journal is not None
-			and host.journal is not None and w.journal.dir == host.journal.dir]
+			and w.host is None and w.isVisible() and w.journal is not None
+			and host.journal is not None and samepath(w.journal.dir, host.journal.dir)]
+
+	def otherwindows(self):
+		"""the other main windows in the data view on this one's journal"""
+		return [w for w in self.journalwindows() if w.datamode]
 
 	def movechart(self, w, hours, price, fx, fy):
 		"""chart w (a pane of this window's multi-TF view, or this window)
