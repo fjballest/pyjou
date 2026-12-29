@@ -23,6 +23,7 @@ import dataview
 import mainwin
 import opswin
 import settingswin
+from util.upath import IGNOREDEFAULT
 
 w = mainwin.MainWindow(None)
 check(settingswin.wickwidth() == 3 and dataview.WICK == 3, "the wicks are 3 pixels wide by default")
@@ -119,6 +120,31 @@ settingswin.editaliases(w)
 check(libfiles.read(libfiles.ALIASFILE) == "news: NFP, CPI\n", "aliases saved")
 libfiles.write(query.CONDFILE, "")
 libfiles.write(libfiles.ALIASFILE, "")
+
+# Open Recent leaves out the journals whose names match the patterns set
+top = tempfile.mkdtemp()
+istemp = mainwin.istemp
+mainwin.istemp = lambda p: False	# (the journals here are all in temporary folders)
+names = ("DayJournalNQ", "DayJournalNQ.backup", "DayJournalNQ-before-roll-261215", "nq.tmp", "DayJournalNQ.candles-2026-12-18")
+for n in names:
+	os.mkdir(os.path.join(top, n))
+	mainwin.addrecent(os.path.join(top, n))
+def shown():
+	w.fillrecent()
+	return [a.text().split()[0] for a in w.recentmenu.actions() if a.text()]
+check(shown()[:1] == ["DayJournalNQ"] and not set(names[1:]) & set(shown()),
+	"backups, temporary journals and copies saved before a change hidden by default")
+dlg.ignore.setText("*.backup")
+dlg.ignore.editingFinished.emit()
+check(mainwin.recentignore() == ["*.backup"] and "DayJournalNQ.backup" not in shown()
+	and "nq.tmp" in shown(), "the names hidden set")
+dlg.ignore.setText("")
+dlg.ignore.editingFinished.emit()
+check(mainwin.recentignore() == [] and set(names) <= set(shown()), "empty, none hidden")
+[b for b in dlg.findChildren(QPushButton) if b.text() == "Default Names"][0].click()
+check(dlg.ignore.text() == IGNOREDEFAULT and shown()[:1] == ["DayJournalNQ"] and "nq.tmp" not in shown(),
+	"Default Names hides them again")
+mainwin.istemp = istemp
 dlg.close()
 w.close()
 print("ALL OK")

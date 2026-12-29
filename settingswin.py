@@ -2,7 +2,7 @@
 # DayJournal ▸ Settings… (File ▸ Settings… out of macOS): the settings that
 # apply to every window and journal, in one place: how the candles are
 # drawn (colors, borders, wicks) and the frame around them, the toolbar,
-# the captures, the roadbook of Import Operations and the indicators
+# the captures, the journal names Open Recent hides, the roadbook of Import Operations and the indicators
 # (their folders, text size and bars run on); and those of the journal of
 # the window,
 # kept in it (jconf.py): its name, symbols and whether its m1 candles are
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 import dataview
+from util.upath import IGNOREDEFAULT
 import m15
 
 # the look of the candles of the data charts, and the frame around them:
@@ -205,6 +206,22 @@ class SettingsDialog(QDialog):
 		f.addWidget(self.ask)
 		left.addWidget(caps)
 
+		rec = QGroupBox("Open Recent")
+		f = QFormLayout(rec)
+		from mainwin import RECENTIGNORE, recentignore
+		self.ignore = QLineEdit(", ".join(recentignore()))
+		self.ignore.setToolTip("journals whose folder name matches one of these patterns, separated by commas "
+			"(* any text, ? one character, [0-9] a digit; case ignored), are left out of Open Recent; "
+			"empty, none is")
+		self.ignore.editingFinished.connect(lambda: settings().setValue(RECENTIGNORE, self.ignore.text().strip()))
+		f.addRow("Hide names:", self.ignore)
+		reset = QPushButton("Default Names")
+		reset.setAutoDefault(False)
+		reset.setToolTip("hide backups, temporary journals and copies saved before a change: " + IGNOREDEFAULT)
+		reset.clicked.connect(self.resetignore)
+		f.addRow(reset)
+		left.addWidget(rec)
+
 		dv = QGroupBox("Data View")
 		f = QFormLayout(dv)
 		self.tfs = {}	# the combo of the time frame of days and of weeks
@@ -352,6 +369,12 @@ class SettingsDialog(QDialog):
 		bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
 		bb.rejected.connect(self.close)
 		top.addWidget(bb)
+
+	def resetignore(self):
+		"""Default Names: Open Recent hides the names of IGNOREDEFAULT again"""
+		from mainwin import RECENTIGNORE
+		settings().remove(RECENTIGNORE)
+		self.ignore.setText(IGNOREDEFAULT)
 
 	def showjournal(self):
 		"""the settings of the window's journal"""

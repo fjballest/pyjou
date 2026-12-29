@@ -1,3 +1,8 @@
+	- Settings ▸ Open Recent: journals whose folder names match a list of
+	  patterns (*back*, *tmp*, ...; commas between them, case ignored) are
+	  left out of Open Recent. By default backups, temporary
+	  ones and copies saved before a big change (*before*, *.BCK, *.dump,
+	  names with a date), as in /u/trade. Shared util/upath.py.
 	- retime.py [-n] journal: the drawings of data charts still kept in
 	  pixels kept in times and prices, each only when it shows in the
 	  same place on every chart (the old files kept in m15draw-pixels).

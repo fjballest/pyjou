@@ -17,7 +17,9 @@ is no `/u` or `~/u` directory, it looks in `trade` in your documents directory
 documents directory itself. **Open**
 picks another directory, and its drop down lists the recent journals and
 the ones found there. Journals in temporary directories (`/tmp`, or
-`/var/folders` on macOS) are not kept as recent ones. A journal reached
+`/var/folders` on macOS) are not kept as recent ones, and those whose
+names match the patterns of Settings ▸ Open Recent (backups and copies
+saved before a change, by default) are not listed. A journal reached
 through a symbolic link is listed once. Everywhere DayJournal shows a path
 (menus, tooltips, dialogs, settings), a place that is both `$HOME/u/...`
 and `/u/...` is shown as the shorter `/u/...`. A journal
@@ -2600,6 +2602,14 @@ settings of every window and journal, each applied at once:
   shows the rest of the day, and Fit shows those hours again.
 - **Toolbar**: icons and text, icons only or text only (as View ▸
   Toolbar).
+- **Open Recent**: **Hide names**, the patterns of the journal folder names
+  left out of Open Recent, separated by commas: `*` is any text, `?` one
+  character, `[0-9]` a digit, case ignored; empty, none is. By default
+  backups, temporary journals and copies saved before a big change:
+  `*back*, *bak*, *bck*, *tmp*, *temp*, *before*, *dump*, *copy*, *.old, *-old`
+  and dates like `2026-12-18` in the name. **Default Names** puts them back. The
+  journals are still kept as recent ones, so they show again when the
+  patterns change.
 - **Captures**: moving the files of the captures dropped to the Trash once
   copied (as File ▸ Move Dropped Captures to Trash), and asking before
   deleting one (as Edit ▸ Ask Before Deleting).

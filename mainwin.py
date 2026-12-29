@@ -43,7 +43,7 @@ from shiboken6 import isValid
 from version import VERSION
 import m15
 import news
-from util.upath import showpath, samepath, uniqpaths
+from util.upath import IGNOREDEFAULT, ignorepatterns, isignored, showpath, samepath, uniqpaths
 import autofeed
 import jconf
 import libfiles
@@ -98,6 +98,12 @@ def libdir():
 def trashdropped():
 	"""whether captures dragged in go to the Trash once added (File ▸ Move Dropped Captures to Trash)"""
 	return settings().value("trashdropped", True) not in (False, "false")
+
+RECENTIGNORE = "recentignore"	# the setting with the names Open Recent leaves out
+
+def recentignore():
+	"""the patterns of the journal names Open Recent leaves out (Settings ▸ Open Recent)"""
+	return ignorepatterns(str(settings().value(RECENTIGNORE, IGNOREDEFAULT)))
 
 # where temporary directories are made: /tmp, and /var/folders on macOS
 TEMPDIRS = ("/tmp", "/var/tmp", "/var/folders")
@@ -1738,7 +1744,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 	def fillrecent(self):
 		m = self.recentmenu
 		m.clear()
-		paths = uniqpaths(recentjournals() + defaultjournals())
+		ignore = recentignore()
+		paths = [p for p in uniqpaths(recentjournals() + defaultjournals()) if not isignored(p, ignore)]
 		for p in paths:
 			a = m.addAction(f"{os.path.basename(p)}    {os.path.dirname(p)}")
 			a.setEnabled(os.path.isdir(p))
