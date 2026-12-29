@@ -9,8 +9,10 @@
 	  the chart dropped on gets them as its own set (as Use for m15).
 	- Named Sets (Ind menu, View ▸ Indicators): the indicators on and
 	  their settings saved under a name, picked to show them on the
-	  chart, renamed or deleted; the one shown is checked. Kept as
-	  text files in ~/lib/dayjournal/indicators/sets.
+	  chart, renamed or deleted; the one shown is checked. When the
+	  one picked is changed on the chart, the menu reads Named Sets:
+	  name *, and Save name saves it as it is now. Kept as text files
+	  in ~/lib/dayjournal/indicators/sets.
 	- Data charts draw any time the market is closed (an early close
 	  like Christmas Eve's at 13:15, a holiday, an hour or more with no
 	  candles between two) two candles wide, as the 17:00 to 18:00

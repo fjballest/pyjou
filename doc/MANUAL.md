@@ -1539,7 +1539,11 @@ of its own (as **Use for m15** does).
 the indicators on and their settings under a name: **Save As…** saves
 those of the chart, picking one shows it on the chart (as a drop of the
 key does), and **Rename** and **Delete** change those saved. The one the
-chart shows is checked. Each is a text file in
+chart shows is checked. A set picked is a copy: changing a setting or
+turning an indicator on or off changes the chart, not the set saved. The
+menu then reads **Named Sets: london \***, and **Save london**, first in
+it, saves the set as the chart shows it now; picking the set again goes
+back to it as saved. Each is a text file in
 `~/lib/dayjournal/indicators/sets`. **Remove** forgets one, and **Show Indicators Folder**
 opens where they are kept. **Indicator Folders…** adds other folders to
 look for indicators in (a folder of Pine scripts kept elsewhere, say):

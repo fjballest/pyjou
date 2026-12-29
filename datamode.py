@@ -1184,19 +1184,40 @@ class DataModeMixin:
 				return name
 		return ""
 
+	def indsetchanged(self):
+		"""the set last picked or saved in this window (self.indsetlast),
+		when the chart no longer shows it as saved (an indicator turned on
+		or off, or a setting changed since), else None"""
+		last = getattr(self, "indsetlast", None)
+		if last is None or last not in indicators.savedsets() or self.indsetname() == last:
+			return None
+		return last
+
 	def addnamedsets(self, m):
 		"""to menu m, the Named Sets submenu: those saved, to pick one, rename
-		or delete it, and Save As… for the one the chart shows"""
-		sm = m.addMenu("Named Sets")
+		or delete it, and Save As… for the one the chart shows; its title
+		names the one last picked, with * when changed since"""
+		changed = self.indsetchanged()
+		sm = m.addMenu(f"Named Sets: {changed} *" if changed else "Named Sets")
 		sm.setToolTip("the indicators on and their settings, saved under a name")
 		sm.aboutToShow.connect(lambda: self.fillindsets(sm))
 
 	def fillindsets(self, m):
+		"""the menu of the named sets (see named.fillmenu), with Save for the
+		one last picked when it changed since"""
 		cur = self.indsetname()
+		changed = self.indsetchanged()
 		def use(name):	# once the menu is gone
 			QTimer.singleShot(0, lambda: self.useindset(name))
-		named.fillmenu(m, indicators.savedsets(), use, self.delindset, self.saveindset, cur,
+		named.fillmenu(m, indicators.savedsets(), use, self.delindset, self.saveindset, cur or changed or "",
 			checked=cur, rename=self.renameindset, field=False)
+		if changed:
+			first = m.actions()[0] if m.actions() else None
+			a = QAction(f"Save {changed}", m)
+			a.setToolTip(f"{changed} as the chart shows it now: its indicators and their settings")
+			a.triggered.connect(lambda: self.saveindset(changed))
+			m.insertAction(first, a)
+			m.insertSeparator(first)
 
 	def useindset(self, name):
 		try:
@@ -1205,11 +1226,12 @@ class DataModeMixin:
 			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't read the set of indicators {name}: {x}")
 			return
 		self.useset(names, values)
+		self.indsetlast = name
 
 	def saveindset(self, name):
 		"""the indicators of the chart, with their inputs, saved as name"""
 		try:
-			indicators.saveset(name, *self.currentset(self.charttf()))
+			self.indsetlast = indicators.saveset(name, *self.currentset(self.charttf()))
 		except (OSError, ValueError) as x:
 			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't save the set of indicators {name}: {x}")
 
@@ -1226,9 +1248,12 @@ class DataModeMixin:
 		if not ok or not new or new == name:
 			return
 		try:
-			named.rename(indicators.setsdir(), name, new)
+			new = named.rename(indicators.setsdir(), name, new)
 		except (OSError, ValueError) as x:
 			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't rename the set of indicators {name}: {x}")
+			return
+		if getattr(self, "indsetlast", None) == name:
+			self.indsetlast = new
 
 	def indkeypopup(self, at):
 		"""the menu of the indicators of this chart at global point at (the
