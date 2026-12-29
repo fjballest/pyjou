@@ -1,3 +1,8 @@
+	- Fibs can have a text label (Text: in the fib form, kept in fib
+	  sets too), shown after each level when the levels are at the
+	  right, before it when at the left. Level texts in the middle
+	  that would overlap others are not drawn; the top and bottom
+	  ones always are.
 	- Global studies (what is drawn on m15 and above) are kept by week
 	  now, each with its chip on the week's row of the data list; drag
 	  a chip onto a month's row to keep it by month, and back. A click

@@ -471,6 +471,35 @@ check(fib.labelat == "right" and fib.labelrect(left, right, 0, h).left() > right
 from util.drawbar import fibpreset, fibstyle
 check(fibstyle(fibpreset({"levels": [0, 1], "labelat": "left", "size": 20})) == {"labelat": "left", "size": 20.0},
 	"a fib set keeps the side and size of its levels")
+
+# a text label at each level, after it at the right, before it at the
+# left; the texts in the middle that overlap others are not drawn
+# (Francisco, Dec 29 2026)
+def fibtext(dl):
+	check(dl.label is not None and dl.label.text() == "", "the fib form has a Text field, empty")
+	dl.label.setText("london")
+	seen["live"] = fib.label
+	dl.accept()
+later(fibtext)
+w0 = fib.labelwidth()
+v.editfib(fib)
+check(seen["live"] == "london" and fib.label == "london", "the form sets the fib's label, shown while open")
+check(fib.leveltext(0.5) == "0.5 london" and fib.labelwidth() > w0, "it goes after the level at the right")
+fib.labelat = "left"
+check(fib.leveltext(0.5) == "london 0.5", "and before it at the left")
+fib.labelat = "right"
+check(fromdict(fib.todict()).label == "london" and "label" not in FibShape(fib.p1, fib.p2, [0, 1], "#000", 1).todict(),
+	"saved with the drawing, only when it has one")
+v.undo.undo()
+check(fib.label == "" and fib.leveltext(0.5) == "0.5", "undo takes it away")
+check(fibstyle(fibpreset({"levels": [0, 1], "label": "OTE"})) == {"label": "OTE"}, "a fib set keeps its label")
+near = FibShape(QPointF(0, 0), QPointF(100, 100), [0, 0.05, 0.1, 0.3, 0.35, 0.7, 0.95, 1], "#000", 1)
+shown = [l for l, _ in near.shownys(20)]
+check(shown == [1, 0.7, 0.35, 0], "overlapping texts in the middle are hidden, the top and bottom ones kept")
+ys = [y for _, y in near.shownys(20)]
+check(all(b - a >= 20 for a, b in zip(ys, ys[1:])), "none of those shown overlap")
+check([l for l, _ in near.shownys(4)] == [1, 0.95, 0.7, 0.35, 0.3, 0.1, 0.05, 0], "all shown when they fit")
+check(len(FibShape(QPointF(0, 0), QPointF(100, 1), [0, 1], "#000", 1).shownys(20)) == 2, "two levels always shown")
 rs = RectShape(QRectF(v.mapToScene(QPoint(200, 200)), v.mapToScene(QPoint(400, 300))), "#ff0000", 2)
 v.additem(rs)
 def rectstyle(dl):
