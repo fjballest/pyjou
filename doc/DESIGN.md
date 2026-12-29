@@ -1429,7 +1429,9 @@ takes it (`takeindicators`, `useset`). Named sets (`indicators.saveset`,
 `loadset`, files of `indicators.setsdir()` through `named.py`) are the
 same text, picked with `useindset`; `indsetname` is the one the chart
 shows, `indsetchanged` the one last picked or saved in the window
-(`indsetlast`) when the chart no longer matches it (the * and Save). The tools at the mouse end with an Ind button through the
+(`indsetlast`) when the chart no longer matches it (the * and Save).
+`saveindset` gives the new version to the other windows and panes that
+picked it (`indsetusers`) and still matched it. The tools at the mouse end with an Ind button through the
 `DrawBar.backfn` hook.
 
 `needed(data, low, g, tf, names)` says what a chart needs: a run key per

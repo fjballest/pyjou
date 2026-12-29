@@ -1230,10 +1230,24 @@ class DataModeMixin:
 
 	def saveindset(self, name):
 		"""the indicators of the chart, with their inputs, saved as name"""
+		names, values = self.currentset(self.charttf())
+		# the other charts showing it as saved show it as saved now; those changed since keep their changes
+		others = [w for w in self.indsetusers(name) if w is not self and w.indsetchanged() is None]
 		try:
-			self.indsetlast = indicators.saveset(name, *self.currentset(self.charttf()))
+			name = self.indsetlast = indicators.saveset(name, names, values)
 		except (OSError, ValueError) as x:
 			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't save the set of indicators {name}: {x}")
+			return
+		for w in others:
+			w.useset(names, values)
+
+	def indsetusers(self, name):
+		"""the windows and multi-TF panes whose set last picked or saved is name"""
+		out = []
+		for w in QApplication.topLevelWidgets():
+			if isinstance(w, M.MainWindow) and isValid(w):
+				out += [x for x in [w] + list(w.panes.values()) if getattr(x, "indsetlast", None) == name]
+		return out
 
 	def delindset(self, name):
 		try:

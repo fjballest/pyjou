@@ -11,7 +11,9 @@
 	  their settings saved under a name, picked to show them on the
 	  chart, renamed or deleted; the one shown is checked. When the
 	  one picked is changed on the chart, the menu reads Named Sets:
-	  name *, and Save name saves it as it is now. Kept as text files
+	  name *, and Save name saves it as it is now; the other charts
+	  and windows that picked it show it as saved then, unless they
+	  changed it too. Kept as text files
 	  in ~/lib/dayjournal/indicators/sets.
 	- Data charts draw any time the market is closed (an early close
 	  like Christmas Eve's at 13:15, a holiday, an hour or more with no

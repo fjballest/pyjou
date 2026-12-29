@@ -1543,7 +1543,9 @@ chart shows is checked. A set picked is a copy: changing a setting or
 turning an indicator on or off changes the chart, not the set saved. The
 menu then reads **Named Sets: london \***, and **Save london**, first in
 it, saves the set as the chart shows it now; picking the set again goes
-back to it as saved. Each is a text file in
+back to it as saved. Saving a set also shows it as saved now on the
+other charts and windows that picked it, except those changed since,
+which keep their changes (and their \*). Each is a text file in
 `~/lib/dayjournal/indicators/sets`. **Remove** forgets one, and **Show Indicators Folder**
 opens where they are kept. **Indicator Folders…** adds other folders to
 look for indicators in (a folder of Pine scripts kept elsewhere, say):
