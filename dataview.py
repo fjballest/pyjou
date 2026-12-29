@@ -1726,9 +1726,11 @@ CHIPPAD, CHIPGAP = 5, 4	# pixels of a study's chip: around its label, between tw
 ALLCHIP = "all"	# the chip of all the drawings of a chart
 NOSTUDY = ""	# the study of the drawings of no study: shown alone, no study's are (its chip NONECHIP)
 NONECHIP = "none"
-GLOBALSTUDY = "global"	# the study of what is drawn on m15 and above (GLOBALTF): shown with every study
-GLOBALTF = 15	# the time frame from which drawings go in GLOBALSTUDY
-GLOBALKIND = "g"	# the key of a month's global drawings, (GLOBALKIND, its first day), one file a time frame
+GLOBALSTUDY = "global"	# the global study drawn in at first: what is drawn on m15 and above (GLOBALTF)
+GLOBALTF = 15	# the time frame from which drawings go in a global study, shown with every study
+GLOBALWEEK = "gw"	# the key of a week's global drawings, (GLOBALWEEK, its Monday), one file a time frame
+GLOBALMONTH = "g"	# and of a month's, (GLOBALMONTH, its first day): where a global study is kept, not how far it shows
+GLOBALKINDS = (GLOBALWEEK, GLOBALMONTH)
 DESTCOLOR = QColor(41, 98, 255, 45)	# the chip of the study drawn in: as the NY AM session in the profiles (m15.SESSIONS)
 
 def studyof(sh):
@@ -1741,10 +1743,8 @@ def studylabels(study):
 
 def instudy(sh, study):
 	"""whether shape sh shows when the chart shows study (None: all its
-	drawings, NOSTUDY: those of none, a tuple of labels: those of any);
-	those of GLOBALSTUDY always do"""
-	label = studyof(sh)
-	return study is None or label == GLOBALSTUDY or label in studylabels(study)
+	drawings, NOSTUDY: those of none, a tuple of labels: those of any)"""
+	return study is None or studyof(sh) in studylabels(study)
 
 TRADELINES = ("IN", "OUT", "in", "out")	# the labels of the lines a trade's marks draw (trades.marktrade)
 BOTHWAYS = {1, 2, 3, 4, 5}	# the time frames whose drawings all show on each other's (m1 to m5); higher, only some (see goesup)
@@ -1785,7 +1785,19 @@ def nearesttf(tf, tfs):
 
 def monthkey(d):
 	"""the key of the global drawings of the month of day d"""
-	return (GLOBALKIND, date(d.year, d.month, 1))
+	return (GLOBALMONTH, date(d.year, d.month, 1))
+
+def weekkey(d):
+	"""the key of the global drawings of the week of day d"""
+	return (GLOBALWEEK, d - timedelta(days=d.weekday()))
+
+def isglobal(k):
+	"""whether k is the key of global drawings (of a week or a month)"""
+	return k[0] in GLOBALKINDS
+
+def isglobalname(n):
+	"""whether n is the pending name of global drawings (prefix:kind:date:tf, see chartdraw.drawnname)"""
+	return n is not None and n.count(":") == 3 and n.split(":")[1] in GLOBALKINDS
 
 def globalcharts(u0, u1, kept, reachof):
 	"""the global drawings that show on a chart from UTC time u0 to u1:
@@ -1842,10 +1854,11 @@ def sharedshapes(data, k, t, src, gu, study, low, keep=None):
 	(see allpanes)"""
 	if not src or not src.get("shapes"):
 		return None
-	if k[0] == GLOBALKIND:	# kept in times and prices: those whose times reach the chart
+	if isglobal(k):	# kept in times and prices, shown with every study: those whose times reach the chart
 		g = None
 		u0, u1 = gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1])
 		mine = [sh for sh in src["shapes"] if timespan(sh)[0] <= u1 and timespan(sh)[1] >= u0]
+		study = None
 	else:
 		g = Geom(data, *k, t, low() if m15.needslow(t) else None)
 		if not g.ok:
@@ -2026,6 +2039,23 @@ def studychips(r, fm, kind, labels):
 		x += w + CHIPGAP
 	return got
 
+def globalchips(r, fm, kind, labels, x):
+	"""[(label, QRectF)] of the chips of the global studies labels of a
+	week's row (kind "w", on its second line, after its studies' chips,
+	left of its profile) or a month's ("m", in its middle, after its
+	text) of rect r, from x on: those that fit"""
+	h = fm.height() + 2
+	y = r.top() + r.height() / 2 + 1 if kind == "w" else r.top() + (r.height() - h) / 2
+	right = r.right() - (profilewidth(kind, r) if kind == "w" else 6)
+	got = []
+	for label in labels:
+		w = fm.horizontalAdvance(label) + 2 * CHIPPAD
+		if x + w > right:
+			break
+		got.append((label, QRectF(x, y, w, h)))
+		x += w + CHIPGAP
+	return got
+
 class DataDelegate(QStyledItemDelegate):
 	"""a row of the data list, with its profile at the right"""
 	def __init__(self, panel):
@@ -2045,7 +2075,7 @@ class DataDelegate(QStyledItemDelegate):
 		if key and hasattr(win, "isdataunsaved"):
 			mainwin.unsavedlabel(opt, win.isdataunsaved(*key))
 		mainwin.closedlabel(opt, index, self.panel.tree)
-		if self.panel.chipsof(key):	# its label on the first line, the chips on the second
+		if self.panel.twolines(index):	# its label on the first line, the chips on the second
 			opt.displayAlignment = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
 
 	def paint(self, painter, option, index):
@@ -2055,14 +2085,12 @@ class DataDelegate(QStyledItemDelegate):
 		if hasattr(win, "isdataunsaved") and mainwin.holds(index, lambda i: bool(i.data(KEYROLE)) and win.isdataunsaved(*i.data(KEYROLE))):
 			opt = QStyleOptionViewItem(option)
 			self.initStyleOption(opt, index)
-			if self.panel.chipsof(index.data(KEYROLE)):	# by the label, on the first line
+			if self.panel.twolines(index):	# by the label, on the first line
 				opt.rect = QRect(opt.rect.left(), opt.rect.top(), opt.rect.width(), opt.fontMetrics.height() + 4)
 			mainwin.unsaveddot(painter, opt)
 		key = index.data(KEYROLE)
 		data = self.panel.data
-		group = index.data(GROUPROLE)
-		if group and group[0] == "m" and hasattr(win, "hasglobalmonth") and win.hasglobalmonth(*group[1:]):
-			self.paintglobal(painter, option)
+		self.paintglobals(painter, option, index)
 		if not key or data is None:
 			return
 		self.paintchips(painter, option, key)
@@ -2076,21 +2104,27 @@ class DataDelegate(QStyledItemDelegate):
 		if pts and box.height() >= 6:
 			drawpts(painter, box, kind, pts, option.palette, bool(option.state & QStyle.StateFlag.State_Selected))
 
-	def paintglobal(self, painter, option):
-		"""the chip of a month with global drawings (GLOBALSTUDY), at the
-		right of its row"""
-		fm = option.fontMetrics
-		w, h = fm.horizontalAdvance(GLOBALSTUDY) + 2 * CHIPPAD, fm.height() + 2
-		r = option.rect
-		box = QRectF(r.right() - w - 6, r.top() + (r.height() - h) / 2, w, h)
+	def paintglobals(self, painter, option, index):
+		"""the chips of the global studies kept in the week or month of a
+		row (see globalchips): framed when shown, grey when hidden, light
+		blue the one drawn in, the one dragged or combined framed thick"""
+		gk, chips = self.panel.globalchipsof(index, QRectF(option.rect), option.fontMetrics)
+		if not chips:
+			return
+		win = self.panel.win
+		host = getattr(win, "host", None) or win
 		pal = option.palette
+		picked = self.panel.globaldown[:2] if self.panel.globaldown else host.combining
 		painter.save()
 		painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-		painter.setPen(QPen(pal.color(QPalette.ColorRole.Mid), 1))
-		painter.setBrush(DESTCOLOR)
-		painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
-		painter.setPen(pal.color(QPalette.ColorRole.Text))
-		painter.drawText(box, Qt.AlignmentFlag.AlignCenter, GLOBALSTUDY)
+		for label, box in chips:
+			shown = host.globalshows(gk, label)
+			edge = pal.color(QPalette.ColorRole.Highlight if (gk, label) == picked else QPalette.ColorRole.Mid)
+			painter.setPen(QPen(edge, 2 if (gk, label) == picked else 1, Qt.PenStyle.SolidLine if shown else Qt.PenStyle.DashLine))
+			painter.setBrush(DESTCOLOR if label == host.globaldest else Qt.BrushStyle.NoBrush)
+			painter.drawRoundedRect(box.adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
+			painter.setPen(pal.color(QPalette.ColorRole.Text if shown else QPalette.ColorRole.Mid))
+			painter.drawText(box, Qt.AlignmentFlag.AlignCenter, label)
 		painter.restore()
 
 	def paintchips(self, painter, option, key):
@@ -2143,6 +2177,8 @@ class DataPanel(QWidget):
 		self.expanded = None	# keys of the groups open; None: the last ones
 		self.match = None	# fn(kind, date) of the rows the search shows; None: all
 		self.chipdown = None	# (key, study, where) of a press on a chip, till let go
+		self.globaldown = None	# (key, label, where) of a press on a global study's chip (see globalchips)
+		self.globaldrag = False	# whether that chip is being dragged to another row
 		self.dragto = None	# the place a chip dragged goes to among the others, while dragged
 		self.eatmouse = False	# the release after the mouse held on a chip is eaten
 		self.chipeditor = None	# the box editing a study's label, while it is edited
@@ -2407,6 +2443,63 @@ class DataPanel(QWidget):
 			return None
 		return win.drawstudy()
 
+	def twolines(self, idx):
+		"""whether row idx has chips on its second line: of its studies, or
+		a week's of its global studies"""
+		key = idx.data(KEYROLE)
+		if self.chipsof(key):
+			return True
+		win = self.win
+		return bool(key and key[0] == "w" and self.data is not None and hasattr(win, "globallabels")
+			and win.globallabels((GLOBALWEEK, key[1])))
+
+	def globalchipsof(self, idx, r, fm):
+		"""(key, [(label, QRectF)]) of the chips of the global studies of
+		the week or month of row idx of rect r (see globalchips), or
+		(None, []) for other rows"""
+		win = self.win
+		gk = win.globalof(idx) if hasattr(win, "globalof") else None
+		if gk is None or self.data is None:
+			return None, []
+		if gk[0] == GLOBALWEEK:	# after the chips of its studies
+			key = idx.data(KEYROLE)
+			chips = studychips(r, fm, key[0], self.chipsof(key))
+			x = chips[-1][1].right() + 3 * CHIPGAP if chips else r.left() + 4
+			return gk, globalchips(r, fm, "w", win.globallabels(gk), x)
+		x = r.left() + fm.horizontalAdvance(idx.data(Qt.ItemDataRole.DisplayRole) or "") + 6 * CHIPGAP
+		return gk, globalchips(r, fm, "m", win.globallabels(gk), x)
+
+	def globalat(self, pos):
+		"""(key, label) of the chip of a global study at viewport point pos, or None"""
+		idx = self.tree.indexAt(pos)
+		if not idx.isValid():
+			return None
+		gk, chips = self.globalchipsof(idx, QRectF(self.tree.visualRect(idx)), QFontMetricsF(self.tree.font()))
+		for label, box in chips:
+			if box.contains(QPointF(pos)):
+				return gk, label
+		return None
+
+	def globalmenu(self, gk, label, pos):
+		"""the right button on the chip of global study label of key gk"""
+		win = self.win
+		other = GLOBALMONTH if gk[0] == GLOBALWEEK else GLOBALWEEK
+		m = QMenu(self.tree)
+		shows = win.globalshows(gk, label)
+		m.addAction(f"Hide {label}" if shows else f"Show {label}", lambda: win.clickglobal(gk, label, True))
+		a = m.addAction("Draw In It", lambda: win.drawinglobal(label))
+		a.setCheckable(True)
+		a.setChecked(label == win.globaldest)
+		m.addAction("Rename…", lambda: win.askrenameglobal(gk, label))
+		m.addAction("Combine With…", lambda: win.startcombine(gk, label))
+		m.addAction(f"Keep by {'Month' if other == GLOBALMONTH else 'Week'}", lambda: win.rescopeglobal(gk, label,
+			monthkey(gk[1]) if other == GLOBALMONTH else (GLOBALWEEK, gk[1])))
+		m.addAction(f"Remove {label}", lambda: win.removeglobal(gk, label))
+		m.addSeparator()
+		m.addAction("New Global Study…", win.newglobal)
+		self.popup(m, self.tree.viewport().mapToGlobal(pos))
+		m.deleteLater()
+
 	def chipat(self, pos):
 		"""(key, study) of the chip of a study at viewport point pos, or None"""
 		idx = self.tree.indexAt(pos)
@@ -2442,6 +2535,10 @@ class DataPanel(QWidget):
 	def rowmenu(self, pos):
 		"""the right button on a row: New Study… there; on a study's chip,
 		show, rename or remove it, or put it into another"""
+		ghit = self.globalat(pos)
+		if ghit is not None:
+			self.globalmenu(*ghit, pos)
+			return
 		idx = self.tree.indexAt(pos)
 		key = idx.data(KEYROLE) if idx.isValid() else None
 		if not key or key[0] not in ("d", "w", "h") or not hasattr(self.win, "newstudy"):
@@ -2483,6 +2580,12 @@ class DataPanel(QWidget):
 				obj.escape()
 				return True
 			return super().eventFilter(obj, ev)
+		if obj is self.tree.viewport() and t == E.ToolTip and self.globalat(ev.pos()) is not None:
+			gk, label = self.globalat(ev.pos())
+			by = "week" if gk[0] == GLOBALWEEK else "month"
+			QToolTip.showText(ev.globalPos(), f"global study {label}, kept by {by}: click to show only it, "
+				"shift-click to show or hide it, drag to a " + ("month" if by == "week" else "week") + " row", self.tree.viewport())
+			return True
 		if obj is self.tree.viewport() and t == E.ToolTip:	# a chip says its study
 			hit = self.chipat(ev.pos())
 			if hit is not None:
@@ -2490,6 +2593,12 @@ class DataPanel(QWidget):
 				QToolTip.showText(ev.globalPos(), tip, self.tree.viewport())
 				return True
 		if obj is self.tree:
+			if t in (E.ShortcutOverride, E.KeyPress) and ev.key() == Qt.Key.Key_Escape and getattr(self.win, "combining", None):
+				ev.accept()
+				if t == E.KeyPress:
+					self.win.cancelcombine()
+					self.tree.viewport().update()
+				return True
 			if t in (E.ShortcutOverride, E.KeyPress) and ev.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
 				cur = self.tree.currentItem()
 				key = cur.data(0, KEYROLE) if cur is not None else None
@@ -2506,6 +2615,11 @@ class DataPanel(QWidget):
 			if mk is not None:
 				self.togglestudies(mk)
 				return True
+			ghit = self.globalat(pos)
+			if ghit is not None:
+				self.globaldown = (*ghit, pos)
+				self.globaldrag = False
+				return True
 			hit = self.chipat(pos)
 			if hit is not None:
 				self.chipdown = (hit[0], hit[1], pos)
@@ -2513,6 +2627,23 @@ class DataPanel(QWidget):
 				if isstudy(hit[1]):
 					self.holdtimer.start()
 				return True
+		elif t == E.MouseMove and self.globaldown:
+			if (ev.position().toPoint() - self.globaldown[2]).manhattanLength() >= QApplication.startDragDistance():
+				self.globaldrag = True
+				self.tree.viewport().setCursor(Qt.CursorShape.DragMoveCursor)
+				self.tree.viewport().update()
+			return True
+		elif t == E.MouseButtonRelease and self.globaldown:
+			gk, label, _ = self.globaldown
+			self.globaldown = None
+			self.tree.viewport().unsetCursor()
+			if self.globaldrag:
+				self.globaldrag = False
+				self.dropglobal(gk, label, ev.position().toPoint())
+			else:
+				self.win.clickglobal(gk, label, bool(ev.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+			self.tree.viewport().update()
+			return True
 		elif t == E.MouseMove and self.chipdown:
 			key, label, at = self.chipdown
 			pos = ev.position().toPoint()
@@ -2538,6 +2669,15 @@ class DataPanel(QWidget):
 			self.eatmouse = t != E.MouseButtonRelease
 			return True
 		return super().eventFilter(obj, ev)
+
+	def dropglobal(self, gk, label, pos):
+		"""the chip of global study label of key gk let go at viewport
+		point pos: on a month's row, from a week, kept by that month; on a
+		week's, from a month, by the weeks of its drawings"""
+		idx = self.tree.indexAt(pos)
+		into = self.win.globalof(idx) if idx.isValid() else None
+		if into is not None and into[0] != gk[0]:
+			self.win.rescopeglobal(gk, label, into)
 
 	def dropindex(self, key, x):
 		"""the place among the studies of row key (not counting the one

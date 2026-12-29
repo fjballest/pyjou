@@ -19,6 +19,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `datanav.py` | `DataNavMixin`: moving about a data chart: its view, axes, the margin and cut grips, panning and stepping |
 | `chartdraw.py` | `ChartDrawMixin`: the drawings of the data charts, as kept whatever the zoom, and shared with the lower time frames |
 | `studies.py` | `StudiesMixin`: the studies of the data charts, drawings labelled to show apart (sessions, trades), picked by the chips of the data list |
+| `globalstudies.py` | `GlobalStudiesMixin`: the global studies, what is drawn on m15 and above, kept by week or month, their chips on week and month rows (show, hide, rename, combine, remove, keep by month or week) |
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
 | `winsets.py` | `WinSetsMixin`: window configurations, the windows open saved under a name and gone back to |
 | `panes.py` | `PanesMixin`: the multi-TF view, its panes made, laid out, kept in sync and captured |
@@ -942,12 +943,14 @@ call `otherschanged`, which redraws the other windows on the journal
 (`showsdrawings`) and their titles; `keepdrawings` asks nothing on a
 close while another window stays on the journal. Trade marks (`isshared`) are not shared.
 
-The global study (`dataview.GLOBALSTUDY`) holds what is drawn on
-`GLOBALTF` (m15) and above: `newdrawn` labels it and gives it as owner
-the drawing of its month (`globalowner`, `monthkey`: key `("g", first
-day)`, one file a time frame, `g261201-h4.drw`), kept in times and
-prices. The month is only where it is kept: `globalcharts` (`dataview`
-and `chartdraw`) gives every month's drawings, drawn on the chart's time
+The global studies hold what is drawn on `GLOBALTF` (m15) and above:
+`newdrawn` labels it with the one drawn in (`globaldest`, at first
+`dataview.GLOBALSTUDY`) and gives it as owner the drawing of its week
+(`globalowner`, `weekkey`: key `("gw", Monday)`, one file a time frame,
+`gw261130-h4.drw`), or of its month when that study is kept by month there
+(`monthkey`: `("g", first day)`, `g261201-h4.drw`), kept in times and
+prices. The week or month is only where it is kept: `globalcharts` (`dataview`
+and `chartdraw`) gives every week's and month's drawings, drawn on the chart's time
 frame or above, whose times (`reach`, `timespan`, cached by file with
 `Data.digest`; `Data.drawnof` lists them) reach the chart's
 (`Geom.lim`), and `chartdrawing` shows them as shared ones (`sharedshapes`
@@ -959,10 +962,21 @@ view's `infofn` as `(text, fn)`, makes a drawing of another time frame
 one of that shown (`movehere`, `movecmd`, `AttrCmd`, one undo step): global on
 `GLOBALTF` and above, else of its chart (day or week) in this time
 frame; `keepshared` makes an entry in `datashared` for an owner not
-shown yet (`drawnname`). `instudy` shows them
-with every study. `hasglobalmonth` marks the month rows
-(`DataDelegate.paintglobal`), and `drawingstoglobal` (Edit ▸ Drawings to
-Global…) moves the drawings made before, once, after a copy of `DRAWDIR`.
+shown yet (`drawnname`). `sharedshapes` shows them with every study,
+but for those hidden (`globalshows`, by `globalpick`: all but some, or
+only some, of `(key, label)`, as `chartdrawing`'s keep). The mixin
+`GlobalStudiesMixin` (`globalstudies.py`) has the rest: `globallabels`
+of a week or month, `clickglobal` (click and shift-click, as
+`clickstudy`), and `renameglobal`, `combineglobal`, `removeglobal`,
+`rescopeglobal` (week to month and back), all by `restudyglobal`, which
+takes a study's shapes out of its week's or month's drawings in every time
+frame and gives them to a function that puts them where they go (`putglobal`),
+not saved yet. The data list draws their chips (`globalchips`,
+`DataPanel.globalchipsof`, `DataDelegate.paintglobals`) on week rows (second
+line, after the study chips) and month rows; `globalat`, `globalmenu` and
+`dropglobal` take the clicks, menu and drags. `drawingstoglobal` (Edit ▸ Drawings to
+Global…) moves the drawings made before, once, after a copy of `DRAWDIR`,
+by week.
 The phone page shows them too (`phone.chartshapes`).
 
 Text boxes of the data charts (`labels.py`, `LabelsMixin`):

@@ -1,9 +1,9 @@
 #
 # headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_globalstudy.py
 # what is drawn on m15 and above goes in the global study (Francisco,
-# Dec 27): kept by month (g261201-h1.drw), shown with every study, on
-# every chart its times reach, of any month (the month only says where
-# it is kept); the months with some marked in the data list.
+# Dec 27): kept by week (gw261130-h1.drw, Dec 29) or month, shown with
+# every study, on every chart its times reach, of any week or month (that
+# only says where it is kept); their chips in the data list.
 #
 import json
 import os
@@ -92,18 +92,19 @@ def globals_(day, tf=15):
 	"""the global drawings shown on the chart of day"""
 	return [x for x in v.shapes() if getattr(x, "study", None) == dataview.GLOBALSTUDY]
 
-dec = ("g", date(2026, 12, 1))
-nov = ("g", date(2026, 11, 1))
-decname, novname = w.drawkey(dec, 15), w.drawkey(nov, 15)
+dec = ("gw", date(2026, 11, 30))	# the week's, from Monday 30 Nov
+decname = w.drawkey(dec, 15)
+novname = decname
 
-# ---- drawn on m15: global, kept with its month's ----
+# ---- drawn on m15: global, kept with its week's ----
 g = shown(date(2026, 12, 2))
 b = box(g, 3)
-check(b.study == dataview.GLOBALSTUDY and b.owner == decname, "a box on m15 is global, of December's: " + str(b.owner))
+check(b.study == dataview.GLOBALSTUDY and b.owner == decname, "a box on m15 is global, of its week's: " + str(b.owner))
 kept = w.pending.get(decname, {})
-check(len(kept.get("shapes", [])) == 1 and dataview.istimeprice(kept), "kept with December's, in times and prices")
+check(len(kept.get("shapes", [])) == 1 and dataview.istimeprice(kept), "kept with its week's, in times and prices")
 check(not w.pending.get(w.drawkey(("d", date(2026, 12, 2)), 15), {}).get("shapes"), "not with the day's")
-check(w.hasglobalmonth(2026, 12) and not w.hasglobalmonth(2026, 11), "December has global drawings, November not")
+check(w.globallabels(dec) == [dataview.GLOBALSTUDY] and not w.globallabels(("g", date(2026, 12, 1))),
+	"its week has a global study, December not")
 b.moveBy(10, 0)
 settle()
 check(len(w.pending[decname]["shapes"]) == 1, "moved: still one")
@@ -118,20 +119,20 @@ lv = level(g, 5, span=12)
 g = shown(date(2026, 12, 3))
 check(len(globals_(date(2026, 12, 3))) == 1, "a level extended right does, the next day")
 
-# ---- across months: November's level on December's charts ----
+# ---- drawn on 30 Nov: shown on 3 Dec ----
 g = shown(date(2026, 11, 30))
 nl = level(g, 4, span=12)
-check(nl.owner == novname, "drawn on 30 Nov: November's")
+check(nl.owner == novname, "drawn on 30 Nov: its week's too")
 g = shown(date(2026, 12, 3))
-check(len(globals_(date(2026, 12, 3))) == 2, "November's level shows on 3 Dec too: storage is not a boundary")
+check(len(globals_(date(2026, 12, 3))) == 2, "30 Nov's level shows on 3 Dec too")
 g = shown(date(2026, 12, 3), tf=60)
 check(len(globals_(date(2026, 12, 3), 60)) == 2, "on h1 too: lines go up (Francisco, Dec 27, see dataview.goesup)")
 g = shown(date(2026, 12, 2), tf=60)
 check(not [x for x in globals_(date(2026, 12, 2), 60) if isinstance(x, RectShape)], "but not the box: no rule hides it there")
 
-# ---- saved by month, read back ----
+# ---- saved by week, read back ----
 w.savedrawings()
-for k in (dec, nov):
+for k in (dec,):
 	path = w.data.drawpath(*k, 15)
 	check(os.path.exists(path) and json.load(open(path, encoding="utf-8"))["shapes"], "saved: " + os.path.basename(path))
 w.pending.clear()
@@ -151,28 +152,29 @@ x.setSelected(True)
 w.putinstudy("london")
 settle()
 check(x.owner is None and x.study == "london", "put in london: no longer global")
-check([sh["kind"] for sh in w.pending[decname]["shapes"]] == ["rect"] and
+check(sorted(sh["kind"] for sh in w.pending[decname]["shapes"]) == ["line", "rect"] and
 	[sh.get("study") for sh in w.pending.get(day3, {}).get("shapes", [])] == ["london"],
-	"kept with 3 Dec's own drawings now, gone from December's: " + str((w.pending.get(decname), w.pending.get(day3))))
+	"kept with 3 Dec's own drawings now, gone from its week's: " + str((w.pending.get(decname), w.pending.get(day3))))
 v.undo.undo()
 settle()
 def decshapes():
 	return (w.pending.get(decname) or w.data.readdrawing(*dec, 15))["shapes"]
-check(x.owner == decname and len(decshapes()) == 2, "undo: global again, December's, as saved")
+check(x.owner == decname and len(decshapes()) == 3, "undo: global again, its week's, as saved")
 v.undo.redo()
 settle()
 x.setSelected(True)
 w.putinstudy(dataview.GLOBALSTUDY)
 settle()
-check(x.owner == decname and len(decshapes()) == 2 and not (w.pending.get(day3) or {}).get("shapes"),
-	"put in global: its month's again")
+check(x.owner == decname and len(decshapes()) == 3 and not (w.pending.get(day3) or {}).get("shapes"),
+	"put in global: its week's again")
 
-# ---- deleted on another day: gone from its month ----
-x = next(x for x in globals_(date(2026, 12, 3)) if x.owner == novname)
+# ---- deleted on another day: gone from its week ----
+x = next(x for x in globals_(date(2026, 12, 3)) if x is not None and x.owner == novname
+	and isinstance(x, LineShape) and x.sceneBoundingRect().left() < g.X(0.5))
 x.setSelected(True)
 v.deleteselected()
 settle()
-check(not w.pending.get(novname, {}).get("shapes"), "deleted on 3 Dec: gone from November's")
+check(len(w.pending.get(novname, {}).get("shapes", [])) == 2, "deleted on 3 Dec: gone from its week's")
 
 # ---- a trade's marks stay with their chart ----
 g = shown(date(2026, 12, 3))
@@ -193,7 +195,7 @@ asked = []
 studies.QMessageBox.question = staticmethod(lambda *a, **k: asked.append(a[2]) or studies.QMessageBox.StandardButton.Yes)
 n = w.drawingstoglobal()
 check(n == 1 and asked, "the box of 4 Dec's h1 moved, asked first: " + str((n, asked)))
-check(len(w.data.readdrawing(*dec, 60)["shapes"]) == was + 1, "into December's h1 global drawings")
+check(len(w.data.readdrawing(*dec, 60)["shapes"]) == was + 1, "into its week's h1 global drawings")
 left = w.data.readdrawing(*day4, 60)["shapes"]
 check([sh.get("label") for sh in left] == ["IN"], "the trade's mark stays with its chart")
 check(any(n.startswith(m15.DRAWDIR + ".bak-") for n in os.listdir(j)), "a copy of the drawings folder kept")
@@ -216,7 +218,7 @@ settle()
 check(it.study == dataview.GLOBALSTUDY and it.owner == w.globalowner(it, 15), "global now: " + str(it.owner))
 check(not w.pending.get(m5name, {}).get("shapes")
 	and len(w.pending[w.globalowner(it, 15)]["shapes"]) == len(w.data.readdrawing(*dec, 15)["shapes"]) + 1,
-	"out of the m5 drawing, into December's global ones")
+	"out of the m5 drawing, into its week's global ones")
 v.undo.undo()
 settle()
 check(it.owner == m5name and len(w.pending[m5name]["shapes"]) == 1, "undone: back on m5")

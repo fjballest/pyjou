@@ -1,3 +1,12 @@
+	- Global studies (what is drawn on m15 and above) are kept by week
+	  now, each with its chip on the week's row of the data list; drag
+	  a chip onto a month's row to keep it by month, and back. A click
+	  on a chip shows only it (again: all), a shift-click shows or
+	  hides one and keeps the rest. The chip's menu renames it,
+	  combines it with another (click the target chip; Esc cancels),
+	  removes it, draws in it, or starts a New Global Study. The
+	  month chip could not be clicked before. Drawings kept by month
+	  before stay where they are and still show.
 	- The windows on a journal share what is not saved: what is drawn
 	  or changed in one shows at once in the others (and their
 	  multi-TF panes) where it belongs, Save in any saves it all, and

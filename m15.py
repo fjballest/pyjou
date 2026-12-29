@@ -713,11 +713,11 @@ class Data:
 		got = []
 		for n in self.drawnames():
 			a, _, b = n.partition("-")
-			if len(a) != 7 or a[0] != kind or not a[1:].isdigit():
+			if a[:-6] != kind or not a[-6:].isdigit():
 				continue
 			tf = parsetf(b) if b else 15
 			try:
-				d = datetime.strptime(a[1:], "%y%m%d").date()
+				d = datetime.strptime(a[-6:], "%y%m%d").date()
 			except ValueError:
 				continue
 			if tf is not None:

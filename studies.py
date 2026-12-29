@@ -190,7 +190,7 @@ class StudiesMixin:
 		best = None
 		for it in v.shapes():
 			label = getattr(it, "study", None)
-			if not label or label == dataview.GLOBALSTUDY or getattr(it, "owner", None) or not it.isVisible():
+			if not label or getattr(it, "owner", None) or not it.isVisible():
 				continue
 			if isinstance(shown, tuple) and label not in shown:
 				continue
@@ -206,9 +206,10 @@ class StudiesMixin:
 
 	def newdrawn(self, it):
 		"""drawing it, just made on this window's data chart (drawn, pasted
-		or copied), goes in the global study on m15 and above (GLOBALTF),
-		kept with the global drawings of its month, else in the study shown; with several shown (all the
-		drawings, or a few), in that of the drawings in view nearest it,
+		or copied), goes on m15 and above (GLOBALTF) in the global study
+		drawn in (globaldest), kept with the global drawings of its week
+		(or month, see globalowner); else in the study shown; with several
+		shown (all the drawings, or a few), in that of the drawings in view nearest it,
 		else in the study drawn in (see drawstudy), else in a new one
 		(newanon); that is the one drawn in from then on"""
 		host = self.host or self
@@ -216,8 +217,8 @@ class StudiesMixin:
 			return
 		mark = not dataview.isshared({"kind": it.kind, "label": getattr(it, "label", "")})	# a trade's, of its chart
 		if self.datashowntf >= dataview.GLOBALTF and not mark:	# m15 and above: global, shown with every study
-			it.study = dataview.GLOBALSTUDY
-			it.owner = self.globalowner(it, self.datashowntf)	# kept with its month's (see keepshared)
+			it.study = host.globaldest
+			it.owner = self.globalowner(it, self.datashowntf)	# kept with its week's or month's (see keepshared)
 			return
 		label = host.drawstudy()
 		if host.severalshown():
@@ -288,7 +289,7 @@ class StudiesMixin:
 	def drawingstoglobal(self):
 		"""Edit ▸ Drawings to Global…: the drawings of the charts of days,
 		weeks and all the data on m15 and above (but a trade's marks)
-		moved to the global study, kept by month (see newdrawn), once
+		moved to the global study, kept by week (see newdrawn), once
 		the user says so; the drawings are saved first and the drawings
 		folder copied (DRAWDIR.bak-<time>). How many moved"""
 		host = self.host or self
@@ -309,7 +310,7 @@ class StudiesMixin:
 			for sh in go:
 				a = dataview.timespan(sh)[0]
 				day = m15.dayof(a) if math.isfinite(a) else k[1]
-				moved.setdefault((dataview.monthkey(day), tf), []).append({**sh, "study": dataview.GLOBALSTUDY})
+				moved.setdefault((dataview.weekkey(day), tf), []).append({**sh, "study": dataview.GLOBALSTUDY})
 			kept[(k, tf)] = {**dr, "shapes": [sh for sh in dr["shapes"] if not dataview.isshared(sh)]}
 		n = sum(len(v) for v in moved.values())
 		if not n:
@@ -319,7 +320,7 @@ class StudiesMixin:
 		bak = dd + time.strftime(".bak-%y%m%d%H%M%S")
 		if QMessageBox.question(self, "Drawings to Global",
 				f"Move {n} drawing{'s' if n != 1 else ''} made on m15 and above (of {len(kept)} charts) to the global study, "
-				f"kept by month and shown with every study? A copy of the drawings folder is kept in {os.path.basename(bak)}.") \
+				f"kept by week and shown with every study? A copy of the drawings folder is kept in {os.path.basename(bak)}.") \
 				!= QMessageBox.StandardButton.Yes:
 			return 0
 		try:
@@ -337,16 +338,6 @@ class StudiesMixin:
 			host.showdata(host.datakey, force=True)
 		host.statusBar().showMessage(f"Drawings to Global: {n} drawings moved (the folder as it was: {os.path.basename(bak)})", 10000)
 		return n
-
-	def hasglobalmonth(self, y, m):
-		"""whether month m of year y has global drawings (drawn on m15 and
-		above, kept by month), saved or not"""
-		if self.data is None:
-			return False
-		k = (dataview.GLOBALKIND, date(y, m, 1))
-		if any(n.startswith(M.DRAWPFX + f"{k[0]}:{k[1].isoformat()}:") and (v or {}).get("shapes") for n, v in self.pending.items()):
-			return True
-		return any(key == k for key, _ in self.data.drawnof(dataview.GLOBALKIND))
 
 	def hasnostudy(self, kind, d):
 		"""whether the charts of day or week d have drawings of no study"""
@@ -570,13 +561,14 @@ class StudiesMixin:
 
 	def studyowner(self, it, label):
 		"""the owner of drawing it of this window's chart put in study
-		label: into the global study, its month's global drawings; out
-		of it, this chart (none); else the one it has"""
-		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
+		label: into a global study (GLOBALSTUDY or that drawn in), its
+		week's or month's global drawings; out of it, this chart (none);
+		else the one it has"""
 		owner = getattr(it, "owner", None)
-		if label == dataview.GLOBALSTUDY:
-			return owner if owner and owner.startswith(pfx) else self.globalowner(it, self.datashowntf)
-		return None if owner and owner.startswith(pfx) else owner
+		isglobal = dataview.isglobalname(owner)
+		if label in (dataview.GLOBALSTUDY, (self.host or self).globaldest):
+			return owner if isglobal else self.globalowner(it, self.datashowntf, label)
+		return None if isglobal else owner
 
 	def putinstudy(self, label):
 		"""put the drawings selected in study label ("" none), as one undo step"""

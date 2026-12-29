@@ -147,30 +147,50 @@ class ChartDrawMixin:
 			return set(self.data.drawntfs(*k)) | {int(n[len(pfx):]) for n in self.pending if n.startswith(pfx)}
 		return dataview.sharedcharts(kind, d, tf, tfsof)
 
+	def globalpending(self):
+		"""the global drawings not saved yet: {(key, tf): drawing}"""
+		pfx = M.DRAWPFX
+		return {drawnname(n): v for n, v in self.pending.items()
+			if n.startswith(pfx) and n[len(pfx):].split(":")[0] in dataview.GLOBALKINDS}
+
+	def globalkept(self):
+		"""the global drawings there are, of weeks and months, saved or
+		not: {(key, tf)}"""
+		if self.data is None:
+			return set()
+		kept = set(self.globalpending())
+		for kind in dataview.GLOBALKINDS:
+			kept |= set(self.data.drawnof(kind))
+		return kept
+
+	def globaldrawing(self, k, t):
+		"""the global drawings of key k in t, as kept now (pending or saved)"""
+		n = self.drawkey(k, t)
+		return self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
+
 	def globalcharts(self, gu):
-		"""the global drawings (dataview.GLOBALKIND, by month) that show on
-		the chart of geometry gu: those whose times reach it, of any month
-		and time frame (see dataview.goesup), saved or not: [(key, tf)]"""
+		"""the global drawings (by week or month, dataview.GLOBALKINDS) that
+		show on the chart of geometry gu: those whose times reach it, of any
+		week or month and time frame (see dataview.goesup), saved or not:
+		[(key, tf)]"""
 		if self.data is None:
 			return []
-		pfx = M.DRAWPFX + dataview.GLOBALKIND + ":"
-		pend = {}
-		for n, v in self.pending.items():
-			if n.startswith(pfx):
-				d, t = n[len(pfx):].split(":")
-				pend[((dataview.GLOBALKIND, date.fromisoformat(d)), int(t))] = v
+		pend = self.globalpending()
 		def reachof(k, t):
 			return dataview.reach(pend[(k, t)]) if (k, t) in pend else self.data.digest(*k, t, dataview.reach)
-		kept = set(self.data.drawnof(dataview.GLOBALKIND)) | set(pend)
-		return dataview.globalcharts(gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1]), kept, reachof)
+		return dataview.globalcharts(gu.utcof(gu.lim[0]), gu.utcof(gu.lim[1]), self.globalkept(), reachof)
 
-	def globalowner(self, it, tf):
+	def globalowner(self, it, tf, label=None):
 		"""the pending name of the global drawings drawing it (on the chart
-		shown, in tf) goes in: those of the month of its first time"""
+		shown, in tf) goes in, in global study label (that drawn in, see
+		globaldest): those of the month of its first time when the study
+		is kept by month there, else of its week"""
 		g = self.datageom
 		r = it.sceneBoundingRect()
 		day = m15.dayof(g.utcof(g.t(r.left()))) if g is not None and g.mapped() else self.datakey[1]
-		return self.drawkey(dataview.monthkey(day), tf)
+		label = label or (self.host or self).globaldest
+		month = dataview.monthkey(day)
+		return self.drawkey(month if label in self.globallabels(month) else dataview.weekkey(day), tf)
 
 	def chartdrawing(self, kind, d, tf, gu):
 		"""the drawing of the chart of day or week d in tf, of geometry gu
@@ -191,6 +211,9 @@ class ChartDrawMixin:
 			keep = None
 			if panes and dataview.nearesttf(t, panes) != tf:	# on the pane of its own time frame
 				keep = dataview.allpanes	# but for those on all of them
+			if dataview.isglobal(k):	# those of the global studies picked (see globalshows)
+				keep = (lambda sh, k=k, keep=keep: (self.host or self).globalshows(k, dataview.studyof(sh))
+					and (keep is None or keep(sh)))
 			n = self.drawkey(k, t)
 			src = self.pending[n] if n in self.pending else self.data.readdrawing(*k, t)
 			got = dataview.sharedshapes(self.data, k, t, src, gu, study, self.getlow, keep)
@@ -254,10 +277,10 @@ class ChartDrawMixin:
 		shared = getattr(self, "datashared", {})
 		shapes = (data or {}).get("shapes", [])
 		for n in {sh.get("owner") for sh in shapes if sh.get("owner")} - set(shared):
-			k, t = drawnname(n)	# a drawing not shown here yet: a month's first global one, or one moved there
+			k, t = drawnname(n)	# a drawing not shown here yet: a week or month's first global one, or one moved there
 			src = self.pending.get(n) or self.data.readdrawing(*k, t) or {"version": DRAWVERSION, "space": dataview.TIMEPRICE, "shapes": []}
 			g = None
-			if k[0] != dataview.GLOBALKIND:
+			if not dataview.isglobal(k):
 				g = dataview.Geom(self.data, *k, t, self.getlow() if m15.needslow(t) else None)
 				src = fitted(src, g, t)
 			shared[n] = (k, t, g, src, [], [])
@@ -317,14 +340,17 @@ class ChartDrawMixin:
 		newdrawn), else of its chart (day or week; for a global one, that
 		shown) in tf, in its study (a global one in the study drawn in)"""
 		owner, study = getattr(it, "owner", None), getattr(it, "study", None)
+		isglobal = dataview.isglobalname(owner)
 		if tf >= dataview.GLOBALTF:
-			owner, study = self.globalowner(it, tf), dataview.GLOBALSTUDY
+			if not isglobal:
+				study = (self.host or self).globaldest
+			owner = self.globalowner(it, tf, study)
 		else:
 			key = self.datakey
-			if owner is not None and drawnname(owner)[0][0] != dataview.GLOBALKIND:
+			if owner is not None and not isglobal:
 				key = drawnname(owner)[0]
 			owner = self.drawkey(key, tf)
-			if study == dataview.GLOBALSTUDY:
+			if isglobal:
 				study = (self.host or self).drawstudy() or None
 		if owner == self.drawkey(self.datakey, self.datashowntf):	# the chart's own
 			owner = None

@@ -1131,17 +1131,34 @@ studies are of none: they show with all the drawings. **None** in the
 Study menu shows only those of none, and what is drawn there is of none
 too.
 
-What is drawn on m15 and above (h1, h4, D...) goes in the **global**
-study, not in the one shown: it shows with every study, on every chart of
+What is drawn on m15 and above (h1, h4, D...) goes in a **global**
+study (at first one called *global*), not in the one shown: it shows with every study, on every chart of
 its time frame and below whose times it reaches (its fibs, lines and
 notes also above, by the rules of lower time frames above), whatever the day, week
 or month (an h4 level extended right shows on the days after it, across
 months too); only hiding the drawings hides it. Put in a study (Study…,
 or Put Selected In), a global drawing becomes the chart's own, of that
 study (shown on that day, with it); put in *global*, a drawing of the
-chart goes to its month's global ones. It is kept by month (the
-month of its first time), and the data list marks the months that have
-some with a *global* chip. **Edit ▸ Drawings to Global…** moves the
+chart goes to its week's global ones. A global study is kept by week (the
+week of its first time), and the data list shows a chip for each on the
+row of the week that keeps it, after the chips of its studies:
+
+- A click on a chip shows only that global study (click it again for all
+  of them); a shift-click shows or hides that one and leaves the others as
+  they were, as with the study chips. Hidden chips are grey and dashed. This
+  lasts while the window is open. The chip clicked is also the one drawn in
+  from then on, shown light blue.
+- Drag a chip from a week's row onto a month's row to keep that global
+  study by month (all of it, there), and from a month's row onto a week's
+  to keep it by week again (each drawing in the week of its first time).
+  What is drawn in a study kept by month goes to its month.
+- Its menu (right button): **Show/Hide**, **Draw In It**, **Rename…**,
+  **Combine With…** (then click the chip it goes into, anywhere in the
+  list; Esc does nothing), **Keep by Month** (or by Week), **Remove**, and
+  **New Global Study…**, which asks a name and draws in it from then on.
+
+Renamed, combined, moved or removed, they are not saved until the drawings
+are. **Edit ▸ Drawings to Global…** moves the
 drawings made on m15 and above before (but a trade's marks) to it, once:
 it asks first, saves the drawings and keeps a copy of the drawings folder
 (*m15draw.bak-…*).
