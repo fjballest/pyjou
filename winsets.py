@@ -26,30 +26,35 @@ quitsaved = False	# while quitting, the windows open were kept: closing them one
 
 def quitting():
 	"""DayJournal quits: the windows open are kept before any of them
-	closes, until the next turn of the event loop (it quits before it,
-	unless a window stays)"""
+	closes, and not again until unquit (a window stayed). A question
+	while they close (drawings not saved) runs the event loop, so this
+	can't end on its next turn"""
 	global quitsaved
 	ws = [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow) and w.host is None
 		and not w.child and isValid(w)]
 	if ws:
 		ws[0].mainof().savelastwinset()
 	quitsaved = True
-	QTimer.singleShot(0, unquit)
 
 def unquit():
+	"""the quit was cancelled: a window stayed open"""
 	global quitsaved
 	quitsaved = False
 
 class QuitWatch(QObject):
-	"""calls quitting on a quit not made with File ▸ Quit (macOS: the Dock's
-	Quit, logging out), which closes the windows in any order"""
+	"""a quit not made with File ▸ Quit (macOS: the Dock's Quit, logging
+	out, mkprj's osascript) made as File ▸ Quit makes it (M.quitall)"""
 	def eventFilter(self, obj, ev):
-		if obj is QApplication.instance() and ev.type() == QEvent.Type.Quit:
-			quitting()
-		return False
+		if obj is not QApplication.instance() or ev.type() != QEvent.Type.Quit:
+			return False
+		if quitsaved:	# that of M.quitall (QApplication.quit sends one): Qt quits
+			return False
+		if not M.quitall():
+			ev.ignore()	# macOS: not terminated
+		return True
 
 def watchquit(app):
-	"""quitting called on any quit of app"""
+	"""every quit of app made with M.quitall"""
 	app.quitwatch = QuitWatch(app)
 	app.installEventFilter(app.quitwatch)
 
