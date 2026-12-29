@@ -1522,7 +1522,23 @@ settings. **Show Indicators**, at the top of this menu and of **View ▸
 Indicators**, hides all the indicators of the window and of the panes of
 its multi-TF view, to see the candles alone, and shows them again;
 which ones are on is kept, and turning one on shows them again. A new window starts with the indicators of the one it was opened
-from. **Remove** forgets one, and **Show Indicators Folder**
+from. The same **Ind** menu is at the right end of the tools at the
+mouse (**Space** on a data chart).
+
+Each data chart has a small key of its indicators in its title, after
+the title text. A click on it shows the **Ind** menu of that chart (of
+that pane, in the multi-TF view). Dragging it to another chart, pane or
+window shows the same indicators there, with the same settings: when
+those are the common settings, the window dropped on just turns the same
+ones on; else the time frame of the chart dropped on gets them as a set
+of its own (as **Use for m15** does).
+
+**Named Sets**, in the **Ind** menu and in **View ▸ Indicators**, keeps
+the indicators on and their settings under a name: **Save As…** saves
+those of the chart, picking one shows it on the chart (as a drop of the
+key does), and **Rename** and **Delete** change those saved. The one the
+chart shows is checked. Each is a text file in
+`~/lib/dayjournal/indicators/sets`. **Remove** forgets one, and **Show Indicators Folder**
 opens where they are kept. **Indicator Folders…** adds other folders to
 look for indicators in (a folder of Pine scripts kept elsewhere, say):
 those folders are looked for first, in the order listed (**Up** and

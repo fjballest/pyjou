@@ -11,10 +11,11 @@ import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QByteArray, QEvent, QPointF, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (
 	QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPolygonF
 )
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
 	QGraphicsPixmapItem, QStyleOptionGraphicsItem, QCheckBox, QHBoxLayout, QLabel, QStyle, QStyledItemDelegate, QStyleOptionViewItem, QToolButton, QToolTip, QTreeWidget, QApplication, QLineEdit,
 	QTreeWidgetItem, QVBoxLayout, QWidget, QMenu
@@ -25,7 +26,7 @@ import numpy as np
 import m15
 from journal import weekmonth
 from rail import withrail
-from util import look
+from util import look, phosphor
 from util.drawing import extendside, fromdict, labelfont
 
 EPOCH1 = date(1970, 1, 1).toordinal()
@@ -996,7 +997,8 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	if not g.ok:
 		return None
 	if geom is not None:
-		geom.ohlcbox = None
+		for k in TITLEBOXES:
+			setattr(geom, k, None)
 		g.hides = geom.hides	# its times hidden, and its nights drawn narrower as there
 		if geom.gaps:
 			g.squeezenights()
@@ -1009,8 +1011,9 @@ def render(data, kind, d, path=None, tf=15, low=None, view=None, profile=True, n
 	p = QPainter(img)
 	paintchart(p, g, data, kind, d, tf, profile, news, overlay=overlay)
 	p.end()
-	if geom is not None:	# where the title has the prices, for ohlctag
-		geom.ohlcbox = getattr(g, "ohlcbox", None)
+	if geom is not None:	# where the title has the prices (for ohlctag) and the key of the indicators
+		for k in TITLEBOXES:
+			setattr(geom, k, getattr(g, k, None))
 	if path:
 		img.save(path)
 	return img
@@ -1300,13 +1303,15 @@ def paintitle(p, g, text, more):
 	small.setBold(False)
 	room = g.pw
 	fm, sm = QFontMetricsF(f), QFontMetricsF(small)
-	if o and fm.horizontalAdvance(text + more) + 18 + sm.horizontalAdvance(o) > room:
+	if o and fm.horizontalAdvance(text + more) + INDKEYGAP + BUTTONSIDE + 18 + sm.horizontalAdvance(o) > room:
 		more = ""
 	head = text + more
 	p.drawText(QRectF(g.L, TITLETOP, room, TITLEH), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, head)
+	x = g.L + fm.horizontalAdvance(head) + INDKEYGAP
+	g.indkey = QRectF(x, TITLETOP + (TITLEH - BUTTONSIDE) / 2, BUTTONSIDE, BUTTONSIDE)	# painted with the grips
 	if not o:
 		return
-	x = g.L + fm.horizontalAdvance(head) + 18
+	x += BUTTONSIDE + 18
 	w = sm.horizontalAdvance(o)
 	p.setFont(small)
 	p.setPen(OHLCPEN)
@@ -1322,6 +1327,8 @@ def paintitle(p, g, text, more):
 		g.ohlcbox = (r, False)
 	p.setFont(f)
 
+TITLEBOXES = ("ohlcbox", "indkey")	# what paintitle leaves in its Geom: the prices' box, the indicators' key
+INDKEYGAP = 10	# pixels from the end of the title to the key of its indicators (see paintindkey)
 TITLETOP, TITLEH = 1, 24	# the line of the title, over the grip at the top of the chart
 HEADH = TITLETOP + TITLEH + 1	# the header strip behind it (see paintheader)
 
@@ -1424,6 +1431,30 @@ def spanpath(g):
 	chart g (see Geom.spanview): bars left and right"""
 	return betweenpath(*buttonglyph(g, "span"), True)
 
+def indkeyrect(g):
+	"""the key of the indicators of chart g, after its title (see
+	paintitle), or None before the title is drawn"""
+	return getattr(g, "indkey", None)
+
+def indkeypath(g):
+	"""the key of the indicators of chart g, as a path"""
+	path = QPainterPath()
+	r = indkeyrect(g)
+	if r is not None:
+		path.addRect(r)
+	return path
+
+def paintindkey(p, g, hot=False):
+	"""the key of the indicators in the title of chart g: a key of a white
+	box with the indicators' glyph, in the accent when hot"""
+	r = indkeyrect(g)
+	if r is None:
+		return
+	look.paintkeys(p, [r], 0 if hot else None)
+	svg = phosphor.svg("ind", look.keyink(0, 0 if hot else None).name())
+	m = 1	# the glyph has room of its own round it
+	QSvgRenderer(QByteArray(svg.encode())).render(p, r.adjusted(m, m, -m, -m))
+
 GRIPW, GRIPH = 7, 10	# half the width and the height of a grip's triangle as drawn (GRIP is its reach for the mouse)
 
 def gripath(x, y, dir):
@@ -1442,6 +1473,7 @@ GRIPLOOKS = {	# grip: its path; shown darker under the mouse
 	"scale": scalepath,	# the prices to the candles shown (a click)
 	"span": spanpath,	# the times to a week, two sessions or one (a click)
 	"last": lastpath,	# to the last candle (a click)
+	"ind": indkeypath,	# the indicators, in the title (a click shows them, a drag takes them: see paintindkey)
 }
 # the grips that are buttons: the Geom method of the view they go to
 BUTTONS = {"fit": "fitview", "scale": "scaleview", "span": "spanview", "last": "lastview"}
@@ -1453,12 +1485,17 @@ GRIPTIPS = {	# what each grip says under the mouse
 	"scale": "the prices to the candles shown",
 	"span": "the times to a week, two sessions or one",
 	"last": "to the last candle, at the same scale",
+	"ind": "the indicators of this chart: click to show or hide them; drag to another chart or window "
+		"to show the same ones there, with the same settings",
 }
 HOTGROW = 1.3	# how much bigger a grip is drawn under the mouse
 def paintgrip(p, g, name, hot=False):
 	"""grip name of chart g (see GRIPLOOKS), hot when under the mouse: a
 	button is a key of a white box with its pair (BUTTONPAIRS), a grip a
 	triangle in the accent, darker and HOTGROW bigger when hot"""
+	if name == "ind":
+		paintindkey(p, g, hot)
+		return
 	path = GRIPLOOKS[name](g)
 	p.save()
 	p.setRenderHint(QPainter.RenderHint.Antialiasing)

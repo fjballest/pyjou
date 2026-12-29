@@ -1,3 +1,16 @@
+	- Ind is also at the right end of the tools at the mouse (Space on a
+	  data chart), with the same menu as on the drawing bar.
+	- Each data chart has a small indicators key in its title, after
+	  the title text: a click shows the Ind menu of that chart (so of
+	  that pane, in the multi-TF view); dragging it to another chart,
+	  pane or window shows the same indicators there, with the same
+	  settings. When those settings are the common ones, the window
+	  dropped on just turns the same ones on; else the time frame of
+	  the chart dropped on gets them as its own set (as Use for m15).
+	- Named Sets (Ind menu, View ▸ Indicators): the indicators on and
+	  their settings saved under a name, picked to show them on the
+	  chart, renamed or deleted; the one shown is checked. Kept as
+	  text files in ~/lib/dayjournal/indicators/sets.
 	- Fibs can have a text label (Text: in the fib form, kept in fib
 	  sets too), shown after each level when the levels are at the
 	  right, before it when at the left. Level texts in the middle

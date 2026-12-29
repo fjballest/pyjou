@@ -52,7 +52,7 @@ import dataview	# (mainwin.dataview, for the tests)
 from dataview import ChartItem, DataPanel, drawpts  # noqa: F401 (ChartItem: mainwin.ChartItem)
 import tempfile
 from actions import ActionsMixin
-from datamode import DataModeMixin
+from datamode import INDMIME, DataModeMixin
 from panes import PanesMixin
 from datanav import DataNavMixin
 from chartdraw import ChartDrawMixin
@@ -1156,6 +1156,7 @@ class IndMenu(QMenu):
 		if have:
 			self.addSeparator()
 			self.win.addsetactions(self)
+			self.win.addnamedsets(self)
 			self.addSeparator()
 			self.addAction("Reload Indicators", self.win.reloadindicators)
 		else:
@@ -1519,20 +1520,25 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.copyimgact.setText("Copy Image")
 		self.copyimgact.setIconText("Copy")
 		self.setcolor = tb.setcolor
+		tb.backfn = lambda parent: self.indbutton(parent) if self.datamode else None	# last in the tools at the mouse
 		tb.addSeparator()
-		b = QToolButton(tb)
+		b = self.indbtn = self.indbutton(tb)
+		self.indbtnact = tb.addWidget(b)
+		self.indbtnact.setVisible(False)	# in the data view
+		return tb
+
+	def indbutton(self, parent):
+		"""a button with the Ind menu of this window, for the drawing bar
+		and the tools at the mouse"""
+		b = QToolButton(parent)
 		b.setText("Ind")
 		b.setIcon(glyph("ind", self.palette().color(QPalette.ColorRole.ButtonText)))
 		b.setToolTip("the indicators shown in this window: click to show or hide them (the menu stays open), "
 			"right click one for its settings")
 		b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-		self.indpopup = IndMenu(self, b)
-		b.setMenu(self.indpopup)
-		self.indbtn = b
+		b.setMenu(IndMenu(self, b))
 		b.setToolButtonStyle(STYLES.get(self.buttonstyle(), STYLES["both"]))
-		self.indbtnact = tb.addWidget(b)
-		self.indbtnact.setVisible(False)	# in the data view
-		return tb
+		return b
 
 	def eventFilter(self, obj, ev):
 		if hasattr(self, "view") and isValid(self.view) and obj is self.view.viewport():
@@ -1586,7 +1592,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		return super().eventFilter(obj, ev)
 
 	def dragEnterEvent(self, ev):
-		if self.owndrag(ev.mimeData()) is not None:
+		if self.takesindicators(ev.mimeData()):
+			ev.acceptProposedAction()
+		elif self.owndrag(ev.mimeData()) is not None:
 			ev.ignore()	# from the list, to the calendar only
 		elif self.journal is not None and (self.droppedimages(ev) or self.droppeddata(ev)):
 			ev.acceptProposedAction()
@@ -1597,6 +1605,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.dragEnterEvent(ev)
 
 	def dropEvent(self, ev):
+		if self.takesindicators(ev.mimeData()):
+			ev.acceptProposedAction()
+			raw = bytes(ev.mimeData().data(INDMIME))
+			QTimer.singleShot(0, lambda: self.takeindicators(raw))	# after the drop is over
+			return
 		data = self.droppeddata(ev) if self.owndrag(ev.mimeData()) is None else []
 		if data:
 			ev.acceptProposedAction()

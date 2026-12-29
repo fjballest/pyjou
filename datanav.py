@@ -16,6 +16,10 @@ import dataview
 
 import mainwin as M
 
+# the cursor over each grip that isn't dragged sideways
+GRIPCURSORS = {name: Qt.CursorShape.PointingHandCursor for name in dataview.BUTTONS}
+GRIPCURSORS["ind"] = Qt.CursorShape.OpenHandCursor
+
 class DataNavMixin:
 	"""moving about a data chart: its view, axes, the margin and cut grips, panning, stepping"""
 	def pendinggeom(self, g):
@@ -204,9 +208,45 @@ class DataNavMixin:
 		self.datamoved()
 		self.showdata(self.datakey, force=True)
 
+	def onindkey(self, ev):
+		"""whether the mouse of ev is on the key of the indicators in the
+		title of the data chart (see dataview.paintindkey)"""
+		g = self.datageom
+		if not self.datamode or g is None or not self.view.hasimage():
+			return False
+		r = dataview.indkeyrect(g)
+		return r is not None and r.adjusted(-1, -1, 1, 1).contains(self.view.mapToScene(ev.position().toPoint()))
+
+	def indkeydrag(self, ev):
+		"""the key of the indicators in the title: a click shows their menu
+		under it, a drag takes them, with their settings, to another chart
+		(see dragindicators). True when taken"""
+		t = ev.type()
+		if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and self.onindkey(ev):
+			if ev.button() == Qt.MouseButton.LeftButton:
+				self.indpress = ev.position().toPoint()
+			return True
+		at = getattr(self, "indpress", None)
+		if at is None:
+			return False
+		if t == QEvent.Type.MouseMove:
+			if (ev.position().toPoint() - at).manhattanLength() >= QApplication.startDragDistance():
+				self.indpress = None
+				self.showhot(None)
+				self.dragindicators()
+			return True
+		if t == QEvent.Type.MouseButtonRelease:
+			self.indpress = None
+			r = dataview.indkeyrect(self.datageom)
+			if r is not None:
+				self.indkeypopup(self.view.viewport().mapToGlobal(self.view.mapFromScene(r.bottomLeft())))
+		return True
+
 	def gripunder(self, ev):
 		"""the grip of the data chart under the mouse of ev (see
 		dataview.GRIPLOOKS), None when none is"""
+		if self.onindkey(ev):
+			return "ind"
 		if self.oncut(ev):
 			return "cut"
 		if self.ongrip(ev):
@@ -228,7 +268,7 @@ class DataNavMixin:
 		if over != getattr(self, "gripcursor", False):
 			self.gripcursor = over
 			if over:
-				shape = Qt.CursorShape.PointingHandCursor if name in dataview.BUTTONS else Qt.CursorShape.SizeHorCursor
+				shape = GRIPCURSORS.get(name, Qt.CursorShape.SizeHorCursor)
 				self.view.viewport().setCursor(shape)
 			else:
 				self.view.viewport().unsetCursor()
@@ -339,7 +379,7 @@ class DataNavMixin:
 		"""dragging the grip on the time axis sets the room right of the last
 		candle, as a share of the chart's width; a double click on it gives
 		it back to the indicators. True when taken"""
-		if self.cutdrag(ev):
+		if self.cutdrag(ev) or self.indkeydrag(ev):
 			return True
 		t = ev.type()
 		m = getattr(self, "gripping", None)

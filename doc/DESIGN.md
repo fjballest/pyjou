@@ -1418,7 +1418,16 @@ for every journal) and those of the folders added
 on is a list in the settings (`indicators/on`), as is each one's inputs
 changed from their defaults (`indicators/inputs/<name>`). A window keeps
 its own list (`MainWindow.indon`), changed with the Ind menu (`IndMenu`) or
-View ▸ Indicators.
+View ▸ Indicators. The key of the indicators in a chart's title
+(`dataview.paintindkey`, its rect left in the `Geom` by `paintitle`) is
+one of the grips (`GRIPLOOKS`): `DataNavMixin.indkeydrag` shows the menu
+on a click and `DataModeMixin.dragindicators` drags the set on a drag,
+as `INDMIME`, the text of `indicators.settext`; the window dropped on
+takes it (`takeindicators`, `useset`). Named sets (`indicators.saveset`,
+`loadset`, files of `indicators.setsdir()` through `named.py`) are the
+same text, picked with `useindset`; `indsetname` is the one the chart
+shows. The tools at the mouse end with an Ind button through the
+`DrawBar.backfn` hook.
 
 `needed(data, low, g, tf, names)` says what a chart needs: a run key per
 script (its path and modification time, its inputs, the time frame and the

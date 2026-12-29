@@ -8,9 +8,9 @@ import html
 from datetime import date, timedelta
 import os
 import sys
-from PySide6.QtCore import QDate, QPointF, QPropertyAnimation, QRectF, Qt, QUrl
+from PySide6.QtCore import QDate, QMimeData, QPointF, QPropertyAnimation, QRectF, Qt, QTimer, QUrl
 from PySide6.QtGui import (
-	QAction, QCursor, QDesktopServices, QPainter, QPalette, QPixmap
+	QAction, QCursor, QDesktopServices, QDrag, QPainter, QPalette, QPixmap
 )
 from PySide6.QtWidgets import (
 	QApplication, QFileDialog, QGraphicsOpacityEffect, QLineEdit, QMenu, QMessageBox, QInputDialog, QWidget
@@ -24,6 +24,7 @@ from util.upath import samepath
 import autofeed
 import chartview
 import jconf
+import named
 import indicators
 import dataview
 import hides
@@ -33,6 +34,7 @@ import tempfile
 import mainwin as M
 
 
+INDMIME = "application/x-dj-indicators"	# {"on": names, "inputs": {name: inputs}} of a chart's indicators dragged
 FLASHMS = 300	# how long the flash of a capture taken lasts
 
 def flash(win):
@@ -943,6 +945,7 @@ class DataModeMixin:
 		else:
 			m.addSeparator()
 			self.addsetactions(m)
+			self.addnamedsets(m)
 		m.addSeparator()
 		if have:
 			st = m.addMenu("&Settings")
@@ -1121,6 +1124,119 @@ class DataModeMixin:
 		if indicators.hasown(tf):
 			return indicators.setof(tf)
 		return self.windowind(), {n: indicators.inputs(n) for n, _ in indicators.scripts()}
+
+	def dragindicators(self):
+		"""drag the indicators of the chart shown, with their inputs, to
+		another chart or window (the key in its title, see takeindicators)"""
+		md = QMimeData()
+		md.setData(INDMIME, indicators.settext(*self.currentset(self.charttf())).encode())
+		d = QDrag(self.view)
+		d.setMimeData(md)
+		d.setPixmap(glyph("ind", self.palette().color(QPalette.ColorRole.ButtonText)).pixmap(32, 32))
+		d.exec(Qt.DropAction.CopyAction)
+
+	def takesindicators(self, md):
+		"""whether mime data md is indicators dragged here: a data chart
+		shown takes them"""
+		return md.hasFormat(INDMIME) and self.datamode and self.datakey is not None
+
+	def takeindicators(self, raw):
+		"""the indicators dragged here (see dragindicators), raw the bytes
+		of their INDMIME, shown on this chart with their inputs (see useset)"""
+		try:
+			names, values = indicators.parseset(raw.decode("utf-8", "replace"))
+		except ValueError as x:
+			self.statusBar().showMessage(f"Indicators dropped: can't read them: {x}", 5000)
+			return
+		self.useset(names, values)
+
+	def useset(self, names, values):
+		"""names on with inputs values on this chart: as the common set of
+		this window when those are the common inputs and its time frame has
+		no set of its own, else as the set of its time frame"""
+		have = [n for n, _ in indicators.scripts()]
+		names = [n for n in names if n in have]
+		tf = self.charttf()
+		common = all(values.get(n, {}) == indicators.inputs(n) for n in have)
+		if common and not indicators.hasown(tf):
+			self.indon = names
+			indicators.setenabled(names)
+		else:
+			indicators.assign(tf, names, {n: values.get(n, {}) for n in have})
+		if not self.isindshown():
+			self.setindshown(True)
+		self.indicatorschanged()
+		shown = ", ".join(names) if names else "none"
+		self.statusBar().showMessage(f"Indicators on the {m15.tfname(tf)} charts: {shown}", 5000)
+
+	# ---- sets of indicators saved under a name (indicators.saveset, named.py) ----
+	def indsetname(self):
+		"""the name of the set saved that the chart shows, "" if none"""
+		have = [n for n, _ in indicators.scripts()]
+		names, values = self.currentset(self.charttf())
+		now = (set(names), {n: values.get(n, {}) for n in have})
+		for name in indicators.savedsets():
+			try:
+				on, vs = indicators.loadset(name)
+			except ValueError:
+				continue
+			if (set(on) & set(have), {n: vs.get(n, {}) for n in have}) == now:
+				return name
+		return ""
+
+	def addnamedsets(self, m):
+		"""to menu m, the Named Sets submenu: those saved, to pick one, rename
+		or delete it, and Save As… for the one the chart shows"""
+		sm = m.addMenu("Named Sets")
+		sm.setToolTip("the indicators on and their settings, saved under a name")
+		sm.aboutToShow.connect(lambda: self.fillindsets(sm))
+
+	def fillindsets(self, m):
+		cur = self.indsetname()
+		def use(name):	# once the menu is gone
+			QTimer.singleShot(0, lambda: self.useindset(name))
+		named.fillmenu(m, indicators.savedsets(), use, self.delindset, self.saveindset, cur,
+			checked=cur, rename=self.renameindset, field=False)
+
+	def useindset(self, name):
+		try:
+			names, values = indicators.loadset(name)
+		except ValueError as x:
+			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't read the set of indicators {name}: {x}")
+			return
+		self.useset(names, values)
+
+	def saveindset(self, name):
+		"""the indicators of the chart, with their inputs, saved as name"""
+		try:
+			indicators.saveset(name, *self.currentset(self.charttf()))
+		except (OSError, ValueError) as x:
+			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't save the set of indicators {name}: {x}")
+
+	def delindset(self, name):
+		try:
+			named.remove(indicators.setsdir(), name)
+		except OSError as x:
+			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't delete the set of indicators {name}: {x}")
+
+	def renameindset(self, name):
+		"""ask for another name for set name"""
+		new, ok = QInputDialog.getText(self, "Named Sets", f"New name for {name}:", text=name)
+		new = new.strip()
+		if not ok or not new or new == name:
+			return
+		try:
+			named.rename(indicators.setsdir(), name, new)
+		except (OSError, ValueError) as x:
+			QMessageBox.warning(self, "Named Sets", f"DayJournal: can't rename the set of indicators {name}: {x}")
+
+	def indkeypopup(self, at):
+		"""the menu of the indicators of this chart at global point at (the
+		key in its title)"""
+		m = getattr(self, "indkeymenu", None)
+		if m is None:
+			m = self.indkeymenu = M.IndMenu(self, self)
+		m.popup(at)
 
 	def ownset(self, tf, on):
 		"""tf gets a set of its own, as its charts show now, or uses the common one again"""

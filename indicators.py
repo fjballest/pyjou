@@ -240,6 +240,10 @@ def inputs(name, tf=None):
 		d = json.loads(v) if v else {}
 	except (ValueError, TypeError):
 		return {}
+	return tupled(d)
+
+def tupled(d):
+	"""inputs d ({input key: value}) as inputs gives them: lists as tuples"""
 	return {k: tuple(x) if isinstance(x, list) else x for k, x in d.items()}
 
 def setinputs(name, values, tf=None):
@@ -294,6 +298,45 @@ def saveconfig(name, conf, values):
 
 def delconfig(name, conf):
 	named.remove(confdir(name), conf)
+
+# ---------------------------------------------------------------- named sets: the ones on and their inputs
+
+def setsdir():
+	"""where the sets saved under a name are kept: DIR/sets/name.txt (see named.py)"""
+	return os.path.join(DIR, "sets")
+
+def settext(names, values):
+	"""the text of a set: names on, with inputs values {name: {input: value}}
+	(JSON), as saved and as dragged from a chart's title"""
+	return json.dumps({"on": list(names), "inputs": values}, indent=1, ensure_ascii=False) + "\n"
+
+def parseset(text):
+	"""(names on, {name: inputs}) of the text of a set (see settext);
+	ValueError when it isn't one"""
+	try:
+		got = json.loads(text)
+		names = [str(n) for n in got["on"]]
+		values = {str(n): tupled(dict(v)) for n, v in got["inputs"].items()}
+	except (TypeError, KeyError, AttributeError) as x:
+		raise ValueError(f"not a set of indicators ({x})") from None
+	return names, values
+
+def savedsets():
+	"""the names of the sets saved, sorted"""
+	return named.names(setsdir())
+
+def loadset(name):
+	"""(names on, {name: inputs}) of the set saved as name; ValueError when
+	there is none or it can't be read"""
+	text = named.read(setsdir(), name)
+	if text is None:
+		raise ValueError(f"there is no set {name}")
+	return parseset(text)
+
+def saveset(name, names, values):
+	"""save the set as name, replacing one of that name: the name it was
+	saved as; OSError or ValueError when it can't be"""
+	return named.write(setsdir(), name, settext(names, values))
 
 def importfiles(paths):
 	"""copy the scripts at paths into DIR, turned on: [names]"""

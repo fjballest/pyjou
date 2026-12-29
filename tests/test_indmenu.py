@@ -77,7 +77,7 @@ def drawn():
 	return sorted(r.title for r in rs)
 check(drawn() == ["Aind"], "the window shows the indicators on in it")
 
-m = w.indpopup
+m = w.indbtn.menu()
 m.popup(w.indbtn.mapToGlobal(QPoint(0, w.indbtn.height())))
 app.processEvents()
 acts = {a.data(): a for a in m.actions() if a.isCheckable()}
