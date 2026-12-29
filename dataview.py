@@ -1667,8 +1667,9 @@ def movedrawing(data, mp):
 		for k in ("p1", "p2", "pos"):
 			if k in sh:
 				sh[k] = mp(sh[k])
-		if "points" in sh:
-			sh["points"] = [mp(q) for q in sh["points"]]
+		for k in ("points", "stops"):
+			if k in sh:
+				sh[k] = [mp(q) for q in sh[k]]
 		if "rect" in sh:
 			x, y, w, h = sh["rect"]
 			a, b = mp((x, y)), mp((x + w, y + h))
@@ -1808,7 +1809,8 @@ def reach(drawing):
 
 def timespan(sh):
 	"""the UTC times shape sh (kept in times and prices) covers: (from,
-	to), going on to the past or the future as it extends"""
+	to), going on to the past or the future as it extends, up to its
+	stops (see LineShape)"""
 	ts = [q[0] for k in ("p1", "p2", "pos") if k in sh for q in [sh[k]]]
 	ts += [q[0] for q in sh.get("points", [])]
 	if "rect" in sh:
@@ -1823,10 +1825,11 @@ def timespan(sh):
 		ext = "after"
 	if ext and a == b and sh.get("kind") == "line":	# vertical: up or down, not in time
 		ext = ""
+	stops = [q[0] for q in sh.get("stops", [])] if ext else []
 	if ext in ("before", "across"):
-		a = -math.inf
+		a = min([t for t in stops if t < a], default=-math.inf)
 	if ext in ("after", "across"):
-		b = math.inf
+		b = max([t for t in stops if t > b], default=math.inf)
 	return a, b
 
 def sharedshapes(data, k, t, src, gu, study, low, keep=None):

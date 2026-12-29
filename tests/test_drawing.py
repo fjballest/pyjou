@@ -2,6 +2,7 @@
 # headless tests of the drawings: QT_QPA_PLATFORM=offscreen python3 tests/test_drawing.py
 #
 import json
+import math
 import os
 import sys
 import tempfile
@@ -223,6 +224,56 @@ for p1, p2 in ((QPointF(500, 300), QPointF(500, 400)), (QPointF(500, 400), QPoin
 	e = bl.drawn()
 	check(min(e.y1(), e.y2()) == 300 and abs(max(e.y1(), e.y2()) - sr.bottom()) < 0.1, "after: down to the bottom")
 	v.scene().removeItem(bl)
+# End Extension Here: an extended line or fib stops at a point past its points
+from PySide6.QtWidgets import QMenu
+from util.drawing import FibShape
+import dataview
+sl = LineShape(QPointF(400, 250), QPointF(600, 250), "#000000", 2, extend="across")
+v.additem(sl)
+check(sl.stopat(QPointF(500, 250)) is None, "no stop between its points")
+m = QMenu()
+check(v.endmenu(m, sl, QPointF(700, 250)) and [a.text() for a in m.actions()] == ["End Extension Here"],
+	"past them, its menu ends it there")
+m.actions()[0].trigger()
+e = sl.drawn()
+check(abs(min(e.x1(), e.x2()) - sr.left()) < 0.1 and abs(max(e.x1(), e.x2()) - 700) < 0.1,
+	"it stops there, and still goes to the other edge")
+check(sl.endlabel() is False and sl.extended(), "still extended")
+v.setstops(sl, sl.stopat(QPointF(300, 260)), "End extension")
+e = sl.drawn()
+check(abs(min(e.x1(), e.x2()) - 300) < 0.1 and abs(max(e.x1(), e.x2()) - 700) < 0.1, "one stop on each side, on the line")
+v.setstops(sl, sl.stopat(QPointF(650, 250)), "End extension")
+check(len(sl.stops) == 2 and abs(max(sl.drawn().x1(), sl.drawn().x2()) - 650) < 0.1, "a new one replaces that of its side")
+sd = sl.todict()
+check(sd["stops"] == [[300.0, 250.0], [650.0, 250.0]] and fromdict(sd).todict() == sd, "kept when saved")
+sl.setPos(10, 0)
+check(sl.todict()["stops"][1] == [660.0, 250.0], "moved with it")
+sl.setPos(0, 0)
+check(dataview.timespan(sd) == (300.0, 650.0) and dataview.timespan(dict(sd, stops=[[650, 250]])) == (-math.inf, 650),
+	"its times end at its stops")
+check(dataview.movedrawing({"shapes": [sd]}, lambda q: [q[0] + 1, q[1]])["shapes"][0]["stops"] == [[301.0, 250.0], [651.0, 250.0]],
+	"its stops move to other charts with its points")
+check(viewer.movedrawing({"shapes": [sd]}, 5, 0)["shapes"][0]["stops"][0] == [305.0, 250.0], "and when cropped")
+check(dataview.timespan(dict(sd, extend="after")) == (400, 650), "after: only the stops after it")
+m = QMenu()
+v.endmenu(m, sl, QPointF(500, 250))
+check([a.text() for a in m.actions()] == ["Extend Fully Again"], "between its points, it can go to the edges again")
+m.actions()[0].trigger()
+check(not sl.stops and abs(max(sl.drawn().x1(), sl.drawn().x2()) - sr.right()) < 0.1, "and does")
+v.undo.undo()
+check(len(sl.stops) == 2, "undo puts the stops back")
+v.scene().removeItem(sl)
+check(LineShape(QPointF(400, 250), QPointF(600, 250), "#000000", 2).stopat(QPointF(700, 250)) is None,
+	"no stop on a line not extended")
+fb = FibShape(QPointF(400, 300), QPointF(500, 400), [0, 1], "#000000", 1, extend=True)
+v.additem(fb)
+full = fb.xs()[1]
+check(fb.stopat(QPointF(450, 350)) is None, "a fib stops only past its points")
+v.setstops(fb, fb.stopat(QPointF(700, 350)), "End extension")
+check(abs(fb.xs()[1] - 700) < 0.1 and full > 700 and fromdict(fb.todict()).stops, "a fib extended stops there, kept")
+v.undo.undo()
+check(fb.xs()[1] == full, "undo takes it to the edge again")
+v.scene().removeItem(fb)
 check("extend" not in LineShape(QPointF(0, 0), QPointF(5, 5), "#000000", 2).todict(), "not saved when off")
 hl.edit = v.editshape
 QTimer.singleShot(100, lambda: (v.shapedlg.extend.setCurrentIndex(v.shapedlg.extend.findData("")), v.shapedlg.accept()))

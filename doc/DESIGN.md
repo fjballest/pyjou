@@ -509,7 +509,11 @@ and the file itself when nothing is drawn.
   paint it, pick it and bound it, and it sends geometry changes so a move
   updates its bounds. With a label and `align` left or right (`endlabel`),
   `endlabelrect` puts it at that end (top or bottom when `vertical`) and
-  `drawn` clips the line short of it.
+  `drawn` clips the line short of it. `extend` is one of `EXTENDS`
+  (before, after, across; `extendside` reads an old `true` as across), and
+  `stops` (points, from **End Extension Here**, `ImageView.endmenu`) cut
+  it short on their side; a fib's first stop cuts its lines (`FibShape.xs`).
+  `dataview.timespan` ends a drawing's times at its stops.
 - `ImageView.copydrawings` puts the `todict` of the drawings selected on
   the clipboard as `DRAWMIME`; `pastedrawings` adds them with `fromdict`,
   centered under the mouse, as one undo macro. `event` takes the copy and
