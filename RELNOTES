@@ -1,3 +1,7 @@
+	- Starting again with the windows of the configuration in use when
+	  DayJournal quit: they were lost (one window) when a window asked
+	  about drawings not saved while quitting. Any quit (the Dock's,
+	  logging out, an install) is now made as File ▸ Quit makes it.
 	- bin/releaseprj vX.Y of a version already pushed (its commit
 	  "release vX.Y" on the branch) whose release did not come out
 	  makes no new commit: it waits for that release's run, or runs

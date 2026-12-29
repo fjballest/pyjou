@@ -111,11 +111,14 @@ autofeed.SETTINGS = lambda: settings()
 
 def quitall():
 	"""File ▸ Quit: every window closed, and the program ends unless one
-	stays (its question about saving was cancelled)"""
+	stays (its question about saving was cancelled): whether it ends"""
 	winsets.quitting()
 	QApplication.closeAllWindows()
-	if not any(isinstance(w, MainWindow) and w.host is None and w.isVisible() for w in QApplication.topLevelWidgets()):
-		QApplication.quit()
+	if any(isinstance(w, MainWindow) and w.host is None and w.isVisible() for w in QApplication.topLevelWidgets()):
+		winsets.unquit()
+		return False
+	QApplication.quit()
+	return True
 
 def bgrequest(verb, args):
 	"""what TradeBar tells on the socket (tradebar.py, link.serve): show (a window to
