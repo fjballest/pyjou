@@ -786,7 +786,9 @@ the day or week the data view was on, or the nearest one.
 
 You can draw on the charts of the data view as on a capture. **Save** keeps
 the drawing of each day or week in a file of its own, in the journal's
-`m15draw` folder (`d261117.drw`, `w261116.drw`), and the list marks those
+`m15draw` folder (`d261117.drw`, `w261116.drw`); the other windows on the
+journal show what was saved at once (until then, only the window it was
+drawn in shows it), and the list marks those
 rows with ✎ (rows with drawings or notes not saved yet are written in
 dark blue, with a blue dot right of their label, in the data list and in
 the list of captures; the weeks, months and years holding them get the

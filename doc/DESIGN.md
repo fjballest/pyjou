@@ -928,7 +928,9 @@ order, kept in `datashared`; `keepshared`, from `drawchanged`, gives each
 owner back those when they changed (the ones not shown stay as they
 were), moved back onto its chart, pending there; `sharedchanged`
 redraws the other panes of the multi-TF view that show them
-(`reloaddrawing`). Trade marks (`isshared`) are not shared.
+(`reloaddrawing`); `savedrawings` calls `savedchanged`, which redraws the
+other windows on the journal (and their panes) that show what was saved
+(`showsdrawings`), unless they have changes of their own to it. Trade marks (`isshared`) are not shared.
 
 The global study (`dataview.GLOBALSTUDY`) holds what is drawn on
 `GLOBALTF` (m15) and above: `newdrawn` labels it and gives it as owner

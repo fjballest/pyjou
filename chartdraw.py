@@ -395,13 +395,29 @@ class ChartDrawMixin:
 		if not names or not host.multion():
 			return
 		for _, w in host.multiwins():
-			if w is self or w.datakey is None or w.datageom is None or not w.view.hasimage():
-				continue
-			tf = w.datashowntf
-			others = w.sharedcharts(*w.datakey, tf) + w.globalcharts(w.datageom.unzoomed())
-			mine = [w.drawkey(w.datakey, tf)] + [w.drawkey(k, t) for k, t in others]
-			if set(names) & set(mine):
+			if w is not self and w.showsdrawings(names):
 				w.reloaddrawing()
+
+	def savedchanged(self, names):
+		"""the drawings of the charts names were saved from this window:
+		the other windows on its journal (and the panes of their multi-TF
+		views) showing them show them again, read from their files; not
+		one with changes of its own to them, not saved yet"""
+		for o in self.otherwindows():
+			for _, w in (o.multiwins() if o.multion() else [(None, o)]):
+				if w.showsdrawings(names) and not set(names) & set(w.pending):
+					w.reloaddrawing()
+
+	def showsdrawings(self, names):
+		"""whether the chart shown has the drawings of a chart of names on
+		it: its own, or those of the charts it shares (see sharedcharts,
+		globalcharts)"""
+		if not names or self.datakey is None or self.datageom is None or not self.view.hasimage():
+			return False
+		tf = self.datashowntf
+		others = self.sharedcharts(*self.datakey, tf) + self.globalcharts(self.datageom.unzoomed())
+		mine = [self.drawkey(self.datakey, tf)] + [self.drawkey(k, t) for k, t in others]
+		return bool(set(names) & set(mine))
 
 	def reloaddrawing(self):
 		"""show the drawing of the chart shown again, as kept now"""
