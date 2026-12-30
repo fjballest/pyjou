@@ -1773,7 +1773,9 @@ def fitted(data, g, tf):
 
 def movedrawing(data, mp):
 	"""drawing data (see viewer.drawingdata) with each point [x, y] moved
-	to mp([x, y])"""
+	to mp([x, y]); a picture pasted (kind "image") moves only its top
+	left corner, its width and height kept, in pixels: pinned there, as
+	large at any zoom"""
 	if not data or not data.get("shapes"):
 		return data
 	shapes = []
@@ -1785,7 +1787,10 @@ def movedrawing(data, mp):
 		for k in ("points", "stops"):
 			if k in sh:
 				sh[k] = [mp(q) for q in sh[k]]
-		if "rect" in sh:
+		if "rect" in sh and sh.get("kind") == "image":
+			x, y, w, h = sh["rect"]
+			sh["rect"] = [*mp((x, y)), w, h]
+		elif "rect" in sh:
 			x, y, w, h = sh["rect"]
 			a, b = mp((x, y)), mp((x + w, y + h))
 			sh["rect"] = [min(a[0], b[0]), min(a[1], b[1]), abs(b[0] - a[0]), abs(b[1] - a[1])]
