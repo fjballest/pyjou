@@ -9,6 +9,7 @@ faulthandler.dump_traceback_later(120, exit=True)
 import os
 import sys
 import tempfile
+import time
 from datetime import date
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -30,7 +31,7 @@ import m15
 import mainwin
 import query
 import insets
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSize, Qt, QTimer
 from PySide6.QtGui import QContextMenuEvent, QImage, QMouseEvent
 from shiboken6 import isValid
 
@@ -51,6 +52,13 @@ m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 15)), m15.resample
 def settle():
 	for _ in range(5):
 		app.processEvents()
+
+def redrawn():
+	"""after the charts are drawn again at their new sizes (see resizetimer)"""
+	end = time.time() + 0.5
+	while time.time() < end:
+		app.processEvents()
+		time.sleep(0.01)
 
 mainwin.recentjournals = lambda: [J]
 w = mainwin.MainWindow(J)
@@ -128,19 +136,63 @@ check(f.parent() is w.view and f.isVisible() and r.x() == X and r.y() == 80 and 
 check(p.candleends.get(p.datakey) == w.multiendof(last), "it ends at the now of the chart")
 check(m15.dayof(p.datageom.lastend() - 1) == last[1], "on its day")
 
+# only its plot shows: its axes and title are out of the frame; a tag says its time frame
+redrawn()
+g = p.datageom
+pv = p.view.viewport()
+plot = QRect(pv.mapTo(f.clip, p.view.mapFromScene(QPointF(g.L, g.T))), QSize(round(g.pw), round(g.ph)))
+check(abs(plot.x()) <= 1 and abs(plot.y()) <= 1 and abs(plot.width() - f.clip.width()) <= 2
+	and abs(plot.height() - f.clip.height()) <= 2, f"the plot fills it: {plot} in {f.clip.geometry()}")
+check(f.tag.text() == "h1" and f.tag.isVisible() and f.xbtn.isVisible(), "its tag says h1, with a ×")
+
+# inside it the mouse works on its chart: shift and the wheel zoom it
+from PySide6.QtGui import QWheelEvent
+c = pv.rect().center()
+z0 = p.pendinggeom(p.datageom)
+app.sendEvent(pv, QWheelEvent(QPointF(c), QPointF(pv.mapToGlobal(c)), QPoint(0, 0), QPoint(0, 240),
+	Qt.MouseButton.NoButton, Qt.KeyboardModifier.ShiftModifier, Qt.ScrollPhase.NoScrollPhase, False))
+settle()
+z1 = p.pendinggeom(p.datageom)
+check(z1.vt1 - z1.t0 < z0.vt1 - z0.t0, "zoomed in")
+
+def fdrag(fr, a, d):
+	"""a drag on frame fr from its point a by d"""
+	g0 = fr.mapToGlobal(QPoint(0, 0))	# where it was: the mouse moves on the screen, not on it
+	def mev(t, pos, b, held):
+		return QMouseEvent(t, QPointF(pos), QPointF(g0 + pos), b, held, Qt.KeyboardModifier.NoModifier)
+	L = Qt.MouseButton.LeftButton
+	app.sendEvent(fr, mev(QEvent.Type.MouseButtonPress, a, L, L))
+	app.sendEvent(fr, mev(QEvent.Type.MouseMove, a + d / 2, Qt.MouseButton.NoButton, L))
+	app.sendEvent(fr, mev(QEvent.Type.MouseMove, a + d, Qt.MouseButton.NoButton, L))
+	app.sendEvent(fr, mev(QEvent.Type.MouseButtonRelease, a + d, L, Qt.MouseButton.NoButton))
+	settle()
+
+# its border moves it, its corner resizes it
+fdrag(f, QPoint(f.width() // 2, 2), QPoint(-100, 30))
+rm = f.geometry().translated(-vp.pos())
+check(rm.x() == X - 100 and rm.y() == 110 and rm.size() == r.size(), "moved by its border: " + str(rm))
+fdrag(f, QPoint(f.width() - 3, f.height() - 3), QPoint(40, -60))
+rs = f.geometry().translated(-vp.pos())
+redrawn()
+check(rs.topLeft() == rm.topLeft() and rs.width() == r.width() + 40 and rs.height() == r.height() - 60, "resized by its corner: " + str(rs))
+settle()
+check(abs(p.datageom.pw - f.clip.width()) <= 2, "its chart drawn for its size")
+x0, y0, _, _ = p.insetrect
+check(abs(x0 - rs.x() / vp.width()) < 1e-6, "its place kept")
+
 # a rectangle too small is made as large as a chart can be
 w.insetstart()
 drag(QPoint(40, 600), QPoint(140, 650), "h4")
 q = w.insetwins()[1]
-check(q.datashowntf == 240 and q.insetframe.width() == insets.INSETMIN and q.insetframe.height() == insets.INSETMIN,
-	"a small one grown to INSETMIN")
+check(q.datashowntf == 240 and q.insetframe.width() == insets.INSETMINW and q.insetframe.height() == insets.INSETMINH,
+	"a small one grown to INSETMINW by INSETMINH")
 
 # the window resized: they keep their place in it
 W0 = vp.width()
 w.resize(1300, 800)
 settle()
 r2 = f.geometry().translated(-vp.pos())
-check(abs(r2.x() - r.x() * vp.width() / W0) <= 2 and r2.right() < vp.width(), "the same place after a resize: " + str(r2))
+check(abs(r2.x() - rs.x() * vp.width() / W0) <= 2 and r2.right() < vp.width(), "the same place after a resize: " + str(r2))
 w.resize(1600, 950)
 settle()
 
@@ -153,17 +205,18 @@ check(p.candleends.get(p.datakey) == w.multiendof(before) and m15.dayof(p.datage
 # the chart scrolled: the inset follows its time (as the panes of the multi-TF view do)
 check(set(w.synccharts()) == {p, q} and w in p.synccharts(), "the chart and its insets move together")
 
-# its menu: time frame, move or resize, remove
+# its menu: time frame, remove
 m = QMenu(w)
 w.addinsetitems(m, p)
 texts = [a.text() for a in m.actions()]
-check("Move or Resize HTF Graph" in texts and "Remove HTF Graph" in texts and "HTF Graph Time Frame" in texts,
+check(texts == ["HTF Graph Time Frame", "Remove HTF Graph"],
 	"its own menu: " + str(texts))
-w.setinsettf(p, 240)
+f.filltfs()
+got = [a for a in f.tag.menu().actions() if a.text() == "h4"]
+got[0].trigger()
 settle()
-check(p.datashowntf == 240, "its time frame changed")
-w.insetstart(p)
-drag(QPoint(300, 100), QPoint(700, 500))
+check(p.datashowntf == 240 and f.tag.text() == "h4", "its time frame changed by its tag")
+w.placeinset(p, QRect(300, 100, 400, 400))
 r3 = p.insetframe.geometry().translated(-vp.pos())
 check(len(w.insetwins()) == 2 and r3.x() == 300 and r3.y() == 100, "moved: " + str(r3))
 
@@ -186,9 +239,9 @@ out = os.path.join(tempfile.mkdtemp(), "chart.png")
 check(w.savechart(out) and os.path.exists(out), "savechart with them")
 
 # removed; and all gone back in the captures
-w.dropinset(q)
+q.insetframe.xbtn.click()
 settle()
-check(w.insetwins() == [p] and q not in w.synccharts(), "one removed")
+check(w.insetwins() == [p] and q not in w.synccharts(), "one removed by its ×")
 w.setmultitf(True)
 settle()
 check(not w.insetwins(), "the multi-TF view drops them")

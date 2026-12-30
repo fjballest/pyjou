@@ -4,33 +4,145 @@
 # chart, Insert HTF Graph, a drag for its rectangle and the time frame
 # picked put one there; it is a chart of its own (a MainWindow, as the
 # panes of the multi-TF view are, see PanesMixin.mkhosted), put to end at
-# the now of the chart and kept in sync with it as those panes are. It is
-# in the captures made of the chart. Its right button changes its time
-# frame, moves it or removes it. A part of MainWindow, mainwin.py.
+# the now of the chart and kept in sync with it as those panes are. Only
+# its plot shows, its axes and title cut away (InsetFrame); a tag says its
+# time frame (a click picks another). Its border moves it, its corner
+# resizes it, its × removes it; inside, the mouse works on its chart as
+# on any other. It is in the captures made of the chart. A part of
+# MainWindow, mainwin.py.
 #
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QAction, QPainter
-from PySide6.QtWidgets import QFrame, QMenu, QRubberBand, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QMenu, QRubberBand, QToolButton, QWidget
 from shiboken6 import isValid
 
 from util import look
+import dataview
 import m15
 
-INSETFRAME = f"QFrame#inset {{ border: 2px solid {look.ACCENT}; background: white; }}"
-INSETEDGE = 2	# pixels of the frame around the chart of an inset
-INSETMIN = 300 + 2 * INSETEDGE	# pixels each way an inset takes at least (a chart is never smaller, see Geom)
+INSETEDGE = 5	# pixels of the border of an inset: a drag on it moves it
+INSETFRAME = f"QFrame#inset {{ border: {INSETEDGE}px solid {look.ACCENT}; background: white; }}"
+INSETCORNER = 16	# pixels from its bottom right corner a drag resizes it
+INSETTAG = ("QToolButton { background: rgba(255, 255, 255, 220); border: 1px solid #9aa3b0; border-radius: 3px;"
+	" padding: 0px 4px; font-weight: bold; }")
+# the plot of an inset takes at least what a chart less its axes and title
+# is when it is as small as a chart can be (300 pixels each way, see Geom)
+INSETMINW = 300 - dataview.PLOTMARGINS[0] - dataview.PLOTMARGINS[1] + 2 * INSETEDGE
+INSETMINH = 300 - dataview.PLOTMARGINS[2] - dataview.PLOTMARGINS[3] + 2 * INSETEDGE
+FITTRIES = 4	# times an inset puts its chart again, drawn at its new size, till its plot fills it
 INSETCLICK = 8	# pixels a drag takes at least to be a rectangle, not a click
 INSETMOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
 	QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu)
 
-def fitrect(r, area, least):
-	"""rectangle r (QRect) grown to least each way, keeping its corner
-	where the drag started (its top left), and moved into area"""
-	w, h = max(r.width(), least), max(r.height(), least)
-	w, h = min(w, area.width()), min(h, area.height())
+def fitrect(r, area, minw, minh):
+	"""rectangle r (QRect) grown to minw by minh at least, keeping its
+	corner where the drag started (its top left), and moved into area"""
+	w, h = min(max(r.width(), minw), area.width()), min(max(r.height(), minh), area.height())
 	x = min(max(r.x(), area.left()), area.left() + area.width() - w)
 	y = min(max(r.y(), area.top()), area.top() + area.height() - h)
 	return QRect(x, y, w, h)
+
+class InsetFrame(QFrame):
+	"""the frame of an inset on chart host: its border moves it, its
+	bottom right corner resizes it, its × removes it, its tag says its
+	time frame; inside it, in clip, only the plot of chart (a MainWindow)
+	shows, the rest of it (axes, title) out of clip"""
+	def __init__(self, host, chart):
+		super().__init__(host.view)
+		self.host, self.chart = host, chart
+		self.setObjectName("inset")
+		self.setStyleSheet(INSETFRAME)
+		self.setMouseTracking(True)
+		self.clip = QWidget(self)
+		chart.setParent(self.clip)
+		self.tag = QToolButton(self)
+		self.tag.setStyleSheet(INSETTAG)
+		self.tag.setToolTip("the time frame of this HTF graph: click for another")
+		self.tag.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+		self.tag.setMenu(QMenu(self.tag))
+		self.tag.menu().aboutToShow.connect(self.filltfs)
+		self.xbtn = QToolButton(self)
+		self.xbtn.setText("×")
+		self.xbtn.setStyleSheet(INSETTAG)
+		self.xbtn.setToolTip("remove this HTF graph")
+		self.xbtn.clicked.connect(lambda: host.dropinset(chart))
+		self.drag = None	# (what, press at, geometry then) while moved or resized
+
+	def filltfs(self):
+		m = self.tag.menu()
+		m.clear()
+		for t in self.host.insettfs():
+			a = m.addAction(m15.tfname(t))
+			a.setCheckable(True)
+			a.setChecked(t == self.chart.datatf)
+			a.triggered.connect(lambda _=False, t=t: self.host.setinsettf(self.chart, t))
+
+	def showtf(self):
+		self.tag.setText(m15.tfname(self.chart.datashowntf or self.chart.datatf))
+		self.tag.adjustSize()
+
+	def fitchart(self, tries=FITTRIES):
+		"""the chart sized and put so that only its plot shows in clip, its
+		margins (axes, title, see Geom) out of it: again, while the
+		widgets around its view are still being laid out, a few times;
+		it is drawn again at its size once it stops changing (resizetimer)"""
+		e = INSETEDGE
+		inner = self.rect().adjusted(e, e, -e, -e)
+		self.clip.setGeometry(inner)
+		self.tag.move(e + 3, e + 3)
+		self.xbtn.adjustSize()
+		self.xbtn.move(self.width() - e - 3 - self.xbtn.width(), e + 3)
+		self.tag.raise_()
+		self.xbtn.raise_()
+		c = self.chart
+		L, R, T, B = dataview.PLOTMARGINS
+		vp = c.view.viewport()
+		vw = c.view.maximumViewportSize()	# what its chart is drawn to fill (see datasize)
+		chrome = c.size() - vw	# its own edges and bars around it
+		want = QSize(inner.width() + L + R, inner.height() + T + B) + chrome
+		at = vp.mapTo(c, QPoint(0, 0))
+		c.setGeometry(QRect(QPoint(-(at.x() + L), -(at.y() + T)), want))
+		if tries > 0:
+			QTimer.singleShot(0, lambda: isValid(self) and self.fitchart(tries - 1))
+
+	def resizeEvent(self, ev):
+		super().resizeEvent(ev)
+		self.fitchart()
+
+	def zone(self, p):
+		"""what a press at p does: "size" by the corner, "move" on the border"""
+		r = self.rect()
+		if r.right() - p.x() < INSETCORNER and r.bottom() - p.y() < INSETCORNER:
+			return "size"
+		return "move"
+
+	def mousePressEvent(self, ev):
+		if ev.button() != Qt.MouseButton.LeftButton:
+			return super().mousePressEvent(ev)
+		self.drag = (self.zone(ev.position().toPoint()), ev.globalPosition().toPoint(), self.geometry())
+		ev.accept()
+
+	def mouseMoveEvent(self, ev):
+		if self.drag is None:
+			shape = Qt.CursorShape.SizeFDiagCursor if self.zone(ev.position().toPoint()) == "size" else Qt.CursorShape.SizeAllCursor
+			self.setCursor(shape)
+			return
+		what, at, r0 = self.drag
+		d = ev.globalPosition().toPoint() - at
+		vp = self.host.view.viewport()
+		area = vp.geometry()
+		if what == "move":
+			r = QRect(r0.topLeft() + d, r0.size())
+		else:
+			r = QRect(r0.topLeft(), r0.size() + QSize(d.x(), d.y()))
+		self.setGeometry(fitrect(r, area, INSETMINW, INSETMINH))
+		ev.accept()
+
+	def mouseReleaseEvent(self, ev):
+		if self.drag is not None:
+			self.drag = None
+			self.host.keepinsetrect(self.chart)
+		ev.accept()
 
 class InsetsMixin:
 	"""charts of higher time frames inset on the data chart (Graph In Graph)"""
@@ -59,14 +171,13 @@ class InsetsMixin:
 	def addinsetitems(self, m, w):
 		"""the items of the insets in menu m of a right click on chart w:
 		Insert HTF Graph on the chart of this window, and on an inset its
-		time frame, Move or Resize and Remove; whether there were any"""
+		time frame and Remove; whether there were any"""
 		items = []
 		if w is self and self.caninset():
 			items.append(("Insert HTF Graph", "drag a rectangle on the chart for a chart of a higher time frame "
 				"there, on top, kept in sync with it", lambda: self.insetstart()))
 		if w in self.insetwins():
-			items += [("Move or Resize HTF Graph", "drag the rectangle it goes to", lambda: self.insetstart(w)),
-				("Remove HTF Graph", "take this chart away", lambda: self.dropinset(w))]
+			items.append(("Remove HTF Graph", "take this chart away (or its ×)", lambda: self.dropinset(w)))
 		if not items:
 			return False
 		if m.actions():
@@ -85,9 +196,9 @@ class InsetsMixin:
 			m.addAction(a)
 		return True
 
-	def insetstart(self, w=None):
-		"""drag the rectangle of a new inset (or of inset w, moved or resized)"""
-		self.insetpick = {"from": None, "inset": w, "band": QRubberBand(QRubberBand.Shape.Rectangle, self.view.viewport())}
+	def insetstart(self):
+		"""drag the rectangle of a new inset"""
+		self.insetpick = {"from": None, "band": QRubberBand(QRubberBand.Shape.Rectangle, self.view.viewport())}
 		self.view.viewport().setCursor(Qt.CursorShape.CrossCursor)
 		self.statusBar().showMessage("Drag the rectangle for the HTF graph (a right click cancels)")
 
@@ -123,21 +234,17 @@ class InsetsMixin:
 		if t == QEvent.Type.MouseMove:
 			pick["band"].setGeometry(r)
 			return True
-		w, gpos = pick["inset"], ev.globalPosition().toPoint()
+		gpos = ev.globalPosition().toPoint()
 		self.insetend()
 		if r.width() < INSETCLICK or r.height() < INSETCLICK:
 			return True
-		r = fitrect(r, self.view.viewport().rect(), INSETMIN)
-		QTimer.singleShot(0, lambda: self.insetpicked(r, w, gpos))	# after the release
+		r = fitrect(r, self.view.viewport().rect(), INSETMINW, INSETMINH)
+		QTimer.singleShot(0, lambda: self.insetpicked(r, gpos))	# after the release
 		return True
 
-	def insetpicked(self, r, w, gpos):
-		"""rectangle r of the viewport picked for inset w (moved), or for a
-		new one, its time frame picked now at global point gpos"""
-		if w is not None:
-			if isValid(w):
-				self.placeinset(w, r)
-			return
+	def insetpicked(self, r, gpos):
+		"""rectangle r of the viewport picked for a new inset, its time
+		frame picked now at global point gpos"""
 		tfs = self.insettfs()
 		if not tfs:
 			return
@@ -154,13 +261,8 @@ class InsetsMixin:
 	def mkinset(self, r, tf):
 		"""a chart of tf inset in rectangle r of the viewport of the chart"""
 		p = self.mkhosted(tf)
-		f = QFrame(self.view)
-		f.setObjectName("inset")
-		f.setStyleSheet(INSETFRAME)
-		fl = QVBoxLayout(f)
-		fl.setContentsMargins(INSETEDGE, INSETEDGE, INSETEDGE, INSETEDGE)
-		fl.addWidget(p)
-		p.insetframe = f
+		f = p.insetframe = InsetFrame(self, p)
+		p.resizetimer.timeout.connect(lambda: isValid(f) and f.fitchart())	# drawn at its size: put again
 		if not hasattr(self, "insets"):
 			self.insets = []
 		self.insets.append(p)
@@ -177,9 +279,14 @@ class InsetsMixin:
 		if r is not None:
 			w.insetrect = (r.x() / W, r.y() / H, r.width() / W, r.height() / H)
 		x, y, rw, rh = w.insetrect
-		r = fitrect(QRect(round(x * W), round(y * H), round(rw * W), round(rh * H)), vp.rect(), INSETMIN)
+		r = fitrect(QRect(round(x * W), round(y * H), round(rw * W), round(rh * H)), vp.rect(), INSETMINW, INSETMINH)
 		w.insetframe.setGeometry(r.translated(vp.pos()))
 		w.insetframe.raise_()
+
+	def keepinsetrect(self, w):
+		"""the rectangle inset w was moved or resized to, kept"""
+		vp = self.view.viewport()
+		self.placeinset(w, w.insetframe.geometry().translated(-vp.pos()))
 
 	def placeinsets(self):
 		for w in self.insetwins():
@@ -205,6 +312,8 @@ class InsetsMixin:
 		week = key[1] if key[0] == "w" else None
 		self.alignpane(w, end, getattr(self, "tradeshown", None), self.getlow(), week)
 		w.titlelabel.hide()
+		w.insetframe.showtf()
+		w.insetframe.fitchart()
 
 	def aligninsets(self):
 		for w in self.insetwins():
@@ -234,5 +343,8 @@ class InsetsMixin:
 			for w in wins:
 				r = w.insetframe.geometry().translated(-vp.pos())
 				a, b = self.view.mapToScene(r.topLeft()), self.view.mapToScene(r.bottomRight() + QPoint(1, 1))
-				p.drawPixmap(QRectF(a, b), w.insetframe.grab(), QRectF())
+				f = w.insetframe
+				f.xbtn.hide()	# not in the image
+				p.drawPixmap(QRectF(a, b), f.grab(), QRectF())
+				f.xbtn.show()
 		return img

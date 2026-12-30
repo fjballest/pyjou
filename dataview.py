@@ -242,7 +242,7 @@ class Geom:
 			self.W = int(min(max(int(width), MINW if not height else 300), MAXW))
 		if height:
 			self.H = int(min(max(int(height), 300), 2000))
-		self.L, self.R, self.T, self.B = 16, PRICEAXISW, 44, 40
+		self.L, self.R, self.T, self.B = PLOTMARGINS
 		self.pw, self.ph = self.W - self.L - self.R, self.H - self.T - self.B
 		self.t0, self.t1 = (-0.5, len(wall) + 2.5) if self.periods else trange(kind)
 		self.lim = (self.t0, self.t1)	# the times the view can move over
@@ -1086,6 +1086,7 @@ def periodaxis(p, g, grid, axis):
 
 AXISPX = 13	# pixels of the labels of the axes
 PRICEAXISW = 76	# pixels right of the plot: its price labels, and the crosshair's tag on them (88888.88)
+PLOTMARGINS = (16, PRICEAXISW, 44, 40)	# pixels left, right, over and under the plot: its axes and title
 PRICELEVELS = 24	# the price levels on the price axis, about
 TIMELABELS, TIMELABELW = 40, 50	# the labels on the time axis at most, and the pixels of chart each needs
 TIMESTEPS = (1 / 60, 5 / 60, 0.25, 0.5, 1, 2, 3, 4, 6, 12, 24, 48, 72)	# hours between labels on the time axis

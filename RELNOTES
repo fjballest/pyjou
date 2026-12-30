@@ -1,3 +1,7 @@
+	- HTF graphs (Graph In Graph) show only their candles: no axes or
+	  title, a tag with their time frame (a click picks another) and a ×
+	  that removes them; their border moves them, their corner resizes
+	  them, and inside the mouse works on their chart (InsetFrame).
 	- A picture pasted keeps its aspect (only its corners resize it);
 	  on a data chart its top left corner is pinned to a time and price
 	  and it keeps its size in pixels at any zoom (dataview.movedrawing).

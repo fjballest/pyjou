@@ -1302,20 +1302,25 @@ a window out of the multi-TF view. **Insert HTF Graph** (`addinsetitems`,
 added by `hidemenu` to the chart's menu) starts `insetstart`: while
 `insetpick` is set, `MainWindow.eventFilter` gives the mouse on the
 viewport to `insetmouse`, which drags a `QRubberBand`; the rectangle
-(grown to `INSETMIN`, as a chart is never under 300 pixels, see `Geom`)
-goes to `insetpicked`, which asks the time frame (`insettfs`: those above
-the chart's with data). `mkinset` makes the chart with `mkhosted` (what
-`mkpane` uses too: a `MainWindow(host=self)` without bars or panels), in
-a `QFrame` child of the view (so `grab` takes it), its rectangle kept as
-parts of the viewport (`insetrect`) and put again on a resize
-(`placeinsets`). `aligninset` puts it to end at the chart's now
-(`multiendof`) with `alignpane`, as a pane; `pickdata` does it again for
-the day or week picked, and `synccharts`/`syncpanes` move the chart and
-its insets together, as the panes. `chartfile` (Add Chart as Capture)
-writes the chart with the insets painted where they are
-(`insetsimage`, also the view's `renderfn` for Copy Image); `savechart` waits for their indicators too. The
-multi-TF view, the captures and another journal drop them
-(`dropinsets`). `tests/test_insets.py` checks it.
+(grown to `INSETMINW` by `INSETMINH`, as a chart is never under 300
+pixels, see `Geom`) goes to `insetpicked`, which asks the time frame
+(`insettfs`: those above the chart's with data). `mkinset` makes the chart
+with `mkhosted` (what `mkpane` uses too: a `MainWindow(host=self)` without
+bars or panels) in an `InsetFrame`, a child of the view (so `grab` takes
+it): its border moves it and its corner resizes it (its own mouse
+events), its × removes it, its tag picks the time frame; the chart sits
+in its `clip` widget, put by `fitchart` so that only its plot shows
+(`dataview.PLOTMARGINS` out of it), again once `resizetimer` has drawn it
+at its new size. Its rectangle is kept as parts of the viewport
+(`insetrect`, `keepinsetrect`) and put again on a resize (`placeinsets`).
+`aligninset` puts it to end at the chart's now (`multiendof`) with
+`alignpane`, as a pane; `pickdata` does it again for the day or week
+picked, and `synccharts`/`syncpanes` move the chart and its insets
+together, as the panes. `chartfile` (Add Chart as Capture) writes the
+chart with the insets painted where they are (`insetsimage`, also the
+view's `renderfn` for Copy Image); `savechart` waits for their
+indicators too. The multi-TF view, the captures and another journal drop
+them (`dropinsets`). `tests/test_insets.py` checks it.
 
 ## News and holidays
 
