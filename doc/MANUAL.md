@@ -2636,6 +2636,19 @@ are marked in the text, and Return (⇧Return back) or the arrows go from one
 place found to the next. Click a section to go to it, and clear the search
 to see all of them again.
 
+**Help ▸ Tutorials** has lessons that show DayJournal by doing things with
+it: Getting started, The data view, Drawing on a chart, Studies, The multi-TF view, Indicators, Captures, Asking the data, Windows, and RoadBook, files and settings. A small window that stays on top says what to do at each
+step, an orange ring points at the button or the part of the window
+meant, and it says where the action is in the menus and its keys. When
+you have done it the step ends by itself; **Next** goes on without doing
+it, **Back** goes back and **Lessons** picks another lesson. Over a
+dialog (the trade form, say) the window stays usable. The lessons are
+best followed on the **practice journal** (**Open the Practice Journal**,
+in the same menu or on a lesson's first page): three weeks of made-up m1 candles, in a temporary
+folder, so nothing of your own changes. It is never a recent journal nor
+the one DayJournal opens at start. The lessons are the text file
+`doc/TUTORIAL.md`, a section each (see DESIGN.md).
+
 **Help ▸ Guide Topics** lists the sections of the guide; pick one to open
 the guide there. On macOS, the search box of the Help menu searches the
 guide too: type a word and, besides the menu entries for it, **Help Topics**

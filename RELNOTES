@@ -1,3 +1,9 @@
+	- Help ▸ Tutorials: interactive lessons on the real window (Getting started, The data view, Drawing on a chart, Studies, The multi-TF view, Indicators, Captures, Asking the data, Windows, and RoadBook, files and settings).
+	  A window on top says what to do, a ring points at the button, and a
+	  step ends when you do it. On a practice journal made up in a temporary
+	  folder (Open the Practice Journal), never a recent one. The
+	  lessons are doc/TUTORIAL.md; tests/test_tutorial.py checks that all
+	  they name is there. Shared util/tutor.py; util/upath.istemp.
 	- Settings ▸ Open Recent: journals whose folder names match a list of
 	  patterns (*back*, *tmp*, ...; commas between them, case ignored) are
 	  left out of Open Recent. By default backups, temporary

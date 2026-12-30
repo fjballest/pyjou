@@ -755,6 +755,36 @@ skipped without it), so the Help menu's search box lists the sections that
 have the words typed under Help Topics, opens one with `gotosection`, and
 Show All Help Topics opens the guide with that search.
 
+
+## Tutorials
+
+`util/tutor.py` (the same in RoadBook) runs the lessons of Help ▸
+Tutorials on the real window. The lessons are data, `doc/TUTORIAL.md`
+(`docpath` finds it as `guidepath` finds the guide, and the spec's
+`datas` bundles it): a `##` section per lesson, a `###` one per step,
+and `@` lines in a small notation read by `parse` and `directive`:
+`@do` an action (by its text) or a button, `@point` a widget (an
+attribute of the window, dotted, or `Class.attr` of another window
+shown), `@wait` a window shown or gone, or a check of the app true or
+changed, and `@practice` for a lesson meant for the practice journal.
+The checks are the app's, `TUTORCHECKS` in `actions.py`: small functions of the window, so
+the tutor knows nothing of the app.
+
+`Tutor` is a tool window that stays on top. `go` shows a step:
+`hint` says where its action is (`buttonof`, `menupath`, its keys),
+`waitfor` connects to its actions' `triggered` (or a button's
+`clicked`), and `poll`, every `POLL` ms, sees whether the wait is over,
+keeps the `Ring` (a frameless window the mouse goes through) on the
+widget meant, connects to a window's button once it is shown, and
+`overmodal` makes the tutor the child of a modal dialog while it is up
+(else the dialog blocks it), and its own again when the dialog hides.
+A step done shows ✓ and goes on after `DONEWAIT`. `addmenu` makes Help
+▸ Tutorials. `tests/test_tutorial.py` checks with `problems` that every
+action, attribute and check the lessons name is there, so renaming a
+button or a menu entry fails the test rather than a lesson.
+
+`practice.py` makes the practice journal: `candles` of a random walk (`SEED`, a drift of its own each day) for the last `DAYS` trading days, written as an m1 CSV and imported with `m15.importfile`, in `DayJournalPractice` in the temporary directory (`upath.istemp`, so `addrecent` and the window configurations leave it out). `practice.show` opens it as New Window does (`child`, not in `windows`), with its list and notes.
+
 ## Week profiles
 
 `weekprof.profile(path)` finds the profile of a week in its image, without
