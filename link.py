@@ -17,7 +17,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 
 import m15
-from util import applink
+from util import applink, upath
 
 SERVER = applink.DJ	# the local socket DayJournal listens on
 
@@ -105,12 +105,7 @@ def rbask(verb, args=None, wait=30000):
 	running or it didn't answer"""
 	return applink.ask(RBSERVER, verb, args, wait)
 
-def istemp(p):
-	"""whether folder p is a temporary one (a test's), not a roadbook to use"""
-	import tempfile
-	real = os.path.realpath(p)
-	tmps = {os.path.realpath(d) for d in (tempfile.gettempdir(), "/tmp", "/var/tmp", "/var/folders", "/private/var/folders")}
-	return any(real == t or real.startswith(t + os.sep) for t in tmps)
+istemp = upath.istemp	# a test's folder is no roadbook to use
 
 def rbdefault():
 	"""the roadbook RoadBook opens when started (the last one it used), or None"""

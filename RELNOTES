@@ -1,3 +1,12 @@
+	- Help ▸ Tutorials: interactive lessons on the real window (Getting
+	  started, The data view, Drawing on a chart, Studies, The multi-TF
+	  view, Indicators, Captures, Asking the data, Windows, and
+	  RoadBook, files and settings).
+	  A window on top says what to do, a ring points at the button, and a
+	  step ends when you do it. On a practice journal made up in a temporary
+	  folder (Open the Practice Journal), never a recent one. The
+	  lessons are doc/TUTORIAL.md; tests/test_tutorial.py checks that all
+	  they name is there. Shared util/tutor.py; util/upath.istemp.
 	- Graph In Graph: right click on a data chart, Insert HTF Graph, drag
 	  a rectangle and pick a higher time frame: its chart is shown
 	  there, on top, at the chart's now and moving with it as a pane of

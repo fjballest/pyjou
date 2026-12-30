@@ -63,7 +63,9 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `querywin.py` | `QueryWindow` (View ▸ Queries and the gear): the query, the saved ones (`queries.txt`), the table and `Chart` (bars, or a grid of shares); a `QCompleter` offers the words of the language as they are typed |
 | `backtest.py` | `backtest` (a strategy run on the data), `Report` (its trades and figures) and `TesterWindow` (View ▸ Strategy Tester) |
 | `tests/` | headless tests; the OCR is faked |
-| `doc/mkshots.py` | the screenshots of the README and the manual, taken again from a sample journal it makes up (`sampledata`, a random walk; `sampleindicators`); `SHOTS` names each one and what takes it |
+| `sample.py` | made up candles: the tutorials' practice journal (`practice.py`) and the screenshots' sample |
+| `practice.py` | the practice journal of Help ▸ Tutorials (`util/tutor.py`, `doc/TUTORIAL.md`) |
+| `doc/mkshots.py` | the screenshots of the README and the manual, taken again from a sample journal it makes up (`sample.write` of `sample.py`, a random walk, as the tutorials' practice journal; `sampleindicators`); `SHOTS` names each one and what takes it |
 | `dj.spec` | pyinstaller spec: `dayjournal3.app` on macOS |
 
 `util/` holds the code shared with RoadBook: the same files in both apps,
@@ -756,6 +758,42 @@ Topics, an entry per section (levels 2 and 3, `guidetopics`) calling
 skipped without it), so the Help menu's search box lists the sections that
 have the words typed under Help Topics, opens one with `gotosection`, and
 Show All Help Topics opens the guide with that search.
+
+
+## Tutorials
+
+`util/tutor.py` (the same in RoadBook) runs the lessons of Help ▸
+Tutorials on the real window. The lessons are data, `doc/TUTORIAL.md`
+(`docpath` finds it as `guidepath` finds the guide, and the spec's
+`datas` bundles it): a `##` section per lesson, a `###` one per step,
+and `@` lines in a small notation read by `parse` and `directive`:
+`@do` an action (by its text) or a button, `@point` a widget (an
+attribute of the window, dotted, or `Class.attr` of another window
+shown), `@wait` a window shown or gone, or a check of the app true or
+changed, and `@practice` for a lesson meant for the practice journal.
+The checks are the app's, `TUTORCHECKS` in `actions.py`: small functions of the window, so
+the tutor knows nothing of the app.
+
+`Tutor` is a tool window that stays on top. `go` shows a step:
+`hint` says where its action is (`buttonof`, `menupath`, its keys),
+`waitfor` connects to its actions' `triggered` (or a button's
+`clicked`), and `poll`, every `POLL` ms, sees whether the wait is over,
+keeps the `Ring` (a frameless window the mouse goes through) on the
+widget meant, connects to a window's button once it is shown, and
+`overmodal` makes the tutor the child of a modal dialog while it is up
+(else the dialog blocks it), and its own again when the dialog hides.
+A step done shows ✓ and goes on after `DONEWAIT`. `addmenu` makes Help
+▸ Tutorials. `tests/test_tutorial.py` checks with `problems` that every
+action, attribute and check the lessons name is there, so renaming a
+button or a menu entry fails the test rather than a lesson.
+
+`practice.py` makes the practice journal with `sample.write`
+(`sample.py`, the sample of `doc/mkshots.py` too: m1 `candles` of a
+random walk, wilder in the sessions (`VOL`), and their m15) for the last
+`WEEKS`, in `DayJournalPractice` in the temporary directory
+(`upath.istemp`, so `addrecent` and the window configurations leave it
+out). `practice.show` opens it as New Window does (`child`, not in
+`windows`), with its list and notes.
 
 ## Week profiles
 

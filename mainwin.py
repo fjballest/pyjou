@@ -43,7 +43,7 @@ from shiboken6 import isValid
 from version import VERSION
 import m15
 import news
-from util.upath import IGNOREDEFAULT, ignorepatterns, isignored, showpath, samepath, uniqpaths
+from util.upath import IGNOREDEFAULT, ignorepatterns, isignored, istemp, showpath, samepath, uniqpaths
 import autofeed
 import jconf
 import libfiles
@@ -106,8 +106,6 @@ def recentignore():
 	"""the patterns of the journal names Open Recent leaves out (Settings ▸ Open Recent)"""
 	return ignorepatterns(str(settings().value(RECENTIGNORE, IGNOREDEFAULT)))
 
-# where temporary directories are made: /tmp, and /var/folders on macOS
-TEMPDIRS = ("/tmp", "/var/tmp", "/var/folders")
 
 def journalconf(dir):
 	"""the settings of journal dir (jconf.py): its name, data and TradingView
@@ -213,15 +211,6 @@ def tileorder(at, cells):
 def shiftheld():
 	"""whether shift is held now (Import Data updates the data with it)"""
 	return bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
-
-def istemp(path):
-	"""whether path is in a temporary directory, as the tests make"""
-	import tempfile
-	p = os.path.realpath(path)
-	for t in {os.path.realpath(t) for t in TEMPDIRS + (tempfile.gettempdir(),)}:
-		if p == t or p.startswith(t.rstrip(os.sep) + os.sep):
-			return True
-	return False
 
 def recentjournals():
 	"""the journals used last, each once, leaving out those in temporary directories"""

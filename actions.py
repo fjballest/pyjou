@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from util.drawbar import STYLES, applystyle, glyph
 from util.winlayout import windowmenu
 from util.helpwin import addtopics, showguide
-from util import keyhelp, look
+from util import keyhelp, look, tutor
 import dataview
 
 import mainwin as M
@@ -25,6 +25,20 @@ class UncheckedText(QProxyStyle):
 			opt = QStyleOptionToolButton(opt)
 			opt.state &= ~QStyle.StateFlag.State_On
 		super().drawControl(el, opt, p, w)
+
+# what the steps of the tutorials wait for (doc/TUTORIAL.md, @wait check)
+TUTORCHECKS = {
+	"datamode": lambda w: w.datamode,
+	"capturesmode": lambda w: not w.datamode,
+	"single": lambda w: not w.multion(),
+	"row": lambda w: w.datakey,
+	"tf": lambda w: w.datatf,
+	"drawings": lambda w: len(w.view.shapes()),
+	"study": lambda w: w.studiesshown(),
+	"indicators": lambda w: (tuple(w.indon), w.indhidden),
+	"notes": lambda w: w.notes.toPlainText(),
+	"search": lambda w: w.searchbox.text(),
+}
 
 class ActionsMixin:
 	"""the actions of the main window, its toolbar and its menus"""
@@ -497,6 +511,8 @@ class ActionsMixin:
 		guide.setShortcut(QKeySequence.StandardKey.HelpContents)
 		guide.triggered.connect(lambda: showguide("DayJournal", self))
 		addtopics(h, "DayJournal")
+		import practice
+		tutor.addmenu(h, self, TUTORCHECKS, practice)
 		keyhelp.install(self, self.view, h)
 		about = h.addAction("&About DayJournal")
 		about.setMenuRole(QAction.MenuRole.AboutRole)
