@@ -1,3 +1,9 @@
+	- Graph In Graph: right click on a data chart, Insert HTF Graph, drag
+	  a rectangle and pick a higher time frame: its chart is shown
+	  there, on top, at the chart's now and moving with it as a pane of
+	  the multi-TF view does; captures of the chart have it drawn in.
+	  Its right button changes its time frame, moves/resizes or
+	  removes it (insets.py, tests/test_insets.py).
 	- Settings ▸ Open Recent: journals whose folder names match a list of
 	  patterns (*back*, *tmp*, ...; commas between them, case ignored) are
 	  left out of Open Recent. By default backups, temporary

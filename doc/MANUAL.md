@@ -1464,6 +1464,26 @@ moving the view doesn't wait for one chart after another.
 
 ![A trade sent from RoadBook in the multi-TF view](img/multitf.png)
 
+### Graph In Graph
+
+A chart of a higher time frame can be put inside the data chart, on top
+of it, handy for captures: right click on the chart and pick **Insert HTF
+Graph**, drag the rectangle it goes in (a right click cancels), and pick
+its time frame in the menu that comes up. It is a chart like a pane of
+the multi-TF view: it ends at the now of the chart (the cut of its
+indicators, a while after a trade shown, or its last candle), shows as
+much before it as suits its time frame, has its indicators and the
+drawings that show there, and moves with the chart (dragging, Return, a
+double click), as the panes do; picking another day or week puts it at
+the now of that one. It can be dragged and zoomed like any chart. A
+rectangle smaller than 300 pixels each way is made that large, and it
+keeps its place in the chart when the window changes size. Its own right
+button has **HTF Graph Time Frame**, **Move or Resize HTF Graph** (drag a
+new rectangle for it) and **Remove HTF Graph**; there can be more than
+one. **Add Chart as Capture** (and the camera) keeps them drawn in the
+capture, where they were. The multi-TF view, going back to the captures
+and opening another journal take them away.
+
 ### Synced windows
 
 **File ▸ New Window** opens a window with the image taking almost all of

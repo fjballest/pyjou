@@ -463,7 +463,7 @@ class DataNavMixin:
 		for w in QApplication.topLevelWidgets():
 			if isinstance(w, M.MainWindow) and w.datamode and w.datakey is not None:
 				w.showdata(w.datakey, force=True)
-				for p in (w.panes.values() if w.multion() else ()):
+				for p in (list(w.panes.values()) if w.multion() else []) + w.insetwins():
 					if p.datakey is not None:
 						p.showdata(p.datakey, force=True)
 

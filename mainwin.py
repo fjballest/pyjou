@@ -58,6 +58,7 @@ from datanav import DataNavMixin
 from chartdraw import ChartDrawMixin
 from labels import LabelsMixin
 from hides import HidesMixin
+from insets import INSETMOUSE, InsetsMixin
 from studies import StudiesMixin
 from globalstudies import GlobalStudiesMixin
 from studybrowse import StudyBrowseMixin
@@ -1267,7 +1268,7 @@ def mkchild(path, view, indon):
 	w.updatetitle()
 	return w
 
-class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, StudiesMixin, GlobalStudiesMixin, StudyBrowseMixin, HidesMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
+class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, StudiesMixin, GlobalStudiesMixin, StudyBrowseMixin, HidesMixin, InsetsMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, WinSetsMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
 		"""a window on journal path (the last one used without it),
@@ -1321,6 +1322,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.datageom = None	# the Geom of the chart shown
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
 		self.hiding = None		# while the end of a part to hide is picked (see hidemouse)
+		self.insets = []		# the charts inset on the data chart (see insets.py)
+		self.insetpick = None	# while the rectangle of one is dragged (see insetmouse)
 		if view is None and host is None:
 			view = savedview()
 		self.multitf = view.multi if view else False	# the data view is the multi time frame one (multitf.py)
@@ -1556,8 +1559,12 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 					QTimer.singleShot(0, self.sendcross)
 			if t == QEvent.Type.Leave and self.datamode:
 				self.showhot(None)
+			if t == QEvent.Type.Resize and self.insets:
+				QTimer.singleShot(0, self.placeinsets)	# once the viewport has its size
 			if self.view.picker is not None and t in PICKMOUSE:	# picking (see startpick): the view takes the mouse
 				return False
+			if self.insetpick is not None and t in INSETMOUSE:
+				return self.insetmouse(ev)
 			if (self.datamode and t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
 					QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu) and self.hidemouse(ev)):
 				return True
