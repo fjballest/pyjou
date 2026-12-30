@@ -1,3 +1,4 @@
+v4.11.1 2026-12-30
 	- HTF graphs (Graph In Graph) show only their candles: no axes or
 	  title, a tag with their time frame (a click picks another) and a ×
 	  that removes them; their border moves them, their corner resizes
