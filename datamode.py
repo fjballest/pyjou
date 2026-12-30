@@ -284,9 +284,10 @@ class DataModeMixin:
 			QMessageBox.information(self, "Add Chart as Capture", "Show a day or week of the data first.")
 			return
 		self.view.commitedit()
-		if self.datapending:	# the indicators as they are for this chart
-			with busy():
-				self.redrawdata(wait=True)
+		for w in [self] + self.insetwins():
+			if w.datapending:	# the indicators as they are for this chart (and those inset)
+				with busy():
+					w.redrawdata(wait=True)
 		kind, d = k
 		week = kind == "w"
 		day = weekname(d) if week else d
@@ -586,6 +587,7 @@ class DataModeMixin:
 				self.adjuster.finish(False)
 			self.savenotes()
 			self.showgrid(False)
+			self.dropinsets()
 			self.datanoteskey = None	# the notes shown now are a capture's
 			self.datamode = False
 			self.showlayoutname()
@@ -617,6 +619,7 @@ class DataModeMixin:
 			if kind == "w" and key != self.datakey and self.datatf <= 15:
 				self.weekstart(key[1], self.datatf)
 		self.showdata(key, force)
+		self.aligninsets()
 
 	def weekstart(self, d, tf):
 		"""the week of Monday d shown from its start in tf: whole in m15,
@@ -784,9 +787,14 @@ class DataModeMixin:
 	def chartfile(self):
 		"""the file of the data chart shown (datapath), written now: a
 		chart is drawn on every scroll and kept in memory (dataimage),
-		which is much faster than saving it each time"""
-		self.dataimage.save(self.datapath)
-		return self.datapath
+		which is much faster than saving it each time; with the charts
+		inset on it (see insets.py) as they are shown"""
+		if not self.insetwins():
+			self.dataimage.save(self.datapath)
+			return self.datapath
+		path = self.datapath[:-len(".png")] + "-insets.png"
+		self.insetsimage(self.dataimage).save(path)
+		return path
 
 	def renderdata(self, kind, d, path, tf, low, wait=False):
 		"""draw the chart of day or week d in tf at path, as zoomed, with or
@@ -1304,7 +1312,7 @@ class DataModeMixin:
 		if w.indhidden == (not on):
 			return
 		w.indhidden = not on
-		for x in [w] + list(w.panes.values()):
+		for x in [w] + list(w.panes.values()) + w.insetwins():
 			if x.datamode and x.datakey is not None:
 				x.showdata(x.datakey, force=True)
 

@@ -77,9 +77,17 @@ class PanesMixin:
 		self.showlayoutname()
 
 	def mkpane(self, slot):
-		"""a pane of the multi-TF view: a window of its own, on this one's journal,
-		data and drawings not saved, for slot of the layout (multitf.Layout),
-		showing the time frame it has there; its draw bar goes in this one's"""
+		"""a pane of the multi-TF view for slot of the layout (multitf.Layout),
+		showing the time frame it has there (see mkhosted); its draw bar
+		goes in this one's"""
+		p = self.mkhosted(self.slottf(slot), slot)
+		self.drawstack.addWidget(p.drawbar)
+		return p
+
+	def mkhosted(self, tf, slot=None):
+		"""a chart of tf in this window: a window of its own, on this one's
+		journal, data and drawings not saved, without its bars and panels:
+		a pane of the multi-TF view (for slot) or an inset (see insets.py)"""
 		import multitf
 		p = M.MainWindow(host=self)
 		p.setWindowFlags(Qt.WindowType.Widget)
@@ -92,11 +100,10 @@ class PanesMixin:
 			a.setShortcuts([])
 		p.showpanel(p.left, p.listact, False, keep=False)
 		p.showpanel(p.bottom, p.notespanelact, False, keep=False)
-		self.drawstack.addWidget(p.drawbar)
 		p.drawstack.hide()
 		p.titlelabel.hide()	# its chart has its title
 		p.slot = slot
-		p.datatf = self.slottf(slot)
+		p.datatf = tf
 		p.contn = multitf.spec(p.datatf)[1]
 		p.indon = list(self.indon)
 		p.journal, p.data, p.lowdata = self.journal, self.data, self.getlow()
@@ -513,6 +520,7 @@ class PanesMixin:
 			if self.journal is None or self.data is None:
 				return
 			self.view.commitedit()
+			self.dropinsets()	# the panes are the charts of other time frames
 			self.singletf = self.datatf
 			tf = self.slottf(15)
 			self.contn = multitf.spec(tf)[1]
@@ -552,6 +560,7 @@ class PanesMixin:
 
 	def droppanes(self):
 		"""the multi-TF view gone, its panes too (another journal, new data)"""
+		self.dropinsets()
 		if getattr(self, "grid", None) is None:
 			return
 		self.showgrid(False)
@@ -746,14 +755,17 @@ class PanesMixin:
 	def syncpanes(self, q):
 		"""the other charts moved to show the time and price at scene point
 		q of this one, where it is in this one (as far across and down),
-		keeping their scales: the other panes of the multi-TF view and the
-		data charts of the other windows on the same journal (Return, a
-		double click); True when done"""
+		keeping their scales: the other panes of the multi-TF view (or the
+		insets of this window, or the chart this inset is on, see
+		insets.py) and the data charts of the other windows on the same
+		journal (Return, a double click); True when done"""
 		host = self.host or self
 		g = self.datageom
 		if q is None or not self.datamode or g is None or not g.ok or g.inplot(q.x(), q.y()) != "c":
 			return False
 		targets = [(host, w) for _, w in host.multiwins() if w is not self] if host.multion() else []
+		if not host.multion() and host.insetwins():
+			targets += [(host, w) for w in [host] + host.insetwins() if w is not self]
 		for o in self.otherwindows():
 			targets += [(o, w) for _, w in o.multiwins()] if o.multion() else [(o, o)]
 		if not targets:
@@ -774,9 +786,12 @@ class PanesMixin:
 
 	def synccharts(self):
 		"""the other charts that move with this one: the panes of its
-		multi-TF view, the synced windows (see syncgroup) and their panes"""
+		multi-TF view (or the insets of this window, or the chart this inset
+		is on), the synced windows (see syncgroup) and their panes"""
 		host = self.host or self
 		charts = [w for _, w in host.multiwins() if w is not self] if host.multion() else []
+		if not host.multion() and host.insetwins():
+			charts += [w for w in [host] + host.insetwins() if w is not self]
 		for o in host.syncgroup():
 			charts += [w for _, w in o.multiwins()] if o.multion() else [o]
 		return charts
@@ -967,15 +982,17 @@ class PanesMixin:
 
 	def savechart(self, path):
 		"""save the chart of the data view as it is, the indicators run for
-		it, at path (a PNG): whether it did"""
+		it, at path (a PNG), with the charts inset on it: whether it did"""
 		self.view.commitedit()
 		QApplication.processEvents()
+		wins = [self] + self.insetwins()
 		clock = time.time()
-		while getattr(self, "datapending", False) and time.time() - clock < 60:
+		while any(getattr(w, "datapending", False) for w in wins) and time.time() - clock < 60:
 			QApplication.processEvents()
 			time.sleep(0.01)
-		if getattr(self, "datapending", False):
-			self.redrawdata(wait=True)
+		for w in wins:
+			if getattr(w, "datapending", False):
+				w.redrawdata(wait=True)
 		QApplication.processEvents()
 		try:
 			os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)

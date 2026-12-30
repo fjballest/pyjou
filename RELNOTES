@@ -7,6 +7,12 @@
 	  folder (Open the Practice Journal), never a recent one. The
 	  lessons are doc/TUTORIAL.md; tests/test_tutorial.py checks that all
 	  they name is there. Shared util/tutor.py; util/upath.istemp.
+	- Graph In Graph: right click on a data chart, Insert HTF Graph, drag
+	  a rectangle and pick a higher time frame: its chart is shown
+	  there, on top, at the chart's now and moving with it as a pane of
+	  the multi-TF view does; captures of the chart have it drawn in.
+	  Its right button changes its time frame, moves/resizes or
+	  removes it (insets.py, tests/test_insets.py).
 	- The screenshots of the README and the manual taken again with
 	  the new look, by doc/mkshots.py: a sample journal made up (a random
 	  walk of m1 candles, two sample indicators), each window opened on

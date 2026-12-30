@@ -155,7 +155,8 @@ class HidesMixin:
 	def hidemenu(self, ev):
 		"""the right button on the chart: Hide Portion, to pick a part to
 		hide from there, Mark Time and Mark Price (in the menu of a pane of the multi-TF view, see
-		panemenu); on a handle, forget its time. True when taken"""
+		panemenu), and those of the insets (see addinsetitems); on a handle, forget its time.
+		True when taken"""
 		v = self.view
 		g = self.datageom
 		if g is None or v.nomenu or v.drawing is not None or v.tool != "select":
@@ -170,6 +171,7 @@ class HidesMixin:
 		if not self.addchartitems(m, ev.pos()):
 			m.deleteLater()
 			return False
+		(self.host or self).addinsetitems(m, self)
 		self.hidectx = m	# for the tests
 		m.exec(ev.globalPos())
 		self.hidectx = None

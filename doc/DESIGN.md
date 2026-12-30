@@ -25,6 +25,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
 | `winsets.py` | `WinSetsMixin`: window configurations, the windows open saved under a name and gone back to |
 | `panes.py` | `PanesMixin`: the multi-TF view, its panes made, laid out, kept in sync and captured |
+| `insets.py` | `InsetsMixin`: Graph In Graph, charts of higher time frames inset on a data chart (Insert HTF Graph), made as panes are (`mkhosted`), kept in sync and drawn into its captures |
 | `trades.py` | `TradesMixin`: a trade gone to (from RoadBook or Import Operations), its position drawn, edited and moved |
 | `captures.py` | `CapturesMixin`: the captures' drawings, dragging, adding, cut and paste, export, delete and rename |
 | `capturelist.py` | `CaptureListMixin`: the list of captures, search, groups, calendar, tags, week matching, notes and OCR |
@@ -1293,6 +1294,28 @@ so they are made in parallel.
 selection, the drawings, the crosshair, the time frame of a pane, the
 capture through the socket, and Import Operations with a history of
 orders and a fake RoadBook.
+
+### Graph In Graph
+
+`insets.py` puts charts of higher time frames on top of the data chart of
+a window out of the multi-TF view. **Insert HTF Graph** (`addinsetitems`,
+added by `hidemenu` to the chart's menu) starts `insetstart`: while
+`insetpick` is set, `MainWindow.eventFilter` gives the mouse on the
+viewport to `insetmouse`, which drags a `QRubberBand`; the rectangle
+(grown to `INSETMIN`, as a chart is never under 300 pixels, see `Geom`)
+goes to `insetpicked`, which asks the time frame (`insettfs`: those above
+the chart's with data). `mkinset` makes the chart with `mkhosted` (what
+`mkpane` uses too: a `MainWindow(host=self)` without bars or panels), in
+a `QFrame` child of the view (so `grab` takes it), its rectangle kept as
+parts of the viewport (`insetrect`) and put again on a resize
+(`placeinsets`). `aligninset` puts it to end at the chart's now
+(`multiendof`) with `alignpane`, as a pane; `pickdata` does it again for
+the day or week picked, and `synccharts`/`syncpanes` move the chart and
+its insets together, as the panes. `chartfile` (Add Chart as Capture)
+writes the chart with the insets painted where they are
+(`insetsimage`); `savechart` waits for their indicators too. The
+multi-TF view, the captures and another journal drop them
+(`dropinsets`). `tests/test_insets.py` checks it.
 
 ## News and holidays
 
