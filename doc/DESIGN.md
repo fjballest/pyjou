@@ -62,7 +62,9 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `querywin.py` | `QueryWindow` (View ▸ Queries and the gear): the query, the saved ones (`queries.txt`), the table and `Chart` (bars, or a grid of shares); a `QCompleter` offers the words of the language as they are typed |
 | `backtest.py` | `backtest` (a strategy run on the data), `Report` (its trades and figures) and `TesterWindow` (View ▸ Strategy Tester) |
 | `tests/` | headless tests; the OCR is faked |
-| `doc/mkshots.py` | the screenshots of the README and the manual, taken again from a sample journal it makes up (`sampledata`, a random walk; `sampleindicators`); `SHOTS` names each one and what takes it |
+| `sample.py` | made up candles: the tutorials' practice journal (`practice.py`) and the screenshots' sample |
+| `practice.py` | the practice journal of Help ▸ Tutorials (`util/tutor.py`, `doc/TUTORIAL.md`) |
+| `doc/mkshots.py` | the screenshots of the README and the manual, taken again from a sample journal it makes up (`sample.write` of `sample.py`, a random walk, as the tutorials' practice journal; `sampleindicators`); `SHOTS` names each one and what takes it |
 | `dj.spec` | pyinstaller spec: `dayjournal3.app` on macOS |
 
 `util/` holds the code shared with RoadBook: the same files in both apps,
@@ -784,7 +786,13 @@ A step done shows ✓ and goes on after `DONEWAIT`. `addmenu` makes Help
 action, attribute and check the lessons name is there, so renaming a
 button or a menu entry fails the test rather than a lesson.
 
-`practice.py` makes the practice journal: `candles` of a random walk (`SEED`, a drift of its own each day) for the last `DAYS` trading days, written as an m1 CSV and imported with `m15.importfile`, in `DayJournalPractice` in the temporary directory (`upath.istemp`, so `addrecent` and the window configurations leave it out). `practice.show` opens it as New Window does (`child`, not in `windows`), with its list and notes.
+`practice.py` makes the practice journal with `sample.write`
+(`sample.py`, the sample of `doc/mkshots.py` too: m1 `candles` of a
+random walk, wilder in the sessions (`VOL`), and their m15) for the last
+`WEEKS`, in `DayJournalPractice` in the temporary directory
+(`upath.istemp`, so `addrecent` and the window configurations leave it
+out). `practice.show` opens it as New Window does (`child`, not in
+`windows`), with its list and notes.
 
 ## Week profiles
 

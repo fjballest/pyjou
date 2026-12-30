@@ -1,7 +1,8 @@
 #
 # The screenshots of the README and the manual, taken again after the UI
-# changes: a sample journal made up here (m1 candles of a random walk, no
-# user data), each window opened on it and grabbed. Run from the top of
+# changes: a sample journal made up (m1 candles of a random walk, no
+# user data; sample.py, as the tutorials' practice journal), each window
+# opened on it and grabbed. Run from the top of
 # the repo:
 #
 #	QT_QPA_PLATFORM=offscreen python3 doc/mkshots.py [shot...]
@@ -36,16 +37,13 @@ import link
 import m15
 import mainwin
 import query
+import sample
+from sample import utcof
 mainwin.MainWindow.startocr = lambda self, entries=None: None	# no tags read: the OCR would start this script again
 import datamode
 datamode.flash = lambda win: None	# no camera flash over the captures taken
 
-SEED = 2026	# the sample is the same every time
-SYMBOL = "MNQ"
 START, END = date(2026, 6, 1), date(2026, 12, 24)
-PRICE = 21000.0	# where the sample starts
-DAYMIN = 23 * 60	# m1 candles of a day: 18:00 to 17:00 New York
-VOL = ((-6, 0.6), (3, 1.3), (8, 1.0), (9.5, 2.6), (11, 1.4), (13.5, 1.8), (16, 0.8))	# (hour, how far a candle goes): Asia, London, NY
 
 # the sample indicators, in Pine as TradingView's: the levels of the day
 # before and the fair value gaps of the chart (the sessions are DayJournal's)
@@ -66,35 +64,6 @@ if low > high[2] and low - high[2] > min * atr
 if high < low[2] and low[2] - high > min * atr
 	box.new(bar_index - 2, low[2], bar_index + 6, high, border_color = dn, bgcolor = color.new(dn, 80), text = "FVG", text_color = dn, text_size = size.tiny)
 """
-
-def utcof(n, hours):
-	"""the UTC time (s) of day number n at hours, New York time"""
-	wall = n * 86400 + int(hours * 3600)
-	return wall - m15.nyoffset(wall + 5 * 3600)
-
-def sampledata(dir):
-	"""m1 and m15 candles of a random walk, START to END, in journal dir"""
-	rnd = np.random.default_rng(SEED)
-	hours = -6 + np.arange(DAYMIN) / 60
-	vol = np.interp(hours, *zip(*VOL))
-	days = [n for n in range(query.dayn(START), query.dayn(END)) if (n + 3) % 7 < 5]
-	rows = []
-	p = PRICE
-	trend = 0.0
-	for n in days:
-		trend = 0.7 * trend + rnd.normal(0, 0.6) + (PRICE - p) / 3000	# some days go one way, around PRICE
-		moves = (rnd.normal(trend * 0.03, 1, DAYMIN) + 0.2 * np.sin(np.arange(DAYMIN) / 40)) * vol * 3
-		c = p + np.cumsum(moves)
-		o = np.concatenate(([p], c[:-1]))
-		h = np.maximum(o, c) + np.abs(rnd.normal(0, 1.5, DAYMIN)) * vol
-		l = np.minimum(o, c) - np.abs(rnd.normal(0, 1.5, DAYMIN)) * vol
-		t = np.array([utcof(n, x) for x in hours])
-		rows.append(np.column_stack((t, *(np.round(x * 4) / 4 for x in (o, h, l, c)))))
-		p = float(c[-1])
-	rows = np.concatenate(rows)
-	m15.writerows(os.path.join(dir, m15.filename(SYMBOL, rows[0][0], 1)), rows)
-	m15.writerows(os.path.join(dir, m15.filename(SYMBOL, rows[0][0], 15)), m15.resample(rows, 15))
-	return days, rows
 
 def sampleindicators():
 	src = os.path.join(D, "pine")
@@ -309,7 +278,7 @@ def main():
 		sys.exit(f"mkshots: no shot {', '.join(bad)} (-l lists them)")
 	j = os.path.join(D, "DayJournalNQ")
 	os.makedirs(j)
-	days, rows = sampledata(j)
+	days, rows = sample.write(j, START, END)
 	mainwin.recentjournals = lambda: [j]
 	w = mainwin.MainWindow(j)
 	w.resize(1600, 1000)

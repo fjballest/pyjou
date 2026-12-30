@@ -63,7 +63,7 @@ check(tutor.plain("&Studies…") == "studies" and tutor.plain("Keyboard Shortcut
 practice.dir = os.path.join(tempfile.mkdtemp(), practice.NAME)
 d = practice.make()
 data = m15.Data(d)
-check(len(data.days()) == practice.DAYS, f"the practice journal has {practice.DAYS} days of candles")
+check(len(data.days()) == practice.WEEKS * 5, f"the practice journal has {practice.WEEKS * 5} days of candles")
 check(len(m15.Data(d, 1)) > 0, "and their m1")
 check(practice.make() == d, "made once")
 mine, practice.dir = practice.dir, None

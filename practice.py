@@ -1,56 +1,25 @@
 #
 # the practice journal of the tutorials (Help ▸ Tutorials, util/tutor.py):
-# made up m1 candles of the last weeks, in a journal of its own in a
-# temporary directory, so the lessons can be followed without touching a
-# real journal. Being temporary, it is never a recent journal nor the one
+# made up m1 candles of the last weeks (sample.py), in a journal of its
+# own in a temporary directory, so the lessons can be followed without
+# touching a real journal. Being temporary, it is never a recent journal nor the one
 # DayJournal starts with; it is made again once the system removes it.
 #
 import os
 import tempfile
 from datetime import date, timedelta
 
-import numpy as np
-
 import jconf
-import m15
+import sample
 
 LABEL = "Open the Practice Journal"
 NAME = "DayJournalPractice"
-DAYS = 15		# trading days of candles, up to yesterday
-DAYMINS = 23 * 60	# m1 candles of a trading day (18:00 to 17:00 New York)
-START = 20000.0	# the first price
-VOL = 1.6		# of the prices of a minute
-SEED = 7		# the same candles every time
+WEEKS = 3	# of candles, up to yesterday
 
 dir = None	# where it is made: in the temporary directory by default
 
 def where():
 	return dir or os.path.join(tempfile.gettempdir(), NAME)
-
-def tradingdays(last, n):
-	"""the n days Monday to Friday up to last"""
-	out, d = [], last
-	while len(out) < n:
-		if d.weekday() < 5:
-			out.append(d)
-		d -= timedelta(days=1)
-	return out[::-1]
-
-def candles(days):
-	"""[(time, o, h, l, c)] of m1 for days: a random walk with a drift of
-	its own each day, so some trend and some go sideways"""
-	rng = np.random.default_rng(SEED)
-	rows, p = [], START
-	for d in days:
-		t0 = int(m15.daystart([m15.Data.dayn(d)])[0])
-		drift = rng.choice((-0.25, 0.0, 0.0, 0.25))
-		for k in range(DAYMINS):
-			o = p
-			p = round(p + drift + rng.normal(0, VOL), 2)
-			h = round(max(o, p) + abs(rng.normal(0, VOL / 2)), 2)
-			l = round(min(o, p) - abs(rng.normal(0, VOL / 2)), 2)
-			rows.append((t0 + 60 * k, o, h, l, p))
-	return rows
 
 def make(today=None):
 	"""the practice journal, made if there is none; its directory"""
@@ -58,17 +27,9 @@ def make(today=None):
 	if jconf.exists(d):
 		return d
 	os.makedirs(d, exist_ok=True)
-	jconf.save(d, {"name": "Practice", "symbol": "MNQ", "tvsymbol": "", "auto": False})
-	last = (today or date.today()) - timedelta(days=1)
-	src = tempfile.mkdtemp(prefix="dj-practice-")
-	path = os.path.join(src, "MNQ.m1.csv")
-	with open(path, "w", encoding="utf-8") as f:
-		f.write("time,open,high,low,close\n")
-		for r in candles(tradingdays(last, DAYS)):
-			f.write("%d,%g,%g,%g,%g\n" % r)
-	m15.importfile(d, path)
-	os.remove(path)
-	os.rmdir(src)
+	jconf.save(d, {"name": "Practice", "symbol": sample.SYMBOL, "tvsymbol": "", "auto": False})
+	end = today or date.today()
+	sample.write(d, end - timedelta(weeks=WEEKS), end)
 	return d
 
 def isin(win):
