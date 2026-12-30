@@ -71,7 +71,8 @@ What it does with the captures:
 Uses PySide6 Qt for widgets and easyocr for the OCR, the same tools as
 [rb](https://github.com/fjballest/rb).
 
-A day with two FVGs and an IFVG+ drawn from the Rect menu, and its notes:
+A day with two FVGs and an IFVG+ drawn from the Rect menu, and its notes
+(the screenshots show a sample journal, made up by `doc/mkshots.py`):
 
 ![FVGs](screenshots/fvg1.png)
 
@@ -79,20 +80,19 @@ The same day with the list and the notes hidden, zoomed on the FVGs:
 
 ![FVGs zoomed](screenshots/fvg2.png)
 
-Edit ▸ Match Week on a week in progress (the week of 23 Nov, captured on
-Tuesday): the weeks that went the same way, best first, and in the list the
-profile of each week, the part matched in red:
+Edit ▸ Match Week on a week in progress (the week of 21 Dec, shown on
+Tuesday): the weeks of the data that went the same way, best first, the
+part matched in red, and the best one shown:
 
 ![Match Week](screenshots/matchweek.png)
 
-The data view with the ICTlevels and FVGS+IFVG+OTE indicators on, the main
-window in m15 with the inputs of ICTlevels, and synced windows in m5 and m3
-on the same day:
+The data view in m15 with two sample indicators on, Day Levels and FVGs,
+and the inputs of FVGs:
 
 ![Indicators](screenshots/indicators.png)
 
-View ▸ Queries on NQ data from 2022: the days that took the Asia low and
-then its high, by weekday, found on m5 candles:
+View ▸ Queries: the days that took the Asia low and then its high, by
+weekday, found on m5 candles:
 
 ![Queries](screenshots/queries.png)
 

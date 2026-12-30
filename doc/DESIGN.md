@@ -62,6 +62,7 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `querywin.py` | `QueryWindow` (View ▸ Queries and the gear): the query, the saved ones (`queries.txt`), the table and `Chart` (bars, or a grid of shares); a `QCompleter` offers the words of the language as they are typed |
 | `backtest.py` | `backtest` (a strategy run on the data), `Report` (its trades and figures) and `TesterWindow` (View ▸ Strategy Tester) |
 | `tests/` | headless tests; the OCR is faked |
+| `doc/mkshots.py` | the screenshots of the README and the manual, taken again from a sample journal it makes up (`sampledata`, a random walk; `sampleindicators`); `SHOTS` names each one and what takes it |
 | `dj.spec` | pyinstaller spec: `dayjournal3.app` on macOS |
 
 `util/` holds the code shared with RoadBook: the same files in both apps,
