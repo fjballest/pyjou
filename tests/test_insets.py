@@ -175,6 +175,13 @@ img = QImage(path)
 check(img.size() == plain.size(), "as large as the chart")
 diff = sum(img.pixel(x, y) != plain.pixel(x, y) for x in range(310, 690, 23) for y in range(110, 490, 19))
 check(diff > 50, f"the inset drawn where it is ({diff} pixels differ)")
+name = w.takecapture()	# the camera: Add Chart as Capture
+check(name is not None and os.path.exists(w.journal.file(name)), "the camera made a capture: " + str(name))
+cap = QImage(w.journal.file(name))
+diff = sum(cap.pixel(x, y) != plain.pixel(x, y) for x in range(310, 690, 23) for y in range(110, 490, 19))
+check(cap.size() == plain.size() and diff > 50, f"with the inset in it ({diff} pixels differ)")
+w.setdatamode(True)
+settle()
 out = os.path.join(tempfile.mkdtemp(), "chart.png")
 check(w.savechart(out) and os.path.exists(out), "savechart with them")
 
