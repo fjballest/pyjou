@@ -95,6 +95,12 @@ anywhere else it scrolls. With ⇧ held the wheel zooms around the mouse.
 **Continuous Data** lets the chart go on over the days before and after
 as you scroll, instead of a page a day. Press it again to go back.
 
+### A chart in the chart
+@point view
+Right click the chart and pick **Insert HTF Graph**: drag a rectangle
+and pick a higher time frame, and its chart shows there, on top, moving
+with this one. Its right button changes it, moves it or removes it.
+
 ### Sessions
 @point view
 The boxes on a day are its sessions: Asia, London, NY AM and NY PM, from
