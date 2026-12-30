@@ -223,8 +223,9 @@ class InsetsMixin:
 
 	def insetsimage(self, img):
 		"""image img of the chart (its pixels those of the scene) with the
-		insets drawn on it where they are, as they are shown"""
-		wins = [w for w in self.insetwins() if w.insetframe.isVisible()]
+		insets on this one (none on a pane or an inset) drawn on it where
+		they are, as they are shown: for the captures and Copy Image"""
+		wins = [w for w in self.insets if isValid(w) and w.insetframe.isVisible()]
 		if not wins:
 			return img
 		img = img.copy()

@@ -864,6 +864,7 @@ class DataModeMixin:
 		self.view.addedfn = self.newdrawn	# in the study drawn in
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
+		self.view.renderfn = self.insetsimage	# Copy Image with the charts inset
 		return img
 
 	def crossohlc(self, p):

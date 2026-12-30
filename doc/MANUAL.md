@@ -408,7 +408,8 @@ new or paste drawings.
 **Copy** on the drawing bar (⇧⌘C, **Edit ▸ Copy Image**, or **Copy Image**
 when you right click an image in the list) copies the image with its
 drawings to the clipboard, at its own size, to paste it in a message, a
-document or another program. ⌘C in the list still copies the capture, to
+document or another program; on a data chart, with the HTF graphs inset
+on it (see Graph In Graph). ⌘C in the list still copies the capture, to
 paste it in another journal.
 
 ### Scaling one of two charts
@@ -561,6 +562,16 @@ To copy drawings, select them and press ⌘C (Ctrl+C elsewhere). ⌘V pastes
 them under the mouse, selected, on this image or on another one (in
 DayJournal or RoadBook); with the mouse off the image they go a little to
 the side of where they were. **Undo** removes them.
+
+A picture on the clipboard (a screenshot copied, an image copied from
+another program) is pasted the same way, with ⌘V on the image: it becomes
+a drawing of that picture under the mouse (in the middle with the mouse
+off the image), as large as it is, or less than half the view each way
+when it is larger. Drag it to move it, and its corners and sides to
+stretch it, as a rectangle; Del and **Undo** remove it. It is kept with
+the drawings (the picture itself, in the drawing's file), so it goes
+wherever they go: copied, saved, in captures. Files copied in the Finder
+are not pictures to paste: ⌘V in the list still pastes them as captures.
 
 **Rect** draws a rectangle, just its border at first. Double click its
 border (anywhere on it once filled) to set:
@@ -1481,7 +1492,7 @@ keeps its place in the chart when the window changes size. Its own right
 button has **HTF Graph Time Frame**, **Move or Resize HTF Graph** (drag a
 new rectangle for it) and **Remove HTF Graph**; there can be more than
 one. **Add Chart as Capture** (and the camera) keeps them drawn in the
-capture, where they were. The multi-TF view, going back to the captures
+capture, where they were, and **Copy Image** copies them too. The multi-TF view, going back to the captures
 and opening another journal take them away.
 
 ### Synced windows
