@@ -68,6 +68,13 @@ def keepcandles():
 	narrower or wider); on by default"""
 	return settings().value(KEEPCANDLES, True) not in (False, "false", "0", 0)
 
+CROSSCANDLE = "crosscandle"
+
+def crosscandle():
+	"""whether the crosshair's vertical goes to the middle of the candle
+	under the mouse (else it is where the mouse is); off by default"""
+	return settings().value(CROSSCANDLE, False) not in (False, "false", "0", 0)
+
 # the data view: the time frame a day or a week is first shown in, and
 # the hours of a day shown (from midnight; under 0, the day before)
 TFKEYS = {"d": "daytf", "w": "weektf"}
@@ -181,6 +188,12 @@ class SettingsDialog(QDialog):
 		self.keep.setChecked(keepcandles())
 		self.keep.toggled.connect(lambda on: settings().setValue(KEEPCANDLES, bool(on)))
 		f.addRow(self.keep)
+		self.crosscandle = QCheckBox("Crosshair on the middle of the candle")
+		self.crosscandle.setToolTip("the vertical line of the crosshair goes to the middle of the candle under "
+			"the mouse, on the chart the mouse is on; off, it is where the mouse is")
+		self.crosscandle.setChecked(crosscandle())
+		self.crosscandle.toggled.connect(lambda on: settings().setValue(CROSSCANDLE, bool(on)))
+		f.addRow(self.crosscandle)
 		left.addWidget(charts)
 
 		look = QGroupBox("Toolbar")

@@ -504,6 +504,13 @@ class Geom:
 			return k
 		return None
 
+	def middleat(self, x):
+		"""the x of the middle of the candle drawn at x, None with none there"""
+		k = self.barat(x)
+		if k is None:
+			return None
+		return self.X(float(self.bars[0][k] - self.bars[5]) / self.unit + self.cw / 2)
+
 	def snap(self, x, y, low=None):
 		"""(x, y) of the open, high, low or close nearest to y of the candle
 		drawn nearest to x, for the magnet of the drawings; None with no

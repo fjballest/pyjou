@@ -871,6 +871,7 @@ class DataModeMixin:
 		self.view.plotfn = self.chartplot
 		self.view.roomfn = self.chartroom
 		self.view.crossfn = self.crossohlc
+		self.view.crossxfn = self.crossmiddle
 		self.view.addedfn = self.newdrawn	# in the study drawn in
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips
@@ -885,6 +886,16 @@ class DataModeMixin:
 			return []
 		import dataview
 		return dataview.ohlctag(g, p.x())
+
+	def crossmiddle(self, x):
+		"""the x of the crosshair's vertical for the mouse at x: the middle
+		of the candle under it with the setting on (see settingswin.crosscandle)"""
+		g = self.datageom
+		if g is None or not self.datamode or not g.ok:
+			return x
+		import settingswin
+		m = g.middleat(x) if settingswin.crosscandle() else None
+		return x if m is None else m
 
 	def snapohlc(self, p):
 		"""the open, high, low or close of the candle nearest to p, for the

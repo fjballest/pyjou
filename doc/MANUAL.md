@@ -2637,6 +2637,11 @@ settings of every window and journal, each applied at once:
   m15, 15 times more, at most all the day or week); paged or continuous,
   and in the panes of the multi-TF view. Off, the chart shows the same
   times as before, the candles narrower or wider.
+  **Crosshair on the middle of the candle** (off by default): the
+  vertical line of the crosshair goes to the middle of the candle under
+  the mouse, on the chart the mouse is on, and its time tag says that
+  candle's time; the synced charts show that time too. Off, it is where
+  the mouse is.
 - **Data View**: the time frame a day (m5 by default) and a week (m15)
   are shown in when picked coming from the other, and the hours a day is
   shown, New York time: from 18:00 the day before (when its trading day
