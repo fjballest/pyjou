@@ -1,3 +1,7 @@
+	- In the multi-TF view a shift-click while drawing (the second point
+	  of a line kept level, a shape kept straight) or on a drawing is the
+	  drawing's again: it no longer joins the chart to those to join
+	  (util/viewer.py takesshift, mainwin.PaneFocus).
 v4.11.1 2026-12-30
 	- HTF graphs (Graph In Graph) show only their candles: no axes or
 	  title, a tag with their time frame (a click picks another) and a ×
