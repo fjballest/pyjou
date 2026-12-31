@@ -1,3 +1,7 @@
+	- releaseprj: after a release the older releases lose their downloads
+	  (notes and tags stay) and the workflow's build artifacts go but
+	  for this release's, so they no longer fill the Actions storage.
+	  -s vOLD is gone (every older release loses its downloads now).
 	- In the multi-TF view a shift-click while drawing (the second point
 	  of a line kept level, a shape kept straight) or on a drawing is the
 	  drawing's again: it no longer joins the chart to those to join
