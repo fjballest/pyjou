@@ -1,3 +1,10 @@
+	- The lower panes pushed along by an h4 pane scrolled were left out
+	  of it when its edge fell in a closed hour (17:00-18:00, a weekend)
+	  or past the days a pane has: the edge is taken to that of the
+	  closed time (Geom.tof) and the pane grows to it first.
+	- A new image also ends Hide Portion, Insert HTF Graph and Adjust
+	  Profile, as it does picking, Scale and Crop (Router.endmode, any
+	  mode begun from a menu); a drag moving the chart still goes on.
 	- Settings ▸ Crosshair on the middle of the candle (off by default):
 	  the vertical of the crosshair goes to the middle of the candle
 	  under the mouse (ImageView.crossxfn, Geom.middleat).

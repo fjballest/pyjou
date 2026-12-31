@@ -229,6 +229,31 @@ check(not candlesin(w2)[0], "h4 moved off its candles")
 times = place(w2)[:2]
 pan(w1, 0.02, 1)
 check(place(w2)[:2] == times and candlesin(w2)[0], "m15 moved a bit: h4 stays in time, its prices on its candles")
+
+# h4 panned back pushes the lower panes inside it along by its edge,
+# inside it at every step: its edge in a closed hour or past the days a
+# pane has too (they were left out, Dec 31)
+w2.syncact.setChecked(False)
+w1.pickdata(("d", last - timedelta(days=1)))
+w1.setmultitf(True)
+settle()
+panes = {tf: p for tf, p in w1.multiwins() if p.datageom is not None and p.datageom.ok}
+h4 = panes[240]
+def within(a, b):
+	"""whether the times of chart a are all in b's"""
+	sa, sb = a.viewspan(), b.viewspan()
+	return sb[0] - 1e-6 <= sa[0] and sa[1] <= sb[1] + 1e-6
+for _ in range(4):
+	g = h4.pendinggeom(h4.datageom)
+	h4.setdataview(g.zoomed("t", g.t0 + (g.vt1 - g.t0) * 0.25, 1.25))
+	settle()
+inside = [q for q in panes.values() if q is not h4 and within(q, h4)]
+check(len(inside) >= 4, "the lower panes inside h4 zoomed out")
+for _ in range(10):
+	g = h4.pendinggeom(h4.datageom)
+	h4.setdataview(g.panned((g.vt1 - g.t0) * -0.15, 0))
+	settle()
+	check(all(within(q, h4) for q in inside), f"h4 panned back to {h4.viewspan()[1] % 24:.1f}h: the lower panes inside it")
 w1.setmultitf(False)
 w2.close()
 w1.close()

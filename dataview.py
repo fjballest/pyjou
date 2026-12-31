@@ -392,15 +392,18 @@ class Geom:
 
 	def when(self, x, y):
 		"""the time (hours since day 1, New York clock) and price at point x, y"""
-		t = self.t(x)
+		return self.hoursat(self.t(x)), self.price(y)
+
+	def hoursat(self, t):
+		"""the time (see when) at t"""
 		if self.periods:
 			s = self.utc(t)
-			return EPOCH1 * 24 + (s + m15.nyoffset(s)) / 3600, self.price(y)
+			return EPOCH1 * 24 + (s + m15.nyoffset(s)) / 3600
 		d = self.d
 		if self.segs:
 			k, d, _ = self.segof(t)
 			t -= k * self.per()
-		return d.toordinal() * 24 + (t if self.kind == "d" else t * 24), self.price(y)
+		return d.toordinal() * 24 + (t if self.kind == "d" else t * 24)
 
 	def utcat(self, t):
 		"""the UTC time (s) at t: the inverse of tx"""
@@ -645,6 +648,24 @@ class Geom:
 			if r0 <= u <= r1:
 				return u + k * self.per()
 		return None
+
+	def tof(self, hours):
+		"""the t of time hours as tat, or, for a time with none (a closed
+		hour, a weekend), the t at the edge of that closed time; None out
+		of the times the view can move over (lim)"""
+		t = self.tat(hours)
+		if t is not None or self.periods:
+			return t
+		a, b = self.lim
+		if not self.hoursat(a) <= hours <= self.hoursat(b):
+			return None
+		for _ in range(40):	# hoursat grows with t
+			m = (a + b) / 2
+			if self.hoursat(m) < hours:
+				a = m
+			else:
+				b = m
+		return b
 
 	def where(self, hours, price):
 		"""the point of time hours (see when) and price, or None off the chart"""

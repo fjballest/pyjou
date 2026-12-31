@@ -904,10 +904,14 @@ class PanesMixin:
 		candles as a scroll by hand does (see Geom.withcandles). False
 		when it doesn't have those times in the days it shows"""
 		cur = self.pendinggeom(self.datageom)
+		own = self.viewspan()
+		host = self.host or self
+		if (self.host is not None or host.multion()) and cur.tof(span[0]) is None:
+			host.paneto(self, span[0])	# a pane grown to the other's start
+			cur = self.pendinggeom(self.datageom)
 		v0, v1 = cur.t0, cur.vt1
 		width = v1 - v0
-		own = self.viewspan()
-		a0, a1 = cur.tat(span[0]), cur.tat(span[1])
+		a0, a1 = cur.tof(span[0]), cur.tof(span[1])	# an edge in a closed hour: the edge of it
 		if own is not None and span[0] <= own[0] and own[1] <= span[1]:	# all of it in the other: it stays
 			t0 = v0
 		elif a0 is None or a1 is None or a1 <= a0:
