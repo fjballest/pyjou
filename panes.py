@@ -840,10 +840,10 @@ class PanesMixin:
 
 	def followtime(self):
 		"""this chart moved by hand: every chart in sync with it (see
-		synccharts) shows the time in the middle of its view, moved only
-		when it doesn't, its scales kept (see showtime); once this one
-		stops for FOLLOWMS: they are drawn in this process, so while it
-		moves on it doesn't wait for them"""
+		synccharts) keeps the narrower of their views inside the wider,
+		its scales kept (see showtime); once this one stops for FOLLOWMS:
+		they are drawn in this process, so while it moves on it doesn't
+		wait for them"""
 		if M.following:
 			return
 		t = getattr(self, "followtimer", None)
@@ -854,30 +854,34 @@ class PanesMixin:
 		t.start(self.FOLLOWMS)
 
 	def follownow(self):
-		"""the charts in sync moved to show the time in the middle of this
-		one now: not the one of when followtime was called, which a change
-		of day since (not by hand) leaves behind"""
+		"""the charts in sync moved to the view of this one now: not the
+		one of when followtime was called, which a change of day since
+		(not by hand) leaves behind"""
 		if not isValid(self):
 			return
-		at = self.viewhours()
-		if at is None or M.following:
+		span = self.viewspan()
+		if span is None or M.following:
 			return
 		M.following = True
 		try:
 			for w in self.synccharts():
-				w.showtime(at)
+				w.showtime(span)
 				if getattr(w, "datamoving", False):	# moved with this one: its indicators run when this one stops too
 					w.datamoved()
 		finally:
 			M.following = False
 
-	def showtime(self, at):
-		"""time at (see Geom.when) shown in the continuous chart, its scales
-		kept: as it is when it does; a pane grows to its day, a window goes
-		to the day or week of it (see carryview)"""
+	def showtime(self, span):
+		"""the times span (h0, h1, see Geom.when) another chart shows,
+		followed by this continuous one, its scales kept: inside it when
+		it has them (see keepinside); else its middle shown, a pane grown
+		to its day, a window gone to the day or week of it (see carryview)"""
 		g = self.datageom
 		if not self.datamode or not self.continuous() or g is None or not g.ok or g.periods or self.datakey is None:
 			return
+		if self.keepinside(span):
+			return
+		at = (span[0] + span[1]) / 2
 		if self.host is not None or (self.host or self).multion():
 			host, cur = self.host or self, self.pendinggeom(g)
 			first = at - (cur.vt1 - cur.t0) * FOLLOWEDGE	# its start, with at near the left (t of a day chart: hours)
@@ -889,6 +893,36 @@ class PanesMixin:
 		to = ("w", d - timedelta(days=d.weekday())) if self.datakey[0] == "w" else ("d", d)
 		if to in self.datapanel.rows:
 			self.carryview(to, at)
+
+	def keepinside(self, span):
+		"""the narrower of this chart's view and the times span (h0, h1)
+		another one shows kept inside the wider, moved the least that
+		does it (FOLLOWROOM past the other's edges when this one is the
+		wider): it stays while it is, so a chart zoomed out or scrolled
+		leaves those showing a part of it where they are, and they slide
+		along only when its edge gets to them; its prices put on its
+		candles as a scroll by hand does (see Geom.withcandles). False
+		when it doesn't have those times in the days it shows"""
+		cur = self.pendinggeom(self.datageom)
+		v0, v1 = cur.t0, cur.vt1
+		width = v1 - v0
+		own = self.viewspan()
+		a0, a1 = cur.tat(span[0]), cur.tat(span[1])
+		if own is not None and span[0] <= own[0] and own[1] <= span[1]:	# all of it in the other: it stays
+			t0 = v0
+		elif a0 is None or a1 is None or a1 <= a0:
+			return False
+		elif a1 - a0 >= width:	# it shows a part of the other
+			t0 = min(max(v0, a0), a1 - width)
+		else:
+			room = min(followroom(width, cur.cw), (width - (a1 - a0)) / 2)
+			t0 = min(max(v0, a1 + room - width), a0 - room)
+		w0, w1 = cur.lim
+		t0 = min(max(t0, w0), max(w0, w1 - width))	# not past the days it has
+		v = (*cur.withcandles(cur.top, cur.bot, t0, t0 + width), t0, t0 + width)
+		if v != (cur.top, cur.bot, v0, v1):
+			self.setdataview(v)
+		return True
 
 	def journalwindows(self):
 		"""the other main windows open on this one's journal"""

@@ -1470,7 +1470,8 @@ class DataModeMixin:
 		else:
 			q = self.view.mapToScene(at)
 			q = QPointF(min(max(q.x(), g.L), g.L + g.pw), min(max(q.y(), g.T), g.T + g.ph))
-		v = None if factor is None else self.pendinggeom(g).zoomedat(g.t(q.x()), g.price(q.y()), 1 / factor)
+		cur = self.pendinggeom(g)	# where it is in the view being made (see dataaxis)
+		v = None if factor is None else cur.zoomedat(cur.t(q.x()), cur.price(q.y()), 1 / factor)
 		self.setdataview(v)
 		return True
 

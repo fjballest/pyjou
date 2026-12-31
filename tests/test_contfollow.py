@@ -131,7 +131,7 @@ pan(w2, 0.2, 40)
 check(place(w2)[1] >= rows[-1][0] - 86400, "and on again to the last ones")
 w2.pickdata(("w", wk))
 g = w2.pendinggeom(w2.datageom)
-w2.setdataview((g.top, g.bot, -0.3, 4.6))
+w2.setdataview((g.top, g.bot, -1.3, 4.6))
 settle()
 
 # the m15 window crosses days inside what the h4 window shows: it stays
@@ -173,12 +173,21 @@ check(w1.datageom.where(hours, w1.datageom.bot) is not None, "and m15 shows that
 check(abs(w1.datageom.when(*w1.datageom.where(hours, w1.datageom.bot))[0] - hours) < 0.01, "at that time")
 
 # the multi-TF view (m15 data only: the panes under it drawn in m15):
-# scrolling any of its charts moves every chart in sync that doesn't
-# show its time, the panes and the other window alike
+# scrolling any of its charts moves every chart in sync whose view is
+# not nested with its own (the narrower inside the wider), the panes and
+# the other window alike (Francisco, Dec 31: a chart scrolled or zoomed
+# out moves no chart that shows a part of it)
 def shows(w, at):
 	g = w.pendinggeom(w.datageom)
 	t = g.tat(at)
 	return t is not None and g.t0 - 1e-6 <= t <= g.vt1 + 1e-6
+
+def nested(w, other):
+	"""whether the narrower of the views of charts w and other is inside the wider"""
+	a, b = w.viewspan(), other.viewspan()
+	if b[1] - b[0] < a[1] - a[0]:
+		a, b = b, a
+	return b[0] - 1e-6 <= a[0] and a[1] <= b[1] + 1e-6
 
 w1.setmultitf(True)
 settle()
@@ -189,8 +198,8 @@ w2span = w2.pendinggeom(w2.datageom).vt1 - w2.pendinggeom(w2.datageom).t0
 for mover in (w1, panes[60]):
 	for _ in range(25):
 		pan(mover, -0.3, 1)
-		at = mover.viewhours()
-		check(all(shows(p, at) for p in panes.values()) and shows(w2, at), f"{m15.tfname(mover.datatf)} moved: all show its time")
+		bad = [m15.tfname(p.datatf) for p in [*panes.values(), w2] if p is not mover and not nested(p, mover)]
+		check(not bad, f"{m15.tfname(mover.datatf)} moved: the others nested with it {bad}")
 	check(all(abs(p.pendinggeom(p.datageom).vt1 - p.pendinggeom(p.datageom).t0 - spans[tf]) < 1e-6 for tf, p in panes.items()),
 		"the panes' scales kept")
 	check(abs(w2.pendinggeom(w2.datageom).vt1 - w2.pendinggeom(w2.datageom).t0 - w2span) < 1e-6, "and the window's")
@@ -204,12 +213,13 @@ g = p.pendinggeom(p.datageom)
 p.setdataview(g.panned((g.vt1 - g.t0) * -0.3, 0))
 w1.showdata(other)
 settle()
-check(shows(w2, p.viewhours()) and all(shows(q, p.viewhours()) for q in panes.values()), "followed where it is when they follow")
+check(all(nested(q, p) for q in [*panes.values(), w2] if q is not p), "followed where it is when they follow")
 
 # a chart that follows fits its prices to its candles as a scroll by hand
 # does, even when the time it follows is in view (Francisco, Dec 27)
 w1.setmultitf(False)
 settle()
+pan(w1, 0.02, 1)	# h4 with room past m15's view
 g = w2.pendinggeom(w2.datageom)
 mainwin.following = True	# moved by itself, not followed
 w2.setdataview((g.top + 3000, g.bot + 3000, g.t0, g.vt1))

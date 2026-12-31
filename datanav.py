@@ -24,11 +24,17 @@ GRIPCURSORS["ind"] = Qt.CursorShape.OpenHandCursor
 class DataNavMixin:
 	"""moving about a data chart: its view, axes, the margin and cut grips, panning, stepping"""
 	def pendinggeom(self, g):
-		"""g with the view the chart is to show (scrolls not drawn yet included)"""
+		"""g with the view the chart is to show (scrolls not drawn yet
+		included), its margin as large a share of it as in g, so its
+		points are where they will be drawn: a zoom keeps the time under
+		the mouse there"""
 		cur = copy.copy(g)
 		v = self.datazooms.get((*self.datakey, self.datashowntf))
 		cur.top, cur.bot, cur.t0, cur.vt1 = v or g.whole
 		cur.t1 = cur.vt1
+		if g.margin > 0 and g.drawnspan() > 0:
+			cur.margin = g.margin * cur.drawnspan() / g.drawnspan()
+			cur.t1 = cur.unshown(cur.shown(cur.vt1) + cur.margin)
 		return cur
 
 	def viewhours(self):
@@ -39,6 +45,15 @@ class DataNavMixin:
 			return None
 		cur = self.pendinggeom(g)
 		return cur.when(cur.X((cur.t0 + cur.vt1) / 2), cur.T)[0]
+
+	def viewspan(self):
+		"""the times (see Geom.when) at the start and end of the data
+		chart's view, None out of the data view"""
+		g = self.datageom
+		if not self.datamode or g is None or not g.ok or self.datakey is None:
+			return None
+		cur = self.pendinggeom(g)
+		return cur.when(cur.X(cur.t0), cur.T)[0], cur.when(cur.X(cur.vt1), cur.T)[0]
 
 	QUIET = 1000	# ms without scrolls or drags before the indicators are run on where the chart went
 
@@ -130,8 +145,8 @@ class DataNavMixin:
 			if not dy:
 				return True
 			f = 0.85 ** (dy / 120)
-			at, price = g.t(min(q.x(), g.X(g.vt1))), g.price(q.y())	# where the mouse is, as drawn
-			cur = self.pendinggeom(g)
+			cur = self.pendinggeom(g)	# where the mouse is in the view being made, not in the one drawn
+			at, price = cur.t(min(q.x(), cur.X(cur.vt1))), cur.price(q.y())	# (a burst is drawn once)
 			if axis == "z":
 				self.setdataview(cur.zoomedat(at, price, f))
 			else:

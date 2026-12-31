@@ -1,3 +1,13 @@
+	- Charts in sync keep the narrower view of the two inside the wider
+	  one, moved the least that does it (keepinside): an h4 chart (a
+	  pane, an HTF Graph) zoomed out or scrolled moves none of those that
+	  show a part of it, as the m1 chart under the HTF Graph; they slide
+	  along only when its edge gets to them. Return still moves them.
+	- Zooming a chart with room after its now (the panes of the multi-TF
+	  view) moved the time under the mouse, the h4 pane jumped: the zoom
+	  read the mouse in a view without that margin (pendinggeom), and
+	  in the view drawn instead of the one being made.
+	- test_tutorial: the keys of a step as macOS writes them (⇞).
 	- The mouse on the charts works in gestures, one flow of code each
 	  (util/gesture.py, as acme reads its mouse): a press (or a mode
 	  started from a menu: picking, Scale and Crop Panel, Hide Portion,

@@ -19,6 +19,7 @@ def check(cond, what):
 		raise AssertionError(what)
 	print("ok", what)
 
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import QApplication, QDialog
 app = QApplication.instance() or QApplication([])
 import sandbox
@@ -103,7 +104,8 @@ t.next()
 settle(15)
 check(t.done, "a step waiting for the data view, already on, is done")
 t.go(2)	# The day before
-check(t.step().do == "Previous" and t.status.text() == "Your turn…" and "PgUp" in t.where.text(),
+pgup = QKeySequence("PgUp").toString(QKeySequence.SequenceFormat.NativeText)	# ⇞ on macOS
+check(t.step().do == "Previous" and t.status.text() == "Your turn…" and pgup in t.where.text(),
 	f"the step says where its action is: {t.where.text()}")
 check(t.ring.target is not None, "the ring points at its button")
 w.prevact.trigger()

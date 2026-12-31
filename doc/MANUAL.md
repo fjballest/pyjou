@@ -1510,11 +1510,16 @@ it: its list and notes are closed (**List** and **Notes** open them). Its
 main window and the other synced ones: going to a day or week in any of
 them takes the others there, each staying on days or on weeks as it shows
 them, and on the data charts the crosshair of one shows in the others at
-the same time and price. Scrolling a continuous chart moves the others
-(and the panes of the multi-TF view) to show its time when they don't,
-with a few candles of room past it (three, or a tenth of the view) on
-the side they move to, and each one moves its prices to its candles as
-a scroll of its own does. A new window on the data is synced; one on a
+the same time and price. Scrolling or zooming a continuous chart moves
+the others (the panes of the multi-TF view and the HTF Graphs too) only
+as much as it takes to keep the narrower view of the two inside the
+wider: a chart that shows a part of an h4 one stays where it is while
+the h4 one is zoomed out or scrolled, and slides along only when its
+edge gets to it; one wider than the chart moved keeps all of it in
+view, with a few candles of room (three, or a tenth of the view) past
+it. Each one moves its prices to its candles as a scroll of its own
+does. **Return** (or a double click) on a chart moves the others to that
+time and price. A new window on the data is synced; one on a
 capture is not. In the data view, the menu of the **Window** button on the
 toolbar opens a new window in another time frame, on the same chart: this
 window and those it opened so are then laid out together, this one on the
