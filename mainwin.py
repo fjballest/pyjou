@@ -905,7 +905,8 @@ class PaneFocus(QObject):
 			for _, w in self.host.multiwins():
 				if isValid(w) and isValid(w.view) and obj is w.view.viewport():
 					sel = getattr(self.host, "joinsel", [])
-					if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+					if (ev.modifiers() & Qt.KeyboardModifier.ShiftModifier
+							and not w.view.takesshift(ev.position().toPoint())):
 						# shift-click: add to (or take out of) the charts to join
 						if not sel and getattr(self.host, "selected", None) is not None:
 							sel = [self.host.selected]
