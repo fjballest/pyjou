@@ -1,3 +1,7 @@
+	- The macOS menu bar was left with only the app menu after an HTF
+	  graph (or a multi-TF pane) was removed: its window's own menu bar,
+	  hidden, had taken the place of the main window's in the macOS menu
+	  bar and went with it. It is not a native one now (mkhosted).
 	- releaseprj: after a release the older releases lose their downloads
 	  (notes and tags stay) and the workflow's build artifacts go but
 	  for this release's, so they no longer fill the Actions storage.

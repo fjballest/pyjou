@@ -90,6 +90,9 @@ class PanesMixin:
 		a pane of the multi-TF view (for slot) or an inset (see insets.py)"""
 		import multitf
 		p = M.MainWindow(host=self)
+		# not native: put in this window, a native menu bar of its own would be
+		# this window's macOS menu bar, and gone with it (an empty one)
+		p.menuBar().setNativeMenuBar(False)
 		p.setWindowFlags(Qt.WindowType.Widget)
 		p.menuBar().hide()
 		p.statusBar().hide()
