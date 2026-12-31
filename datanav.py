@@ -5,7 +5,7 @@
 import copy
 from datetime import timedelta
 import time
-from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
 	QApplication, QGraphicsView, QToolTip
@@ -21,8 +21,37 @@ import mainwin as M
 GRIPCURSORS = {name: Qt.CursorShape.PointingHandCursor for name in dataview.BUTTONS}
 GRIPCURSORS["ind"] = Qt.CursorShape.OpenHandCursor
 
+class LowerShade:
+	"""the times of a candle shaded on the charts of lower time frames in
+	sync with its chart (see showlower): while it is held down on, or
+	from Show in Lower TFs till the next press"""
+	span = None	# its UTC start and end (s)
+	kept = False	# till the next press, else while held
+	charts = []	# the windows shaded
+
 class DataNavMixin:
 	"""moving about a data chart: its view, axes, the margin and cut grips, panning, stepping"""
+	def showlower(self, k, kept=False):
+		"""candle k of this chart shaded on the charts in sync with it (see
+		synccharts) of lower time frames, kept till the next press"""
+		g = self.datageom
+		droplower()
+		if g is None or not g.ok or k is None:
+			return
+		LowerShade.span, LowerShade.kept = g.barspan(k), kept
+		LowerShade.charts = [w for w in self.synccharts() if w.datamode and w.datageom is not None
+			and w.datageom.ok and w.datageom.tf < g.tf]
+		for w in LowerShade.charts:
+			w.view.viewport().update()
+
+	def lowershade(self):
+		"""the rects of this chart shaded (see showlower, ImageView.shadefn)"""
+		g = self.datageom
+		if self not in LowerShade.charts or not self.datamode or g is None or not g.ok:
+			return []
+		r = g.spanrect(*LowerShade.span)
+		return [QRectF(*r)] if r is not None else []
+
 	def pendinggeom(self, g):
 		"""g with the view the chart is to show (scrolls not drawn yet
 		included), its margin as large a share of it as in g, so its
@@ -514,6 +543,7 @@ class DataNavMixin:
 	def droppopup(self):
 		"""the popup of the candle held down on goes (see pangesture)"""
 		h, self.holding = self.holding, None
+		droplower(held=True)
 		if h is not None and h["shown"]:
 			QToolTip.hideText()
 			self.candletip = None
@@ -529,6 +559,7 @@ class DataNavMixin:
 		import dataview
 		h["shown"] = True
 		self.candletip = dataview.candletext(g, k)	# for the tests
+		self.showlower(k)
 		vp = self.view.viewport()
 		QToolTip.showText(vp.mapToGlobal(h["at"].toPoint()) + QPoint(14, -10), self.candletip, vp)
 
@@ -624,3 +655,13 @@ class DataNavMixin:
 			"first": lambda: self.jump(False), "last": lambda: self.jump(True),
 			"week": self.toggleweek, "up": lambda: self.climb(True), "down": lambda: self.climb(False),
 			"indicators": lambda: self.setindshown(not self.isindshown())}[what]()
+
+def droplower(held=False):
+	"""the candle shaded on the lower time frames no longer is (see
+	showlower); with held, only one shaded while held down on"""
+	if LowerShade.span is None or (held and LowerShade.kept):
+		return
+	charts, LowerShade.charts, LowerShade.span = LowerShade.charts, [], None
+	for w in charts:
+		if isValid(w):
+			w.view.viewport().update()

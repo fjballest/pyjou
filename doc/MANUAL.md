@@ -1293,7 +1293,12 @@ candle in view: open, high, low and close (in a narrow pane, under the
 title). Holding the mouse down still on a candle (with the select tool,
 off the drawings) shows a popup with its time, its open, high, low and
 close, and its ranges high to low and open to close, as absolute values;
-it goes when the mouse is let go or moved.
+it goes when the mouse is let go or moved. While it shows, the times of
+that candle are shaded on the charts of lower time frames that move with
+this one (the other panes of the multi-TF view, the HTF Graphs, the
+synced windows): the m1 candles an h1 candle is made of, say. **Show in
+Lower TFs** in the chart's right-click menu, on a candle, shades them
+the same way till the next click on a chart.
 
 ### Scaling a chart
 

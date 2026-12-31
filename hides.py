@@ -180,9 +180,9 @@ class HidesMixin:
 		return True
 
 	def addchartitems(self, m, at):
-		"""put Hide Portion, Mark Time and Mark Price (see markat) first in
-		menu m, when viewport point at is on the chart, off its drawings;
-		whether it was"""
+		"""put Hide Portion, Mark Time and Mark Price (see markat), and Show
+		in Lower TFs on a candle (see showlower), first in menu m, when
+		viewport point at is on the chart, off its drawings; whether it was"""
 		v = self.view
 		g = self.datageom
 		q = v.mapToScene(at)
@@ -196,7 +196,11 @@ class HidesMixin:
 				("Mark Time", "a vertical line here, across the chart, its time on the time axis",
 					lambda: self.markat(q, "time")),
 				("Mark Price", "a horizontal line here, across the chart, its price on the price axis",
-					lambda: self.markat(q, "price"))):
+					lambda: self.markat(q, "price")),
+				("Show in Lower TFs", "the times of this candle shaded on the charts of lower time frames, "
+					"till the next click", lambda: self.showlower(g.barat(q.x()), kept=True))):
+			if text == "Show in Lower TFs" and g.barat(q.x()) is None:
+				continue
 			a = QAction(text, m)
 			a.setToolTip(tip)
 			a.triggered.connect(fn)

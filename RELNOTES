@@ -1,3 +1,7 @@
+	- A candle held down on shades its times on the charts of lower time
+	  frames that move with it (the other panes, HTF Graphs, synced
+	  windows) while held; Show in Lower TFs in the chart's menu keeps
+	  that shade till the next click (showlower, ImageView.shadefn).
 	- The lower panes pushed along by an h4 pane scrolled were left out
 	  of it when its edge fell in a closed hour (17:00-18:00, a weekend)
 	  or past the days a pane has: the edge is taken to that of the

@@ -872,6 +872,7 @@ class DataModeMixin:
 		self.view.roomfn = self.chartroom
 		self.view.crossfn = self.crossohlc
 		self.view.crossxfn = self.crossmiddle
+		self.view.shadefn = self.lowershade
 		self.view.addedfn = self.newdrawn	# in the study drawn in
 		self.view.setsnap(self.snapohlc)
 		self.view.overfn = self.overgrips

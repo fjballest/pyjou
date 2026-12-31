@@ -21,6 +21,7 @@ import m15
 import chartview
 import capture
 import dataview
+import datanav
 
 import mainwin as M
 
@@ -593,7 +594,9 @@ class PanesMixin:
 	def panepress(self, ev):
 		"""any press on this chart, first (see ImageView.pressfn): on a pane
 		of the multi-TF view, it is the one selected; a shift-click may join
-		it to others instead (see joingesture)"""
+		it to others instead (see joingesture). A candle shaded on the lower
+		time frames no longer is (see showlower)"""
+		datanav.droplower()
 		if not self.ispane():
 			return
 		host = self.host or self

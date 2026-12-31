@@ -630,6 +630,22 @@ class Geom:
 		wall = int(self.bars[0][k])
 		return wall - m15.nyoffset(wall + 5 * 3600)
 
+	def barspan(self, k):
+		"""the UTC times (s) candle k starts and ends at"""
+		if self.periods:
+			return int(self.starts[k]), int(self.ends[k])
+		s = self.barutc(k)
+		return s, s + int(self.tf) * 60
+
+	def spanrect(self, s0, s1):
+		"""the part of the plot (x, y, w, h) the UTC times s0 to s1 are
+		drawn on, None when out of it"""
+		x0 = max(self.X(self.tx(s0)), self.L)
+		x1 = min(self.X(self.tx(s1)), self.L + self.pw)
+		if x1 <= x0:
+			return None
+		return x0, self.T, x1 - x0, self.ph
+
 	def ohlc(self, k):
 		"""(open, high, low, close) of candle k"""
 		return tuple(float(self.bars[j][k]) for j in (1, 2, 3, 4))

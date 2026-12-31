@@ -1245,7 +1245,11 @@ Days are tagged with their condition (`MainWindow.findmoves` in
 on its first line; `dataentry` adds it); `upaway`/`downaway` (`Model.away`) is a day trending away from 09:30, tagged with the groups it is in (`trendaway`), and `upbig`/`downbig` (`Model.big`, the whole session, `bigtrend`); `chopping` is a consolidation
 with `chop` swings and `wicks` of its candles' ranges, matched by
 `is consolidation` through `GROUPS`. `pangesture` shows `dataview.candletext` of the candle held down on
-(`Geom.barat`); `paintitle` adds the prices of `Geom.lastbar` to the
+(`Geom.barat`), and shades its times (`Geom.barspan`) on the `synccharts` of
+lower time frames till let go (`showlower`, `LowerShade`; `lowershade` is the
+view's `shadefn`, `drawshade` multiplies `SHADE` over the image, so its white
+goes grey and its candles stay; `Geom.spanrect`); Show in Lower TFs
+(`addchartitems`) keeps it till the next press (`panepress`, `droplower`); `paintitle` adds the prices of `Geom.lastbar` to the
 title. `multiendof(key)` is the end:
 `indcuts[key]` (Earlier and Later, `multistep`, or the host's own cut
 grip), a while after the exit of `tradeshown` on its day (`tradeend(key,
