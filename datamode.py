@@ -649,6 +649,13 @@ class DataModeMixin:
 		self.datazooms[(kind, d, tf)] = (*p, h0, h1)
 		self.showdata(key, force=True)
 
+	def redrawlater(self):
+		"""a gesture on the chart is over: the chart shown as asked meanwhile
+		(see showdata)"""
+		r, self.redrawn = self.redrawn, None
+		if r is not None and isValid(self):
+			self.showdata(*r)
+
 	def showdata(self, key, force=False):
 		"""show the chart of data row key, drawn from its candles"""
 		if not self.datamode:
@@ -659,6 +666,9 @@ class DataModeMixin:
 			and getattr(self, "multiweek", None) is not None)	# the day shown, picked when its week is: the day, now
 		if key == self.datakey and not force and self.view.hasimage() and not self.dayagain:
 			self.datapanel.select(key)
+			return
+		if self.view.keepsimage():	# a gesture is changing its drawings: drawn once it ends (redrawlater)
+			self.redrawn = (key, force)
 			return
 		if key != self.datakey:
 			self.savenotes()

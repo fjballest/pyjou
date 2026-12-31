@@ -80,7 +80,7 @@ space(False)
 line = v.shapes()[-1]
 a, b = ends(line)
 check(line.kind == "line" and abs(a.x() - b.x()) < 1e-6 and v.drawing is None, "drawn plumb")
-check(not v.spaceheld and w.drawbar.quickbar is None, "let go: no tools")
+check(not v.ingesture() and w.drawbar.quickbar is None, "let go: no tools")
 
 # without space it follows the mouse
 w.toolacts["line"].trigger()

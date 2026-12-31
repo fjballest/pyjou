@@ -18,6 +18,7 @@ import numpy as np
 
 import dataview
 import mainwin as M
+from util import gesture
 from util.drawing import DRAWVERSION
 
 MINPICK = 3	# pixels of the chart a part to hide takes at least
@@ -159,7 +160,7 @@ class HidesMixin:
 		True when taken"""
 		v = self.view
 		g = self.datageom
-		if g is None or v.nomenu or v.drawing is not None or v.tool != "select":
+		if g is None or v.drawing is not None or v.tool != "select":
 			return False
 		i = self.hideat(v.mapToScene(ev.pos()))
 		if i is not None:
@@ -205,53 +206,47 @@ class HidesMixin:
 		return True
 
 	def hidestart(self, x):
-		"""pick the part to hide from scene x of the chart: the next click ends it"""
+		"""pick the part to hide from scene x of the chart: the next click
+		ends it, left or right of there (a right click or Esc: none)"""
 		self.hiding = {"key": self.hideskey(), "x": x}
 		self.showcuts((x, x))
+		gesture.router().begin(self.view, self.hidepicking())
 
-	def hidemouse(self, ev):
-		"""the mouse on a data chart, for its hidden times: the second click
-		of a part to hide, a click on a handle. True when taken"""
-		t = ev.type()
-		if t == QEvent.Type.ContextMenu:
-			if getattr(self, "eatmenu", False):
-				self.eatmenu = False
-				return True
-			if self.hiding is not None:	# a right click: no part hidden
+	def hidepicking(self):
+		"""the gesture of hidestart: the part follows the mouse till a click"""
+		ev = yield
+		try:
+			while self.hiding is not None:
+				if gesture.iscancel(ev):
+					return
+				if ev is not None and ev.type() in gesture.MOUSE:
+					x = self.view.mapToScene(gesture.at(ev)).x()
+					if gesture.ispress(ev):
+						self.hidepicked(x)
+						return (yield from self.view.holdon(ev))
+					self.showcuts((self.hiding["x"], x))
+					ev = yield
+				else:
+					ev = yield gesture.PASS
+			return gesture.AGAIN	# ended from elsewhere
+		finally:
+			if self.hiding is not None:
 				self.hiding = None
 				self.showcuts()
-				return True
-			return self.hidemenu(ev)
-		q = self.view.mapToScene(ev.position().toPoint())
-		if self.hiding is not None:
-			if t == QEvent.Type.MouseMove:
-				self.showcuts((self.hiding["x"], q.x()))
-				return False
-			if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
-				if ev.button() == Qt.MouseButton.LeftButton:
-					self.hidepicked(q.x())
-				else:
-					self.hiding = None
-					self.eatmenu = ev.button() == Qt.MouseButton.RightButton
-					self.showcuts()
-				self.hideheld = True
-				return True
-		if getattr(self, "hideheld", False):	# the click taken: its moves and release too
-			if t == QEvent.Type.MouseButtonRelease:
-				self.hideheld = False
-			return True
-		if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and ev.button() == Qt.MouseButton.LeftButton:
-			i = self.hideat(q)
-			if i is not None and self.view.tool == "select":
-				self.hideheld = True
-				self.hidetoggle(i)
-				return True
-		if t == QEvent.Type.MouseMove and not ev.buttons():
-			over = self.hideat(q) is not None
-			if over != getattr(self, "hidecursor", False):
-				self.hidecursor = over
-				if over:
-					self.view.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
-				else:
-					self.view.viewport().unsetCursor()
-		return False
+
+	def hidehandle(self, ev):
+		"""a click on the handle of a part hidden, with the select tool,
+		shows it again, or hides it again"""
+		if not self.datamode or self.view.tool != "select" or not gesture.ispress(ev):
+			return False
+		i = self.hideat(self.view.mapToScene(gesture.at(ev)))
+		if i is None:
+			return False
+		self.hidetoggle(i)
+		return (yield from self.view.holdon(ev))
+
+	def hidehover(self, ev):
+		"""the mouse over the handle of a part hidden: the hand (after the
+		view's own cursor, see charthover)"""
+		if self.hideat(self.view.mapToScene(ev.position().toPoint())) is not None:
+			self.view.viewport().setCursor(Qt.CursorShape.PointingHandCursor)

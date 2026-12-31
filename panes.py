@@ -13,7 +13,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
 	QApplication, QMenu, QMessageBox, QFrame, QSplitter, QToolBar, QVBoxLayout
 )
-from util import look
+from util import gesture, look
 from util.drawbar import DrawBar
 from util.upath import samepath
 from shiboken6 import isValid
@@ -145,7 +145,6 @@ class PanesMixin:
 					w = keep.pop(slot, None) or self.mkpane(slot)
 					self.panes[slot] = w
 					fl.addWidget(w)
-				w.view.viewport().installEventFilter(self.focusfilter)
 				f.installEventFilter(self.focusfilter)	# the menu of the layout, on the right button
 				self.frames[w] = f
 				self.handles[w] = M.PaneHandle(f, self, slot)
@@ -584,6 +583,44 @@ class PanesMixin:
 				return max(days)
 		days = [k for k in keys if k[0] == "d"]
 		return max(days) if days else None
+
+	def ispane(self):
+		"""whether this chart is a pane of a multi-TF view shown (its host's
+		own chart too)"""
+		host = self.host or self
+		return host.multion() and any(w is self for _, w in host.multiwins())
+
+	def panepress(self, ev):
+		"""any press on this chart, first (see ImageView.pressfn): on a pane
+		of the multi-TF view, it is the one selected; a shift-click may join
+		it to others instead (see joingesture)"""
+		if not self.ispane():
+			return
+		host = self.host or self
+		self.selectedbefore = getattr(host, "selected", None)
+		if not ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+			host.joinsel = [self]
+		host.selectpane(self)
+
+	def joingesture(self, ev):
+		"""a shift-click on a pane of the multi-TF view, not for its drawings
+		(their gestures go first): it is added to the charts to join, or
+		taken out of them"""
+		shift = ev.modifiers() & Qt.KeyboardModifier.ShiftModifier
+		if not shift or not self.ispane() or self.view.tool != "select" or not gesture.isfirst(ev):
+			return False
+		host = self.host or self
+		sel = getattr(host, "joinsel", [])
+		was = getattr(self, "selectedbefore", None)
+		if not sel and was is not None:
+			sel = [was]
+		if self in sel and len(sel) > 1:
+			sel = [x for x in sel if x is not self]
+		elif self not in sel:
+			sel = sel + [self]
+		host.joinsel = sel
+		host.selectpane(self)
+		return (yield from self.view.holdon(ev))
 
 	def selectpane(self, w):
 		"""pane w (or this window) is the one the draw bar, Undo, Redo and

@@ -70,7 +70,7 @@ far = QApplication.startDragDistance() + 20
 
 def press(tool, d):
 	"""tool started with a press and a release d pixels off, magnet on"""
-	v.cancelfib()
+	v.canceldrawing()
 	v.settool(tool)
 	a = v.mapFromScene(QPointF(g.W * 0.4, g.H * 0.5))
 	QTest.mousePress(vp, L, NO, a)
@@ -81,13 +81,13 @@ def press(tool, d):
 v.setmagnet(True)
 for d in (0, 1, 2, 3):
 	press("fib", d)
-	check(v.fibstep == "p2", f"a fib: a click {d} px off is the first point")
+	check(v.drawstep == "p2", f"a fib: a click {d} px off is the first point")
 press("fib", far)
-check(v.fibstep == "right", "a fib: a drag is the first and second points")
+check(v.drawstep == "right", "a fib: a drag is the first and second points")
 for d in (1, 3):
 	press("line", d)
 	check(v.drawstep == "p2", f"a line: a click {d} px off is the first point")
-v.cancelfib()
+v.canceldrawing()
 press("line", far)
 check(v.drawing is None and v.drawstep is None, "a line: a drag draws it")
 print("ALL OK")

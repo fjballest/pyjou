@@ -2,11 +2,13 @@
 # over the image, its points can be dragged, a click on a segment adds a
 # point there, a right click on a point removes it, a double click (or
 # Return) keeps the result and Esc drops it. It works on the view from
-# outside, with event filters, so viewer.py (shared with pylg) is untouched.
+# outside, as a gesture of its own (util/gesture.py) that takes the mouse
+# and the keys while it lasts.
 from PySide6.QtCore import QEvent, QLineF, QObject, QPointF, Qt
 from PySide6.QtGui import QBrush, QColor, QPainterPath, QPen
 from PySide6.QtWidgets import QGraphicsPathItem
 from shiboken6 import isValid
+from util import gesture
 
 COLOR = QColor("#e53935")
 GRAB = 8	# how near, in screen pixels, a click must be to a point or segment
@@ -22,8 +24,7 @@ class ProfileEditor(QObject):
 		self.drag = None	# the index of the point being dragged
 		self.line = self.marks = None
 		self.redraw()
-		view.viewport().installEventFilter(self)
-		view.installEventFilter(self)
+		gesture.router().begin(view, view.modegesture(lambda: self.done is not None, self.handle), wheel=True)
 
 	def scale(self):
 		"""scene units per screen pixel"""
@@ -95,15 +96,16 @@ class ProfileEditor(QObject):
 			x = min(x, self.pts[i+1].x() - 1)
 		self.pts[i] = QPointF(x, min(max(p.y(), r.top()), r.bottom()))
 
-	def eventFilter(self, obj, ev):
+	def handle(self, ev):
+		"""an event while editing: whether it took it"""
 		t = ev.type()
-		if obj is self.view:
-			if t == QEvent.Type.KeyPress and ev.key() == Qt.Key.Key_Escape:
-				self.finish(False)
-				return True
-			if t == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-				self.finish(True)
-				return True
+		if t == QEvent.Type.KeyPress and ev.key() == Qt.Key.Key_Escape:
+			self.finish(False)
+			return True
+		if t == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+			self.finish(True)
+			return True
+		if t in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease, QEvent.Type.ShortcutOverride):
 			return False
 		if t == QEvent.Type.MouseButtonDblClick:
 			self.finish(True)
@@ -135,16 +137,13 @@ class ProfileEditor(QObject):
 		if t == QEvent.Type.MouseButtonRelease and self.drag is not None:
 			self.drag = None
 			return True
-		if t == QEvent.Type.ContextMenu:
-			return True	# the right button removes points here
 		if t == QEvent.Type.Wheel:
 			self.redraw()	# the marks keep their size on the screen
 		return False
 
 	def finish(self, keep):
 		"""stop editing: done gets the points kept, or None"""
-		self.view.viewport().removeEventFilter(self)
-		self.view.removeEventFilter(self)
+		gesture.router().cancel(self.view)
 		for it in (self.line, self.marks):
 			if it is not None and isValid(it) and it.scene() is not None:
 				it.scene().removeItem(it)

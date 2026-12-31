@@ -1,0 +1,214 @@
+#
+# headless tests: QT_QPA_PLATFORM=offscreen python3 tests/test_gestures.py
+# The mouse works in gestures (util/gesture.py): a press starts one, and
+# it gets every event and key of its window till it is done. Here with
+# events as a real mouse and keyboard send them: the shift key pressed and
+# let go, moves with modifiers, the chart drawn again meanwhile, moves
+# into another chart. A session as Francisco works: drawing on an m1
+# chart with a graph in a graph, and in the H1 and H4 panes of a multi-TF
+# window of the same journal.
+#
+import faulthandler
+faulthandler.dump_traceback_later(150, exit=True)
+import os
+import sys
+import tempfile
+from datetime import date
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
+os.environ["HOME"] = tempfile.mkdtemp()
+
+import numpy as np
+
+def check(cond, what):
+	if not cond:
+		raise AssertionError(what)
+	print("ok", what)
+
+from PySide6.QtWidgets import QApplication
+app = QApplication(sys.argv)
+import sandbox
+import m15
+import mainwin
+import query
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
+from PySide6.QtTest import QTest
+from util import gesture
+
+# a journal of 10 trading days of m1 candles (m15 made from them)
+days = [n for n in range(query.dayn(date(2026, 3, 2)), query.dayn(date(2026, 3, 16))) if (n + 3) % 7 < 5]
+J = tempfile.mkdtemp()
+rows = []
+for k, n in enumerate(days):
+	for c in range(23 * 60):
+		wall = n * 86400 + (-6 * 3600) + c * 60
+		t = wall - m15.nyoffset(wall + 5 * 3600)
+		p = 1000 + 40 * np.sin((k * 1380 + c) / 300.0) + k
+		rows.append([t, p, p + 1, p - 1, p + 0.25])
+rows = np.array(rows, dtype=float)
+m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 1)), rows)
+m15.writerows(os.path.join(J, m15.filename("MNQ", rows[0][0], 15)), m15.resample(rows, 15))
+
+E = QEvent.Type
+L, R, NB = Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton, Qt.MouseButton.NoButton
+NO, SH = Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier
+WAIT = QApplication.doubleClickInterval() + 100
+
+def mouse(w, t, pos, button=NB, held=NB, mods=NO):
+	"""a mouse event at pos of widget w, as Qt sends them"""
+	app.sendEvent(w, QMouseEvent(t, QPointF(pos), QPointF(w.mapToGlobal(pos)), button, held, mods))
+
+def click(w, pos, mods=NO, button=L):
+	mouse(w, E.MouseButtonPress, pos, button, button, mods)
+	mouse(w, E.MouseButtonRelease, pos, button, NB, mods)
+	app.processEvents()
+
+def moves(w, a, b, mods=NO, n=8):
+	for i in range(1, n + 1):
+		mouse(w, E.MouseMove, a + (b - a) * (i / n), NB, NB, mods)
+	app.processEvents()
+
+def key(t, k, mods=NO, to=None):
+	"""a key, to the widget with the focus (as Qt sends it), whatever it is"""
+	to = to or QApplication.focusWidget() or app.activeWindow()
+	app.sendEvent(to, QKeyEvent(t, k, mods))
+
+def settle(n=15):
+	for _ in range(n):
+		QTest.qWait(50)
+
+def lines(v):
+	return [s for s in v.shapes() if s.kind == "line"]
+
+# the big m1 window, with an h1 graph in a graph
+mainwin.recentjournals = lambda: [J]
+w = mainwin.MainWindow(J)
+w.resize(1500, 900)
+w.show()
+w.setdatamode(True)
+last = ("d", m15.Data.daydate(days[-1]))
+w.pickdata(last, force=True)
+w.setdatatf(1)
+settle()
+vp = w.view.viewport()
+ins = w.mkinset(QRect(vp.width() - 520, 40, 480, 380), 60)
+settle()
+check(w.insetwins() == [ins], "an h1 graph on the m1 chart")
+
+# a line on the m1 chart, from a click to a shift-click, the chart drawn
+# again in between (as when its indicators come back)
+v, g = w.view, w.datageom
+a = v.mapFromScene(QPointF(g.L + g.pw * 0.2, g.T + g.ph * 0.5))
+b = a + QPoint(160, 25)
+v.settool("line")
+click(vp, a)
+check(v.ingesture() and v.drawstep == "p2", "a click: the first point")
+key(E.KeyPress, Qt.Key.Key_Shift, SH)
+moves(vp, a, b, SH)
+w.showdata(w.datakey, force=True)	# drawn again meanwhile: once the line is done
+check(v.drawing is not None, "the line stays while the chart is to be drawn again")
+click(vp, b, SH)
+key(E.KeyRelease, Qt.Key.Key_Shift)
+QTest.qWait(WAIT)
+settle(4)
+ls = lines(v)
+check(len(ls) == 1 and not v.ingesture(), "a shift-click: the second point")
+h = ls[0].handles()
+check(abs(h[0].y() - h[1].y()) < 0.5 and abs(h[0].x() - h[1].x()) > 50, "kept level by shift")
+
+# the wheel on the graph in a graph scrolls it, not the chart under it
+iv, ivp = ins.view, ins.view.viewport()
+before, ibefore = w.datageom.view(), ins.datageom.view()
+c = ivp.rect().center()
+for _ in range(3):
+	app.sendEvent(ivp, QWheelEvent(QPointF(c), QPointF(ivp.mapToGlobal(c)), QPoint(0, 0), QPoint(0, 120), NB, NO,
+		Qt.ScrollPhase.NoScrollPhase, False))
+	app.processEvents()
+settle(6)
+check(w.datageom.view() == before, "the m1 chart stays where it was")
+check(ins.datageom.view() != ibefore, "the h1 graph zoomed")
+
+# a line drawn on the graph in a graph, space held for level
+ig = ins.datageom
+ia = iv.mapFromScene(QPointF(ig.L + ig.pw * 0.3, ig.T + ig.ph * 0.4))
+ib = ia + QPoint(120, 30)
+iv.settool("line")
+click(ivp, ia)
+key(E.KeyPress, Qt.Key.Key_Space)	# to whatever has the focus: the gesture takes it
+moves(ivp, ia, ib)
+click(ivp, ib)
+key(E.KeyRelease, Qt.Key.Key_Space)
+QTest.qWait(WAIT)
+settle(4)
+il = lines(iv)
+check(len(il) == 1 and len(lines(v)) == 1, "a line on the h1 graph, none more on the m1 chart")
+h = il[0].handles()
+check(abs(h[0].y() - h[1].y()) < 0.5, "kept level by space")
+
+# the multi-TF window: a CE fib in its H1 pane, clicks with a wobble
+m = mainwin.MainWindow(J)
+mainwin.windows.append(m)
+m.resize(1500, 900)
+m.show()
+m.setdatamode(True)
+m.pickdata(last, force=True)
+m.setmultitf(True)
+settle(30)
+h1 = next(p for p in m.panes.values() if p.datatf == 60)
+h4 = next(p for p in m.panes.values() if p.datatf == 240)
+v1, vp1, g1 = h1.view, h1.view.viewport(), h1.datageom
+p1 = v1.mapFromScene(QPointF(g1.L + g1.pw * 0.3, g1.T + g1.ph * 0.3))
+p2 = p1 + QPoint(140, 90)
+v1.setmagnet(True)
+v1.settool("fib")
+mouse(vp1, E.MouseButtonPress, p1, L, L)
+mouse(vp1, E.MouseMove, p1 + QPoint(1, 1), NB, L)
+mouse(vp1, E.MouseButtonRelease, p1 + QPoint(1, 1), L)
+check(v1.drawstep == "p2", "a fib: a click with a wobble is its first point")
+moves(vp1, p1, p2)
+h1.showdata(h1.datakey, force=True)
+click(vp1, p2)
+check(v1.drawstep == "right", "the second point, though the pane was to be drawn again")
+moves(vp1, p2, p2 + QPoint(80, 0))
+click(vp1, p2 + QPoint(80, 0))
+QTest.qWait(WAIT)
+settle(4)
+check([s.kind for s in v1.shapes()].count("fib") == 1 and not v1.ingesture(), "the fib is drawn")
+
+# a line in H1 whose second point is clicked over the H4 pane: it stays
+# H1's, at its edge; H4 starts nothing and no pane is joined
+joined = list(m.joinsel)
+n1, n4 = len(lines(v1)), len(h4.view.shapes())	# the m1 line shows on H1 too
+v1.settool("line")
+q = v1.mapFromScene(QPointF(g1.L + g1.pw * 0.5, g1.T + g1.ph * 0.6))
+click(vp1, q)
+vp4 = h4.view.viewport()
+o = vp4.rect().center()
+moves(vp4, o - QPoint(40, 0), o, SH)
+click(vp4, o, SH)
+QTest.qWait(WAIT)
+settle(4)
+check(len(lines(v1)) == n1 + 1 and len(h4.view.shapes()) == n4, "the line is H1's, none on H4")
+check(m.joinsel == joined, "no pane joined by that shift-click")
+
+# Esc drops a drawing, the right button too, with no menu
+v1.settool("line")
+click(vp1, q)
+key(E.KeyPress, Qt.Key.Key_Escape)
+check(v1.drawing is None and not v1.ingesture() and len(lines(v1)) == n1 + 1, "Esc drops it")
+v1.settool("line")
+click(vp1, q)
+moves(vp1, q, q + QPoint(50, 50))
+click(vp1, q + QPoint(50, 50), button=R)
+check(v1.drawing is None and not gesture.router().active() and len(lines(v1)) == n1 + 1, "the right button drops it")
+
+# on the select tool, a shift-click off the drawings still joins panes
+v1.settool("select")
+click(vp1, v1.mapFromScene(QPointF(g1.L + g1.pw * 0.8, g1.T + g1.ph * 0.9)))
+click(vp4, vp4.rect().center() + QPoint(0, 100), SH)
+check(set(m.joinsel) == {h1, h4}, "a shift-click joins H4 to H1")
+print("ALL OK")
+os._exit(0)

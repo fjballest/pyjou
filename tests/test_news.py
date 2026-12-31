@@ -111,7 +111,7 @@ def wheel(x, y, dy):
 	pos = QPointF(w.view.mapFromScene(QPointF(x, y)))
 	ev = QWheelEvent(pos, QPointF(w.view.viewport().mapToGlobal(pos.toPoint())), QPoint(0, 0), QPoint(0, dy),
 		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
-	return w.eventFilter(w.view.viewport(), ev)
+	return app.sendEvent(w.view.viewport(), ev)	# as Qt sends it: the gestures first (util/gesture.py)
 check(wheel(g.L + g.pw + 20, g.Y(1020), 120), "a scroll on the price axis taken")
 z = w.datageom
 check(z.view() is not None and z.top - z.bot < g.top - g.bot, "the prices zoomed in")
@@ -137,7 +137,7 @@ def hwheel(x, y, dx):
 	pos = QPointF(w.view.mapFromScene(QPointF(x, y)))
 	ev = QWheelEvent(pos, QPointF(w.view.viewport().mapToGlobal(pos.toPoint())), QPoint(0, 0), QPoint(dx, 0),
 		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
-	return w.eventFilter(w.view.viewport(), ev)
+	return app.sendEvent(w.view.viewport(), ev)	# as Qt sends it: the gestures first (util/gesture.py)
 g = w.datageom
 w0, w1 = g.whole[2], g.whole[3]
 span, pspan = (w1 - w0) * 0.3, (g.whole[0] - g.whole[1]) * 0.5
@@ -296,7 +296,7 @@ def mouse(kind, x, y, buttons):
 	pos = QPointF(w.view.mapFromScene(QPointF(x, y)))
 	ev = QMouseEvent(kind, pos, QPointF(w.view.viewport().mapToGlobal(pos.toPoint())), Qt.MouseButton.LeftButton, buttons,
 		Qt.KeyboardModifier.NoModifier)
-	return w.eventFilter(w.view.viewport(), ev)
+	return app.sendEvent(w.view.viewport(), ev)	# as Qt sends it: the gestures first (util/gesture.py)
 x0, y0 = z.L + z.pw / 2, z.T + z.ph / 2
 mouse(QEvent.Type.MouseButtonPress, x0, y0, Qt.MouseButton.LeftButton)
 check(mouse(QEvent.Type.MouseMove, x0 + 200, y0 + 100, Qt.MouseButton.LeftButton), "a drag on the chart taken")

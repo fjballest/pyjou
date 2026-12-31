@@ -146,7 +146,7 @@ a = v.mapFromScene(line.handles()[0])
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtCore import QEvent, QPointF
 def move(p, mods):
-	v.mouseMoveEvent(QMouseEvent(QEvent.Type.MouseMove, QPointF(p), QPointF(vp.mapToGlobal(p)), Qt.MouseButton.NoButton,
+	app.sendEvent(vp, QMouseEvent(QEvent.Type.MouseMove, QPointF(p), QPointF(vp.mapToGlobal(p)), Qt.MouseButton.NoButton,
 		Qt.MouseButton.LeftButton, mods))
 QTest.mousePress(vp, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
 move(QPoint(end.x() + 40, a.y() + 15), Qt.KeyboardModifier.ShiftModifier)

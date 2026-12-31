@@ -12,11 +12,11 @@
 # MainWindow, mainwin.py.
 #
 from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, QSize, Qt, QTimer
-from PySide6.QtGui import QAction, QPainter
+from PySide6.QtGui import QAction, QCursor, QPainter
 from PySide6.QtWidgets import QFrame, QMenu, QRubberBand, QToolButton, QWidget
 from shiboken6 import isValid
 
-from util import look
+from util import gesture, look
 import dataview
 import m15
 
@@ -31,8 +31,6 @@ INSETMINW = 300 - dataview.PLOTMARGINS[0] - dataview.PLOTMARGINS[1] + 2 * INSETE
 INSETMINH = 300 - dataview.PLOTMARGINS[2] - dataview.PLOTMARGINS[3] + 2 * INSETEDGE
 FITTRIES = 4	# times an inset puts its chart again, drawn at its new size, till its plot fills it
 INSETCLICK = 8	# pixels a drag takes at least to be a rectangle, not a click
-INSETMOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
-	QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu)
 
 def fitrect(r, area, minw, minh):
 	"""rectangle r (QRect) grown to minw by minh at least, keeping its
@@ -144,6 +142,9 @@ class InsetFrame(QFrame):
 			self.host.keepinsetrect(self.chart)
 		ev.accept()
 
+	def wheelEvent(self, ev):
+		ev.accept()	# what its chart doesn't take stays here: the chart under it doesn't move
+
 class InsetsMixin:
 	"""charts of higher time frames inset on the data chart (Graph In Graph)"""
 	def insetwins(self):
@@ -197,50 +198,49 @@ class InsetsMixin:
 		return True
 
 	def insetstart(self):
-		"""drag the rectangle of a new inset"""
-		self.insetpick = {"from": None, "band": QRubberBand(QRubberBand.Shape.Rectangle, self.view.viewport())}
+		"""drag the rectangle of a new inset (a right click or Esc cancels)"""
+		self.insetpick = QRubberBand(QRubberBand.Shape.Rectangle, self.view.viewport())
 		self.view.viewport().setCursor(Qt.CursorShape.CrossCursor)
 		self.statusBar().showMessage("Drag the rectangle for the HTF graph (a right click cancels)")
+		gesture.router().begin(self.view, self.insetdrag())
 
 	def insetend(self):
-		pick, self.insetpick = self.insetpick, None
-		if pick is not None:
-			pick["band"].hide()
-			pick["band"].deleteLater()
+		band, self.insetpick = self.insetpick, None
+		if band is not None:
+			band.hide()
+			band.deleteLater()
 		self.view.viewport().unsetCursor()
 		self.statusBar().clearMessage()
 
-	def insetmouse(self, ev):
-		"""the mouse on the chart while the rectangle of an inset is dragged
-		(see insetstart): taken"""
-		pick = self.insetpick
-		t = ev.type()
-		if t == QEvent.Type.ContextMenu:
-			self.insetend()
-			return True
-		at = ev.position().toPoint()
-		if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick):
-			if ev.button() != Qt.MouseButton.LeftButton:
+	def insetdrag(self):
+		"""the gesture of insetstart: a drag for the rectangle, then its time
+		frame picked"""
+		band = self.insetpick
+		try:
+			ev = yield
+			while not gesture.ispress(ev):
+				if gesture.iscancel(ev) or self.insetpick is not band:
+					return
+				ev = yield (None if ev is not None and ev.type() in gesture.MOUSE else gesture.PASS)
+			start = gesture.at(ev)
+			band.setGeometry(QRect(start, QSize()))
+			band.show()
+			r = QRect(start, start)
+			while not gesture.letgo(ev):
+				ev = yield
+				if gesture.iscancel(ev):
+					return
+				if ev is not None and ev.type() in gesture.MOUSE:
+					r = QRect(start, gesture.at(ev)).normalized()
+					band.setGeometry(r)
+			gpos = ev.globalPosition().toPoint() if ev is not None and ev.type() in gesture.MOUSE else QCursor.pos()
+		finally:
+			if self.insetpick is band:
 				self.insetend()
-				self.eatmenu = ev.button() == Qt.MouseButton.RightButton	# its menu too (see hidemouse)
-				return True
-			pick["from"] = at
-			pick["band"].setGeometry(QRect(at, QSize()))
-			pick["band"].show()
-			return True
-		if pick["from"] is None:
-			return True
-		r = QRect(pick["from"], at).normalized()
-		if t == QEvent.Type.MouseMove:
-			pick["band"].setGeometry(r)
-			return True
-		gpos = ev.globalPosition().toPoint()
-		self.insetend()
 		if r.width() < INSETCLICK or r.height() < INSETCLICK:
-			return True
+			return
 		r = fitrect(r, self.view.viewport().rect(), INSETMINW, INSETMINH)
 		QTimer.singleShot(0, lambda: self.insetpicked(r, gpos))	# after the release
-		return True
 
 	def insetpicked(self, r, gpos):
 		"""rectangle r of the viewport picked for a new inset, its time

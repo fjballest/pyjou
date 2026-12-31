@@ -8,9 +8,10 @@ import time
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt, QTimer
 from PySide6.QtGui import QCursor
 from PySide6.QtWidgets import (
-	QApplication, QToolTip
+	QApplication, QGraphicsView, QToolTip
 )
 from shiboken6 import isValid
+from util import gesture
 import indicators
 import dataview
 
@@ -222,49 +223,73 @@ class DataNavMixin:
 		title of the data chart (see dataview.paintindkey)"""
 		return self.onkey(ev, dataview.indkeyrect)
 
-	def tfkeyclick(self, ev):
-		"""the key of the time frame in the title: a click shows the time
-		frames under it, to pick another (see tfaction). True when taken"""
-		t = ev.type()
-		if t not in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick, QEvent.Type.MouseButtonRelease):
+	def gripgesture(self, ev):
+		"""a press on what the title, the axes and the top of a data chart
+		hold: the key of its time frame (a menu of others), of its
+		indicators (their menu; a drag takes them to another chart), its
+		buttons (see pressbutton), and, with the select tool, the grip of
+		the indicators' last candle (see cutgesture) and of the room right
+		of the last candle (see margingesture)"""
+		if not self.datamode or ev.button() != Qt.MouseButton.LeftButton or not gesture.ispress(ev):
 			return False
-		if not self.onkey(ev, dataview.tfkeyrect):
-			return False
-		if t == QEvent.Type.MouseButtonPress and ev.button() == Qt.MouseButton.LeftButton:
+		if self.onkey(ev, dataview.tfkeyrect):
 			a = self.tfaction(self.view)
 			if a is not None:
 				r = dataview.tfkeyrect(self.datageom)
 				self.popup(a.menu(), self.view.viewport().mapToGlobal(self.view.mapFromScene(r.bottomLeft())))
+			return (yield from self.view.holdon(ev))
+		if self.onindkey(ev):
+			return (yield from self.indkeygesture(ev))
+		b = self.buttonunder(ev)
+		if b is not None:
+			self.pressbutton(b)
+			return (yield from self.view.holdon(ev))
+		if self.view.tool != "select" or ev.type() != QEvent.Type.MouseButtonPress:
+			return False
+		if self.oncut(ev):
+			return (yield from self.cutgesture(ev))
+		if self.ongrip(ev):
+			return (yield from self.margingesture(ev))
+		return False
+
+	def gripdouble(self, ev):
+		"""a double click on the grip of the room right of the last candle
+		gives it back to the indicators; on the grip of their last candle,
+		puts it back at the last candle. True when taken"""
+		if self.ongrip(ev):
+			self.setmarginshare(None)
+			self.redrawall()
+			return True
+		if not self.oncut(ev):
+			return False
+		host = self.host or self
+		if host.multion():	# the indicators back at this pane's last candle
+			self.indcuts[self.datakey] = self.multinow()
+			self.showdata(self.datakey, force=True)
+			host.multititles()
+			return True
+		self.indcuts.pop(self.datakey, None)
+		self.showdata(self.datakey, force=True)
 		return True
+
+	def indkeygesture(self, ev):
+		"""the key of the indicators in the title: a click shows their menu
+		under it, a drag takes them, with their settings, to another chart
+		(see dragindicators)"""
+		at = gesture.at(ev)
+		while not gesture.letgo(ev):
+			ev = yield
+			if gesture.ismove(ev) and (gesture.at(ev) - at).manhattanLength() >= QApplication.startDragDistance():
+				self.showhot(None)
+				self.dragindicators()	# it takes the release
+				return
+		r = dataview.indkeyrect(self.datageom)
+		if r is not None:
+			self.indkeypopup(self.view.viewport().mapToGlobal(self.view.mapFromScene(r.bottomLeft())))
 
 	def popup(self, m, at):
 		"""menu m shown at global point at, till something is picked (the tests put their own)"""
 		m.exec(at)
-
-	def indkeydrag(self, ev):
-		"""the key of the indicators in the title: a click shows their menu
-		under it, a drag takes them, with their settings, to another chart
-		(see dragindicators). True when taken"""
-		t = ev.type()
-		if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) and self.onindkey(ev):
-			if ev.button() == Qt.MouseButton.LeftButton:
-				self.indpress = ev.position().toPoint()
-			return True
-		at = getattr(self, "indpress", None)
-		if at is None:
-			return False
-		if t == QEvent.Type.MouseMove:
-			if (ev.position().toPoint() - at).manhattanLength() >= QApplication.startDragDistance():
-				self.indpress = None
-				self.showhot(None)
-				self.dragindicators()
-			return True
-		if t == QEvent.Type.MouseButtonRelease:
-			self.indpress = None
-			r = dataview.indkeyrect(self.datageom)
-			if r is not None:
-				self.indkeypopup(self.view.viewport().mapToGlobal(self.view.mapFromScene(r.bottomLeft())))
-		return True
 
 	def gripunder(self, ev):
 		"""the grip of the data chart under the mouse of ev (see
@@ -279,6 +304,15 @@ class DataNavMixin:
 			return "margin"
 		return self.buttonunder(ev)
 
+	def charthover(self, ev):
+		"""the mouse over the data chart, no button down, no gesture going
+		on (see ImageView.hoverfn): the grip or the hidden part under it
+		lit, its cursor"""
+		if not self.datamode:
+			return
+		self.hidehover(ev)
+		self.showhot(self.gripunder(ev))
+
 	def showhot(self, name):
 		"""grip name shown under the mouse, a cursor to drag it, or none"""
 		it = self.view.pixitem
@@ -290,14 +324,8 @@ class DataNavMixin:
 				else:
 					QToolTip.showText(QCursor.pos(), dataview.GRIPTIPS[name], vp)
 			it.sethot(name)
-		over = name is not None
-		if over != getattr(self, "gripcursor", False):
-			self.gripcursor = over
-			if over:
-				shape = GRIPCURSORS.get(name, Qt.CursorShape.SizeHorCursor)
-				self.view.viewport().setCursor(shape)
-			else:
-				self.view.viewport().unsetCursor()
+		if name is not None:	# after the view's own cursor (see charthover)
+			self.view.viewport().setCursor(GRIPCURSORS.get(name, Qt.CursorShape.SizeHorCursor))
 
 	def oncut(self, ev):
 		"""whether the mouse of ev is on the grip at the top of the data
@@ -309,62 +337,46 @@ class DataNavMixin:
 		x = g.cutx()
 		return x is not None and abs(q.x() - x) <= dataview.GRIP + 3 and g.T - dataview.GRIP * 1.4 - 6 <= q.y() <= g.T + 2
 
-	def cutdrag(self, ev):
+	def cutgesture(self, ev):
 		"""dragging the grip at the top of the chart sets the last candle the
-		indicators run on (they draw as they were then); a double click puts
-		it back at the last candle. True when taken"""
-		t = ev.type()
-		c = getattr(self, "cutting", None)
-		if t == QEvent.Type.MouseButtonDblClick and self.oncut(ev):
+		indicators run on (they draw as they were then)"""
+		c = self.cutting = {"g": self.datageom, "key": self.datakey, "timer": False}
+		host = self.host or self
+		try:
+			while not gesture.letgo(ev):
+				ev = yield
+				if gesture.ismove(ev):
+					self.cutto(c, self.view.mapToScene(gesture.at(ev)).x())
+		finally:
 			self.cutting = None
-			host = self.host or self
-			if host.multion():	# the indicators back at this pane's last candle
-				self.indcuts[self.datakey] = self.multinow()
-				self.showdata(self.datakey, force=True)
-				host.multititles()
-				return True
-			self.indcuts.pop(self.datakey, None)
-			self.showdata(self.datakey, force=True)
-			return True
-		if t == QEvent.Type.MouseButtonPress:
-			if ev.button() == Qt.MouseButton.LeftButton and self.view.tool == "select" and self.oncut(ev):
-				self.cutting = {"g": self.datageom, "key": self.datakey, "timer": False}
-				return True
-			return False
-		if c is None:
-			return False
-		if t == QEvent.Type.MouseMove:
-			g = c["g"]
-			x = self.view.mapToScene(ev.position().toPoint()).x()
-			if (self.host or self).multion() and x > g.X(g.vt1) and self.pullcandles(c, g, x):
-				return True
-			cut = g.cutat(x)
-			if cut is None and (self.host or self).multion() and g.lastend():	# a pane's now: up to its last candle
-				cut = int(g.lastend())
-			if cut is None:
-				self.indcuts.pop(c["key"], None)
-			else:
-				self.indcuts[c["key"]] = cut
-				if (self.host or self).multion() and cut > (self.candleends.get(c["key"]) or 0):	# past the now: more candles
-					self.candleends[c["key"]] = cut
-			if not c["timer"]:
-				c["timer"] = True
-				QTimer.singleShot(30, self.cutapply)
-			return True
-		if t == QEvent.Type.MouseButtonRelease:
-			self.cutting = None
-			host = self.host or self
-			if host.multion():	# this pane's indicators (and its now, if dragged past it): the others stay where they are
-				if self.indcuts.get(c["key"]) is None:
-					self.indcuts[c["key"]] = int(c["g"].lastend() or host.multiend)
-				if self.datakey == c["key"]:
-					self.showdata(self.datakey, force=True)
-				host.multititles()
-				return True
+		if host.multion():	# this pane's indicators (and its now, if dragged past it): the others stay where they are
+			if self.indcuts.get(c["key"]) is None:
+				self.indcuts[c["key"]] = int(c["g"].lastend() or host.multiend)
 			if self.datakey == c["key"]:
 				self.showdata(self.datakey, force=True)
-			return True
-		return False
+			host.multititles()
+			return
+		if self.datakey == c["key"]:
+			self.showdata(self.datakey, force=True)
+
+	def cutto(self, c, x):
+		"""the grip of the indicators' last candle dragged to scene x"""
+		g = c["g"]
+		multi = (self.host or self).multion()
+		if multi and x > g.X(g.vt1) and self.pullcandles(c, g, x):
+			return
+		cut = g.cutat(x)
+		if cut is None and multi and g.lastend():	# a pane's now: up to its last candle
+			cut = int(g.lastend())
+		if cut is None:
+			self.indcuts.pop(c["key"], None)
+		else:
+			self.indcuts[c["key"]] = cut
+			if multi and cut > (self.candleends.get(c["key"]) or 0):	# past the now: more candles
+				self.candleends[c["key"]] = cut
+		if not c["timer"]:
+			c["timer"] = True
+			QTimer.singleShot(30, self.cutapply)
 
 	def pullcandles(self, c, g, x):
 		"""the cut grip of a pane of the multi-TF view dragged into its
@@ -401,52 +413,25 @@ class DataNavMixin:
 			self.datamoved()	# the indicators run again once it stops
 			self.showdata(self.datakey, force=True)
 
-	def margindrag(self, ev):
+	def margingesture(self, ev):
 		"""dragging the grip on the time axis sets the room right of the last
-		candle, as a share of the chart's width; a double click on it gives
-		it back to the indicators. True when taken"""
-		if self.cutdrag(ev) or self.indkeydrag(ev) or self.tfkeyclick(ev):
-			return True
-		t = ev.type()
-		m = getattr(self, "gripping", None)
-		if t == QEvent.Type.MouseButtonDblClick and self.ongrip(ev):
+		candle, as a share of the chart's width"""
+		m = self.gripping = {"g": self.datageom, "share": None, "timer": False}
+		g = m["g"]
+		try:
+			while not gesture.letgo(ev):
+				ev = yield
+				if gesture.ismove(ev):
+					x = self.view.mapToScene(gesture.at(ev)).x()
+					m["share"] = min(max((g.L + g.pw - x) / g.pw, 0.0), dataview.MAXSHARE)
+					if not m["timer"]:
+						m["timer"] = True
+						QTimer.singleShot(30, self.gripapply)
+		finally:
 			self.gripping = None
-			self.setmarginshare(None)
+		if m["share"] is not None:
+			self.setmarginshare(m["share"])
 			self.redrawall()
-			return True
-		b = self.buttonunder(ev) if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick) else None
-		if b is not None:
-			if ev.button() == Qt.MouseButton.LeftButton:
-				self.buttonheld = True
-				self.pressbutton(b)
-			return True
-		if getattr(self, "buttonheld", False):	# the click taken: its moves and release too
-			if t == QEvent.Type.MouseButtonRelease:
-				self.buttonheld = False
-			return True
-		if t == QEvent.Type.MouseButtonPress:
-			if ev.button() == Qt.MouseButton.LeftButton and self.view.tool == "select" and self.ongrip(ev):
-				self.gripping = {"g": self.datageom, "share": None, "timer": False}
-				return True
-			return False
-		if t == QEvent.Type.MouseMove:
-			if m is None:
-				self.showhot(self.gripunder(ev) if not ev.buttons() else None)
-				return False
-			g = m["g"]
-			x = self.view.mapToScene(ev.position().toPoint()).x()
-			m["share"] = min(max((g.L + g.pw - x) / g.pw, 0.0), dataview.MAXSHARE)
-			if not m["timer"]:
-				m["timer"] = True
-				QTimer.singleShot(30, self.gripapply)
-			return True
-		if t == QEvent.Type.MouseButtonRelease and m is not None:
-			self.gripping = None
-			if m["share"] is not None:
-				self.setmarginshare(m["share"])
-				self.redrawall()
-			return True
-		return False
 
 	def gripapply(self):
 		m = getattr(self, "gripping", None)
@@ -468,39 +453,53 @@ class DataNavMixin:
 						p.showdata(p.datakey, force=True)
 
 	HOLD = 450	# ms the mouse is held down still on a candle for its popup
+	HOLDSTILL = 4	# pixels it may wander and still be held still
 
-	def candlehold(self, ev):
-		"""holding the mouse down still on a candle of a data chart shows a
-		popup with its prices and its ranges (see dataview.candletext),
-		until it is let go"""
-		t = ev.type()
-		h = getattr(self, "holding", None)
-		if t == QEvent.Type.MouseButtonPress:
-			self.holding = None
-			g = self.datageom
-			if (not self.datamode or g is None or not g.ok or ev.button() != Qt.MouseButton.LeftButton
-					or self.view.tool != "select" or self.adjuster is not None or not self.view.hasimage()):
-				return
-			at = ev.position().toPoint()
-			q = self.view.mapToScene(at)
-			if (g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem)
-					or self.view.handleat(at, grab=True) is not None):	# a drawing's point: it is reshaped
-				return
-			h = self.holding = {"at": QPointF(ev.position()), "g": g, "x": q.x(), "shown": False}
-			timer = QTimer(self)
-			timer.setSingleShot(True)
-			timer.timeout.connect(lambda h=h: self.candlepopup(h))
-			timer.start(self.HOLD)
-			h["timer"] = timer
-			return
-		if h is None:
-			return
-		if t == QEvent.Type.MouseMove and (ev.position() - h["at"]).manhattanLength() <= 4:
-			return
-		h["timer"].stop()
-		h["timer"].deleteLater()
-		self.holding = None
-		if h["shown"]:
+	def pangesture(self, ev):
+		"""a press on the plot of a data chart, off its drawings, with the
+		select tool: held still on a candle, a popup with its prices and its
+		ranges (see dataview.candletext) till let go; dragged, the image
+		scrolls as far as it goes, then the chart moves over its data"""
+		g, v = self.datageom, self.view
+		if (not self.datamode or g is None or not g.ok or v.tool != "select" or self.adjuster is not None
+				or not v.hasimage() or ev.type() != QEvent.Type.MouseButtonPress
+				or ev.button() != Qt.MouseButton.LeftButton):
+			return False
+		at = gesture.at(ev)
+		q = v.mapToScene(at)
+		if (g.inplot(q.x(), q.y()) != "c" or v.itemAt(at) not in (None, v.pixitem)
+				or v.handleat(at, grab=True) is not None):	# a drawing's point: it is reshaped
+			return False
+		if g.view() is not None or g.segs:
+			self.panning = {"at": QPointF(at), "g": g, "key": (*self.datakey, self.datashowntf), "on": False, "view": None}
+		h = self.holding = {"at": QPointF(at), "g": g, "x": q.x(), "shown": False}
+		hold = time.monotonic() + self.HOLD / 1000
+		QGraphicsView.mousePressEvent(v, ev)	# the hand that drags the image
+		try:
+			while not gesture.letgo(ev):
+				ev = yield (gesture.Wait((hold - time.monotonic()) * 1000) if hold is not None else None)
+				if ev is gesture.TIMEOUT:
+					hold = None
+					self.candlepopup(h)
+					continue
+				if not gesture.ismove(ev):
+					continue
+				if self.holding is not None and (ev.position() - h["at"]).manhattanLength() > self.HOLDSTILL:
+					hold = None
+					self.droppopup()
+				if not self.panmove(ev):
+					QGraphicsView.mouseMoveEvent(v, ev)
+			if gesture.isrelease(ev):
+				QGraphicsView.mouseReleaseEvent(v, ev)
+		finally:
+			self.panning = None
+			self.droppopup()
+		v.setcursor()	# the hand drag puts its own back
+
+	def droppopup(self):
+		"""the popup of the candle held down on goes (see pangesture)"""
+		h, self.holding = self.holding, None
+		if h is not None and h["shown"]:
 			QToolTip.hideText()
 			self.candletip = None
 
@@ -520,38 +519,17 @@ class DataNavMixin:
 
 	SCROLLSLACK = 8	# pixels the image may scroll and still be taken as fitting the view
 
-	def datapan(self, ev):
-		"""dragging a data chart scaled on its axes moves it over its data,
-		in the directions the image itself can't be scrolled; True when taken"""
-		t = ev.type()
-		if self.datamode and self.margindrag(ev):
-			return True
-		if t == QEvent.Type.MouseButtonPress:
-			self.panning = None
-			g = self.datageom
-			if (not self.datamode or g is None or (g.view() is None and not g.segs) or ev.button() != Qt.MouseButton.LeftButton
-					or self.view.tool != "select" or self.adjuster is not None):
-				return False
-			at = ev.position().toPoint()
-			q = self.view.mapToScene(at)
-			if (g.inplot(q.x(), q.y()) != "c" or self.view.itemAt(at) not in (None, self.view.pixitem)
-					or self.view.handleat(at, grab=True) is not None):	# a drawing's point: the drag reshapes it till let go
-				return False
-			self.panning = {"at": QPointF(at), "g": g, "key": (*self.datakey, self.datashowntf), "on": False, "view": None}
-			return False	# the view sees the press, and the release
+	def panmove(self, ev):
+		"""the mouse dragged on a data chart scaled on its axes (see
+		pangesture): it moves over its data, in the directions the image
+		itself can't be scrolled; True when it did"""
 		p = self.panning
 		if p is None:
-			return False
-		if t == QEvent.Type.MouseButtonRelease:
-			self.panning = None
-			return False
-		if not ev.buttons() & Qt.MouseButton.LeftButton:
-			self.panning = None
 			return False
 		p["last"] = QPointF(ev.position())
 		d = ev.position() - p["at"]
 		if not p["on"]:
-			if abs(d.x()) + abs(d.y()) < 4:
+			if abs(d.x()) + abs(d.y()) < self.HOLDSTILL:
 				return False
 			p["on"] = True
 		inc = ev.position() - p.get("prev", p["at"])

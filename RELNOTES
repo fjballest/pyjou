@@ -1,9 +1,27 @@
+	- The mouse on the charts works in gestures, one flow of code each
+	  (util/gesture.py, as acme reads its mouse): a press (or a mode
+	  started from a menu: picking, Scale and Crop Panel, Hide Portion,
+	  Insert HTF Graph, Adjust Profile) starts one, and it gets every
+	  mouse event and key of its window until it is done. The layers of
+	  event filters, each with its own "held" flags, are gone.
+	- A chart drawn again while a drawing was placed on it (its
+	  indicators coming back, a pane synced) dropped the drawing: the
+	  second click of a line (shift held or not) or of a fib in a pane
+	  of the multi-TF view started a new one. The chart is drawn again
+	  once the drawing is done (ImageView.keepsimage).
+	- Shift, space and Esc while placing a point go to the drawing
+	  whatever has the focus; moves and the second click over another
+	  pane go to the chart being drawn on; a second click that comes as
+	  a double click places the point; a shift-click joins panes only
+	  when it is not for the drawings.
+	- The wheel on an HTF graph no longer scrolls the chart under it;
+	  space over an HTF graph shows its tools (it can be drawn on).
 	- A click at the first point of a fib (or a line, arrow, ellipse or
 	  rectangle) with the mouse moving a pixel or two before the button
 	  went up was taken as a drag to the second point when the magnet
 	  was on, as the end snapped to another candle: the next click only
 	  ended the fib's lines. It is a drag now only when the mouse goes
-	  the drag distance on the screen (ImageView.dragged).
+	  the drag distance on the screen (ImageView.isclick).
 v4.11.2 2026-12-31
 	- The macOS menu bar was left with only the app menu after an HTF
 	  graph (or a multi-TF pane) was removed: its window's own menu bar,

@@ -60,7 +60,7 @@ def mouse(w, kind, at, buttons=Qt.MouseButton.LeftButton):
 	p = QPointF(w.view.mapFromScene(at))
 	b = Qt.MouseButton.NoButton if kind == QEvent.Type.MouseMove and not buttons else Qt.MouseButton.LeftButton
 	ev = QMouseEvent(kind, p, QPointF(vp.mapToGlobal(p.toPoint())), b, buttons, Qt.KeyboardModifier.NoModifier)
-	return w.eventFilter(vp, ev)
+	return app.sendEvent(vp, ev)	# as Qt sends it: the gestures first (util/gesture.py)
 
 settle(w)
 

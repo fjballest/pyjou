@@ -467,21 +467,45 @@ or the ones under the group current), and `exportto` writes each to a
 deflated zip as `<base>.png`, using `drawingof` so unsaved drawings count,
 and the file itself when nothing is drawn.
 
-- The tool (`settool`) decides what a mouse press does: with **select** the
-  scene handles it (selecting and moving items), and a drag on the image
-  pans (`ScrollHandDrag`); with a drawing tool the press creates a shape and
-  the moves call its `setend` until the release. A fib takes more steps
-  (`fibstep`: `drag`, then `p2` when the first press was a click, then
-  `right`, following the mouse with no button down); the click that sets
-  the right end finishes it after the double click interval
-  (`fibdone`), unless a double click comes, which takes the lines to the
-  image's right edge (`extend`); the right button or Esc drops it
-  (`cancelfib`). While it is drawn it is `live`, with a dashed line at
+- The mouse works in gestures (see **Input: gestures** below). The tool
+  (`settool`) decides what a press starts: with **select**, what the scene
+  does (selecting and moving items, `selectgesture`), and a drag on the
+  image pans (`ScrollHandDrag`); with a drawing tool, `drawgesture` makes
+  the shape (`newshape`) and draws it: `drawtwo` for lines, arrows,
+  ellipses and rectangles (a drag, or a click at each point), `drawfib`,
+  `drawtrade`, `drawpencil`. A fib takes more steps (`drawstep`: `drag`,
+  then `p2` when the first press was a click, then `right`, following the
+  mouse with no button down); the click that sets the right end finishes
+  it after the double click interval (`lastclick`), unless a double click
+  comes, which takes the lines to the image's right edge (`extend`); the
+  right button or Esc drops it (`dropped`, `canceldrawing`). While it is drawn it is `live`, with a dashed line at
   `p2`. Its JSON has `p1`, `p2`, `right`, `extend`, `diagonal` and
   `levels`; level 0 is at `p2` and 1 at `p1`. `DrawBar` keeps the 20 rows
   of the custom form (`FibDialog`: on, text) and its diagonal as JSON in
   `~/lib/drawing` (`appconf.drawsettings`), key `customfibrows`, shared by both
   programs.
+- **Input: gestures.** `util/gesture.py` reads the mouse as acme does, in
+  one flow of control: idle, a press on an image view (or a mode started
+  from a menu: picking, scaling, cropping, Hide Portion, Insert HTF Graph,
+  Adjust Profile) starts one gesture, and from then on every mouse event
+  and key of that window goes to it alone until it is done. `Router` is
+  the app's only event filter for this (`router()`); a gesture is a
+  generator that is sent each event and yields whether it took it
+  (`PASS` lets it go on), `Wait(ms)` for a double click or a hold
+  (`TIMEOUT`), and returns `AGAIN` to give a press back. A press tries
+  `ImageView.starters` in order: the app's `prestarters`, `writeclick`,
+  `drawgesture`, `copygesture` (cmd), `shiftgesture`, `reshapegesture`,
+  the app's `poststarters`, then `selectgesture`; `pressfn` sees every
+  press first. Moves into another chart of the window (a pane, the chart
+  under a graph in a graph) go to the gesture's view (`onview`); `Track`
+  keeps the last point, the modifiers and space held (shift or space keep
+  a point straight). While a gesture changes drawings (`keepsimage`) the
+  app does not draw the image again; it does once the gesture ends
+  (`gestureend`). Double clicks and the wheel with no gesture going on,
+  and moves with no button (`hoverfn` lights what is under the mouse),
+  go as Qt sends them. Space with the mouse on a view that hasn't the
+  focus shows the tools there (`spaceatmouse`, the router's `idlekey`,
+  on `viewat`, the view on top).
 - `DrawBar.detach` moves the bar into a `FloatBar`, a tool window that
   stays on top, remembering where it was (the `QMainWindow` toolbar area,
   or the layout and index); `attach`, or closing the window, puts it
@@ -597,7 +621,7 @@ and the file itself when nothing is drawn.
   as any `QGraphicsItem` (a text item's own handling dropped the
   selection on the click after a double click). A double click on it
   calls `editshape` (`TextDialog`); the button held `TEXTHOLDMS` on it
-  selected (`textat`, `texthold`, `holdtext`) starts writing there
+  selected (`textat`, held `TEXTHOLDMS` in `selectgesture`) starts writing there
   (`TextShape.startedit(at)`); while writing, `writeclick` moves the caret
   to a click in it (`movecaret`), even over another drawing, or ends it.
   A plain click on drawings that overlap picks the next under it
@@ -693,7 +717,7 @@ table row, or written as `module.name` or `Class.name`.
 | find other ways of writing dates | `datesin` in `capture.py` |
 | keep or drop other words as tags | `tags.py` (`NOISE`, `STOP`, `isword`) |
 | change how searches match | `search.py` (`wordpattern`, the parser) |
-| add a kind of drawing | a shape class with `todict`, `setend`, `small` and `setstyle` in `drawing.py`, `fromdict`, the tool in `ImageView.mousePressEvent` and `drawbar.TOOLS` |
+| add a kind of drawing | a shape class with `todict`, `setend`, `small` and `setstyle` in `drawing.py`, `fromdict`, the tool in `ImageView.newshape` (and a gesture to draw it, see `drawgesture`) and `drawbar.TOOLS` |
 | add a menu entry | `MainWindow.mkactions` and `mkmenus` |
 | support more of Pine | `parse.py` (syntax), `compile.py` (statements), `runtime.builtins` (functions, constants, variables), `strategy.builtins` |
 | change how orders fill | `strategy.Broker.candle`, `triggers`, `gaps` |
@@ -1098,9 +1122,11 @@ then go through `shown`/`unshown`, which take out the hidden times before
 `t`, so everything drawn with them (candles, indicators, drawings) is cut
 there; `paintchart` skips the candles hidden and draws the dashed line
 (`painthidden`), and `ChartItem` the handles, shades and the part being
-picked (`cuts`, `pick`, `painthides`). `hidemouse`, first in the view's
-event filter, takes the second click, the clicks on a handle and the
-right button (`hidemenu`; a pane adds `addhideitem` to its layout menu).
+picked (`cuts`, `pick`, `painthides`). Hide Portion is a gesture
+(`hidestart`, `hidepicking`: the second click, or the right button for
+none); `hidehandle`, first of the view's `prestarters`, takes the clicks
+on a handle, and `hidemenu` the right button (a pane adds `addhideitem`
+to its layout menu).
 `Geom.slot()` is the pixels of a candle, with the hidden times out.
 
 Nights (`Geom.squeezenights`, called by `renderdata`'s `mk` and the
@@ -1145,7 +1171,8 @@ menu bar, toolbars, status bar, list, notes and title, loses its shortcuts,
 and shares its host's `journal`, `data`, `lowdata` (`getlow`) and `pending`
 (so Save writes its drawings, kept under its own time frame by `drawkey`;
 its `updatetitle` is its host's). Its draw bar goes into the host's
-`drawstack`; `selectpane` (from `PaneFocus`, a press on a pane's view)
+`drawstack`; `selectpane` (from `panepress`, the `pressfn` of a pane's view;
+a shift-click off the drawings joins panes, `joingesture`)
 shows the selected one's, gives it the Undo, Redo and Copy Image
 shortcuts, and sets the title and tags. `showgrid` puts the grid in the
 vertical splitter in place of the view, and the view into the m15 cell
@@ -1215,7 +1242,7 @@ Days are tagged with their condition (`MainWindow.findmoves` in
 `loaddata`, `query.daymoves`, cached in `moves.txt` with the thresholds
 on its first line; `dataentry` adds it); `upaway`/`downaway` (`Model.away`) is a day trending away from 09:30, tagged with the groups it is in (`trendaway`), and `upbig`/`downbig` (`Model.big`, the whole session, `bigtrend`); `chopping` is a consolidation
 with `chop` swings and `wicks` of its candles' ranges, matched by
-`is consolidation` through `GROUPS`. `candlehold` shows `dataview.candletext` of the candle held down on
+`is consolidation` through `GROUPS`. `pangesture` shows `dataview.candletext` of the candle held down on
 (`Geom.barat`); `paintitle` adds the prices of `Geom.lastbar` to the
 title. `multiendof(key)` is the end:
 `indcuts[key]` (Earlier and Later, `multistep`, or the host's own cut
@@ -1300,8 +1327,7 @@ orders and a fake RoadBook.
 `insets.py` puts charts of higher time frames on top of the data chart of
 a window out of the multi-TF view. **Insert HTF Graph** (`addinsetitems`,
 added by `hidemenu` to the chart's menu) starts `insetstart`: while
-`insetpick` is set, `MainWindow.eventFilter` gives the mouse on the
-viewport to `insetmouse`, which drags a `QRubberBand`; the rectangle
+a gesture, `insetdrag`, drags a `QRubberBand` (`insetpick`); the rectangle
 (grown to `INSETMINW` by `INSETMINH`, as a chart is never under 300
 pixels, see `Geom`) goes to `insetpicked`, which asks the time frame
 (`insettfs`: those above the chart's with data). `mkinset` makes the chart

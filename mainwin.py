@@ -58,7 +58,7 @@ from datanav import DataNavMixin
 from chartdraw import ChartDrawMixin
 from labels import LabelsMixin
 from hides import HidesMixin
-from insets import INSETMOUSE, InsetsMixin
+from insets import InsetsMixin
 from studies import StudiesMixin
 from globalstudies import GlobalStudiesMixin
 from studybrowse import StudyBrowseMixin
@@ -345,8 +345,6 @@ MATCHCOLOR = QColor("#e53935")
 DATAPFX = "m15:"	# a week of the m15 data in Match Week: m15:2026-11-16
 NOTESPFX = "notes:"	# notes not saved yet in pending: notes:day221010.png, notes:m15:w:2026-11-16 (a data row)
 DRAWPFX = "m15draw:"	# the drawing of a data chart in pending: m15draw:w:2026-11-16:15 (its time frame)
-PICKMOUSE = (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
-	QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu)	# the events of the mouse a view picking takes alone
 UNSAVEDCOLOR = QColor(Qt.GlobalColor.darkBlue)	# the labels of the rows with changes not saved
 UNSAVEDDOTCOLOR = QColor(30, 100, 230)	# and their dots (see unsaveddot)
 
@@ -888,7 +886,9 @@ def calendardate(cal, pos):
 	return date(cal.yearShown(), cal.monthShown(), 1) + timedelta(days=off)
 
 class PaneFocus(QObject):
-	"""a press on a pane of the multi-TF view selects it"""
+	"""the right button on the frame of a pane of the multi-TF view: the
+	menu of the layout (a press on the pane itself selects it: see
+	PanesMixin.panepress)"""
 	def __init__(self, host):
 		super().__init__(host)
 		self.host = host
@@ -899,27 +899,6 @@ class PaneFocus(QObject):
 				if obj is f and isValid(w):
 					self.host.panemenu(w, ev.globalPos())
 					return True
-			return False
-		t = ev.type()
-		if t == QEvent.Type.MouseButtonPress and isValid(self.host):
-			for _, w in self.host.multiwins():
-				if isValid(w) and isValid(w.view) and obj is w.view.viewport():
-					sel = getattr(self.host, "joinsel", [])
-					if (ev.modifiers() & Qt.KeyboardModifier.ShiftModifier
-							and not w.view.takesshift(ev.position().toPoint())):
-						# shift-click: add to (or take out of) the charts to join
-						if not sel and getattr(self.host, "selected", None) is not None:
-							sel = [self.host.selected]
-						sel = [x for x in sel if x is not w] if w in sel and len(sel) > 1 else sel + ([w] if w not in sel else [])
-						self.host.joinsel = sel
-						self.host.selectpane(w)
-						return True
-					self.host.joinsel = [w]
-					if w is not getattr(self.host, "selected", None):
-						self.host.selectpane(w)
-					else:
-						self.host.selectpane(w)	# the join marks gone
-					break
 		return False
 
 PANEMIME = "application/x-dj-pane"
@@ -1311,9 +1290,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.datadir = tempfile.mkdtemp(prefix="dj-data-")	# where its charts are drawn
 		self.datageom = None	# the Geom of the chart shown
 		self.datazooms = {}		# (kind, date, tf) -> the part of the chart shown (see Geom.zoomed)
-		self.hiding = None		# while the end of a part to hide is picked (see hidemouse)
+		self.hiding = None		# while the end of a part to hide is picked (see hidestart)
 		self.insets = []		# the charts inset on the data chart (see insets.py)
-		self.insetpick = None	# while the rectangle of one is dragged (see insetmouse)
+		self.insetpick = None	# the rubber band while the rectangle of one is dragged (see insetstart)
 		if view is None and host is None:
 			view = savedview()
 		self.multitf = view.multi if view else False	# the data view is the multi time frame one (multitf.py)
@@ -1322,7 +1301,9 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.host = host		# for a pane, the window it is in
 		self.contn = None		# for a pane: the days its continuous chart has each way (see Geom)
 		self.alignedkey = None	# the data row the panes were last put at
-		self.panning = None		# dragging a zoomed data chart: see datapan
+		self.panning = None		# dragging a zoomed data chart: see pangesture
+		self.holding = None		# the mouse held on a candle: see pangesture
+		self.redrawn = None		# the chart drawn again once the gesture on it ends (see showdata)
 
 		self.pending = {}		# image name -> its drawing not saved yet (None: no drawings); NOTESPFX+name -> its notes
 		self.mkactions()
@@ -1454,6 +1435,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.view.resizehook = self.resizetimer.start	# the data chart fills the window once it's done resizing
 		self.view.zoomhook = self.datazoom	# zooming a data chart scales its axes, which stay in the window
 		self.view.viewport().installEventFilter(self)	# scrolling on the axes of the data charts
+		# the gestures of the mouse on a data chart (see util/gesture.py): the
+		# parts hidden, its grips, keys and buttons first; then, after the
+		# drawings', joining panes and dragging or holding on the plot
+		self.view.prestarters = [self.hidehandle, self.gripgesture]
+		self.view.poststarters = [self.joingesture, self.pangesture]
+		self.view.pressfn = self.panepress
+		self.view.hoverfn = self.charthover
+		self.view.gestureend = self.redrawlater
 		drawbar = self.mkdrawbar()
 		self.tagslabel = QLabel()
 		self.tagslabel.setWordWrap(True)
@@ -1551,22 +1540,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 				self.showhot(None)
 			if t == QEvent.Type.Resize and self.insets:
 				QTimer.singleShot(0, self.placeinsets)	# once the viewport has its size
-			if self.view.picker is not None and t in PICKMOUSE:	# picking (see startpick): the view takes the mouse
-				return False
-			if self.insetpick is not None and t in INSETMOUSE:
-				return self.insetmouse(ev)
-			if (self.datamode and t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease,
-					QEvent.Type.MouseButtonDblClick, QEvent.Type.ContextMenu) and self.hidemouse(ev)):
-				return True
-			if t == QEvent.Type.MouseButtonDblClick and self.datamode and self.margindrag(ev):
-				return True
+			# what no gesture took (see util/gesture.py): the menu of the chart,
+			# double clicks and the wheel
+			if t == QEvent.Type.ContextMenu and self.datamode:
+				return self.hidemenu(ev)
 			if t == QEvent.Type.MouseButtonDblClick:
-				return self.dataaxis(ev) or self.syncdouble(ev)
+				return (self.datamode and self.gripdouble(ev)) or self.dataaxis(ev) or self.syncdouble(ev)
 			if t == QEvent.Type.Wheel:
 				return self.dataaxis(ev)
-			if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove, QEvent.Type.MouseButtonRelease):
-				self.candlehold(ev)
-				return self.datapan(ev)
 			return False
 		if hasattr(self, "calview") and obj is self.calview.viewport():
 			t = ev.type()
