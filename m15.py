@@ -165,28 +165,42 @@ def parsetime(s):
 
 TIMENAMES = ("time", "time_utc", "time_utc_close", "time_close", "date", "datetime")
 
-def readtext(path):
-	"""the text of the CSV at path: plain, gzipped, or the first CSV in a zip"""
+def csvsin(path):
+	"""the CSV files in the zip file at path, those of the higher time
+	frames first (MNQ.m15.csv before MNQ.m1.csv, as Export Data writes
+	them); [] when it is not a zip"""
+	if path.lower().endswith(".gz") or not zipfile.is_zipfile(path):
+		return []
+	with zipfile.ZipFile(path) as z:
+		names = [n for n in z.namelist() if n.lower().endswith(".csv") and not n.startswith("__MACOSX")]
+	def tfin(n):
+		m = re.search(r"\.([mh])(\d+)\.csv$", n.lower())
+		return parsetf(m.group(1) + m.group(2)) if m else 0
+	return sorted(names, key=tfin, reverse=True)
+
+def readtext(path, member=None):
+	"""the text of the CSV at path: plain, gzipped, or in a zip, the CSV
+	member there (by default the first one of csvsin)"""
 	if path.lower().endswith(".gz"):
 		with gzip.open(path, "rt", encoding="utf-8-sig") as f:
 			return f.read()
 	if zipfile.is_zipfile(path):
+		names = csvsin(path)
+		if not names:
+			raise ValueError(f"no CSV file in {os.path.basename(path)}")
 		with zipfile.ZipFile(path) as z:
-			names = [n for n in z.namelist() if n.lower().endswith(".csv") and not n.startswith("__MACOSX")]
-			if not names:
-				raise ValueError(f"no CSV file in {os.path.basename(path)}")
-			return z.read(names[0]).decode("utf-8-sig")
+			return z.read(member or names[0]).decode("utf-8-sig")
 	with open(path, encoding="utf-8-sig") as f:
 		return f.read()
 
-def readrows(path):
-	"""the candles in the CSV at path (see readtext), sorted by time: an
+def readrows(path, member=None):
+	"""the candles in the CSV at path (member of a zip, see readtext), sorted by time: an
 	array of rows [t, o, h, l, c], t the start of the candle in seconds since
 	1970 (UTC). Columns are taken by name (time, open, high, low, close; the
 	first of each), separated by commas or semicolons; the time is a number
 	or a date and time in UTC, and when its column says close
 	(time_utc_close) it is the end of the candle"""
-	text = readtext(path)
+	text = readtext(path, member)
 	nl = text.find("\n")
 	first = text[:nl if nl >= 0 else len(text)]
 	sep = ";" if first.count(";") > first.count(",") else ","
@@ -197,7 +211,7 @@ def readrows(path):
 	except ValueError:
 		cols = None
 	if tcol is None or cols is None:
-		raise ValueError(f"{os.path.basename(path)} has no {', '.join(HEADER)} columns")
+		raise ValueError(f"{os.path.basename(member or path)} has no {', '.join(HEADER)} columns")
 	closing = "close" in head[tcol]
 	try:	# at once, with numpy
 		px = np.loadtxt(io.StringIO(text), delimiter=sep, skiprows=1, usecols=cols, ndmin=2, dtype=float)
@@ -332,15 +346,47 @@ def writerolls(dir, rolls):
 			f.write(f"{datetime.fromtimestamp(t, timezone.utc):%Y-%m-%d %H:%M} {delta:+.10g}\n")
 	os.replace(p + ".tmp", p)
 
+CSVCHUNK = 100000	# candles written at once: years of m1 are not made one string
+
+def writecsv(f, rows):
+	"""write candles rows to text file f as CSV, HEADER first, with the
+	time in seconds since 1970 (UTC), as TradingView exports them"""
+	a = np.asarray(rows, dtype=float).reshape(-1, 5)
+	f.write(",".join(HEADER) + "\n")
+	for i in range(0, len(a), CSVCHUNK):
+		f.write("\n".join(map("%d,%.10g,%.10g,%.10g,%.10g".__mod__, map(tuple, a[i:i + CSVCHUNK].tolist()))) + "\n")
+
 def writerows(dest, rows):
 	"""write the candles rows compressed at dest, through a temporary file"""
-	a = np.asarray(rows, dtype=float).reshape(-1, 5)
 	tmp = dest + ".tmp"
 	with gzip.open(tmp, "wt", newline="", compresslevel=6) as f:
-		f.write(",".join(HEADER) + "\n")
-		if len(a):
-			f.write("\n".join(map("%d,%.10g,%.10g,%.10g,%.10g".__mod__, map(tuple, a.tolist()))) + "\n")
+		writecsv(f, rows)
 	os.replace(tmp, dest)
+
+def exportzip(dir, path):
+	"""File ▸ Export Data…: write the candles of journal dir to the zip
+	file path, one CSV for each time frame kept (MNQ.m15.csv, MNQ.m1.csv),
+	with ROLLFILE when there is one, through a temporary file. Any program
+	reads them, and Import Data takes the zip back. [(tf, candles)]"""
+	out = []
+	tmp = path + ".tmp"
+	with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
+		for tf in [15] + lowtfs(dir):
+			d = Data(dir, tf)
+			if not len(d):
+				continue
+			with z.open(f"{d.symbol}.{tfname(tf)}.csv", "w", force_zip64=True) as b:
+				with io.TextIOWrapper(b, encoding="utf-8", newline="") as f:
+					writecsv(f, d.rows())
+			out.append((tf, len(d)))
+		rolls = os.path.join(dir, ROLLFILE)
+		if os.path.isfile(rolls):
+			z.write(rolls, ROLLFILE)
+	if not out:
+		os.remove(tmp)
+		raise ValueError(f"no candles in {os.path.basename(os.path.normpath(dir))}")
+	os.replace(tmp, path)
+	return out
 
 def joined(a, b):
 	"""the candles of rows a and b, sorted by time; a's where both have one"""
@@ -873,19 +919,27 @@ def shift(rows, offs):
 	a[:, 1:] += np.array([o for _, o in offs])[k][:, None]
 	return a
 
-def importfile(dir, path, data=None, offsets=None, replace=False):
+def importfile(dir, path, data=None, offsets=None, replace=False, member=None):
 	"""import the candles of the file at path into journal dir: kept in
 	their own time frame, and, under m15, made m15 candles too that the m15
 	data takes. Their prices are first moved to match the m15 data already
 	there, contract by contract (see rolls); offsets, if given, gets the
 	(first day, offset) used. With replace, the candles there already
-	are replaced by those of the file (see Data.add). [(tf, added, skipped)]"""
-	rows = readrows(path)
-	if not len(rows):
-		raise ValueError(f"no candles in {os.path.basename(path)}")
-	tf = tfof(rows)
+	are replaced by those of the file (see Data.add). A zip with several
+	CSVs (Export Data's) is imported member by member, the higher time
+	frames first. [(tf, added, skipped)]"""
 	data = data or Data(dir)
-	sym = data.symbol or symbolof(path)
+	names = csvsin(path) if member is None else []
+	if len(names) > 1:
+		out = []
+		for n in names:
+			out += importfile(dir, path, data, offsets, replace, n)
+		return out
+	rows = readrows(path, member)
+	if not len(rows):
+		raise ValueError(f"no candles in {os.path.basename(member or path)}")
+	tf = tfof(rows)
+	sym = data.symbol or symbolof(member or path)
 	if tf <= data.tf and len(data):
 		offs = rolls(data.rows(), rows if tf == data.tf else resample(rows, data.tf))
 		if any(o for _, o in offs):

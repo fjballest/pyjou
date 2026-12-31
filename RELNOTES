@@ -1,3 +1,8 @@
+	- File ▸ Export Data…: the journal's candles in a zip file, a CSV
+	  for each time frame kept (MNQ.m15.csv, MNQ.m1.csv; time,open,high,
+	  low,close, the time in seconds UTC) and rolls.txt, for any program
+	  on any system; Import Data takes the zip back, member by member,
+	  the m15 first (m15.exportzip, csvsin).
 v4.12 2026-12-31
 	- A candle held down on shades its times on the charts of lower time
 	  frames that move with it (the other panes, HTF Graphs, synced

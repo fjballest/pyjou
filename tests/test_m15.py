@@ -131,6 +131,29 @@ check(done[0] == (1, 300, 1200) and len(lo1) == 1800 and np.all(np.diff(lo1.t) =
 	"a later one reaching back fills it: " + str(done))
 check(len(m15h) == 120 and np.all(np.diff(m15h.t) == 900), "in m15 too")
 
+# Export Data: a zip of CSVs, one for each time frame, read by any
+# program, that Import Data takes back whole
+m15.writerolls(low, [(start + 3600, -8.5)])
+zp = os.path.join(tempfile.mkdtemp(), "low-data.zip")
+check(m15.exportzip(low, zp) == [(15, 120), (1, 1800)], "every time frame exported")
+with zipfile.ZipFile(zp) as z:
+	check(sorted(z.namelist()) == ["MNQ.m1.csv", "MNQ.m15.csv", m15.ROLLFILE], "a CSV each and the rolls")
+	lines = z.read("MNQ.m1.csv").decode("utf-8").splitlines()
+check(lines[0] == "time,open,high,low,close" and len(lines) == 1801
+	and int(lines[1].split(",")[0]) == start, "plain CSV, the time in seconds UTC")
+check(m15.csvsin(zp) == ["MNQ.m15.csv", "MNQ.m1.csv"], "the higher time frames first")
+back = tempfile.mkdtemp()
+done = m15.importfile(back, zp)
+check(done == [(15, 120, 0), (1, 1800, 0), (15, 0, 120)], "imported back, member by member: " + str(done))
+for tf in (15, 1):
+	check(np.array_equal(m15.Data(back, tf).rows(), m15.Data(low, tf).rows()), f"the same {m15.tfname(tf)} candles")
+check(m15.importfile(back, zp) == [(15, 0, 120), (1, 0, 1800), (15, 0, 120)], "nothing twice from the zip")
+try:
+	m15.exportzip(tempfile.mkdtemp(), zp)
+	check(False, "a journal without data is not exported")
+except ValueError:
+	check(zipfile.is_zipfile(zp) and len(m15.csvsin(zp)) == 2, "a journal without data is not exported, the zip left as it was")
+
 # an m1 dump of another feed, whose prices differ from the stored m15 by an
 # offset that changes when the contract rolls (here, on Wednesday 18 Nov)
 rd, rsrc = tempfile.mkdtemp(), tempfile.mkdtemp()

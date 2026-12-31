@@ -236,6 +236,10 @@ class ActionsMixin:
 			"(m1 also makes m15), to the journal's data; only those after the last one kept or before the first are added, "
 			"and gaps filled.\nShift-click (or shift while dropping a file): the file's candles also update "
 			"those kept, from its first candle on")
+		self.exportdataact = self.mkaction("Export Da&ta…", self.exportdata, None, None,
+			"save the journal's candles, every time frame kept (m15, m1), as CSV files "
+			"(time,open,high,low,close, the time in seconds UTC) in a zip file: any program reads them, "
+			"and Import Data takes the zip back")
 		self.importdataact.setIconText("Import")
 		self.importdataact.setIcon(glyph("import", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.tvdataact = self.mkaction("Download m&1 from TradingView…", self.downloaddata, None, None,
@@ -421,6 +425,7 @@ class ActionsMixin:
 		f.addSeparator()
 		f.addAction(self.exportselact)
 		f.addAction(self.exportallact)
+		f.addAction(self.exportdataact)
 		f.addSeparator()
 		f.addAction(self.settingsact)
 		f.addAction(self.clearcacheact)

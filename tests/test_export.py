@@ -79,3 +79,22 @@ told = []
 QMessageBox.information = staticmethod(lambda *a, **k: told.append(a[2]))
 w.export(True)
 check(not os.path.exists(out) and told and "No captures" in told[0], "nothing shown, nothing exported, and it says so")
+
+# File ▸ Export Data…: the journal's candles in a zip of CSVs
+check("Export Da&ta…" in names, "the File menu has Export Data")
+warned = []
+QMessageBox.warning = staticmethod(lambda *a, **k: warned.append(a[2]))
+out = os.path.join(tempfile.mkdtemp(), "nodata.zip")
+w.exportdata()
+check(not os.path.exists(out) and warned and "no candles" in warned[0], "a journal without data says so")
+import m15
+t0 = 1763334000	# Sunday 16 Nov 2025 18:00 New York
+with open(os.path.join(tempfile.mkdtemp(), "MNQ.m15.csv"), "w") as f:
+	f.write("time,open,high,low,close\n")
+	for k in range(96):
+		f.write(f"{t0 + 900 * k},100,101,99,100.5\n")
+m15.importfile(d, f.name)
+out = os.path.join(tempfile.mkdtemp(), "data")
+w.exportdata()
+check(m15.csvsin(out + ".zip") == ["MNQ.m15.csv"] and "96 m15 candles" in w.statusBar().currentMessage(),
+	"its candles exported, and it says how many")

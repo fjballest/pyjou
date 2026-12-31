@@ -966,6 +966,18 @@ change of contract, as RoadBook sends them, are moved the same way to be
 drawn on its candles, and its stop and target go back to RoadBook as
 they were then.
 
+#### Exporting the data
+
+**File ▸ Export Data…** saves the journal's candles in a zip file, named
+`DayJournalNQ-data.zip` by default: a CSV for each time frame kept
+(`MNQ.m15.csv`, `MNQ.m1.csv`), as TradingView exports them
+(`time,open,high,low,close`, the time in seconds since 1970, UTC, the open
+of the candle), and the journal's `rolls.txt` when it has one, telling the
+changes of contract the prices were back-adjusted at. Any program (a
+spreadsheet, Python, R) reads them, on any system. **Import Data…** takes
+the zip back, into this journal or another one: each CSV in it, the m15
+first, only the candles missing, as with any other import.
+
 #### TradeBar, the app in the menu bar
 
 TradeBar is a small app of its own, `tradebar.app` next to DayJournal in

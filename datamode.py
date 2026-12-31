@@ -392,6 +392,27 @@ class DataModeMixin:
 		if path:
 			self.importdata([path], replace)
 
+	def exportdata(self):
+		"""File ▸ Export Data…: the journal's candles in a zip file the user
+		picks (m15.exportzip)"""
+		if self.journal is None:
+			return
+		name = os.path.basename(os.path.normpath(self.journal.dir)) + "-data"
+		path = self.askzip("Export Data", name)
+		if not path:
+			return
+		self.statusBar().showMessage(f"Exporting the data to {os.path.basename(path)}…")
+		QApplication.processEvents()
+		try:
+			with busy():
+				done = m15.exportzip(self.journal.dir, path)
+		except (OSError, ValueError) as x:
+			self.statusBar().clearMessage()
+			QMessageBox.warning(self, "Export Data", f"Can't export the data to {os.path.basename(path)}: {x}")
+			return
+		self.statusBar().showMessage(", ".join(f"{n} {m15.tfname(tf)} candles" for tf, n in done)
+			+ f" exported to {os.path.basename(path)}", 8000)
+
 	def downloaddata(self):
 		"""File ▸ Download m1 from TradingView…: the last m1 candles of the
 		journal's market added to its data where missing; the symbol asked
