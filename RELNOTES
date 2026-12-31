@@ -1,3 +1,4 @@
+v4.11.2 2026-12-31
 	- The macOS menu bar was left with only the app menu after an HTF
 	  graph (or a multi-TF pane) was removed: its window's own menu bar,
 	  hidden, had taken the place of the main window's in the macOS menu
