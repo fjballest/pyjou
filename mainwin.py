@@ -1451,6 +1451,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.view.poststarters = [self.joingesture, self.pangesture]
 		self.view.pressfn = self.panepress
 		self.view.hoverfn = self.charthover
+		self.view.focusfn = self.panefocus
 		self.view.gestureend = self.redrawlater
 		drawbar = self.mkdrawbar()
 		self.tagslabel = QLabel()

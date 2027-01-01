@@ -508,12 +508,19 @@ and the file itself when nothing is drawn.
   begun from a menu (`endmode`); one moving the chart (a drag panning it,
   its grips) goes on and draws it as it goes. Double clicks and the wheel with no gesture going on,
   and moves with no button (`hoverfn` lights what is under the mouse),
-  go as Qt sends them. Space shows the tools of the view under the mouse,
-  in whatever window is on top there (`spaceatmouse`, the router's
-  `idlekey`, on `viewat`, the view on top): that window is made the active
-  one and the view takes the focus, so the tool picked is its own
-  (`QuickBar.picked`), never that of the view that had the focus; with no
-  view under the mouse, the one with the focus shows its tools there.
+  go as Qt sends them. Point to type, as in acme: a move with no button
+  over a view of the active window gives it the focus (`pointedat`), and
+  a key goes to the view under the mouse in whatever window is on top
+  there (`keyatmouse`, the router's `idlekey`, on `viewat`, the view on
+  top), that window made the active one; not while a box is typed in, a
+  text box written, or a menu or dialog is up (`typingfree`), nor the
+  menus' shortcuts. Space shows the tools of the view under the mouse, so
+  the tool picked is its own (`QuickBar.picked`), never that of the view
+  that had the focus; with no view under the mouse, the one with the
+  focus shows its tools there. The view with the focus is the current
+  one: `focusfn` tells the app (DayJournal selects that pane of the
+  multi-TF view, `panefocus`; its frame no longer marks it, the border
+  does).
   A press taken by a gesture gives its view the focus, as Qt would
   (`Router.start`). The view getting the input, the one a gesture is going
   on in, else the one with the focus in the active window (`getsinput`),

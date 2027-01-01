@@ -33,7 +33,8 @@ import sandbox
 import m15
 import mainwin
 import query
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, Qt
+from PySide6.QtWidgets import QLineEdit
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from util import gesture
@@ -291,5 +292,40 @@ click(vp1, vp1.rect().center() + QPoint(0, 120))
 settle(2)
 check(h1.view.getsinput() and not h4.view.getsinput(), "a click on H1: H1 gets it")
 check(edge(h1.view) != off and edge(h4.view) == off, "the border went to H1")
+
+# point to type, as acme (Francisco, Jan 1): one current chart, the one
+# pointed at; no click needed. Moving over H4 makes it the one with the
+# focus, the pane selected and the one with the border; back on H1, H1
+m.activateWindow()
+QTest.qWaitForWindowActive(m)
+vp1 = h1.view.viewport()
+c1 = QPoint(vp1.width() // 2, vp1.height() // 2)
+moves(vp4, o, o + QPoint(5, 5))
+check(h4.view.hasFocus() and m.selected is h4 and h4.view.getsinput(), "pointed at, no click: H4 is the current chart")
+moves(vp1, c1, c1 + QPoint(5, 5))
+check(h1.view.hasFocus() and m.selected is h1 and not h4.view.getsinput(), "then H1, the border with it")
+check(m.frames[h1].styleSheet() == m.frames[h4].styleSheet(), "the frame of the pane selected is as the others': the border marks it")
+# a box being typed in keeps the keys
+box = next(b for b in m.findChildren(QLineEdit) if b.isVisible())
+box.setFocus()
+moves(vp4, o, o + QPoint(5, 5))
+check(box.hasFocus() and m.selected is h1, "a box typed in keeps the focus when the mouse goes over a chart")
+# a key typed with the mouse on H4 of the other window goes to H4, as space does
+w.activateWindow()
+QTest.qWaitForWindowActive(w)
+v.setFocus()
+QCursor.setPos(vp4.mapToGlobal(o))
+settle(2)
+got = []
+class KeySpy(QObject):
+	def eventFilter(self, obj, ev):
+		if ev.type() == E.KeyPress:
+			got.append(ev.key())
+		return False
+spy = KeySpy()
+h4.view.installEventFilter(spy)
+key(E.KeyPress, Qt.Key.Key_Escape)
+settle(2)
+check(m.isActiveWindow() and h4.view.hasFocus() and got == [Qt.Key.Key_Escape], f"a key with the mouse on H4 of the other window: that window active, H4 gets it {got}")
 print("ALL OK")
 os._exit(0)

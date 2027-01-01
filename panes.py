@@ -33,9 +33,9 @@ def tradingday(hours):
 		d += timedelta(days=1)
 	return d
 
-# the frames of the panes: the one selected, those joined to it and the rest,
-# all as wide (a margin makes up for a thinner border)
-PANESELECTED = f"QFrame#pane {{ border: 2px solid {look.ACCENT}; }}"
+# the frames of the panes: those joined to the one selected and the rest,
+# all as wide (a margin makes up for a thinner border); the one selected is
+# marked by the border of its chart (ImageView.inputframe), as it has the focus
 PANEJOINED = f"QFrame#pane {{ border: 2px dashed {look.ACCENT}; }}"
 PANEPLAIN = f"QFrame#pane {{ border: 1px solid {look.EDGE}; margin: 1px; }}"
 FOLLOWEDGE = 0.1	# of the width, how far in from its edge a chart following another shows its time
@@ -607,6 +607,14 @@ class PanesMixin:
 			host.joinsel = [self]
 		host.selectpane(self)
 
+	def panefocus(self):
+		"""its chart took the focus (pointed at, clicked, see
+		ImageView.focusfn): on a pane of the multi-TF view, it is the one
+		selected, the current chart"""
+		host = self.host or self
+		if self.ispane() and getattr(host, "selected", None) is not self:
+			host.selectpane(self)
+
 	def joingesture(self, ev):
 		"""a shift-click on a pane of the multi-TF view, not for its drawings
 		(their gestures go first): it is added to the charts to join, or
@@ -633,13 +641,13 @@ class PanesMixin:
 		if w not in dict((x, 1) for _, x in self.multiwins()):
 			w = self
 		self.selected = w
+		if self.multion() and isValid(w.view) and not w.view.hasFocus():
+			w.view.setFocus(Qt.FocusReason.OtherFocusReason)	# the current chart: the keys go to it (see panefocus)
 		menufill.changed()	# the Multi-TF Layout menu is of the pane selected
 		self.drawstack.setCurrentWidget(w.drawbar)
 		join = [x for x in getattr(self, "joinsel", []) if x is not w] if len(getattr(self, "joinsel", [])) > 1 else []
 		for x, f in getattr(self, "frames", {}).items():
-			if x is w and self.multion():
-				f.setStyleSheet(PANESELECTED)
-			elif x in join and self.multion():
+			if x in join and self.multion():
 				f.setStyleSheet(PANEJOINED)
 			else:
 				f.setStyleSheet(PANEPLAIN)

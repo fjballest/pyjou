@@ -1,3 +1,10 @@
+	- Point to type, as in acme: the chart under the mouse is the current
+	  one, no click needed; it gets the keys, and a key typed with the
+	  mouse on a chart of another window goes there, that window brought
+	  to the front (not shortcuts, nor while typing in a box). In the
+	  multi-TF view the pane pointed at is the one selected, and the blue
+	  border of the current chart is the only mark of it (util
+	  ImageView.pointedat, keyatmouse, focusfn).
 	- The data list groups its months by year, as the list of captures
 	  does: a year opens and closes (a click on a closed one goes to its
 	  first week), the last one open at start, m and w keep the years

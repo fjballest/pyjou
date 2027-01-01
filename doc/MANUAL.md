@@ -499,8 +499,12 @@ in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
 They are the tools of the chart under the mouse, in whatever window
-(that window comes to the front): the tool picked is that chart's. The
-chart getting the mouse and the keys has a thin, soft blue border.
+(that window comes to the front): the tool picked is that chart's.
+Point to type, as in acme: the chart under the mouse is the current one,
+with no click needed. It gets the keys, and a key typed with the mouse on
+a chart of another window brings that window to the front and goes to
+that chart (not the menus' shortcuts, nor while you type in a box). The
+current chart has a thin, soft blue border.
 While a point is being placed or dragged, Space held keeps it level or
 plumb with the other one instead (see Select below).
 On a data chart they start with its time frame (m15, h1...): its menu, or
@@ -1405,7 +1409,8 @@ down the row the column is in). The key of the fill shown is drawn
 pressed; a click on it puts the others back, as they were.
 
 There is one list and one notes panel: picking a day there puts all the
-panes on it. A click on a pane selects it (a blue frame): the draw bar,
+panes on it. The pane under the mouse is the one selected (its chart has
+the blue border of the current chart, see Space above): the draw bar,
 **Undo**, **Redo** and **Copy Image** act on it, and the title and the tags
 tell of it. The notes are those of the day, the same in every pane. The
 title also says the day and time under the cursor, in any pane.
