@@ -1,6 +1,6 @@
 	- Browse Objects… and View ▸ Studies… name the look each object was
-	  made with, in brackets after its label (fib [OTE], line "highs"
-	  [EQHs]), unless the label is the look's name (box "FVG"). The look
+	  made with, in brackets after its label (fib [OTE], line "EQHs"
+	  [Equal highs]), unless the label is the look's name (box "FVG"). The look
 	  is told as Edit Looks tells it (util/drawbar.py lookname):
 	  built-in or saved, by its label, a fib set's levels, else all of it.
 	- The data list groups its months by year, as the list of captures
