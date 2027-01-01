@@ -339,9 +339,9 @@ class PanesMixin:
 			QMessageBox.warning(self, "Layouts", f"DayJournal: can't read the layout {name}")
 			return
 		M.settings().setValue("multilayoutname", name)
-		self.relayout(lay)
 		if not self.multitf:
 			self.setmultitf(True)
+		self.relayout(lay)	# once on: relayout changes only panes shown, and a grid made before stays
 		self.showlayoutname()
 
 	def savenamedlayout(self, name):

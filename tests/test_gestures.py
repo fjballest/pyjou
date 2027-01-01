@@ -248,5 +248,20 @@ QTest.qWait(WAIT)
 settle(4)
 check(len(lines(h4.view)) == n4 + 1 and not gesture.router().active(), "the second click: a line on H4")
 check(v.tool == "select" and v.drawing is None, "the m1 chart draws nothing")
+
+# the chart getting the input has a thin border: H4 now, not the m1
+# chart, nor the other panes (Francisco, Jan 1)
+check(h4.view.inputframe and h4.view.getsinput(), "H4 gets the input")
+check(not v.getsinput() and not h1.view.getsinput(), "the m1 chart and H1 don't")
+def edge(view):
+	"""the color of the middle of the left edge of view's viewport"""
+	img = view.viewport().grab().toImage()
+	return img.pixelColor(0, img.height() // 2)
+on, off = edge(h4.view), edge(h1.view)
+check(on != off and on.blue() > on.red(), f"H4 has a blue border, H1 none: {on.name()} {off.name()}")
+click(vp1, vp1.rect().center() + QPoint(0, 120))
+settle(2)
+check(h1.view.getsinput() and not h4.view.getsinput(), "a click on H1: H1 gets it")
+check(edge(h1.view) != off and edge(h4.view) == off, "the border went to H1")
 print("ALL OK")
 os._exit(0)

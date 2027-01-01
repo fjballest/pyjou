@@ -206,7 +206,16 @@ app.processEvents()
 check(w.drawbar.quickbar is None and v.tool == "rect", "picking one takes it and hides them")
 QTest.keyClick(vp, Qt.Key.Key_Space)
 app.processEvents()
+# the tools go once the menu the look was picked from is gone, not while
+# it is closing (macOS left that menu stuck open, taken for a popup up,
+# and the chart got no moves: Francisco, Jan 1)
+during = []
+menu = w.drawbar.toolacts["rect"].menu()
+seen = lambda *_: during.append(w.drawbar.quickbar is not None and w.drawbar.quickbar.isVisible())
+menu.triggered.connect(seen)
 w.drawbar.shapeacts["rect"]["FVG"].trigger()
+menu.triggered.disconnect(seen)
+check(during == [True], "the tools still up while the menu's pick is handled")
 app.processEvents()
 check(w.drawbar.quickbar is None and v.tool == "rect" and v.rectpreset and v.rectpreset.get("label") == "FVG",
 	"a look from a menu too")

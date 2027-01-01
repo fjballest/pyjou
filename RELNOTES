@@ -3,6 +3,22 @@
 	  Layout, Indicators) are filled when those change, once no menu is
 	  open, not as they open: on macOS a menu whose items changed as it
 	  opened could be left on the screen, stuck open (util/menufill).
+	- The chart getting the mouse and the keys (the one a gesture is
+	  going on in, else the one with the focus in the active window) has
+	  a thin, soft blue border (ImageView.inputframe, getsinput).
+	- A click on a chart that a gesture took (drawing, selecting,
+	  panning) didn't give it the focus: the keys went on to the chart
+	  clicked before. The press gives its chart the focus (Router.start).
+	- Going to a window configuration (or starting with one) shows the
+	  multi-TF layout of each window: a New Window kept the panes of
+	  the layout it was made with (multiTF6) while its title named the
+	  right one. Picking a layout with the multi-TF view off does the
+	  same. Closed windows no longer follow the synced ones.
+	- Ellipses can be filled: their form has Fill, with its color and
+	  Transparency, as rectangles do; text boxes have a Transparency for
+	  their background too (16%, as they were, unless changed). It applies
+	  to the fill alone: borders, frames and text stay solid. Both are
+	  kept in saved looks and in Edit Looks ▸ Transparency.
 	- Space with the mouse on a chart of another window (the H4 pane of
 	  the multi-TF window, the m1 window active) showed the tools of the
 	  chart with the focus, so the tool picked went to it: the m1 chart

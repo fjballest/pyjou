@@ -132,10 +132,9 @@ class WinSetsMixin:
 		self.showview(M.View(st.get("dir", ""), st.get("mode", "captures"), st.get("capture", ""),
 			st.get("datakey", ""), st.get("tf")))
 		if st.get("multi") and self.datamode:
-			if st.get("layout"):
-				self.layout_ = None
-				self.savelayout(multitf.loads(json.dumps(st["layout"])))
 			self.setmultitf(True)
+			if st.get("layout"):	# once on: the panes made already (mkchild) are those of the layout then
+				self.relayout(multitf.loads(json.dumps(st["layout"])))
 		for panel, a, key in ((self.left, self.listact, "list"), (self.bottom, self.notespanelact, "notes")):
 			self.showpanel(panel, a, bool(st.get(key, True)), keep=False)
 		if self.child:
