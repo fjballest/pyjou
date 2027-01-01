@@ -508,9 +508,12 @@ and the file itself when nothing is drawn.
   begun from a menu (`endmode`); one moving the chart (a drag panning it,
   its grips) goes on and draws it as it goes. Double clicks and the wheel with no gesture going on,
   and moves with no button (`hoverfn` lights what is under the mouse),
-  go as Qt sends them. Space with the mouse on a view that hasn't the
-  focus shows the tools there (`spaceatmouse`, the router's `idlekey`,
-  on `viewat`, the view on top).
+  go as Qt sends them. Space shows the tools of the view under the mouse,
+  in whatever window is on top there (`spaceatmouse`, the router's
+  `idlekey`, on `viewat`, the view on top): that window is made the active
+  one and the view takes the focus, so the tool picked is its own
+  (`QuickBar.picked`), never that of the view that had the focus; with no
+  view under the mouse, the one with the focus shows its tools there.
 - `DrawBar.detach` moves the bar into a `FloatBar`, a tool window that
   stays on top, remembering where it was (the `QMainWindow` toolbar area,
   or the layout and index); `attach`, or closing the window, puts it
