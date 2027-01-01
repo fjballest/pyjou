@@ -1,3 +1,8 @@
+	- The data list groups its months by year, as the list of captures
+	  does: a year opens and closes (a click on a closed one goes to its
+	  first week), the last one open at start, m and w keep the years
+	  open. Collapse all (−) now closes the groups of the row shown too;
+	  the scroll to that row opened them again. tests/test_datayears.py.
 v4.12.1 2027-01-01
 	- Multi-TF panes (and insets) are never windows, not even while
 	  made: on macOS they stayed native child windows in the multi-TF

@@ -917,7 +917,7 @@ is computed works on numpy arrays of candles:
 The data view shows the candles of the journal (`m15.Data`) instead of a
 capture, in the same `ImageView`, so the drawing tools work on it.
 `MainWindow.setdatamode` switches the left panel to `DataPanel` (weeks
-with their days, in month groups, each with its profile) and `showdata(key)`
+with their days, in year and month groups, each with its profile) and `showdata(key)`
 (`key` is `("d", date)`, `("w", monday)` or `("h", first)`, the HTF row
 with all the data, weekly unless D or M is picked) draws the chart. On D, W
 and M, `Geom` takes all the candles (`periodbars(n=len(data))`) when

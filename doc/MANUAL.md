@@ -251,7 +251,7 @@ an HTF group at its top. Weeks start on Monday,
 and each week profile is listed first in the week it is for. Click a
 closed group to open it and go to its first image, an open one to close
 it, or use ←/→ on it to open or close it. In the data list a click on a
-closed month or week opens it and goes to its first row (the week). The small triangle above the list opens all the groups, or closes them
+closed year, month or week opens it and goes to its first row (the week). The small triangle above the list opens all the groups, or closes them
 all when some are open. At start only the last year, month and week are
 open, and the week before too when the last one has a single day. Moving to
 an image opens its groups, and a search opens the groups of what it finds.
@@ -784,7 +784,7 @@ added to the data.
 
 **View ▸ Data View** (⇧⌘D, **Data** in the toolbar, which says **Captures**
 while in the data view, to go back) shows, instead of the
-captures, the weeks with data by month, each with its days, and at the right of each
+captures, the weeks with data by year and month, each with its days, and at the right of each
 row its profile. The **Weeks** and **Days** boxes list only the weeks or
 only the days, and **+**/**−**, **m** and **w** open and close the groups as in
 the list of captures: the swings that frame it, as in the week profiles. Picking

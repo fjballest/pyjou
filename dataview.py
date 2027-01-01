@@ -2345,11 +2345,20 @@ class DataDelegate(QStyledItemDelegate):
 			painter.drawLine(QPointF(x, chips[0][1].top()), QPointF(x, chips[0][1].bottom()))
 		painter.restore()
 
-GROUPROLE = Qt.ItemDataRole.UserRole + 11	# ("m", year, month) of a month group
+def isshown(it):
+	"""whether tree item it is shown: all the groups holding it open"""
+	p = it.parent()
+	while p is not None:
+		if not p.isExpanded():
+			return False
+		p = p.parent()
+	return True
+
+GROUPROLE = Qt.ItemDataRole.UserRole + 11	# ("y", year), ("m", year, month) or ("w", monday) of a group
 
 class DataPanel(QWidget):
-	"""the weeks of the data, each with its days, in month groups, and
-	their profiles; the Weeks and Days boxes leave out either, and the
+	"""the weeks of the data, each with its days, in year and month
+	groups, and their profiles; the Weeks and Days boxes leave out either, and the
 	groups open and close as in the list of captures"""
 	picked = Signal(str, object, object)	# kind, date, study (None: all the drawings)
 
@@ -2358,7 +2367,7 @@ class DataPanel(QWidget):
 		self.win = win
 		self.data = None
 		self.rows = {}	# (kind, date) -> its row
-		self.groups = {}	# ("m", y, m) and ("w", date) -> the item that holds others
+		self.groups = {}	# ("y", y), ("m", y, m) and ("w", date) -> the item that holds others
 		self.expanded = None	# keys of the groups open; None: the last ones
 		self.match = None	# fn(kind, date) of the rows the search shows; None: all
 		self.chipdown = None	# (key, study, where) of a press on a chip, till let go
@@ -2439,7 +2448,7 @@ class DataPanel(QWidget):
 		self.updateallbtn()
 
 	def fill(self, data):
-		"""the weeks and days of data in month groups"""
+		"""the weeks and days of data in year and month groups"""
 		self.data = data
 		self.tree.blockSignals(True)
 		self.tree.clear()
@@ -2455,17 +2464,20 @@ class DataPanel(QWidget):
 			allweeks = data.weeks()
 			self.info.setText(f"<b>{data.symbol}</b> m15, {data.first():%d %b %Y} – {data.last():%d %b %Y}, "
 				f"{len(allweeks)} weeks, {len(data.days())} days")
-			def month(ym):
-				mk = ("m", *ym)
-				m = self.groups.get(mk)
-				if m is None:
-					m = QTreeWidgetItem([f"{date(*ym, 1):%B %Y}"])
-					m.setFont(0, bold)
-					m.setData(0, GROUPROLE, mk)
-					m.setFlags(m.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-					self.tree.addTopLevelItem(m)
-					self.groups[mk] = m
-				return m
+			def group(key, parent):
+				g = self.groups.get(key)
+				if g is None:
+					g = QTreeWidgetItem([""])
+					g.setFont(0, bold)
+					g.setData(0, GROUPROLE, key)
+					g.setFlags(g.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+					if parent is None:
+						self.tree.addTopLevelItem(g)
+					else:
+						parent.addChild(g)
+					self.groups[key] = g
+				return g
+			month = lambda ym: group(("m", *ym), group(("y", ym[0]), None))
 			ok = lambda kind, d: self.match is None or self.match(kind, d)
 			if ok("h", data.first()):	# all the data, in one chart of weeks (or days, months), first
 				hi = QTreeWidgetItem([""])
@@ -2483,7 +2495,7 @@ class DataPanel(QWidget):
 				if self.match is not None:
 					if not (weeks and ok("w", w)) and not wdays:
 						continue
-					found.update({("m", *ym), ("w", w)})
+					found.update({("y", ym[0]), ("m", *ym), ("w", w)})
 				if weeks:
 					wi = QTreeWidgetItem([""])
 					wi.setFont(0, bold)
@@ -2511,12 +2523,13 @@ class DataPanel(QWidget):
 		self.updateallbtn()
 
 	def lastopen(self, level):
-		"""open the last month, and its last week"""
+		"""open the last year, its last month, and its last week"""
 		weeks = self.data.weeks() if self.data is not None and len(self.data) else []
 		if not weeks:	# no data, or only a weekend's (crypto, a journal started on Saturday)
 			return
 		w = weeks[-1]
-		self.expanded.add(("m", *(weekmonth(self.data.daysof(w)) or (w.year, w.month))))
+		ym = weekmonth(self.data.daysof(w)) or (w.year, w.month)
+		self.expanded.update({("y", ym[0]), ("m", *ym)})
 		self.expanded.add(("w", w))
 
 	def setopen(self, keys):
@@ -2527,12 +2540,13 @@ class DataPanel(QWidget):
 		self.tree.blockSignals(False)
 		self.updateallbtn()
 		cur = self.tree.currentItem()
-		if cur is not None:
+		if cur is not None and isshown(cur):	# a scroll to a row hidden would open its groups
 			self.tree.scrollToItem(cur)
 
 	def collapseto(self, level):
-		"""collapse to months ("m") or weeks ("w"), the last ones open"""
-		keep = {k for k in self.groups if level == "w" and k[0] == "m"}
+		"""collapse to months ("m") or weeks ("w"), the years open and
+		the last ones open"""
+		keep = {k for k in self.groups if k[0] == "y" or (level == "w" and k[0] == "m")}
 		self.expanded = keep
 		self.lastopen(level)
 		self.setopen(self.expanded)
@@ -2568,8 +2582,10 @@ class DataPanel(QWidget):
 			k = it.data(0, KEYROLE)
 			return (1 if k and k[0] == kind else 0) + sum(count(it.child(n)) for n in range(it.childCount()))
 		for k, g in self.groups.items():
-			if k[0] == "m":
-				g.setText(0, f"{date(k[1], k[2], 1):%B %Y}   ({count(g)})")
+			if k[0] == "y":
+				g.setText(0, f"{k[1]}   ({count(g)})")
+			elif k[0] == "m":
+				g.setText(0, f"{date(k[1], k[2], 1):%B}   ({count(g)})")
 
 	def newsof(self, kind, d):
 		"""the names of the news of day d, or of the week of d, and their holidays abbreviated"""
@@ -2932,9 +2948,9 @@ class DataPanel(QWidget):
 		self.updateallbtn()
 
 	def clicked(self, it, _col):
-		"""a click on a closed month or week opens it and goes to its first
-		row (the week, for a week), as if it had been open; on an open
-		month it closes it"""
+		"""a click on a closed year, month or week opens it and goes to its
+		first row (the week, for a week), as if it had been open; on an
+		open year or month it closes it"""
 		key = it.data(0, KEYROLE) if it is not None else None
 		if key and self.studyat(key) not in (None, (None,)):
 			self.picked.emit(*key, None)	# the row shown with a study: all its drawings
@@ -2949,6 +2965,8 @@ class DataPanel(QWidget):
 		first = it
 		while first is not None and not first.data(0, KEYROLE):
 			first = first.child(0) if first.childCount() else None
+			if first is not None and not first.data(0, KEYROLE):
+				first.setExpanded(True)
 		if first is not None and first is not self.tree.currentItem():
 			self.tree.setCurrentItem(first)	# picked by changed
 			self.tree.scrollToItem(first)
