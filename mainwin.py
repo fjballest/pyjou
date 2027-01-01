@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from journal import Journal, defaultjournals, setdrawing, tradedir
+import journal
 from search import Search
 from util.busy import Busy, busy
 from util.drawbar import STYLES, DrawBar, glyph
@@ -1239,6 +1240,17 @@ def mkchild(path, view, indon):
 	w.updatetitle()
 	return w
 
+def globalwords(data):
+	"""the words of each shape of global drawings data that has some,
+	with the day it is first drawn on: [(day, words)]"""
+	got = []
+	for sh in (data or {}).get("shapes", []):
+		w = journal.shapestext([sh])
+		t = dataview.firsttime(sh) if w else None
+		if t is not None:
+			got.append((m15.dayof(t), w))
+	return got
+
 class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, StudiesMixin, GlobalStudiesMixin, StudyBrowseMixin, BookmarksMixin, HidesMixin, InsetsMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, WinSetsMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
@@ -2087,7 +2099,26 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			import query
 			tags = tags + list(mv) + [g for g, ws in query.GROUPS.items() if set(mv) & set(ws)]
 		notes = self.data.readnotes(kind, d) if self.data is not None else ""
-		return SimpleNamespace(tags=tags, notes=notes, drawtext="")
+		words = self.datawords(kind, d) if self.data is not None and kind in ("d", "w") else ""
+		return SimpleNamespace(tags=tags, notes=notes, drawtext=words)
+
+	def datawords(self, kind, d):
+		"""the words drawn on the charts of day or week d, as the search
+		sees them: the text boxes and labels of its drawings in every time
+		frame, and of the global ones first drawn on its days, saved or not"""
+		words = self.digests((kind, d), journal.drawtext)
+		days = {d} if kind == "d" else set(self.data.daysof(d))
+		for k in {dataview.weekkey(d), self.globalmonth(d)}:
+			for byday in self.digests(k, globalwords):
+				words += [w for x, w in byday if x in days]
+		return " ".join(w for w in words if w)
+
+	def digests(self, k, fn):
+		"""fn of each drawing of the charts of key k (kind, date), one a
+		time frame, as kept now: pending or saved (see Data.digest)"""
+		pfx = f"{DRAWPFX}{k[0]}:{k[1].isoformat()}:"
+		got = [fn(v) for n, v in self.pending.items() if n.startswith(pfx)]
+		return got + [self.data.digest(*k, t, fn) for t in self.data.drawntfs(*k) if pfx + str(t) not in self.pending]
 
 	def mainwindow(self):
 		"""the main window, for the Window menu's layouts: one with its list

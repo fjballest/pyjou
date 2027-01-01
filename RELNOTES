@@ -1,3 +1,8 @@
+	- Search finds the words drawn on the data charts: the text boxes
+	  and labels (boxes, lines, arrows, circles, fibs) of a day's charts
+	  in every time frame, saved or not, and of the global drawings
+	  first drawn on that day; a week, those of its chart and its global
+	  ones. Fib labels are found on captures too. tests/test_drawsearch.py.
 	- A week's study (drawn on the week's chart) can be dragged by its
 	  chip onto the row of a day of the week: its drawings of that day
 	  become a study of the same name of the day (studytoday); those of

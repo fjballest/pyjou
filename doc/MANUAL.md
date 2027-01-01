@@ -193,8 +193,11 @@ Type in the search box to show only the images whose tags or notes match:
 | `!judas` | without the word |
 | `(silver bullet) \| !(EQL EQH)` | parentheses group |
 
-Words match tags and whole words of the notes and of the text boxes drawn,
-ignoring case. A final lowercase `s` is optional, so `EQL` finds *EQLs*, and `*` matches any letters within a word: `EQ*`
+Words match tags and whole words of the notes and of the text boxes and
+labels drawn (of boxes, lines, arrows, circles and fibs), ignoring case. On
+the data charts a day is found by what is drawn on it in any time frame,
+saved or not, including the global drawings (m15 and above) first drawn on
+that day; a week by what is drawn on the week's chart and its global ones. A final lowercase `s` is optional, so `EQL` finds *EQLs*, and `*` matches any letters within a word: `EQ*`
 finds *EQL*, *EQH* and *EQLs*. A wrong search turns red and its tooltip
 says why. Esc empties the box. **Days** and **Weeks** choose which kind of
 image is listed.
