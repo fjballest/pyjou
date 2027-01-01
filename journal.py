@@ -102,8 +102,14 @@ class Entry:
 
 def drawtext(data):
 	"""the words written in the text boxes and the labels of a drawing"""
-	return " ".join(str(s.get("text") or s.get("label") or "") for s in (data or {}).get("shapes", [])
-		if isinstance(s, dict) and s.get("kind") in ("text", "rect", "line", "arrow", "circle"))
+	return shapestext((data or {}).get("shapes", []))
+
+TEXTKINDS = ("text", "rect", "line", "arrow", "circle", "fib")	# the shapes with words: a text box's, the others' label
+
+def shapestext(shapes):
+	"""the words written in shapes: their texts and labels"""
+	return " ".join(str(s.get("text") or s.get("label") or "") for s in shapes
+		if isinstance(s, dict) and s.get("kind") in TEXTKINDS)
 
 def setdrawing(e, data):
 	"""note in e what its drawing data has: its words, and whether it has any"""

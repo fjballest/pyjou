@@ -379,8 +379,13 @@ word   := char+                 # char: any but blanks and ! | ( ); * any letter
 Each word becomes a regex (`wordpattern`): a whole word, ignoring case, with
 an optional lowercase final `s` and `*` as any word characters. An entry
 matches when the expression is true over its tags, notes and the text of its
-drawing (`Entry.drawtext`). A bad expression raises `ValueError`; the search
-box shows the message and keeps the last good search.
+drawing (`Entry.drawtext`, made by `journal.shapestext` from the texts and
+labels of `journal.TEXTKINDS`). A day or week of the data is an entry made by
+`MainWindow.dataentry`, whose `drawtext` is `MainWindow.datawords`: the words of
+its charts in every time frame and of the global drawings (week's and month's)
+whose first point (`dataview.firsttime`) falls on its days, pending or saved
+(`MainWindow.digests`, read through `Data.digest`). A bad expression raises
+`ValueError`; the search box shows the message and keeps the last good search.
 
 Aliases: `Journal.load` reads `~/lib/dayjournal/aliases.txt` with `search.parsealiases` into
 `Journal.aliases`, `{aliaskey(word): [alias...]}`, where `aliaskey` lowercases
