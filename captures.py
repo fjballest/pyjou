@@ -182,20 +182,22 @@ class CapturesMixin:
 			self.calendar.setSelectedDate(QDate(e.day.year, e.day.month, e.day.day))
 			self.calendar.blockSignals(False)
 
-	def movetodate(self, e, d):
+	def movetodate(self, e, d, week=None):
 		"""move capture e to day d: a day goes to that day, a week profile to
-		the week of d (named on the Sunday before it)"""
+		the week of d (named on the Sunday before it); with week False, a
+		week profile becomes a capture of day d"""
 		self.savenotes()
 		self.journal.load()
 		e = self.journal.find(e.name)
 		if e is None:
 			return
-		if e.week:
+		week = e.week if week is None else week
+		if week:
 			d = weekname(d)
-		if d == e.day:
+		if (d, week) == (e.day, e.week):
 			self.showcalendarday()
 			return
-		name = self.journal.newname(d, e.week, e, e.htf, e.stem)
+		name = self.journal.newname(d, week, e, e.htf, e.stem)
 		if name is None:
 			QMessageBox.warning(self, "Move", f"No names left for {d:%d %b %Y}")
 			self.showcalendarday()

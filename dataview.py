@@ -2861,7 +2861,7 @@ class DataPanel(QWidget):
 				self.dragto = 0
 			if self.dragto is not None:
 				self.dragto = self.dropindex(key, pos.x())
-				if key[0] == "w" and self.dayat(pos) is not None:	# a week's study onto a day: into it
+				if self.todayat(key, pos) is not None:	# a week's or day's study onto a day: into it
 					self.tree.viewport().setCursor(Qt.CursorShape.DragMoveCursor)
 				else:
 					self.tree.viewport().unsetCursor()
@@ -2871,8 +2871,8 @@ class DataPanel(QWidget):
 			self.holdtimer.stop()
 			key, label, _ = self.chipdown
 			self.chipdown = None
-			day = self.dayat(ev.position().toPoint())
-			if self.dragto is not None and key[0] == "w" and day is not None:
+			day = self.todayat(key, ev.position().toPoint())
+			if self.dragto is not None and day is not None:
 				self.dragto = None
 				self.tree.viewport().unsetCursor()
 				self.win.studytoday(key, label, day)
@@ -2907,6 +2907,13 @@ class DataPanel(QWidget):
 		idx = self.tree.indexAt(pos)
 		key = idx.data(KEYROLE) if idx.isValid() else None
 		return key[1] if key and key[0] == "d" else None
+
+	def todayat(self, key, pos):
+		"""the day a study of row key dragged to viewport point pos goes
+		into: that of the row of another day there, of a week's or a
+		day's study; else None (the chip moves among its row's)"""
+		day = self.dayat(pos)
+		return day if key[0] in ("w", "d") and day is not None and ("d", day) != key else None
 
 	def dropindex(self, key, x):
 		"""the place among the studies of row key (not counting the one

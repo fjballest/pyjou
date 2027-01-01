@@ -393,10 +393,10 @@ class StudiesMixin:
 		return n
 
 	def studytoday(self, key, label, day):
-		"""study label of week key made one of day day: its drawings
-		drawn on that day go with the day's own, of their time frame, in
-		a study of the same name, not saved yet; those of other days stay.
-		How many moved"""
+		"""study label of row key (a week, or another day) made one of
+		day day: its drawings (a week's, those drawn on that day) go with
+		the day's own, of their time frame, in a study of the same name,
+		not saved yet; a week's of other days stay. How many moved"""
 		host = self.host or self
 		n, names = 0, set()
 		for tf, dr in host.chartdrawings(*key).items():
@@ -404,7 +404,7 @@ class StudiesMixin:
 				g = dataview.Geom(host.data, *key, tf, host.getlow() if m15.needslow(tf) else None)
 				dr = dataview.fitted(dr, g, tf)
 			def goes(sh):
-				return dataview.studyof(sh) == label and dataview.drawnday(sh, key[1]) == day
+				return dataview.studyof(sh) == label and (key[0] == "d" or dataview.drawnday(sh, key[1]) == day)
 			mine = [sh for sh in dr.get("shapes", []) if goes(sh)]
 			if not mine:
 				continue

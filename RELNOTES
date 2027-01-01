@@ -1,3 +1,7 @@
+	- A day's study chip dragged onto another day's row moves the whole
+	  study there (studytoday). A capture (a week profile too) dragged
+	  in the capture list onto another day's row becomes a capture of
+	  that day (CaptureList.dropday, movetodate week=False).
 	- Search finds the words drawn on the data charts: the text boxes
 	  and labels (boxes, lines, arrows, circles, fibs) of a day's charts
 	  in every time frame, saved or not, and of the global drawings

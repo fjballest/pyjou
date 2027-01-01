@@ -813,6 +813,17 @@ class CaptureList(QTreeWidget):
 			return None
 		return order, (r.right() + 2 if after else r.left() - 2, r.top(), r.bottom())
 
+	def dropday(self, md, pos):
+		"""the day capture md (a day's or a week profile) goes to when
+		dropped at pos: that of the row of another day there, or None"""
+		e = self.win.owndrag(md)
+		it = self.itemAt(pos)
+		n = it.data(0, Qt.ItemDataRole.UserRole) if it is not None else None
+		t = self.win.journal.find(n) if e is not None and n and self.win.journal else None
+		if t is None or e.htf or t.htf or t.week or t.slot() == e.slot():
+			return None
+		return t.day
+
 	def dragEnterEvent(self, ev):
 		if self.win.owndrag(ev.mimeData()) is None:
 			self.win.dragEnterEvent(ev)	# images from elsewhere are added
@@ -824,9 +835,11 @@ class CaptureList(QTreeWidget):
 		if self.win.owndrag(ev.mimeData()) is None:
 			self.win.dragMoveEvent(ev)
 			return
-		o = self.droporder(ev.mimeData(), ev.position().toPoint())
+		pos = ev.position().toPoint()
+		o = self.droporder(ev.mimeData(), pos)
+		day = self.dropday(ev.mimeData(), pos) if o is None else None
 		self.setdropline(o[1] if o else None)
-		if o is None:
+		if o is None and day is None:
 			ev.ignore()
 			return
 		ev.setDropAction(Qt.DropAction.MoveAction)
@@ -840,14 +853,19 @@ class CaptureList(QTreeWidget):
 		if self.win.owndrag(ev.mimeData()) is None:
 			self.win.dropEvent(ev)
 			return
-		o = self.droporder(ev.mimeData(), ev.position().toPoint())
-		if o is None:
+		pos = ev.position().toPoint()
+		o = self.droporder(ev.mimeData(), pos)
+		day = self.dropday(ev.mimeData(), pos) if o is None else None
+		if o is None and day is None:
 			ev.ignore()
 			return
 		ev.setDropAction(Qt.DropAction.MoveAction)
 		ev.accept()
 		e = self.win.owndrag(ev.mimeData())
-		QTimer.singleShot(0, lambda: self.win.reorder(o[0], e.name))	# after the drop is over
+		if o is not None:
+			QTimer.singleShot(0, lambda: self.win.reorder(o[0], e.name))	# after the drop is over
+		else:
+			QTimer.singleShot(0, lambda: self.win.movetodate(e, day, False))
 
 	def setdropline(self, y):
 		if y != self.dropline:

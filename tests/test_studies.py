@@ -342,7 +342,13 @@ check(dataview.istimeprice(w.pending[w.drawkey(key, 15)]), "kept in times and pr
 it = panel.rows[key]
 tree = panel.tree
 tree.scrollToItem(it)
-check(panel.dayat(tree.visualRect(tree.indexFromItem(it)).center()) == day, "a chip let go on 2 Dec's row goes there")
+at = tree.visualRect(tree.indexFromItem(it)).center()
+check(panel.todayat(wk, at) == day and panel.todayat(key, at) is None, "a chip let go on 2 Dec's row goes there, not 2 Dec's own")
+nxt = ("d", date(2026, 12, 3))
+check(panel.todayat(nxt, at) == day, "nor another day's")
+check(w.studytoday(key, "weekly", nxt[1]) == 1 and days(day).count("weekly") == 0 and days(nxt[1]).count("weekly") == 1,
+	"a day's study dragged onto 3 Dec: all of it goes there (Francisco, Jan 1: dragged to the wrong day)")
+check("weekly" not in w.chartstudies(*key) and "weekly" in w.chartstudies(*nxt), "its chip with it")
 w.pending = {}
 
 # ---- a capture of a week zoomed into a day: of that day (Francisco, Jan 1) ----
