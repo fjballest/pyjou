@@ -21,6 +21,8 @@ the OCR. The app is `dayjournal3.app` on macOS.
 | `studies.py` | `StudiesMixin`: the studies of the data charts, drawings labelled to show apart (sessions, trades), picked by the chips of the data list |
 | `capture.py` facts | `withfacts`/`readfacts`: what a chart image shows (`chartfacts`, `multifacts` in `panes.py`: symbol, day, tf, trades, marks) kept in a PNG text (`FACTSKEY`), read by `guess`, `captureheader` and RoadBook's `graphocr.djfacts`; `tests/test_owncaptures.py` reads our own charts back with the OCR |
 | `studybrowse.py` | `StudyBrowseMixin`, `StudyBrowser`: Browse Objects… on a study's chip and View ▸ Studies…, a form on top listing studies and objects (`objectnodes`, `studynodes`): a click shows one (`showobject`, `selectobject`), ✕ removes it (`removeobject`) |
+| `bookmarks.py` | the bookmarks file: `Mark`, `Group`, `parse`/`totext`, `load`/`save`, targets (`datatarget`, `capturetarget`, `parsetarget`), `groupof` |
+| `bookmarkwin.py` | `BookmarksMixin`, `BookmarkBrowser`, `BookmarkDialog`: the Bookmarks menu (`bookmarkmenu`, `fillbookmarks`), Add Bookmark… (`addbookmark`, `bookmarkhere`), going to one (`gotobookmark`), the form to arrange them |
 | `globalstudies.py` | `GlobalStudiesMixin`: the global studies, what is drawn on m15 and above, kept by week or month, their chips on week and month rows (show, hide, rename, combine, remove, keep by month or week) |
 | `hides.py` | `HidesMixin`: parts of a data chart hidden (Hide Portion), cut out of its drawing |
 | `winsets.py` | `WinSetsMixin`: window configurations, the windows open saved under a name and gone back to |
@@ -129,6 +131,7 @@ nothing is lost; old data folders are moved in the same way.
 | `tags.txt` | `Journal.savecache` | a line `name<TAB>mtime` per image, then a line `<TAB>confidence<TAB>text` per piece of text read (`.pyjou-tags.json` before 3.45, read once and removed) |
 | `weekprof.json` | `Profiles.save` | a line per image (`.pyjou-weekprof.json` before 3.45): `{name: {"mtime", "geom": {"px": [[x, y]...], "start", "days", "x0", "x1"}, "points": [[t, v]...], "adjusted"}}`: the profile of each week profile image, in the image and in the week |
 | `journal.txt` | `jconf.save` | the journal's settings, `name = value` lines (`journal.json` before 3.45, rewritten when read) |
+| `bookmarks.txt` | `bookmarks.save` | the bookmarks, in groups: a group a line, what is in it one tab in; a bookmark `name = data kind day tf study` or `name = capture file` (`bookmarks.parsetarget`) |
 | `~/lib/dayjournal/aliases.txt` | you, or `Journal.savealiases`, Settings ▸ Advanced | search aliases, `word: alias, alias` per line, `#` comments, for every journal (`libfiles.py`; `libfiles.adopt` moves a journal's own, as before 4.8) |
 | `~/lib/dayjournal/conditions.txt` | you, or Settings ▸ Advanced | the thresholds of the conditions of queries, `name = value` lines (`query.CONDHELP`), for every journal, moved in the same way |
 | `moves.txt` | `query.daymoves` | the conditions of each day of the data: a line with the thresholds, then `YYYY-MM-DD cond [upaway\|downaway]` |

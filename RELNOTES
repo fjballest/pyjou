@@ -5,6 +5,18 @@
 	  multi-TF view the pane pointed at is the one selected, and the blue
 	  border of the current chart is the only mark of it (util
 	  ImageView.pointedat, keyatmouse, focusfn).
+	- Bookmarks: Bookmarks ▸ Add Bookmark… (Cmd-D) names the capture
+	  shown, or the chart of the data shown (day, week or all the data,
+	  its time frame and study), in a group or subgroup typed or picked
+	  (ICT / FVGs). The menu lists them by group; Bookmarks… (Cmd-Alt-B)
+	  is a form on top where they are shown with a click, dragged to
+	  arrange them, renamed, removed, and new groups made. Kept in the
+	  journal's bookmarks.txt, plain text. tests/test_bookmarks.py.
+	- Browse Objects… and View ▸ Studies… name the look each object was
+	  made with, in brackets after its label (fib [OTE], line "EQHs"
+	  [Equal highs]), unless the label is the look's name (box "FVG"). The look
+	  is told as Edit Looks tells it (util/drawbar.py lookname):
+	  built-in or saved, by its label, a fib set's levels, else all of it.
 	- The data list groups its months by year, as the list of captures
 	  does: a year opens and closes (a click on a closed one goes to its
 	  first week), the last one open at start, m and w keep the years
