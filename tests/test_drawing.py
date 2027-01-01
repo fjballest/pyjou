@@ -189,7 +189,7 @@ v.undo.undo(); v.undo.undo()
 check(box.mapRectToScene(box.rect()) == QRectF(300, 300, 200, 100), "undo both")
 v.scene().removeItem(box)
 # a line can extend across the image
-sr = v.sceneRect()
+sr = v.scene().sceneRect()	# the image's: the view's is moved a moment by a spring back past an edge (overdrag)
 hl = LineShape(QPointF(400, 200), QPointF(600, 200), "#000000", 2, extend=True)
 v.additem(hl)
 e = hl.drawn()

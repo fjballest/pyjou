@@ -1,3 +1,6 @@
+	- test_drawing: an extended line is checked against the image's
+	  edges, not the view's scene rect, which a spring back past an edge
+	  (overdrag) moves for a moment (it failed on a busy machine).
 	- util/menufill: a menu kept filled that is gone is dropped again
 	  (drop was lost inside plain, an error printed as menus went).
 	- Menus of the menu bar that list things that change (Open Recent,
