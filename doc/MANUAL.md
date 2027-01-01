@@ -491,7 +491,7 @@ horizontal or vertical.
   circle).
 - **Rect**: a corner, then the opposite one.
 - **Text**: click where the box goes and type; click elsewhere or press Esc
-  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Double click a text box (or right click ▸ **Look…**) to set its color, **Text size**, **Text style** (Normal, Bold, Slant, Bold slant), **Frame** and **Background** (a color, or none to see through it), and type a name in **Save as** to keep it. Hold the button down on a text box already selected (half a second) to write in it, there: its caret, always shown while writing, says where the keys go. While writing, a click in the text moves the caret there, even over another drawing; a click outside it or **Esc** ends the writing. A plain click on drawings that overlap picks the next one under the mouse.
+  when done. Its menu has looks for the text boxes: **note** (black, framed, on white), **plain** (black, no frame, no background) and **bigblue** (blue, framed, on white, larger), and your own. Double click a text box (or right click ▸ **Look…**) to set its color, **Text size**, **Text style** (Normal, Bold, Slant, Bold slant), **Frame** and **Background** (a color, or none to see through it) with its **Transparency** (16% unless changed; the text and frame stay solid), and type a name in **Save as** to keep it. Hold the button down on a text box already selected (half a second) to write in it, there: its caret, always shown while writing, says where the keys go. While writing, a click in the text moves the caret there, even over another drawing; a click outside it or **Esc** ends the writing. A plain click on drawings that overlap picks the next one under the mouse.
 
 After each drawing the tool is **Select** again, so the next clicks don't
 draw another one: press **Tab** to take the tool you drew with again (Tab
@@ -539,7 +539,9 @@ keeps them.
 **Line**, **Arrow** and **Ellipse** open a window when you double click
 them, to change their **Color**, **Width** and **Style** (solid, dashed,
 dotted) and give them a **Label**, with its **Text size** and **Label
-color**. The label goes **Above**, **Center** (across it; the line stops
+color**. An ellipse can also have a **Fill**, with its color and
+**Transparency** (0% hides what is under it), for the inside alone: its
+border stays solid; once filled, a click anywhere in it picks it. The label goes **Above**, **Center** (across it; the line stops
 around the label) or **Below**, and **Left** (at its left end), **Center**
 (in its middle) or **Right**. For lines and arrows, **Right** puts the label
 past the right end of the line, kept inside the image.

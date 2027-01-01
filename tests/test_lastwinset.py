@@ -153,6 +153,10 @@ check(len(alive()) == 1, "and made again")
 # the multi-TF view in a New Window: its own layout, named, comes back
 import multitf
 import named
+
+def shown(x):
+	"""the time frames of the panes x shows"""
+	return {p.datatf for _, p in x.multiwins()}
 for x in alive():
 	x.close()
 settle()
@@ -164,7 +168,7 @@ three = {"tree": {"dir": "h", "kids": [[240, 240], [15, 15], [5, 5]], "sizes": [
 named.write(w.layoutdir(), "three", multitf.namedtext(three))
 c.uselayout("three")
 settle()
-check(c.multion() and multitf.tfset(c.multilayout()) == multitf.tfset(three) and w.layoutname() == "three",
+check(c.multion() and shown(c) == multitf.tfset(three) and w.layoutname() == "three",
 	"the other window in multi-TF, in layout three")
 w.savewinset("trio")
 mainwin.quitall()
@@ -173,7 +177,7 @@ for _ in range(20):
 w = start()
 cs = alive()
 check(len(cs) == 1 and not w.multion() and cs[0].multion()
-	and multitf.tfset(cs[0].multilayout()) == multitf.tfset(three) and w.layoutname() == "three",
+	and shown(cs[0]) == multitf.tfset(three) and w.layoutname() == "three",
 	"started again: the other window in multi-TF, in layout three")
 # kept before windows kept their layout: the main one's (the default), named three
 t = str(mainwin.settings().value(winsets.LASTKEY))
@@ -189,7 +193,7 @@ settle()
 mainwin.settings().setValue(winsets.LASTKEY, winsets.text(conf))
 w = start()
 cs = alive()
-check(len(cs) == 1 and multitf.tfset(cs[0].multilayout()) == multitf.tfset(three),
+check(len(cs) == 1 and shown(cs[0]) == multitf.tfset(three),
 	"kept by an older DayJournal: the other window in the layout named, not the main one's")
 w.usewinset(winsets.PLAIN)
 for _ in range(20):

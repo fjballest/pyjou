@@ -2096,10 +2096,11 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		return not self.child or self.syncact.isChecked()
 
 	def syncgroup(self):
-		"""the other windows that move with this one, on the same journal"""
+		"""the other windows shown that move with this one, on the same journal"""
 		if not self.insync() or self.journal is None:
 			return []
 		return [w for w in QApplication.topLevelWidgets() if isinstance(w, MainWindow) and w is not self
+			and isValid(w) and w.isVisible()	# not one closed, to be deleted
 			and w.insync() and w.journal is not None and samepath(w.journal.dir, self.journal.dir)]
 
 	def syncchanged(self):
