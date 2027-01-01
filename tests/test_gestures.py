@@ -243,6 +243,14 @@ n4 = len(lines(h4.view))
 click(vp4, o)
 moves(vp4, o, o + QPoint(60, 20))
 check(h4.view.drawing is not None, "moving after the first click: the line shows")
+def natives(view):
+	w, l = view.viewport(), []
+	while not w.isWindow():
+		if w.internalWinId():
+			l.append(type(w).__name__)
+		w = w.parentWidget()
+	return l
+check(natives(h4.view) == [], f"no native widget between H4 and its window (macOS drops its small repaints): {natives(h4.view)}")
 click(vp4, o + QPoint(60, 20))
 QTest.qWait(WAIT)
 settle(4)

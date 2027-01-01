@@ -1245,6 +1245,13 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		showing view (a View; without it the one saved at quit); with
 		host, a pane of host's multi-TF view (see mkpane) instead"""
 		super().__init__()
+		if host is not None:
+			# never a window, not even for a moment: made native then, macOS
+			# keeps it native in its host, and the small repaints of its
+			# chart (a line being drawn) don't reach the screen; nor a native
+			# menu bar, which would be the host's macOS one, gone with it
+			self.setWindowFlags(Qt.WindowType.Widget)
+			self.menuBar().setNativeMenuBar(False)
 		if news.FETCHED is None:	# the news dates fetched, for every journal
 			news.FETCHED = os.path.join(libdir(), news.NEWSFILE)
 		if indicators.DIR is None:	# the Pine indicators imported, for every journal

@@ -92,11 +92,7 @@ class PanesMixin:
 		journal, data and drawings not saved, without its bars and panels:
 		a pane of the multi-TF view (for slot) or an inset (see insets.py)"""
 		import multitf
-		p = M.MainWindow(host=self)
-		# not native: put in this window, a native menu bar of its own would be
-		# this window's macOS menu bar, and gone with it (an empty one)
-		p.menuBar().setNativeMenuBar(False)
-		p.setWindowFlags(Qt.WindowType.Widget)
+		p = M.MainWindow(host=self)	# a widget, not a window (see its __init__)
 		p.menuBar().hide()
 		p.statusBar().hide()
 		for tb in p.findChildren(QToolBar):

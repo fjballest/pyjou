@@ -1,3 +1,7 @@
+	- Multi-TF panes (and insets) are never windows, not even while
+	  made: on macOS they stayed native child windows in the multi-TF
+	  one, and the small repaints of their charts never reached the
+	  screen, so a line being drawn on a pane showed only once ended.
 	- Drawing: after a tool picked from a menu (space tools, EQHs), the
 	  line follows the mouse from the first click again. On macOS a menu
 	  gone can stay the app's popup, and a gesture then let every move
