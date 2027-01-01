@@ -75,4 +75,12 @@ ws[0].setWindowTitle("w0")
 menufill.changed()
 app.processEvents()
 check("w0" in [a.text() for a in m.actions()], "and when what it lists changes")
+from PySide6.QtCore import QCoreApplication, QEvent
+from PySide6.QtWidgets import QMenu
+gone = QMenu()
+menufill.keepfilled(gone, lambda: None)
+n = len(menufill._get().menus)
+gone.deleteLater()
+QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+check(len(menufill._get().menus) == n - 1, "a menu kept filled that is gone is dropped")
 print("ALL OK")
