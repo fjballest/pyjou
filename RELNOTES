@@ -1,3 +1,10 @@
+	- Space with the mouse on a chart of another window (the H4 pane of
+	  the multi-TF window, the m1 window active) showed the tools of the
+	  chart with the focus, so the tool picked went to it: the m1 chart
+	  was left drawing an EQL line and H4 drew none while moved. Space
+	  now shows the tools of the chart under the mouse in whatever
+	  window, makes that window the active one, and the tool is that
+	  chart's (viewer.viewat, spaceatmouse, QuickBar.picked).
 	- A window configuration keeps the multi-TF layout of each window:
 	  one whose multi-TF view was in another window than the main one
 	  (New Window) came back with the main window's layout (multiTF6)
