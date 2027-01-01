@@ -9,7 +9,7 @@
 import json
 import os
 
-from PySide6.QtCore import QEvent, QObject, QTimer
+from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from shiboken6 import isValid
 
@@ -268,7 +268,7 @@ class WinSetsMixin:
 		"""fill menu m with the configurations saved, to go to one, rename
 		or delete it, and a field to save the windows open as one"""
 		name = self.winsetname()
-		def use(n):	# once the menu is gone: the window of this menu may be closed
-			QTimer.singleShot(0, lambda: self.mainof().usewinset(n))
+		def use(n):	# the window of this menu may be closed: the main one's
+			self.mainof().usewinset(n)
 		named.fillmenu(m, named.names(self.winsetdir()), use, self.delwinset,
 			self.savewinset, "" if name == PLAIN else name, (PLAIN,), name, self.renamewinset, field=False)

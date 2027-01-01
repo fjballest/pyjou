@@ -69,19 +69,27 @@ def askname(parent, title, have, current=""):
 	n = n.strip()
 	return n if ok and n else None
 
+def later(fn, *args):
+	"""fn(*args) once the menu it was picked from is gone: a dialog asked,
+	or a window closed, from a menu of the macOS menu bar while it is
+	still closing leaves that menu stuck open"""
+	from PySide6.QtCore import QTimer
+	QTimer.singleShot(0, lambda: fn(*args))
+
 def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, rename=None, field=True):
 	"""fill menu with the names in have (and first, those in fixed, that
 	can't be deleted): picking one calls use(name); a Delete submenu calls
 	delete(name), and a Rename one, with rename given, rename(name); a
 	Save as field calls save(name) with the name typed (without field, a
 	Save As… item that asks for it: a field in a menu of the macOS menu
-	bar closes it).
+	bar closes it). Those picked from the menu are called once it is
+	gone (see later).
 	current is the name the field starts with, checked the one in use.
 	The field (a QLineEdit), for the tests"""
 	from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget, QWidgetAction
 	menu.clear()
 	for n in list(fixed) + [n for n in have if n not in fixed]:
-		a = menu.addAction(n, lambda n=n: use(n))
+		a = menu.addAction(n, lambda n=n: later(use, n))
 		a.setCheckable(checked is not None)
 		a.setChecked(n == checked)
 	gone = [n for n in have if n not in fixed]
@@ -89,10 +97,10 @@ def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, 
 		if rename is not None:
 			rm = menu.addMenu("Rename")
 			for n in gone:
-				rm.addAction(n, lambda n=n: rename(n))
+				rm.addAction(n, lambda n=n: later(rename, n))
 		dm = menu.addMenu("Delete")
 		for n in gone:
-			dm.addAction(n, lambda n=n: delete(n))
+			dm.addAction(n, lambda n=n: later(delete, n))
 	elif not fixed:
 		menu.addAction("None saved").setEnabled(False)
 	menu.addSeparator()
@@ -101,7 +109,7 @@ def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, 
 			n = askname(menu.parentWidget(), "Save As", gone, current)
 			if n:
 				save(n)
-		menu.addAction("Save As…", ask)
+		menu.addAction("Save As…", lambda: later(ask))
 		return None
 	box = QWidget()
 	row = QHBoxLayout(box)

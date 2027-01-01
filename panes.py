@@ -435,6 +435,7 @@ class PanesMixin:
 		"""fill menu m with the changes of the layout of the multi-TF view
 		around pane w (the one selected by default)"""
 		import multitf
+		import named
 		m.clear()
 		if not self.multion():
 			a = m.addAction("The layout is the multi-TF view's (View ▸ Multi-TF View)")
@@ -456,7 +457,7 @@ class PanesMixin:
 			for t in tfs:
 				sub.addAction(m15.tfname(t)).triggered.connect(lambda _=False, t=t: fn(t))
 			sub.addSeparator()
-			sub.addAction("Other…").triggered.connect(lambda _=False: othertf(fn))
+			sub.addAction("Other…").triggered.connect(lambda _=False: named.later(othertf, fn))	# a dialog
 			return sub
 		cur = m.addMenu(f"Time Frame of This Chart ({m15.tfname(w.datatf)})")
 		for t in sorted(set(tfs) | {w.datatf}):

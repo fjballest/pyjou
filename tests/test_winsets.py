@@ -85,6 +85,8 @@ from PySide6.QtWidgets import QInputDialog, QWidgetAction
 check(not any(isinstance(x, QWidgetAction) for x in m.actions()), "no field in it (it closes a menu of the macOS menu bar)")
 QInputDialog.getItem = staticmethod(lambda *a, **k: ("two", True))
 [x for x in m.actions() if x.text() == "Save As…"][0].trigger()
+check(named.names(w.winsetdir()) == [], "Save As… asks once the menu is gone (macOS: a menu stuck open)")
+settle()
 check(named.names(w.winsetdir()) == ["two"] and w.winsetname() == "two", "the windows saved as two")
 conf = winsets.parse(named.read(w.winsetdir(), "two"))
 a, b = conf["windows"]
