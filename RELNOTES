@@ -1,3 +1,5 @@
+	- A drag of a capture with nothing to pan moves it a little, held
+	  back, and it goes back in place once let go (ImageView.overdrag).
 	- A data chart whose window grows (as when DayJournal starts) or
 	  shrinks is covered by Drawing… with a turning arc till drawn at
 	  the new size, not shown stretched, title and axes included

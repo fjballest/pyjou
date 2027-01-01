@@ -12,7 +12,7 @@
 # input (Jan 1 2027); and the keys went to the list's search box, so
 # space typed there instead of bringing up the tools; and the wheel on a
 # capture that fits the window did nothing: it goes a little past its edge
-# and springs back, as on a phone.
+# and springs back, as on a phone; so does a drag of it, once let go.
 #
 import faulthandler
 faulthandler.dump_traceback_later(300, exit=True)
@@ -40,7 +40,7 @@ import sandbox  # noqa: F401 (settings and sockets of its own)
 import datamode
 import m15
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QWheelEvent
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QWheelEvent
 from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])	# no OCR of the capture
 import mainwin
@@ -135,6 +135,18 @@ moved = w.view.mapFromScene(QPointF(0, 0))
 check(moved.y() > 0 and w.view.transform().m11() == scale, f"the wheel on a capture with nothing to scroll: it goes past its edge: {moved}")
 settle(1)
 check(w.view.mapFromScene(QPointF(0, 0)) == QPoint(0, 0) and w.view.over is None, "and springs back")
+L, NB, NO = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier
+def mouse(t, pos, b, held):
+	app.sendEvent(vp, QMouseEvent(t, pos, QPointF(vp.mapToGlobal(pos.toPoint())), b, held, NO))
+mouse(QEvent.Type.MouseButtonPress, mid, L, L)
+for i in range(1, 6):
+	mouse(QEvent.Type.MouseMove, mid + QPointF(0, 20 * i), NB, L)
+app.processEvents()
+dragged = w.view.mapFromScene(QPointF(0, 0)).y()
+check(0 < dragged < 100, f"dragged 100 pixels with nothing to pan: it follows, held back: {dragged}")
+mouse(QEvent.Type.MouseButtonRelease, mid + QPointF(0, 100), L, NB)
+settle(0.5)
+check(w.view.mapFromScene(QPointF(0, 0)) == QPoint(0, 0) and w.view.over is None, "let go: back in its place")
 E = tempfile.mkdtemp()
 w.openjournal(E)
 settle(0.5)
