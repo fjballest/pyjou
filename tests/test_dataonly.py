@@ -5,7 +5,10 @@
 # left on screen, with its symbol, taking no input (Francisco, Jan 1 2027,
 # opening the new ES journal from the NQ one). A data chart is drawn once its
 # window has its size: till then a notice says Starting… (it was drawn
-# small and stretched), and No data where there is none.
+# small and stretched), and No data where there is none. A journal opened
+# from the data view opens in its data view, captures or not: going back
+# from ES to NQ showed an NQ capture, which he took for a chart taking no
+# input (Jan 1 2027).
 #
 import faulthandler
 faulthandler.dump_traceback_later(300, exit=True)
@@ -31,6 +34,9 @@ from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import sandbox  # noqa: F401 (settings and sockets of its own)
 import m15
+from PySide6.QtGui import QColor, QImage
+from util import ocrworker
+ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])	# no OCR of the capture
 import mainwin
 import query
 
@@ -58,6 +64,10 @@ def settle(s=0.5):
 
 NQ, nqdays = journal("MNQ", date(2026, 12, 14), 10, 20000)
 ES, esdays = journal("MES", date(2026, 10, 5), 10, 6000)	# ends before NQ's days
+os.makedirs(os.path.join(NQ, "2612"))
+shot = QImage(1200, 700, QImage.Format.Format_RGB32)
+shot.fill(QColor("white"))
+shot.save(os.path.join(NQ, "2612", "day261222.png"))	# NQ has a capture
 
 mainwin.settings().setValue("datacontinuous", True)
 w = mainwin.MainWindow(NQ)
@@ -78,6 +88,24 @@ check(w.datakey is not None and w.datakey[1] == m15.Data.daydate(esdays[-1]), f"
 w.showviewkey(mainwin.View(ES, "data", "", repr(("d", date(2026, 12, 30))), 1))	# a day ES hasn't
 settle(1)
 check(w.datakey is not None and w.datakey[1] == m15.Data.daydate(esdays[-1]), f"a day it hasn't: its last: {w.datakey}")
+w.openjournal(NQ)
+settle(1)
+check(w.datamode and w.data.symbol == "MNQ", "back to NQ from the data view: its data view, not its capture")
+check(w.datakey is not None and w.datakey[1] == m15.Data.daydate(nqdays[-1]), f"on its last day: {w.datakey}")
+w.setmultitf(True)
+settle(1.5)
+w.openjournal(ES)
+settle(1.5)
+check(w.datamode and w.multion() and w.data.symbol == "MES", "from the multi-TF view: its multi-TF view")
+w.openjournal(NQ)
+settle(1.5)
+check(w.datamode and w.multion() and all(p.data.symbol == "MNQ" for p in w.panes.values()), "and back, its panes on NQ")
+w.setmultitf(False)
+w.setdatamode(False)
+settle(0.5)
+w.openjournal(NQ)
+settle(1)
+check(not w.datamode and w.current is not None, "from the captures: its captures")
 E = tempfile.mkdtemp()
 w.openjournal(E)
 settle(0.5)

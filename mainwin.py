@@ -1745,7 +1745,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		except OSError as e:
 			QMessageBox.warning(self, "Open Journal", f"Can't open {showpath(path)}: {e}")
 			return
-		if self.datamode:	# its captures first, the old journal's view left as it should
+		ondata = self.datamode	# it opens in the view this window was in
+		if ondata:	# its captures first, the old journal's view left as it should
 			self.setdatamode(False)
 		with busy():	# its data and captures read
 			if self.watcher.directories():
@@ -1761,8 +1762,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			self.droppanes()
 			self.loaddata()
 			self.applysearch(keep=False)
-			if not self.journal.entries and self.data is not None and len(self.data):
-				self.setdatamode(True)	# a journal of data only
+			if (ondata or not self.journal.entries) and self.data is not None and len(self.data):
+				self.setdatamode(True)	# from the data view, or a journal of data only
 			else:
 				self.jump(True)
 			self.updatetitle()

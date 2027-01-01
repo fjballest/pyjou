@@ -1,3 +1,6 @@
+	- A journal opened from the data view opens in its data view, and in
+	  its multi-TF view from that one: going back from ES to NQ showed an
+	  NQ capture and left the multi-TF view (openjournal).
 	- A data chart is drawn once its window is shown, at its size: till
 	  then a blank chart says Starting… with a turning arc (it was drawn
 	  small and shown stretched), and No data where there is none
