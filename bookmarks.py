@@ -102,7 +102,7 @@ def parse(text):
 			stack.pop()
 		kids = stack[-1][1]
 		if SEP in body:
-			name, _, target = body.rpartition(SEP)
+			name, _, target = body.partition(SEP)	# names have no " = " (cleanname)
 			kids.append(Mark(name.strip(), target.strip()))
 		else:
 			g = Group(body.strip())

@@ -40,6 +40,8 @@ import m15
 check(bookmarks.parsetarget("data h - D -") == ("data", "h", None, m15.DAILY, None), "all the data, in D")
 check(bookmarks.parsetarget("query m5 count days where  mon is uptrend") == ("query", 5, "count days where  mon is uptrend"), "a query, in m5")
 check(bookmarks.querytarget("count  days\n", 15) == "query m15 count days", "a query on one line")
+q = [Mark("x", bookmarks.querytarget("count day where day.close = day.high", 5))]
+check(bookmarks.parse(bookmarks.totext(q)) == q, "a query with an = read back whole (it was cut at the last =)")
 check(bookmarks.parsetarget("query m5 ") is None and bookmarks.parsetarget("query zz count days") is None, "a query with no text or tf: not understood")
 check(bookmarks.parsetarget("capture 2612/day261202.png") == ("capture", "2612/day261202.png"), "a capture")
 for bad in ("data d nodate m5 -", "data x 2026-12-02 - -", "data d - m5 -", "data d 2026-12-02 zz -", "nonsense", "capture "):

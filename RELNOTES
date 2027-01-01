@@ -1,3 +1,5 @@
+	- Bookmarks: a query with " = " in it is read back whole (the line
+	  was cut at its last " = ", not its first).
 	- Bookmarks of queries: the Queries window's Bookmark… button keeps
 	  the query and its time frame in a group of Bookmarks; picking it
 	  opens the Queries window with it and runs it.
