@@ -1,3 +1,8 @@
+	- Ellipses can be filled: their form has Fill, with its color and
+	  Transparency, as rectangles do; text boxes have a Transparency for
+	  their background too (16%, as they were, unless changed). It applies
+	  to the fill alone: borders, frames and text stay solid. Both are
+	  kept in saved looks and in Edit Looks ▸ Transparency.
 	- A menu of the macOS menu bar could stay open after Save As…, Rename,
 	  Delete or a pick in the window configurations, the multi-TF layouts
 	  or the indicator sets (a dialog, or windows closed, while that menu
