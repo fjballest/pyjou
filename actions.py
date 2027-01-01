@@ -469,6 +469,7 @@ class ActionsMixin:
 		g = mb.addMenu("&Go")
 		for a in (self.firstact, self.prevact, self.nextact, self.todayact, self.weekact):
 			g.addAction(a)
+		self.bookmarkmenu(mb)
 		v = mb.addMenu("&View")
 		v.addAction(self.listact)
 		v.addAction(self.notespanelact)

@@ -374,6 +374,29 @@ recovered from DayJournal.
 
 Searching, the arrows and the calendar move through the images listed.
 
+### Bookmarks
+
+**Bookmarks ▸ Add Bookmark…** (⌘D) keeps a name for what is shown: a
+capture, or a chart of the data (a day, a week or all the data) in its
+time frame, with the study shown, if one is. It asks the name (the day
+and study by default) and the group it goes in, picked or typed as names
+between slashes for a subgroup (`ICT / FVGs`); one not there is made, and
+none is the top. The Bookmarks menu lists them, a submenu for each group;
+picking one shows it, going to the data view or out of it as needed. One
+of a day or capture no longer in the journal says so in the status bar.
+
+**Bookmarks ▸ Bookmarks…** (⌘⌥B) opens them in a form that stays on top,
+in their groups. A click on one shows it. Drag bookmarks and groups to
+arrange them: into a group, or between rows. The right button adds a
+bookmark of what is shown in that group, a new group or subgroup, and
+renames (or double click) or removes a row; a group with something in it
+is asked about first. ⌫ removes the row picked, Return shows it.
+
+They are kept in `bookmarks.txt` in the journal's folder, a plain text
+file: a group is a line of its own with what is in it below it one tab in,
+and a bookmark is `name = data kind day tf study` (kind `d`, `w`, `h`, or
+`gw`/`g` for a global study; `-` for none) or `name = capture file`.
+
 ## The image
 
 **Fit** (a magnifier with a double arrow) fits the image in the window,

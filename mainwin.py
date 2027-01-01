@@ -62,6 +62,7 @@ from insets import InsetsMixin
 from studies import StudiesMixin
 from globalstudies import GlobalStudiesMixin
 from studybrowse import StudyBrowseMixin
+from bookmarkwin import BookmarksMixin
 from captures import CapturesMixin
 from trades import TradesMixin
 from capturelist import CaptureListMixin
@@ -1238,7 +1239,7 @@ def mkchild(path, view, indon):
 	w.updatetitle()
 	return w
 
-class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, StudiesMixin, GlobalStudiesMixin, StudyBrowseMixin, HidesMixin, InsetsMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
+class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, StudiesMixin, GlobalStudiesMixin, StudyBrowseMixin, BookmarksMixin, HidesMixin, InsetsMixin, PanesMixin, DataNavMixin, CapturesMixin, TradesMixin,
 		CaptureListMixin, WinSetsMixin, QMainWindow):
 	def __init__(self, path=None, host=None, view=None):
 		"""a window on journal path (the last one used without it),
