@@ -1,3 +1,9 @@
+	- The chart getting the mouse and the keys (the one a gesture is
+	  going on in, else the one with the focus in the active window) has
+	  a thin, soft blue border (ImageView.inputframe, getsinput).
+	- A click on a chart that a gesture took (drawing, selecting,
+	  panning) didn't give it the focus: the keys went on to the chart
+	  clicked before. The press gives its chart the focus (Router.start).
 	- Space with the mouse on a chart of another window (the H4 pane of
 	  the multi-TF window, the m1 window active) showed the tools of the
 	  chart with the focus, so the tool picked went to it: the m1 chart

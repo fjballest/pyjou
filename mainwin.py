@@ -1416,6 +1416,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		f.setPointSizeF(f.pointSizeF() * 1.2)
 		self.titlelabel.setFont(f)
 		self.view = ImageView()
+		self.view.inputframe = True	# the chart getting the input shows it (Francisco, Jan 1 2027)
 		self.view.delkey = lambda: self.delpressed(True)
 		self.view.enterkey = lambda: self.syncpanes(self.view.cross)
 		self.view.keyhelp = KEYHELP

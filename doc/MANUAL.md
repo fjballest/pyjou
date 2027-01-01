@@ -498,6 +498,9 @@ draw another one: press **Tab** to take the tool you drew with again (Tab
 in a tool goes back to Select). **Space** shows the tools at the mouse, with
 their menus (the kinds of rectangle, the fib levels and the looks saved);
 picking one takes it and hides them, and the bar itself stays as it was.
+They are the tools of the chart under the mouse, in whatever window
+(that window comes to the front): the tool picked is that chart's. The
+chart getting the mouse and the keys has a thin, soft blue border.
 While a point is being placed or dragged, Space held keeps it level or
 plumb with the other one instead (see Select below).
 On a data chart they start with its time frame (m15, h1...): its menu, or

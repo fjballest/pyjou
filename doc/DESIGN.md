@@ -514,6 +514,12 @@ and the file itself when nothing is drawn.
   one and the view takes the focus, so the tool picked is its own
   (`QuickBar.picked`), never that of the view that had the focus; with no
   view under the mouse, the one with the focus shows its tools there.
+  A press taken by a gesture gives its view the focus, as Qt would
+  (`Router.start`). The view getting the input, the one a gesture is going
+  on in, else the one with the focus in the active window (`getsinput`),
+  has a thin border of the accent color, half seen (`inputframe`, set by
+  DayJournal for all its charts; `INPUTFRAME`, `INPUTALPHA`), drawn again
+  as the focus, the active window or the gesture changes (`gesture.shown`).
 - `DrawBar.detach` moves the bar into a `FloatBar`, a tool window that
   stays on top, remembering where it was (the `QMainWindow` toolbar area,
   or the layout and index); `attach`, or closing the window, puts it
