@@ -2,6 +2,12 @@
 	  Delete or a pick in the window configurations, the multi-TF layouts
 	  or the indicator sets (a dialog, or windows closed, while that menu
 	  was still closing): they are done once the menu is gone (named.later).
+	- A window configuration keeps the multi-TF layout of each window:
+	  one whose multi-TF view was in another window than the main one
+	  (New Window) came back with the main window's layout (multiTF6)
+	  instead of its own. Those saved before take the layout named in
+	  them for that window. A New Window turning its multi-TF view on
+	  or off no longer makes the main window start that way.
 	- A scroll past the edge of a capture with nothing to scroll
 	  bounces back once 30 pixels out, without waiting for the scroll to
 	  end; the rest of it is ignored (ImageView.overscroll).
