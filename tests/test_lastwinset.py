@@ -150,6 +150,51 @@ check(len(conf["windows"]) == 2, "a question while quitting: both windows still 
 w = start()
 check(len(alive()) == 1, "and made again")
 
+# the multi-TF view in a New Window: its own layout, named, comes back
+import multitf
+import named
+for x in alive():
+	x.close()
+settle()
+if w.multion():
+	w.setmultitf(False)
+c = w.newwindow(15)
+settle()
+three = {"tree": {"dir": "h", "kids": [[240, 240], [15, 15], [5, 5]], "sizes": [30.0, 40.0, 30.0]}}
+named.write(w.layoutdir(), "three", multitf.namedtext(three))
+c.uselayout("three")
+settle()
+check(c.multion() and multitf.tfset(c.multilayout()) == multitf.tfset(three) and w.layoutname() == "three",
+	"the other window in multi-TF, in layout three")
+w.savewinset("trio")
+mainwin.quitall()
+for _ in range(20):
+	settle()
+w = start()
+cs = alive()
+check(len(cs) == 1 and not w.multion() and cs[0].multion()
+	and multitf.tfset(cs[0].multilayout()) == multitf.tfset(three) and w.layoutname() == "three",
+	"started again: the other window in multi-TF, in layout three")
+# kept before windows kept their layout: the main one's (the default), named three
+t = str(mainwin.settings().value(winsets.LASTKEY))
+conf = winsets.parse(t)
+for st in conf["windows"]:
+	st.pop("layout", None)
+conf["layout"] = multitf.default()
+mainwin.settings().setValue(winsets.LASTKEY, winsets.text(conf))
+for x in alive():
+	x.close()
+w.close()
+settle()
+mainwin.settings().setValue(winsets.LASTKEY, winsets.text(conf))
+w = start()
+cs = alive()
+check(len(cs) == 1 and multitf.tfset(cs[0].multilayout()) == multitf.tfset(three),
+	"kept by an older DayJournal: the other window in the layout named, not the main one's")
+w.usewinset(winsets.PLAIN)
+for _ in range(20):
+	settle()
+
 # Plain in use: one window
 w.usewinset(winsets.PLAIN)
 for _ in range(20):

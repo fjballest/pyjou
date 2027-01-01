@@ -428,7 +428,10 @@ Quit event: the Dock's Quit, logging out, mkprj) with `quitall` too.
 `quitsaved` stops the main window's `closeEvent` keeping them again,
 until `quitall` sees a window stay (`unquit`): a question while closing
 (drawings not saved) runs the event loop, so it can't end on a timer.
-Closing the main window alone keeps those still open.
+Closing the main window alone keeps those still open. Each window's
+state has its own multi-TF layout (a New Window can have that view);
+`layoutof` reads files from before, whose one layout was the main
+window's, taking the layout named there for another window.
 
 ## Drawing
 

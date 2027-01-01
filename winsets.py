@@ -31,7 +31,7 @@ def quitting():
 	can't end on its next turn"""
 	global quitsaved
 	ws = [w for w in QApplication.topLevelWidgets() if isinstance(w, M.MainWindow) and w.host is None
-		and not w.child and isValid(w)]
+		and not w.child and isValid(w) and w.isVisible()]
 	if ws:
 		ws[0].mainof().savelastwinset()
 	quitsaved = True
@@ -97,6 +97,7 @@ class WinSetsMixin:
 			"datakey": datakey,
 			"tf": self.datatf,
 			"multi": bool(self.multion()),
+			"layout": self.multilayout() if self.multion() else None,	# its own: a New Window can have the multi-TF view
 			"indon": list(self.indon),
 			"indhidden": bool(self.indhidden),
 			"list": self.listact.isChecked(),
@@ -109,15 +110,17 @@ class WinSetsMixin:
 		winstate for newest)"""
 		main = self.mainof()
 		wins = [main] + [w for w in M.windows if isValid(w) and w.isVisible() and w is not main]
+		multi = next((w for w in wins if w.multion()), main)
 		return {
 			"windows": [w.winstate(newest) for w in wins],
 			"continuous": self.continuous(),
-			"layout": main.multilayout(),
+			"layout": multi.multilayout(),	# before windows kept theirs (see layoutof)
 			"layoutname": main.layoutname(),
 		}
 
 	def applystate(self, st):
 		"""show what state st (see winstate) says, where it says"""
+		import multitf
 		if st.get("dir") and (self.journal is None or not M.samepath(st["dir"], self.journal.dir)) and os.path.isdir(st["dir"]):
 			self.openjournal(st["dir"])
 		self.indon = list(st.get("indon", self.indon))
@@ -129,6 +132,9 @@ class WinSetsMixin:
 		self.showview(M.View(st.get("dir", ""), st.get("mode", "captures"), st.get("capture", ""),
 			st.get("datakey", ""), st.get("tf")))
 		if st.get("multi") and self.datamode:
+			if st.get("layout"):
+				self.layout_ = None
+				self.savelayout(multitf.loads(json.dumps(st["layout"])))
 			self.setmultitf(True)
 		for panel, a, key in ((self.left, self.listact, "list"), (self.bottom, self.notespanelact, "notes")):
 			self.showpanel(panel, a, bool(st.get(key, True)), keep=False)
@@ -205,7 +211,7 @@ class WinSetsMixin:
 			self.layout_ = None
 			self.savelayout(multitf.loads(json.dumps(conf["layout"])))
 			M.settings().setValue("multilayoutname", conf.get("layoutname") or multitf.DEFAULTNAME)
-		sts = conf["windows"]
+		sts = [dict(st, layout=self.layoutof(conf, st)) for st in conf["windows"]]
 		self.applystate(sts[0])
 		for st in sts[1:]:
 			w = M.mkchild(st.get("dir") or (self.journal.dir if self.journal else None),
@@ -215,6 +221,18 @@ class WinSetsMixin:
 			w.applystate(st)
 		self.raise_()
 		self.activateWindow()
+
+	def layoutof(self, conf, st):
+		"""the multi-TF layout of the window of state st in configuration
+		conf: its own; in one saved before windows kept theirs, the main
+		window's, or for another one the layout named there (the main
+		window's own was kept, not that one's)"""
+		if st.get("layout") or not st.get("multi"):
+			return st.get("layout")
+		name = conf.get("layoutname")
+		if not st.get("main") and name and self.namedlayout(name) is not None:
+			return self.namedlayout(name)
+		return conf.get("layout")
 
 	def plainwindow(self):
 		"""this window as DayJournal opens: one chart, the list and notes

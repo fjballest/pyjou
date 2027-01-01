@@ -70,7 +70,8 @@ class PanesMixin:
 		on = bool(on)
 		self.multitfact.setChecked(on)
 		self.multitf = on
-		M.settings().setValue("datamultitf", on)
+		if not self.child:	# the first window's, for savedview: not a New Window's
+			M.settings().setValue("datamultitf", on)
 		if on and self.datamode:
 			self.showgrid(True)
 		elif not on:
