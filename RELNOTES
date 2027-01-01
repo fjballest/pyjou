@@ -1,9 +1,10 @@
 	- After opening a journal the keys go to the chart: they stayed in
 	  the list's search box, where space typed a space instead of
 	  bringing up the tools (openjournal).
-	- The wheel on a capture that fits the window zooms it: it had
-	  nothing to scroll and did nothing, which looked like a hang
-	  (ImageView.datawheel).
+	- The wheel on a capture with nothing to scroll takes it a little
+	  past its edge, showing the space beyond, and it springs back as
+	  on a phone: the wheel did nothing, which looked like a hang
+	  (ImageView.overscroll).
 	- A journal opened from the data view opens in its data view, and in
 	  its multi-TF view from that one: going back from ES to NQ showed an
 	  NQ capture and left the multi-TF view (openjournal).

@@ -10,7 +10,8 @@
 # from ES to NQ showed an NQ capture, which he took for a chart taking no
 # input (Jan 1 2027); and the keys went to the list's search box, so
 # space typed there instead of bringing up the tools; and the wheel on a
-# capture that fits the window did nothing, it zooms now.
+# capture that fits the window did nothing: it goes a little past its edge
+# and springs back, as on a phone.
 #
 import faulthandler
 faulthandler.dump_traceback_later(300, exit=True)
@@ -121,8 +122,11 @@ mid = QPointF(vp.width() / 2, vp.height() / 2)
 scale = w.view.transform().m11()
 app.sendEvent(vp, QWheelEvent(mid, QPointF(vp.mapToGlobal(mid.toPoint())), QPoint(0, 120), QPoint(0, 120),
 	Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
-settle(0.3)
-check(w.view.transform().m11() > scale, f"the wheel on a capture that fits zooms it: {scale:.3f} -> {w.view.transform().m11():.3f}")
+app.processEvents()
+moved = w.view.mapFromScene(QPointF(0, 0))
+check(moved.y() > 0 and w.view.transform().m11() == scale, f"the wheel on a capture with nothing to scroll: it goes past its edge: {moved}")
+settle(1)
+check(w.view.mapFromScene(QPointF(0, 0)) == QPoint(0, 0) and w.view.over is None, "and springs back")
 E = tempfile.mkdtemp()
 w.openjournal(E)
 settle(0.5)
