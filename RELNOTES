@@ -1,3 +1,8 @@
+	- Drawing: after a tool picked from a menu (space tools, EQHs), the
+	  line follows the mouse from the first click again. On macOS a menu
+	  gone can stay the app's popup, and a gesture then let every move
+	  go by; now it passes them only for a popup that came up after it
+	  began (util/gesture.py).
 	- test_drawing: an extended line is checked against the image's
 	  edges, not the view's scene rect, which a spring back past an edge
 	  (overdrag) moves for a moment (it failed on a busy machine).

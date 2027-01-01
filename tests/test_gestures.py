@@ -249,6 +249,26 @@ settle(4)
 check(len(lines(h4.view)) == n4 + 1 and not gesture.router().active(), "the second click: a line on H4")
 check(v.tool == "select" and v.drawing is None, "the m1 chart draws nothing")
 
+# a menu gone that macOS keeps as the app's popup (the space tools'
+# EQHs, Francisco, Jan 1): the line still follows the mouse after the
+# first click, not only at the second one
+from PySide6.QtWidgets import QMenu
+stuck = QMenu()
+popup = QApplication.activePopupWidget
+QApplication.activePopupWidget = staticmethod(lambda: stuck)
+h4.view.settool("line")
+n4 = len(lines(h4.view))
+click(vp4, o)
+moves(vp4, o, o + QPoint(60, 20))
+d = h4.view.drawing
+end = d is not None and h4.view.mapFromScene(d.mapToScene(d.line().p2()))
+check(d is not None and abs(end.x() - (o.x() + 60)) <= 2, f"a popup up before the press: the line follows the mouse ({end})")
+click(vp4, o + QPoint(60, 20))
+QTest.qWait(WAIT)
+settle(4)
+QApplication.activePopupWidget = popup
+check(len(lines(h4.view)) == n4 + 1, "and the second click ends it")
+
 # the chart getting the input has a thin border: H4 now, not the m1
 # chart, nor the other panes (Francisco, Jan 1)
 check(h4.view.inputframe and h4.view.getsinput(), "H4 gets the input")
