@@ -15,13 +15,15 @@ import m15
 FILE = "bookmarks.txt"
 HEADER = """# DayJournal bookmarks: a group is a line of its own, what is in it below
 # it one tab in; a bookmark is "name = data kind day tf study" (a chart of
-# the data: kind d, w, h, gw or g; - for no day, tf or study), or
-# "name = capture file" (a capture)
+# the data: kind d, w, h, gw or g; - for no day, tf or study),
+# "name = capture file" (a capture) or "name = query tf text" (a query
+# of View ▸ Queries, run in tf)
 """
 SEP = " = "		# between a bookmark's name and its target
 NONE = "-"		# a part of a target there is not
 DATA = "data"	# a target that is a chart of the data
 CAPTURE = "capture"	# a target that is a capture
+QUERY = "query"	# a target that is a query (query.py), run in the Queries window
 DATAKINDS = ("d", "w", "h", "gw", "g")	# day, week, all the data, week's and month's global drawings
 DAYFMT = "%Y-%m-%d"
 
@@ -54,13 +56,21 @@ def capturetarget(name):
 	"""the text of the capture of file name"""
 	return f"{CAPTURE} {name}"
 
+def querytarget(text, tf):
+	"""the text of query text, run in tf"""
+	return f"{QUERY} {m15.tfname(tf)} {' '.join(text.split())}"
+
 def parsetarget(text):
-	"""what target text shows: (DATA, kind, day, tf, study) or
-	(CAPTURE, name), day, tf and study None when not given; None when it
-	is not understood"""
+	"""what target text shows: (DATA, kind, day, tf, study), (CAPTURE,
+	name) or (QUERY, tf, text), day, tf and study None when not given;
+	None when it is not understood"""
 	what, _, rest = (text or "").strip().partition(" ")
 	if what == CAPTURE and rest.strip():
 		return (CAPTURE, rest.strip())
+	if what == QUERY:
+		tf, _, q = rest.strip().partition(" ")
+		t = m15.parsetf(tf)
+		return (QUERY, t, q.strip()) if t is not None and q.strip() else None
 	if what != DATA:
 		return None
 	parts = rest.split(" ", 3)

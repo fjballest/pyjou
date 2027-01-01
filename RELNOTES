@@ -1,3 +1,6 @@
+	- Bookmarks of queries: the Queries window's Bookmark… button keeps
+	  the query and its time frame in a group of Bookmarks; picking it
+	  opens the Queries window with it and runs it.
 	- Point to type, as in acme: the chart under the mouse is the current
 	  one, no click needed; it gets the keys, and a key typed with the
 	  mouse on a chart of another window goes there, that window brought

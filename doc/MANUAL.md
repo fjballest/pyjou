@@ -384,6 +384,9 @@ between slashes for a subgroup (`ICT / FVGs`); one not there is made, and
 none is the top. The Bookmarks menu lists them, a submenu for each group;
 picking one shows it, going to the data view or out of it as needed. One
 of a day or capture no longer in the journal says so in the status bar.
+A query of **View ▸ Queries…** is bookmarked with the **Bookmark…**
+button under its saved queries: it keeps the query and its time frame,
+and picking it opens the Queries window with it and runs it.
 
 **Bookmarks ▸ Bookmarks…** (⌘⌥B) opens them in a form that stays on top,
 in their groups. A click on one shows it. Drag bookmarks and groups to
@@ -395,7 +398,7 @@ is asked about first. ⌫ removes the row picked, Return shows it.
 They are kept in `bookmarks.txt` in the journal's folder, a plain text
 file: a group is a line of its own with what is in it below it one tab in,
 and a bookmark is `name = data kind day tf study` (kind `d`, `w`, `h`, or
-`gw`/`g` for a global study; `-` for none) or `name = capture file`.
+`gw`/`g` for a global study; `-` for none) `name = capture file` or `name = query tf text`.
 
 ## The image
 

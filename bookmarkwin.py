@@ -13,12 +13,13 @@ from shiboken6 import isValid
 import bookmarks
 import dataview
 import m15
-from bookmarks import CAPTURE, DATA, Group, Mark
+from bookmarks import CAPTURE, QUERY, Group, Mark
 from util import menufill
 
 KINDROLE = Qt.ItemDataRole.UserRole	# of a row of the form: the Mark's target, None for a group
 TITLE = "Bookmarks"
 NEWGROUP = "New Group"
+QUERYNAME = 48	# characters of a query its bookmark is named with, by default
 UNNAMED = "Bookmark"	# the name of one whose name was rubbed out
 
 def targetname(t, journal=None):
@@ -26,6 +27,8 @@ def targetname(t, journal=None):
 	default: the day, week or capture, its time frame and study"""
 	if t is None:
 		return "?"
+	if t[0] == QUERY:
+		return t[2] if len(t[2]) <= QUERYNAME else t[2][:QUERYNAME - 1] + "…"
 	if t[0] == CAPTURE:
 		e = journal.find(t[1]) if journal is not None else None
 		return e.title or e.label() if e is not None else t[1]
@@ -320,11 +323,11 @@ class BookmarksMixin:
 			return None
 		return bookmarks.capturetarget(host.current.name)
 
-	def addbookmark(self, path=None):
-		"""Add Bookmark…: one of what is shown, named and put in a group, path
-		by default (the last one used)"""
+	def addbookmark(self, path=None, target=None):
+		"""Add Bookmark…: one of target (what is shown by default), named
+		and put in a group, path by default (the last one used)"""
 		host = self.host or self
-		target = host.bookmarkhere()
+		target = target or host.bookmarkhere()
 		if target is None:
 			host.statusBar().showMessage("Nothing shown to bookmark", 5000)
 			return
@@ -356,6 +359,8 @@ class BookmarksMixin:
 		if t is None:
 			host.statusBar().showMessage(f"Bookmark not understood: {target}", 8000)
 			return False
+		if t[0] == QUERY:
+			return host.runquery(t[2], t[1])
 		if t[0] == CAPTURE:
 			e = host.journal.find(t[1]) if host.journal is not None else None
 			if e is None:

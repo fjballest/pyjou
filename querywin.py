@@ -261,7 +261,11 @@ class QueryWindow(QDialog):
 		self.savebtn.clicked.connect(self.save)
 		self.delbtn = QPushButton("Remove")
 		self.delbtn.clicked.connect(self.remove)
+		markbtn = QPushButton("Bookmark…")
+		markbtn.setToolTip("a bookmark of the query and its time frame, in a group of Bookmarks, to run it again from there")
+		markbtn.clicked.connect(self.bookmark)
 		bl.addWidget(self.savebtn)
+		bl.addWidget(markbtn)
 		bl.addWidget(self.delbtn)
 		sl.addLayout(bl)
 		split.addWidget(side)
@@ -321,6 +325,21 @@ class QueryWindow(QDialog):
 		qs = [(n, q) for n, q in qs if n != name.strip()] + [(name.strip(), text)]
 		writequeries(self.dir, qs)
 		self.fillsaved()
+
+	def bookmark(self):
+		"""a bookmark of the query written, in its time frame"""
+		text = self.edit.currentText().strip()
+		if text:
+			import bookmarks
+			self.win.addbookmark(target=bookmarks.querytarget(text, self.tfbox.currentData()))
+
+	def ask(self, text, tf):
+		"""run query text in tf, as if typed"""
+		i = self.tfbox.findData(tf)
+		if i >= 0:
+			self.tfbox.setCurrentIndex(i)
+		self.edit.setEditText(text)
+		self.run()
 
 	def remove(self):
 		it = self.saved.currentItem()

@@ -38,6 +38,9 @@ check(bookmarks.parse(bookmarks.totext(nodes)) == nodes, "written and read back,
 check(bookmarks.parsetarget("data d 2026-12-02 m5 ny am") == ("data", "d", date(2026, 12, 2), 5, "ny am"), "a day in m5 with a study")
 import m15
 check(bookmarks.parsetarget("data h - D -") == ("data", "h", None, m15.DAILY, None), "all the data, in D")
+check(bookmarks.parsetarget("query m5 count days where  mon is uptrend") == ("query", 5, "count days where  mon is uptrend"), "a query, in m5")
+check(bookmarks.querytarget("count  days\n", 15) == "query m15 count days", "a query on one line")
+check(bookmarks.parsetarget("query m5 ") is None and bookmarks.parsetarget("query zz count days") is None, "a query with no text or tf: not understood")
 check(bookmarks.parsetarget("capture 2612/day261202.png") == ("capture", "2612/day261202.png"), "a capture")
 for bad in ("data d nodate m5 -", "data x 2026-12-02 - -", "data d - m5 -", "data d 2026-12-02 zz -", "nonsense", "capture "):
 	check(bookmarks.parsetarget(bad) is None, "not understood: " + bad)
@@ -166,6 +169,25 @@ settle()
 check(w.datamode and w.datakey == ("w", mon) and w.datashowntf == 15 and w.studyshown() is None, "the week, in m15")
 check(not w.gotobookmark("data d 2027-03-03 m5 -"), "a day not in the data: not shown")
 check(not w.gotobookmark("capture gone.png") and w.datamode, "a capture not there: not shown")
+
+# a query, bookmarked from the Queries window, run again from its bookmark
+qw = w.queries()
+qw.edit.setEditText("list days where asia trending")
+qw.tfbox.setCurrentIndex(qw.tfbox.findData(15))
+answers.append(("days", ("Queries",)))
+qw.bookmark()
+check(asked[-1][0] == "list days where asia trending", "named by its text: " + asked[-1][0])
+check(bookmarks.groupof(bookmarks.load(j), ("Queries",)) == [Mark("days", "query m15 list days where asia trending")], "kept, with its tf, m15 (the data has only m15)")
+qw.close()
+qw.edit.setEditText("")
+qw.tfbox.setCurrentIndex(qw.tfbox.findData(5))
+check(w.gotobookmark("query m15 list days where asia trending"), "its bookmark picked")
+settle()
+check(qw.isVisible() and qw.edit.currentText() == "list days where asia trending" and qw.tfbox.currentData() == 15, "the Queries window again, with it, in m15")
+check(qw.res is not None and qw.error.isHidden(), "and run: " + qw.error.text())
+qw.close()
+f0 = bookmarks.load(j)
+bookmarks.save(j, [n for n in f0 if not (isinstance(n, Group) and n.name == "Queries")])
 
 # ---- the form: arranged, renamed, removed ----
 f = w.viewbookmarks()

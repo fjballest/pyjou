@@ -1102,6 +1102,15 @@ class DataModeMixin:
 			w = self.querywin = querywin.QueryWindow(self)
 		w.show()
 		w.raise_()
+		return w
+
+	def runquery(self, text, tf):
+		"""the Queries window, running query text in tf (a bookmark's)"""
+		w = self.queries()
+		if w is None:
+			return False
+		w.ask(text, tf)
+		return True
 
 	def swingtimes(self):
 		"""the window of the times swings and retracements started"""
