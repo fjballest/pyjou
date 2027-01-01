@@ -1290,9 +1290,7 @@ class DataModeMixin:
 		one last picked when it changed since"""
 		cur = self.indsetname()
 		changed = self.indsetchanged()
-		def use(name):	# once the menu is gone
-			QTimer.singleShot(0, lambda: self.useindset(name))
-		named.fillmenu(m, indicators.savedsets(), use, self.delindset, self.saveindset, cur or changed or "",
+		named.fillmenu(m, indicators.savedsets(), self.useindset, self.delindset, self.saveindset, cur or changed or "",
 			checked=cur, rename=self.renameindset, field=False)
 		if changed:
 			first = m.actions()[0] if m.actions() else None

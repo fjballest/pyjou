@@ -5,6 +5,10 @@
 	  now shows the tools of the chart under the mouse in whatever
 	  window, makes that window the active one, and the tool is that
 	  chart's (viewer.viewat, spaceatmouse, QuickBar.picked).
+	- A menu of the macOS menu bar could stay open after Save As…, Rename,
+	  Delete or a pick in the window configurations, the multi-TF layouts
+	  or the indicator sets (a dialog, or windows closed, while that menu
+	  was still closing): they are done once the menu is gone (named.later).
 	- A window configuration keeps the multi-TF layout of each window:
 	  one whose multi-TF view was in another window than the main one
 	  (New Window) came back with the main window's layout (multiTF6)
