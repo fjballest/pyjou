@@ -1,3 +1,8 @@
+	- A journal with data but no captures (a new ES one) opens in its
+	  data view: opening it from another journal's data left that
+	  journal's chart on screen, with its symbol, taking no input; a
+	  saved day the data lacks shows its newest (openjournal,
+	  showviewkey).
 	- File ▸ Export Data…: the journal's candles in a zip file, a CSV
 	  for each time frame kept (MNQ.m15.csv, MNQ.m1.csv; time,open,high,
 	  low,close, the time in seconds UTC) and rolls.txt, for any program

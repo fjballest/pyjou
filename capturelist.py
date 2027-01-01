@@ -500,7 +500,7 @@ class CaptureListMixin:
 		if self.shown:
 			self.show_(self.shown[-1] if last else self.shown[0])
 		else:
-			self.show_(None)
+			self.show_(None, force=True)	# the image of another journal goes too
 
 	def weektarget(self, e):
 		"""the week profile of day e, or the first day of week profile e"""

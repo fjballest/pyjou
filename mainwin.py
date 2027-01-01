@@ -1669,7 +1669,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		for k in self.datapanel.keys():
 			if repr(k) == v.datakey:
 				self.pickdata(k, force=True)
-				break
+				return
+		self.jump(True)	# a row the data no longer has: its newest
 
 	def childview(self, tf=None):
 		"""the View of a New Window made from this one: its journal, view
@@ -1744,6 +1745,8 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		except OSError as e:
 			QMessageBox.warning(self, "Open Journal", f"Can't open {showpath(path)}: {e}")
 			return
+		if self.datamode:	# its captures first, the old journal's view left as it should
+			self.setdatamode(False)
 		with busy():	# its data and captures read
 			if self.watcher.directories():
 				self.watcher.removePaths(self.watcher.directories())
@@ -1754,13 +1757,14 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			addrecent(j.dir)
 			self.current = None
 			self.initialgroups()
-			self.datamode = False
-			self.view.datalike = True
 			self.datapanel.expanded = None	# the last month open
 			self.droppanes()
 			self.loaddata()
 			self.applysearch(keep=False)
-			self.jump(True)
+			if not self.journal.entries and self.data is not None and len(self.data):
+				self.setdatamode(True)	# a journal of data only
+			else:
+				self.jump(True)
 			self.updatetitle()
 			self.startocr()
 		if self.host is None:
