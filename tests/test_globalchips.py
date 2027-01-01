@@ -216,6 +216,37 @@ menu(week, "global")["Remove global"].trigger()
 settle()
 check(chips(week) == [] and boxes() == [], "removed: none left")
 check(not w.pending[w.drawkey(week, 15)]["shapes"], "not saved yet: pending, empty")
+
+# ---- dragged onto a day's row: its drawings of that day a study of the day (Francisco, Jan 1) ----
+def rowat(day):
+	it = panel.rows[("d", day)]
+	tree.scrollToItem(it)
+	return tree.visualRect(tree.indexFromItem(it)).center()
+
+asked.append("asia")
+w.newglobal()
+g = shown(date(2026, 12, 2))
+box(g, 4)
+g = shown(date(2026, 12, 3))
+box(g, 4)
+check([l for l, _ in chips(week)] == ["asia"], "asia drawn on two days of the week")
+panel.dropglobal(week, "asia", rowat(date(2026, 12, 4)))
+check([l for l, _ in chips(week)] == ["asia"], "let go on a day it has no drawings on: nothing moves")
+panel.dropglobal(week, "asia", rowat(date(2026, 12, 2)))
+settle()
+day2 = w.pending[w.drawkey(("d", date(2026, 12, 2)), 15)]
+check([sh.get("study") for sh in day2["shapes"]] == ["asia"] and dataview.istimeprice(day2),
+	"on 2 Dec's row: its box with the day's own drawings, in study asia")
+check([sh.get("study") for sh in w.pending[w.drawkey(week, 15)]["shapes"]] == ["asia"],
+	"3 Dec's box still global, in its week")
+check("asia" in w.chartstudies("d", date(2026, 12, 2)), "a chip of the day: " + str(w.chartstudies("d", date(2026, 12, 2))))
+shown(date(2026, 12, 2))
+check(boxes() == [] and [getattr(x, "study", None) for x in v.shapes() if isinstance(x, RectShape)] == ["asia"],
+	"shown on 2 Dec as one of its own")
+w.savedrawings()
+w.pending = {}
+shown(date(2026, 12, 2))
+check([getattr(x, "study", None) for x in v.shapes() if isinstance(x, RectShape)] == ["asia"], "saved and read back")
 w.pending = {}
 w.close()
 print("ALL OK")

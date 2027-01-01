@@ -93,20 +93,13 @@ class GlobalStudiesMixin:
 			changed |= fn(mine, t) or set()
 		return changed
 
-	def putglobal(self, k, t, shapes):
-		"""shapes put with the global drawings of key k in t, not saved yet; {its name}"""
-		dr = self.globaldrawing(k, t) or {"version": 1, "space": dataview.TIMEPRICE, "shapes": []}
-		n = self.drawkey(k, t)
-		self.pending[n] = {**dr, "shapes": dr.get("shapes", []) + shapes}
-		return {n}
-
 	def renameglobal(self, k, label, new):
 		"""global study label of key k called new (merged with it if there is one)"""
 		host = self.host or self
 		new = " ".join(str(new).split())
 		if not new or new == label:
 			return
-		names = host.restudyglobal(k, label, lambda shapes, t: host.putglobal(k, t, [{**sh, "study": new} for sh in shapes]))
+		names = host.restudyglobal(k, label, lambda shapes, t: host.putchart(k, t, [{**sh, "study": new} for sh in shapes]))
 		if host.globaldest == label:
 			host.globaldest = new
 		host.redrawglobals(names)
@@ -136,7 +129,7 @@ class GlobalStudiesMixin:
 	def combineglobal(self, k, label, into, intolabel):
 		"""global study label of key k put into intolabel of key into"""
 		host = self.host or self
-		names = host.restudyglobal(k, label, lambda shapes, t: host.putglobal(into, t, [{**sh, "study": intolabel} for sh in shapes]))
+		names = host.restudyglobal(k, label, lambda shapes, t: host.putchart(into, t, [{**sh, "study": intolabel} for sh in shapes]))
 		host.redrawglobals(names)
 		host.statusBar().showMessage(f"{label} put into {intolabel}", 6000)
 
@@ -159,14 +152,48 @@ class GlobalStudiesMixin:
 		host = self.host or self
 		def put(shapes, t):
 			if into[0] == dataview.GLOBALMONTH:
-				return host.putglobal(into, t, shapes)
+				return host.putchart(into, t, shapes)
 			names = set()
 			for sh in shapes:
-				a = dataview.firsttime(sh)	# where it is drawn, not where it extends from
-				day = m15.dayof(a) if a is not None else k[1]
-				names |= host.putglobal(dataview.weekkey(day), t, [sh])
+				names |= host.putchart(dataview.weekkey(dataview.drawnday(sh, k[1])), t, [sh])
 			return names
 		host.redrawglobals(host.restudyglobal(k, label, put))
+
+	def globaltoday(self, k, label, day):
+		"""global study label of key k made a study of day day: its
+		drawings drawn on that day go with that day's own, of their time
+		frame, in a study of the same name, no longer shown with every
+		study; those of other days stay. How many moved"""
+		host = self.host or self
+		ondays = [sh for kk, t in host.globalkept() if kk == k
+			for sh in (host.globaldrawing(kk, t) or {}).get("shapes", [])
+			if dataview.studyof(sh) == label and dataview.drawnday(sh, k[1]) == day]
+		if not ondays:
+			host.statusBar().showMessage(f"None of the drawings of {label} are on {day:%a %d %b}", 8000)
+			return 0
+		def put(shapes, t):
+			mine = [sh for sh in shapes if dataview.drawnday(sh, k[1]) == day]
+			rest = [sh for sh in shapes if dataview.drawnday(sh, k[1]) != day]
+			names = host.putchart(k, t, rest) if rest else set()
+			return names | (host.putchart(("d", day), t, mine) if mine else set())
+		host.redrawglobals(host.restudyglobal(k, label, put))
+		n = len(ondays)
+		host.statusBar().showMessage(f"{n} drawing{'s' if n != 1 else ''} of {label} put in the study {label} "
+			f"of {day:%a %d %b}, not saved yet", 8000)
+		return n
+
+	def putchart(self, k, t, shapes):
+		"""shapes, in times and prices, put with the drawings of chart k
+		(a day, a week, or a week's or month's global ones) in t, not
+		saved yet; {its name}"""
+		host = self.host or self
+		n = host.drawkey(k, t)
+		own = host.pending[n] if n in host.pending else host.data.readdrawing(*k, t)
+		if own and not dataview.istimeprice(own):	# kept in pixels, before
+			own = dataview.fitted(own, dataview.Geom(host.data, *k, t, host.getlow() if m15.needslow(t) else None), t)
+		own = own or {"version": 1, "space": dataview.TIMEPRICE, "shapes": []}
+		host.pending[n] = {**own, "shapes": own.get("shapes", []) + shapes}
+		return {n}
 
 	def newglobal(self):
 		"""New Global Study…: a name asked, drawn in from then on (empty

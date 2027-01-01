@@ -323,6 +323,39 @@ wk = ("w", mon)
 g = shown(wk, 15, "weekly")
 draw(g, 1)
 check("weekly" in panel.studiesof(wk), "and a week's")
+
+# ---- a week's study dragged onto a day's row: that day's drawings of it go there (Francisco, Jan 1) ----
+s0 = int(m15.daystart([m15.Data.dayn(day)])[0])
+g = shown(wk, 15, "weekly")
+draw(g, g.tx(s0 + 3 * 3600), "rect")
+draw(g, g.tx(s0 + 86400 + 3 * 3600), "rect")	# on 3 Dec
+def weeks():
+	return [sh.get("study") for sh in pend(wk, 15) if sh["kind"] == "rect"]
+def days(d):
+	return [sh.get("study") for sh in pend(("d", d), 15) if sh["kind"] == "rect"]
+was = weeks().count("weekly")
+check(w.studytoday(wk, "weekly", date(2026, 12, 4)) == 0 and weeks().count("weekly") == was, "none on 4 Dec: nothing moves")
+check(w.studytoday(wk, "weekly", day) == 1, "one drawn on 2 Dec moves")
+check(weeks().count("weekly") == was - 1 and days(day).count("weekly") == 1, "out of the week's, into 2 Dec's, in its study")
+check("weekly" in w.chartstudies("d", day) and "weekly" in w.chartstudies(*wk), "a chip of the day; the week keeps the rest")
+check(dataview.istimeprice(w.pending[w.drawkey(key, 15)]), "kept in times and prices")
+it = panel.rows[key]
+tree = panel.tree
+tree.scrollToItem(it)
+check(panel.dayat(tree.visualRect(tree.indexFromItem(it)).center()) == day, "a chip let go on 2 Dec's row goes there")
+w.pending = {}
+
+# ---- a capture of a week zoomed into a day: of that day (Francisco, Jan 1) ----
+g = shown(wk, 15)
+t0, t1 = g.tx(s0 + 3600), g.tx(s0 + 20 * 3600)
+w.datazooms[(*wk, 15)] = (*g.pricesin(t0, t1), t0, t1)
+w.showdata(wk, force=True)
+settle()
+check(w.dayinview() == day, "zoomed into 2 Dec: that day's")
+w.datazooms.pop((*wk, 15))
+w.showdata(wk, force=True)
+settle()
+check(w.dayinview() is None, "the whole week: the week's")
 w.pending = {}
 
 # ---- a trade with a study: its position kept in it ----

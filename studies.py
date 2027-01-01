@@ -392,6 +392,34 @@ class StudiesMixin:
 			"not saved yet (close without saving to keep it)", 8000)
 		return n
 
+	def studytoday(self, key, label, day):
+		"""study label of week key made one of day day: its drawings
+		drawn on that day go with the day's own, of their time frame, in
+		a study of the same name, not saved yet; those of other days stay.
+		How many moved"""
+		host = self.host or self
+		n, names = 0, set()
+		for tf, dr in host.chartdrawings(*key).items():
+			if not dataview.istimeprice(dr):	# kept in pixels, before
+				g = dataview.Geom(host.data, *key, tf, host.getlow() if m15.needslow(tf) else None)
+				dr = dataview.fitted(dr, g, tf)
+			def goes(sh):
+				return dataview.studyof(sh) == label and dataview.drawnday(sh, key[1]) == day
+			mine = [sh for sh in dr.get("shapes", []) if goes(sh)]
+			if not mine:
+				continue
+			name = host.drawkey(key, tf)
+			host.pending[name] = {**dr, "shapes": [sh for sh in dr["shapes"] if not goes(sh)]}
+			names |= {name} | host.putchart(("d", day), tf, mine)
+			n += len(mine)
+		if not n:
+			host.statusBar().showMessage(f"None of the drawings of {label} are on {day:%a %d %b}", 8000)
+			return 0
+		host.redrawglobals(names)
+		host.statusBar().showMessage(f"{n} drawing{'s' if n != 1 else ''} of {label} put in the study {label} "
+			f"of {day:%a %d %b}, not saved yet", 8000)
+		return n
+
 	def renamestudy(self, key, old, new):
 		"""study old of row key called new (joined to it, if there is one), not saved yet"""
 		host = self.host or self

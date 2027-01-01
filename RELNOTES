@@ -1,3 +1,10 @@
+	- A week's study (drawn on the week's chart) can be dragged by its
+	  chip onto the row of a day of the week: its drawings of that day
+	  become a study of the same name of the day (studytoday); those of
+	  other days stay. A global study's chip does the same (globaltoday).
+	- Add Chart as Capture of a week zoomed into a day's worth of
+	  candles names it by the day in the middle of the view, not by the
+	  week (dayinview).
 	- Bookmarks: a query with " = " in it is read back whole (the line
 	  was cut at its last " = ", not its first).
 	- Bookmarks of queries: the Queries window's Bookmark… button keeps

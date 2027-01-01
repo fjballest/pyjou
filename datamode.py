@@ -295,6 +295,9 @@ class DataModeMixin:
 		kind, d = k
 		week = kind == "w"
 		day = weekname(d) if week else d
+		shown = self.dayinview() if week else None
+		if shown is not None:	# a week zoomed into a day: a capture of the day
+			day, week = shown, False
 		htf = kind == "h" or (self.datageom is not None and self.datageom.periods)	# a chart of days, weeks or months
 		if htf and self.datageom is not None and self.datageom.periods:	# named on the first day it shows
 			day = dataview.firstday(self.datageom) or day
@@ -321,6 +324,17 @@ class DataModeMixin:
 		self.statusBar().showMessage(f"Added {name} to the captures", 5000)
 		flash(self.window())
 		return name
+
+	def dayinview(self):
+		"""the trading day in the middle of the chart's view when it shows
+		no more than a day's candles (DAYEND - DAYSTART hours), else None"""
+		g = self.datageom
+		if g is None or not g.ok or g.periods:
+			return None
+		cur = self.pendinggeom(g)
+		if len(cur.inview()) * self.datashowntf > (m15.DAYEND - m15.DAYSTART) * 60:
+			return None
+		return m15.dayof(cur.utcof((cur.t0 + cur.vt1) / 2))
 
 	def drawntexts(self):
 		"""the texts of the drawings of the multi-TF view (or of the chart):

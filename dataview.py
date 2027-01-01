@@ -2007,6 +2007,12 @@ def firsttime(sh):
 	where a global drawing is kept, not where its extension starts"""
 	return min(anchortimes(sh), default=None)
 
+def drawnday(sh, d):
+	"""the trading day shape sh (kept in times and prices) is drawn on:
+	that of its first time (see firsttime), else day d"""
+	a = firsttime(sh)
+	return m15.dayof(a) if a is not None else d
+
 def timespan(sh):
 	"""the UTC times shape sh (kept in times and prices) covers: (from,
 	to), going on to the past or the future as it extends, up to its
@@ -2855,13 +2861,22 @@ class DataPanel(QWidget):
 				self.dragto = 0
 			if self.dragto is not None:
 				self.dragto = self.dropindex(key, pos.x())
+				if key[0] == "w" and self.dayat(pos) is not None:	# a week's study onto a day: into it
+					self.tree.viewport().setCursor(Qt.CursorShape.DragMoveCursor)
+				else:
+					self.tree.viewport().unsetCursor()
 				self.tree.viewport().update()
 			return True
 		elif t == E.MouseButtonRelease and self.chipdown:
 			self.holdtimer.stop()
 			key, label, _ = self.chipdown
 			self.chipdown = None
-			if self.dragto is not None:
+			day = self.dayat(ev.position().toPoint())
+			if self.dragto is not None and key[0] == "w" and day is not None:
+				self.dragto = None
+				self.tree.viewport().unsetCursor()
+				self.win.studytoday(key, label, day)
+			elif self.dragto is not None:
 				at, self.dragto = self.dragto, None
 				self.win.movestudy(key, label, at)
 			else:
@@ -2876,11 +2891,22 @@ class DataPanel(QWidget):
 	def dropglobal(self, gk, label, pos):
 		"""the chip of global study label of key gk let go at viewport
 		point pos: on a month's row, from a week, kept by that month; on a
-		week's, from a month, by the weeks of its drawings"""
+		week's, from a month, by the weeks of its drawings; on a day's, its
+		drawings of that day made a study of the day"""
+		day = self.dayat(pos)
+		if day is not None:
+			self.win.globaltoday(gk, label, day)
+			return
 		idx = self.tree.indexAt(pos)
 		into = self.win.globalof(idx) if idx.isValid() else None
 		if into is not None and into[0] != gk[0]:
 			self.win.rescopeglobal(gk, label, into)
+
+	def dayat(self, pos):
+		"""the day of the day's row at viewport point pos, or None"""
+		idx = self.tree.indexAt(pos)
+		key = idx.data(KEYROLE) if idx.isValid() else None
+		return key[1] if key and key[0] == "d" else None
 
 	def dropindex(self, key, x):
 		"""the place among the studies of row key (not counting the one
