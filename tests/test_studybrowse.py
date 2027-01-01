@@ -212,6 +212,26 @@ f2.tree.itemClicked.emit(glob, 0)
 settle()
 check(w.datakey == ("d", date(2026, 12, 3)) and w.datashowntf == 15,
 	"a click on the global study shows its first object, on its trading day (20:00 is the next day's)")
+# the look each object was made with, named on its row (Francisco, Jan 1
+# 2027): FVG, OTE and a saved one; none for a plain box or a custom fib
+import studybrowse
+from util import drawbar
+from util.drawing import RECTSETS
+drawbar.saveshape("line", "EQHs", {"color": "#e53935", "width": 2.0, "label": "EQHs"})
+fvg = {"kind": "rect", "rect": [0, 0, 10, 10], **RECTSETS["FVG"], "label": "gap"}
+check(drawbar.lookname(fvg) == "", "a box with its label changed has no look")
+fvg["label"] = "FVG"
+check(drawbar.lookname(fvg) == "FVG", "an FVG box is FVG")
+check("[" not in studybrowse.objectname(fvg, 5, False), "and its row does not say it twice: " + studybrowse.objectname(fvg, 5, False))
+fib = {"kind": "fib", "p1": [0, 0], "p2": [10, 10], "right": 20, "levels": [0.5, 0.62, 0.705, 0.79]}
+check(studybrowse.objectname(fib, 5, False) == "fib [OTE] · m5", "an OTE fib: " + studybrowse.objectname(fib, 5, False))
+fib["levels"] = [0, 0.3]
+check(studybrowse.objectname(fib, 5, False) == "fib · m5", "a custom fib: none")
+eq = {"kind": "line", "p1": [0, 0], "p2": [10, 0], "color": "#1e63d6", "label": "EQHs"}
+check(drawbar.lookname(eq) == "EQHs", "a saved look, by its label, though its color changed")
+eq["label"] = "highs"
+check(studybrowse.objectname(eq, 15, False) == "line “highs” · m15", "a line relabelled: none")
+check(drawbar.lookname({"kind": "pencil"}) == "" and drawbar.lookname({}) == "", "nor for kinds with no looks")
 w.pending = {}
 w.close()
 print("ALL OK")

@@ -1,3 +1,8 @@
+	- Browse Objects… and View ▸ Studies… name the look each object was
+	  made with, in brackets after its label (fib [OTE], line "highs"
+	  [EQHs]), unless the label is the look's name (box "FVG"). The look
+	  is told as Edit Looks tells it (util/drawbar.py lookname):
+	  built-in or saved, by its label, a fib set's levels, else all of it.
 	- The data list groups its months by year, as the list of captures
 	  does: a year opens and closes (a click on a closed one goes to its
 	  first week), the last one open at start, m and w keep the years

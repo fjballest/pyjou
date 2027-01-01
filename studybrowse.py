@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QHeaderView, QLabel, QTreeWidget, QTreeWidgetItem,
 import dataview
 import m15
 from journal import weekmonth
+from util.drawbar import lookname
 
 DELMARK = "✕"	# the column that removes the row's study or object, by a click
 OBJPAD = 0.5	# of an object's times, shown before and after it when it is shown
@@ -24,11 +25,16 @@ KINDNAMES = {"rect": "box", "circle": "ellipse"}	# kinds of shapes as the user k
 
 def objectname(sh, tf, tp):
 	"""what a row of the form says of shape sh drawn in tf (tp: kept in
-	times and prices): its kind, its label or text, its time frame and
-	when it starts"""
+	times and prices): its kind, its label or text, the look it was made
+	with (in brackets, unless it is its label), its time frame and when it
+	starts"""
 	kind = sh.get("kind", "?")
 	text = str(sh.get("label") or sh.get("text") or "").split("\n")[0][:40]
-	got = KINDNAMES.get(kind, kind) + (f" “{text}”" if text else "") + f" · {m15.tfname(tf)}"
+	got = KINDNAMES.get(kind, kind) + (f" “{text}”" if text else "")
+	name = lookname(sh)
+	if name and name != text:
+		got += f" [{name}]"
+	got += f" · {m15.tfname(tf)}"
 	a = dataview.timespan(sh)[0] if tp else -math.inf
 	if math.isfinite(a):
 		got += datetime.fromtimestamp(a, ZoneInfo("America/New_York")).strftime(" · %a %d %b %H:%M")
