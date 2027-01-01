@@ -13,7 +13,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
 	QApplication, QMenu, QMessageBox, QFrame, QSplitter, QToolBar, QVBoxLayout
 )
-from util import gesture, look
+from util import gesture, look, menufill
 from util.drawbar import DrawBar
 from util.upath import samepath
 from shiboken6 import isValid
@@ -72,6 +72,7 @@ class PanesMixin:
 		self.multitf = on
 		if not self.child:	# the first window's, for savedview: not a New Window's
 			M.settings().setValue("datamultitf", on)
+		menufill.changed()
 		if on and self.datamode:
 			self.showgrid(True)
 		elif not on:
@@ -403,6 +404,7 @@ class PanesMixin:
 		kept as they are, those gone go, the new ones are made"""
 		import multitf
 		self.savelayout(lay)
+		menufill.changed()
 		if not self.multion() or getattr(self, "grid", None) is None:
 			return
 		for _, w in self.multiwins():
@@ -437,7 +439,7 @@ class PanesMixin:
 		around pane w (the one selected by default)"""
 		import multitf
 		import named
-		m.clear()
+		menufill.clear(m)
 		if not self.multion():
 			a = m.addAction("The layout is the multi-TF view's (View ▸ Multi-TF View)")
 			a.setEnabled(False)
@@ -495,8 +497,10 @@ class PanesMixin:
 		m.addSeparator()
 		sub = m.addMenu("Layouts")
 		sub.setToolTip("the layouts saved under a name: pick one, or save this one")
-		inbar = m is getattr(self, "layoutmenu_", None)	# the menu bar's: no field (see named.fillmenu)
-		sub.aboutToShow.connect(lambda: self.filllayouts(sub, not inbar))
+		if m is getattr(self, "layoutmenu_", None):	# the menu bar's: filled with the rest (util/menufill), no field
+			self.filllayouts(sub, False)
+		else:
+			sub.aboutToShow.connect(lambda: self.filllayouts(sub, True))
 		a = m.addAction(f"Reset Layout ({multitf.DEFAULTNAME})")
 		a.triggered.connect(lambda: self.uselayout(multitf.DEFAULTNAME))
 		return m
@@ -633,6 +637,7 @@ class PanesMixin:
 		if w not in dict((x, 1) for _, x in self.multiwins()):
 			w = self
 		self.selected = w
+		menufill.changed()	# the Multi-TF Layout menu is of the pane selected
 		self.drawstack.setCurrentWidget(w.drawbar)
 		join = [x for x in getattr(self, "joinsel", []) if x is not w] if len(getattr(self, "joinsel", [])) > 1 else []
 		for x, f in getattr(self, "frames", {}).items():

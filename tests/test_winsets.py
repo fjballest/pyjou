@@ -138,12 +138,14 @@ QW.QMessageBox.warning = staticmethod(lambda *a, **k: None)
 w.usewinset("bad")
 check(len(alive()) == 1, "one that can't be read changes nothing")
 wm = w.winsetmenu.parent()
-fixed = list(wm.actions())
+app.processEvents()
+fixed = wm.actions()[:len(wm.actions()) - len(winlayout.windows())]	# all but the windows listed
 wm.aboutToShow.emit()
-wm.aboutToShow.emit()
+wm.aboutToHide.emit()
+app.processEvents()
 check(w.winsetmenu.menuAction() in wm.actions() and wm.actions()[:len(fixed)] == fixed and len(wm.actions()) == len(fixed) + len(winlayout.windows())
 	and [x.text() for x in fixed[:5]] == ["&Minimize", "", "Window &Configurations", "", "&Tile"],
-	"in the Window menu, which keeps its items when shown again")
+	"in the Window menu, which keeps its items when filled again")
 for x in alive():
 	x.close()
 w.close()

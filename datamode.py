@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 	QApplication, QFileDialog, QGraphicsOpacityEffect, QLineEdit, QMenu, QMessageBox, QInputDialog, QWidget
 )
 from capture import savecapture, weekname
-from util import gesture
+from util import gesture, menufill
 from util.busy import busy
 from util.drawbar import glyph
 from shiboken6 import isValid
@@ -1007,7 +1007,7 @@ class DataModeMixin:
 	def fillindicators(self):
 		"""the Indicators menu: the scripts imported, on or off, and how to import more"""
 		m = self.indmenu
-		m.clear()
+		menufill.clear(m)
 		on = set(self.indfor())
 		have = indicators.scripts()
 		if have:
@@ -1388,11 +1388,13 @@ class DataModeMixin:
 		for x in [w] + list(w.panes.values()) + w.insetwins():
 			if x.datamode and x.datakey is not None:
 				x.showdata(x.datakey, force=True)
+		menufill.changed()
 
 	def indicatorschanged(self):
 		"""draw the data charts again with the indicators on now (and their
 		inputs), in every window and in the panes of their multi-TF views"""
 		self.redrawall()
+		menufill.changed()
 
 	def clearindcache(self):
 		"""DayJournal ▸ Clear Indicator Cache: the runs kept forgotten, made again"""

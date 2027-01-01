@@ -38,7 +38,7 @@ from util.drawbar import STYLES, DrawBar, glyph
 from util.viewer import ImageView
 from weekprof import Profiles, similarity
 from rail import withrail
-from util import look, winlayout
+from util import look, menufill, winlayout
 from shiboken6 import isValid
 from version import VERSION
 import m15
@@ -224,6 +224,7 @@ def addrecent(path):
 		return
 	l = uniqpaths([path] + recentjournals())
 	settings().setValue("recent", l[:RECENTMAX])
+	menufill.changed()	# Open Recent, and the titles in the Window menus
 
 class SearchEdit(QLineEdit):
 	def keyPressEvent(self, ev):

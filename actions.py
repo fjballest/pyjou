@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from util.drawbar import STYLES, applystyle, glyph
 from util.winlayout import windowmenu
 from util.helpwin import addtopics, showguide
-from util import keyhelp, look, tutor
+from util import keyhelp, look, menufill, tutor
 import dataview
 
 import mainwin as M
@@ -267,7 +267,7 @@ class ActionsMixin:
 		self.dataact.setIconText("Data")
 		self.dataact.setIcon(glyph("data", self.palette().color(QPalette.ColorRole.ButtonText)))
 		self.recentmenu = QMenu("Open &Recent", self)
-		self.recentmenu.aboutToShow.connect(self.fillrecent)
+		self.keepfilled(self.recentmenu, self.fillrecent)
 
 	def mktoolbar(self):
 		tb = QToolBar("Journal", self)
@@ -400,6 +400,12 @@ class ActionsMixin:
 		for a in getattr(self, "styleacts", {}).values():
 			a.setChecked(a.data() == style)
 
+	def keepfilled(self, m, fill):
+		"""menu m of the menu bar filled by fill as what it lists changes, not
+		as it opens (util/menufill); a pane's or an inset's are hidden: left empty"""
+		if self.host is None:
+			menufill.keepfilled(m, fill)
+
 	def mkmenus(self):
 		mb = self.menuBar()
 		f = mb.addMenu("&File")
@@ -472,11 +478,11 @@ class ActionsMixin:
 		v.addAction(self.multitfact)
 		self.layoutmenu_ = v.addMenu("Multi-TF &Layout")
 		self.layoutmenu_.setToolTip("the charts of the multi-TF view: add, remove and move them, and their columns or rows")
-		self.layoutmenu_.aboutToShow.connect(lambda: self.layoutmenu(self.layoutmenu_))
+		self.keepfilled(self.layoutmenu_, lambda: self.layoutmenu(self.layoutmenu_))
 		v.addAction(self.earlieract)
 		v.addAction(self.lateract)
 		self.indmenu = v.addMenu("&Indicators")
-		self.indmenu.aboutToShow.connect(self.fillindicators)
+		self.keepfilled(self.indmenu, self.fillindicators)
 		v.addAction(self.studiesact)
 		v.addAction(self.sessionsact)
 		v.addAction(self.profileact)
@@ -507,7 +513,7 @@ class ActionsMixin:
 		wm = windowmenu(self, self.mainwindow)
 		self.winsetmenu = QMenu("Window &Configurations", wm)
 		self.winsetmenu.setToolTip("go back to windows saved as they were (where, and what each showed), or save those open")
-		self.winsetmenu.aboutToShow.connect(lambda: self.fillwinsets(self.winsetmenu))
+		self.keepfilled(self.winsetmenu, lambda: self.fillwinsets(self.winsetmenu))
 		wm.insertMenu(wm.actions()[2], self.winsetmenu)
 		wm.insertSeparator(wm.actions()[3])
 		mb.addMenu(wm)
@@ -522,3 +528,5 @@ class ActionsMixin:
 		about = h.addAction("&About DayJournal")
 		about.setMenuRole(QAction.MenuRole.AboutRole)
 		about.triggered.connect(self.about)
+		if self.host is None:
+			menufill.watchbar(mb)

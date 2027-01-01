@@ -1,3 +1,8 @@
+	- Menus of the menu bar that list things that change (Open Recent,
+	  the windows in the Window menu, Window Configurations, Multi-TF
+	  Layout, Indicators) are filled when those change, once no menu is
+	  open, not as they open: on macOS a menu whose items changed as it
+	  opened could be left on the screen, stuck open (util/menufill).
 	- Space with the mouse on a chart of another window (the H4 pane of
 	  the multi-TF window, the m1 window active) showed the tools of the
 	  chart with the focus, so the tool picked went to it: the m1 chart

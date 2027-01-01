@@ -74,7 +74,11 @@ def later(fn, *args):
 	or a window closed, from a menu of the macOS menu bar while it is
 	still closing leaves that menu stuck open"""
 	from PySide6.QtCore import QTimer
-	QTimer.singleShot(0, lambda: fn(*args))
+	from util import menufill
+	def run():
+		fn(*args)
+		menufill.changed()	# what the menus list may be other now
+	QTimer.singleShot(0, run)
 
 def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, rename=None, field=True):
 	"""fill menu with the names in have (and first, those in fixed, that
@@ -87,7 +91,8 @@ def fillmenu(menu, have, use, delete, save, current="", fixed=(), checked=None, 
 	current is the name the field starts with, checked the one in use.
 	The field (a QLineEdit), for the tests"""
 	from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QWidget, QWidgetAction
-	menu.clear()
+	from util import menufill
+	menufill.clear(menu)
 	for n in list(fixed) + [n for n in have if n not in fixed]:
 		a = menu.addAction(n, lambda n=n: later(use, n))
 		a.setCheckable(checked is not None)
