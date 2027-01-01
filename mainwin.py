@@ -1432,7 +1432,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 		self.resizetimer.setSingleShot(True)
 		self.resizetimer.setInterval(250)
 		self.resizetimer.timeout.connect(self.viewresized)
-		self.view.resizehook = self.resizetimer.start	# the data chart fills the window once it's done resizing
+		self.view.resizehook = self.viewresizing	# the data chart fills the window once it's done resizing
 		self.view.zoomhook = self.datazoom	# zooming a data chart scales its axes, which stay in the window
 		self.view.viewport().installEventFilter(self)	# scrolling on the axes of the data charts
 		# the gestures of the mouse on a data chart (see util/gesture.py): the

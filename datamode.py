@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 	QApplication, QFileDialog, QGraphicsOpacityEffect, QLineEdit, QMenu, QMessageBox, QInputDialog, QWidget
 )
 from capture import savecapture, weekname
+from util import gesture
 from util.busy import busy
 from util.drawbar import glyph
 from shiboken6 import isValid
@@ -37,6 +38,7 @@ import mainwin as M
 INDMIME = "application/x-dj-indicators"	# {"on": names, "inputs": {name: inputs}} of a chart's indicators dragged
 FLASHMS = 300	# how long the flash of a capture taken lasts
 STARTING = "Starting…"	# a data chart not drawn yet: the window has no size (see showdata)
+DRAWING = "Drawing…"	# a data chart drawn for another size, covered till drawn again (see viewresizing)
 NODATA = "No data: File ▸ Import Data…"
 
 def flash(win):
@@ -786,6 +788,14 @@ class DataModeMixin:
 		self.showdata(self.datakey, force=True)
 		return True
 
+	def viewresizing(self):
+		"""the view is changing size: the data chart, drawn for the size it
+		had, is covered by a notice, not shown stretched, till it is drawn
+		again once the size stops changing (viewresized)"""
+		if self.datamode and self.view.hasimage() and self.view.notice is None and not gesture.router().active(self.view):
+			self.view.cover(DRAWING)
+		self.resizetimer.start()
+
 	def viewresized(self):
 		"""the view changed size: the data chart is drawn again to fill it"""
 		if not self.datamode or self.datakey is None:
@@ -798,6 +808,8 @@ class DataModeMixin:
 		kind, tf = self.datakey[0], getattr(self, "datashowntf", self.datatf)
 		w, h = self.datasize(kind, tf)
 		if g is None or w is None or (min(max(w, 300), dataview.MAXW) == g.W and min(max(h, 300), 2000) == g.H):
+			if self.view.notice is not None and self.view.notice[0] == DRAWING:
+				self.view.cover(None)	# drawn for this size already
 			return
 		self.showdata(self.datakey, force=True)
 

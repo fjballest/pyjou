@@ -5,7 +5,8 @@
 # left on screen, with its symbol, taking no input (Francisco, Jan 1 2027,
 # opening the new ES journal from the NQ one). A data chart is drawn once its
 # window has its size: till then a notice says Starting… (it was drawn
-# small and stretched), and No data where there is none. A journal opened
+# small and stretched), and No data where there is none; when the window
+# then grows, Drawing… covers the chart till drawn at the new size. A journal opened
 # from the data view opens in its data view, captures or not: going back
 # from ES to NQ showed an NQ capture, which he took for a chart taking no
 # input (Jan 1 2027); and the keys went to the list's search box, so
@@ -36,6 +37,7 @@ def check(cond, what):
 from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import sandbox  # noqa: F401 (settings and sockets of its own)
+import datamode
 import m15
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QColor, QImage, QKeyEvent, QWheelEvent
@@ -81,6 +83,12 @@ check(not w.view.hasimage() and w.view.notice is not None and w.view.notice[1], 
 w.show()
 settle(1)
 check(w.view.hasimage() and w.view.notice is None, "shown: its chart drawn to its size")
+w.resize(1700, 1000)	# as when DayJournal starts: shown, then made bigger
+app.processEvents()
+check(w.view.hasimage() and w.view.notice is not None and w.view.notice[0] == datamode.DRAWING,
+	f"made bigger: the chart drawn for the old size covered, not stretched: {w.view.notice}")
+settle(1)
+check(w.view.notice is None and w.datageom.W == w.view.viewport().width(), "then drawn at the new size")
 w.pickdata(("d", m15.Data.daydate(nqdays[-2])), force=True)
 settle(1)
 check(w.datamode and w.data.symbol == "MNQ", "the NQ journal's data shown")

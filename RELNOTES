@@ -1,3 +1,9 @@
+	- A data chart whose window grows (as when DayJournal starts) or
+	  shrinks is covered by Drawing… with a turning arc till drawn at
+	  the new size, not shown stretched, title and axes included
+	  (viewresizing, ImageView.cover).
+	- The capture pushed past its edge by the wheel springs back sooner
+	  and faster.
 	- After opening a journal the keys go to the chart: they stayed in
 	  the list's search box, where space typed a space instead of
 	  bringing up the tools (openjournal).
