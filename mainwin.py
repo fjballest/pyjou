@@ -1770,6 +1770,7 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			self.startocr()
 		if self.host is None:
 			autofeed.feed().watch(j.dir)
+			self.view.setFocus()	# the keys go to the chart (space its tools), not to the list's search box
 
 	def reload(self):
 		if self.journal is None:

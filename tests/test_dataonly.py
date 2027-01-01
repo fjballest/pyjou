@@ -8,7 +8,9 @@
 # small and stretched), and No data where there is none. A journal opened
 # from the data view opens in its data view, captures or not: going back
 # from ES to NQ showed an NQ capture, which he took for a chart taking no
-# input (Jan 1 2027).
+# input (Jan 1 2027); and the keys went to the list's search box, so
+# space typed there instead of bringing up the tools; and the wheel on a
+# capture that fits the window did nothing, it zooms now.
 #
 import faulthandler
 faulthandler.dump_traceback_later(300, exit=True)
@@ -34,7 +36,8 @@ from PySide6.QtWidgets import QApplication
 app = QApplication(sys.argv)
 import sandbox  # noqa: F401 (settings and sockets of its own)
 import m15
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QWheelEvent
 from util import ocrworker
 ocrworker.ocrcommand = lambda: (sys.executable, ["-c", "import sys\nfor l in sys.stdin: pass"])	# no OCR of the capture
 import mainwin
@@ -106,6 +109,20 @@ settle(0.5)
 w.openjournal(NQ)
 settle(1)
 check(not w.datamode and w.current is not None, "from the captures: its captures")
+check(app.focusWidget() is w.view, f"the keys go to the chart, not the search box: {type(app.focusWidget()).__name__}")
+app.sendEvent(app.focusWidget(), QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier, " "))
+app.sendEvent(app.focusWidget(), QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_Space, Qt.KeyboardModifier.NoModifier, " "))
+settle(0.5)
+check(app.activePopupWidget() is not None, "space with no click first: the tools")
+app.activePopupWidget().close()
+settle(0.3)
+vp = w.view.viewport()
+mid = QPointF(vp.width() / 2, vp.height() / 2)
+scale = w.view.transform().m11()
+app.sendEvent(vp, QWheelEvent(mid, QPointF(vp.mapToGlobal(mid.toPoint())), QPoint(0, 120), QPoint(0, 120),
+	Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
+settle(0.3)
+check(w.view.transform().m11() > scale, f"the wheel on a capture that fits zooms it: {scale:.3f} -> {w.view.transform().m11():.3f}")
 E = tempfile.mkdtemp()
 w.openjournal(E)
 settle(0.5)
