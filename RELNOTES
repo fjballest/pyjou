@@ -1,3 +1,4 @@
+v4.12.1 2027-01-01
 	- Multi-TF panes (and insets) are never windows, not even while
 	  made: on macOS they stayed native child windows in the multi-TF
 	  one, and the small repaints of their charts never reached the
