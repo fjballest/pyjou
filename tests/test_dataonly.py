@@ -135,6 +135,18 @@ moved = w.view.mapFromScene(QPointF(0, 0))
 check(moved.y() > 0 and w.view.transform().m11() == scale, f"the wheel on a capture with nothing to scroll: it goes past its edge: {moved}")
 settle(1)
 check(w.view.mapFromScene(QPointF(0, 0)) == QPoint(0, 0) and w.view.over is None, "and springs back")
+def wheelup():
+	app.sendEvent(vp, QWheelEvent(mid, QPointF(vp.mapToGlobal(mid.toPoint())), QPoint(0, 120), QPoint(0, 120),
+		Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False))
+peak = 0
+for i in range(12):	# a long scroll, as a trackpad sends
+	wheelup()
+	app.processEvents()
+	peak = max(peak, w.view.mapFromScene(QPointF(0, 0)).y())
+	time.sleep(0.02)
+check(30 <= peak <= 45 and w.view.overeat, f"a long scroll: out {peak} pixels, then back at once, the rest ignored")
+settle(1)
+check(w.view.mapFromScene(QPointF(0, 0)) == QPoint(0, 0) and w.view.over is None and not w.view.overeat, "back in place, and the next scroll counts")
 L, NB, NO = Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier
 def mouse(t, pos, b, held):
 	app.sendEvent(vp, QMouseEvent(t, pos, QPointF(vp.mapToGlobal(pos.toPoint())), b, held, NO))
