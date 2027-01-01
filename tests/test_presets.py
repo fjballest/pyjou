@@ -12,10 +12,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["XDG_CONFIG_HOME"] = tempfile.mkdtemp()
 os.environ["HOME"] = tempfile.mkdtemp()
 
-from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
-from PySide6.QtGui import QColor, QCursor, QImage
+from PySide6.QtCore import QEvent, QPoint, QRectF, Qt, QTimer
+from PySide6.QtGui import QColor, QCursor, QImage, QPainter
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialog, QGraphicsScene, QMessageBox
 
 from util import drawbar
 from util import drawing
@@ -821,7 +821,8 @@ later(textform)
 v.editshape(t)
 check(t.style == "boldslant" and not t.border and t.bg == "" and t.font().bold() and t.font().italic(),
 	"the text form changes it")
-check(drawbar.savedshapes("text")["Loud"] == {"color": "#1e63d6", "size": 18.0, "style": "boldslant", "border": False, "bg": ""},
+check(drawbar.savedshapes("text")["Loud"] == {"color": "#1e63d6", "size": 18.0, "style": "boldslant", "border": False, "bg": "",
+	"alpha": drawing.TEXTALPHA},
 	"and keeps its look under a name")
 check("Loud" in menu("text"), "in the Text menu")
 v.undo.undo()
@@ -833,6 +834,57 @@ check(names[0] == "Look…" and "plain" in names and "Loud" in names, "its right
 next(a for a in pm.actions() if a.text() == "plain").trigger()
 check(not t.border and t.bg == "", "picking one there changes it")
 v.scene().removeItem(t)
+
+# the fill of text boxes, ellipses and rectangles can be made more or less
+# see-through, the fill alone; left alone, the form keeps it as it was
+t = drawing.TextShape(v.mapToScene(QPoint(300, 500)), "see", "#000000", 14)
+v.additem(t)
+check(t.alpha == drawing.TEXTALPHA, "a text box's background as opaque as before")
+later(lambda dl: dl.accept())
+v.editshape(t)
+check(t.alpha == drawing.TEXTALPHA, "its form, left alone, keeps its transparency")
+def seethrough(dl):
+	dl.alpha.setValue(50)
+	seen["live"] = t.alpha
+	dl.accept()
+later(seethrough)
+v.editshape(t)
+check(seen["live"] == t.alpha == 128, "the text form sets how see-through its background is: " + str(t.alpha))
+u = drawing.fromdict(t.todict())
+check(u.alpha == 128, "and it is saved")
+v.scene().removeItem(t)
+c = drawing.CircleShape(QRectF(0, 0, 100, 60), "#000000", 2)
+check(c.fill is None and "fill" not in c.todict(), "an ellipse without a fill, by default")
+old = drawing.fromdict({"kind": "circle", "rect": [0, 0, 100, 60], "color": "#000000", "width": 2})
+check(old.fill is None and old.alpha == drawing.FILLALPHA, "old ellipses read as they were")
+v.additem(c)
+def fillit(dl):
+	dl.fillbox.setChecked(True)
+	dl.alpha.setValue(80)
+	dl.accept()
+later(fillit)
+v.editshape(c)
+check(c.fill == "#000000" and c.alpha == 51 and c.color == "#000000", "the ellipse form fills it, see-through")
+u = drawing.fromdict(c.todict())
+check((u.fill, u.alpha) == ("#000000", 51), "and it is saved")
+check(c.contains(c.rect().center()), "a filled ellipse is picked by its inside too")
+v.scene().removeItem(c)
+def pixels(it, at):
+	"""it drawn alone on white: the colors of the scene points at"""
+	sc = QGraphicsScene(0, 0, 200, 120)
+	sc.addItem(it)
+	im = QImage(200, 120, QImage.Format.Format_ARGB32)
+	im.fill(QColor("#ffffff"))
+	p = QPainter(im)
+	sc.render(p)
+	p.end()
+	sc.removeItem(it)
+	return [im.pixelColor(int(x), int(y)) for x, y in at]
+for alpha in (51, 200):
+	e = drawing.CircleShape(QRectF(20, 20, 160, 80), "#000000", 4, fill="#ff0000", alpha=alpha)
+	inside, edge = pixels(e, ((100, 60), (100, 20)))
+	check(inside.red() == 255 and abs(inside.green() - (255 - alpha)) <= 2, f"the fill as see-through as {alpha}: {inside.name()}")
+	check(edge.name() == "#000000", "and the border as solid as ever")
 
 # ---- Edit Looks: many looks at once, and the drawings with them ----
 dl = drawbar.SavedDialog("line", (), w)
