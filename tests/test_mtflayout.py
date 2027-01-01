@@ -60,6 +60,7 @@ w = mainwin.MainWindow(J)
 w.resize(1600, 950)
 w.show()
 app.processEvents()
+w.setdatamode(False)	# a journal of data only opens on its data
 check(not w.layoutsact.isVisible(), "no Multi-TF button on the captures")
 w.setdatamode(True)
 app.processEvents()

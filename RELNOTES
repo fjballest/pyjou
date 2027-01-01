@@ -1,3 +1,7 @@
+	- A data chart is drawn once its window is shown, at its size: till
+	  then a blank chart says Starting… with a turning arc (it was drawn
+	  small and shown stretched), and No data where there is none
+	  (ImageView.setnotice, startdata).
 	- A journal with data but no captures (a new ES one) opens in its
 	  data view: opening it from another journal's data left that
 	  journal's chart on screen, with its symbol, taking no input; a

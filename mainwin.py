@@ -2216,6 +2216,10 @@ class MainWindow(ActionsMixin, DataModeMixin, ChartDrawMixin, LabelsMixin, Studi
 			"search them by the words read from each image, and keep notes for each one.</p>"
 			f"<p>Version {VERSION}</p>")
 
+	def showEvent(self, ev):
+		super().showEvent(ev)
+		self.startdata()	# the data chart, at the window's size at last
+
 	def closeEvent(self, ev):
 		self.savenotes()
 		if not self.keepdrawings("quitting"):

@@ -114,6 +114,7 @@ settle()
 check(hides.hidesof(w.pending[name]) == hs, "drawing more keeps them")
 check(w.savedrawings() and hides.hidesof(w.data.readdrawing(*key, 15)) == hs, "saved in the chart's file")
 w2 = mainwin.MainWindow(j)
+w2.show()	# a window draws its chart once shown, at its size
 w2.setdatamode(True)
 w2.datatf = 15
 w2.pickdata(key)

@@ -52,6 +52,7 @@ w.indon = ["Aind"]
 w.resize(2200, 800)
 w.show()
 app.processEvents()
+w.setdatamode(False)	# a journal of data only opens on its data
 check(not w.indbtnact.isVisible(), "no Ind menu with the captures")
 w.setdatamode(True)
 w.showdata(("d", date(2026, 11, 24)), force=True)

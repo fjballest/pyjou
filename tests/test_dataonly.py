@@ -3,7 +3,9 @@
 # A journal with data but no captures, opened from a window showing the
 # data of another, opens in its data view: the other journal's chart was
 # left on screen, with its symbol, taking no input (Francisco, Jan 1 2027,
-# opening the new ES journal from the NQ one).
+# opening the new ES journal from the NQ one). A data chart is drawn once its
+# window has its size: till then a notice says Starting… (it was drawn
+# small and stretched), and No data where there is none.
 #
 import faulthandler
 faulthandler.dump_traceback_later(300, exit=True)
@@ -60,8 +62,11 @@ ES, esdays = journal("MES", date(2026, 10, 5), 10, 6000)	# ends before NQ's days
 mainwin.settings().setValue("datacontinuous", True)
 w = mainwin.MainWindow(NQ)
 w.resize(1400, 900)
+w.setdatamode(True)	# before it is shown, as when DayJournal starts on the data
+check(not w.view.hasimage() and w.view.notice is not None and w.view.notice[1], f"not shown yet: a busy notice, no stretched chart: {w.view.notice}")
 w.show()
-w.setdatamode(True)
+settle(1)
+check(w.view.hasimage() and w.view.notice is None, "shown: its chart drawn to its size")
 w.pickdata(("d", m15.Data.daydate(nqdays[-2])), force=True)
 settle(1)
 check(w.datamode and w.data.symbol == "MNQ", "the NQ journal's data shown")
@@ -73,6 +78,12 @@ check(w.datakey is not None and w.datakey[1] == m15.Data.daydate(esdays[-1]), f"
 w.showviewkey(mainwin.View(ES, "data", "", repr(("d", date(2026, 12, 30))), 1))	# a day ES hasn't
 settle(1)
 check(w.datakey is not None and w.datakey[1] == m15.Data.daydate(esdays[-1]), f"a day it hasn't: its last: {w.datakey}")
+E = tempfile.mkdtemp()
+w.openjournal(E)
+settle(0.5)
+w.setdatamode(True)
+settle(0.5)
+check(not w.view.hasimage(), "a journal with nothing: no image")
 w.close()
 print("ALL OK")
 sys.stdout.flush()

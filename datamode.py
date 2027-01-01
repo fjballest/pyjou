@@ -36,6 +36,8 @@ import mainwin as M
 
 INDMIME = "application/x-dj-indicators"	# {"on": names, "inputs": {name: inputs}} of a chart's indicators dragged
 FLASHMS = 300	# how long the flash of a capture taken lasts
+STARTING = "Starting…"	# a data chart not drawn yet: the window has no size (see showdata)
+NODATA = "No data: File ▸ Import Data…"
 
 def flash(win):
 	"""a white flash over win fading away, as a phone's camera does, to say
@@ -700,14 +702,19 @@ class DataModeMixin:
 		self.notes.blockSignals(False)
 		self.tagslabel.setText("<b>Data:</b> drawn from the candles, in New York time; the profile, sessions and summary from m15")
 		if key is None or self.data is None:
-			self.view.setimage(None)
-			self.titlelabel.setText("No data: File ▸ Import Data…")
+			self.view.setnotice(NODATA)
+			self.titlelabel.setText(NODATA)
 			self.updateactions()
 			return
 		kind, d = key
 		tf = self.datatf
 		if kind == "h" and tf not in m15.PERIODS:	# all the data: weeks, unless days or months are picked
 			tf = m15.WEEKLY
+		if self.host is None and (not self.isVisible() or self.datasize(kind, tf)[0] is None):	# drawn at its size once shown
+			self.view.setnotice(STARTING, busy=True)
+			self.titlelabel.setText(STARTING)
+			self.updateactions()
+			return
 		low = self.getlow() if m15.needslow(tf) else None
 		path = os.path.join(self.datadir, f"{kind}{d:%Y%m%d}-{m15.tfname(tf)}.png")
 		if self.renderdata(kind, d, path, tf, low) is None and m15.needslow(tf):
@@ -771,9 +778,21 @@ class DataModeMixin:
 			return None, None
 		return vp.width(), vp.height()
 
+	def startdata(self):
+		"""the data chart put off till the window had its size (see
+		showdata) drawn now, if it can be: whether it was"""
+		if not self.datamode or self.datakey is None or self.view.notice is None or self.view.notice[0] != STARTING:
+			return False
+		self.showdata(self.datakey, force=True)
+		return True
+
 	def viewresized(self):
 		"""the view changed size: the data chart is drawn again to fill it"""
-		if not self.datamode or self.datakey is None or not self.view.hasimage():
+		if not self.datamode or self.datakey is None:
+			return
+		if self.startdata():
+			return
+		if not self.view.hasimage():
 			return
 		g = self.datageom
 		kind, tf = self.datakey[0], getattr(self, "datashowntf", self.datatf)
