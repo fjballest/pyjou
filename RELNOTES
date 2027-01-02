@@ -1,3 +1,8 @@
+	- A fib drawn on the candles' bodies (a PO3's) keeps showing on
+	  higher time frames while its points 1 and 2 are still body highs
+	  or lows there (the top or bottom of a body not under or over
+	  those of the candles next to it), as one drawn on the wicks does
+	  while they are swings; its other rules still apply.
 	- A fib's menu checks only its own fib set: its label counts, and of
 	  several that fit, the one with most of its look (CE and H1 WICK CE
 	  were both checked). A fib's levels and label fit inside the plot

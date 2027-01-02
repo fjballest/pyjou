@@ -562,27 +562,29 @@ class Geom:
 			return k
 		return None
 
-	def swingat(self, s, price):
+	def swingat(self, s, price, bodies=False):
 		"""whether price at UTC time s is a swing of this chart: "high" when
 		the highest candle of that one and the SWINGSIDE each side of it
 		(a point put a candle off still finds it) is a swing high, its high
 		not under those of the SWINGSIDE candles each side of it, and price
 		is at that high (see SWINGNEAR); "low" the same way down, else None.
-		Candles not there yet (the last ones of a day going on) don't count
-		against it"""
+		With bodies, the same by the tops and bottoms of the candles'
+		bodies (as fibs of a PO3 are drawn), not their wicks. Candles not
+		there yet (the last ones of a day going on) don't count against it"""
 		k = self.barof(s)
 		if k is None:
 			return None
 		n = self.shownbars()
-		h, l = self.bars[2][:n], self.bars[3][:n]
+		o, h, l, c = (self.bars[j][:n] for j in (1, 2, 3, 4))
+		hi, lo = (np.maximum(o, c), np.minimum(o, c)) if bodies else (h, l)
 		def around(j):
 			return slice(max(0, j - SWINGSIDE), min(n, j + SWINGSIDE + 1))
 		near = around(k)
-		top = near.start + int(np.argmax(h[near]))
-		if h[top] >= h[around(top)].max() and abs(price - h[top]) <= SWINGNEAR * (h[top] - l[top]) + 1e-9 * abs(price):
+		top = near.start + int(np.argmax(hi[near]))
+		if hi[top] >= hi[around(top)].max() and abs(price - hi[top]) <= SWINGNEAR * (h[top] - l[top]) + 1e-9 * abs(price):
 			return "high"
-		bot = near.start + int(np.argmin(l[near]))
-		if l[bot] <= l[around(bot)].min() and abs(price - l[bot]) <= SWINGNEAR * (h[bot] - l[bot]) + 1e-9 * abs(price):
+		bot = near.start + int(np.argmin(lo[near]))
+		if lo[bot] <= lo[around(bot)].min() and abs(price - lo[bot]) <= SWINGNEAR * (h[bot] - l[bot]) + 1e-9 * abs(price):
 			return "low"
 		return None
 
@@ -2154,11 +2156,14 @@ def allpanes(sh):
 def onswings(sh, g):
 	"""whether shape sh (kept in times and prices), of a chart of a lower
 	time frame, still has its points on swings on the chart of g: a fib
-	only when its points 1 and 2 are each a swing high or low there (see
-	Geom.swingat); the others always do"""
+	only when its points 1 and 2 are each a swing high or low there, of
+	the wicks or of the bodies (a fib drawn on bodies, see Geom.swingat);
+	the others always do"""
 	if sh.get("kind") != "fib":
 		return True
-	return all(g.swingat(*sh[k]) is not None for k in ("p1", "p2"))
+	def held(q):
+		return g.swingat(*q) is not None or g.swingat(*q, bodies=True) is not None
+	return all(held(sh[k]) for k in ("p1", "p2"))
 
 def onprices(sh, g):
 	"""whether shape sh (kept in times and prices), of a chart of a lower

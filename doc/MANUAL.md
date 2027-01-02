@@ -864,7 +864,8 @@ same moment in that time frame and in those below it (under D): a level
 drawn on the h1 chart of a day is on its m15, m5 and m1 charts, and on
 those of its week; one drawn on a week's m15 chart is on the m15 charts of
 its days and below. m1 to m5 show each other's drawings too, but for text boxes, which show only on time frames up to twice their own (an m1 one on m2, not m5), and fibs, lines and boxes, which show on a higher one only when they take three of its candles at least (an extended line, the part drawn; a fib's levels a few pixels apart there), a fib also only
-when its points 1 and 2 are still swing highs or lows there, a line
+when its points 1 and 2 are still swing highs or lows there (of the
+wicks, or of the candles' bodies for a fib drawn on bodies, as a PO3's), a line
 or box only when its label takes half its length (width) at most there,
 and a box only when its top and bottom are each a few ticks at most
 from an open, high, low or close of a candle there. Fibs, lines, boxes

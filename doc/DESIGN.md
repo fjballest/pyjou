@@ -1012,7 +1012,8 @@ boxes with top and bottom within `BOXTICKS` of a price of the candles
 across them (`onprices`, `Geom.candleprices`), fibs only with points 1 and 2 on swings there
 (`onswings`, `Geom.swingat`, `isswing`: at the high or low of the
 highest or lowest candle within `SWINGSIDE` of it, one not under or over
-the `SWINGSIDE` candles each side). In the multi-TF
+the `SWINGSIDE` candles each side; or the same by the bodies, `bodies`,
+for fibs drawn on them). In the multi-TF
 view (`chartdraw.panetfs`) a chart takes only those of the time frames
 its own is the nearest pane to (`nearesttf`), global ones too, but for
 `allpanes` (`sharedshapes(keep=)`). A shape's `upto` (Show up to,

@@ -112,6 +112,14 @@ off = fib((START + 60 * 10 + 30, 1011), (BOTTOM, 1000.5))
 check(dataview.bigenough(dataview.onchart({"space": dataview.TIMEPRICE, "shapes": [off]}, g5)["shapes"][0], g5),
 	"the fib not on swings is big enough on m5")
 check(shownon(g5, on, off) == [on], "an m1 fib shows on m5 only with both points on its swings")
+# drawn on the bodies (Francisco, Jan 2 2027: PO3 fibs): the body high of
+# m5 candle 5 is its open 1025, the body low of candle 8 its close 1001.5
+onbodies = fib((START + 60 * 25 + 30, 1025), (BOTTOM, 1001.5))
+check(g5.swingat(START + 60 * 25 + 30, 1025) is None and g5.swingat(START + 60 * 25 + 30, 1025, bodies=True) == "high",
+	"1025 is no wick swing of m5, but a body one")
+check(g5.swingat(BOTTOM, 1001.5, bodies=True) == "low", "and 1001.5 a body low")
+check(shownon(g5, onbodies) == [onbodies], "a fib drawn on the bodies shows on m5 while they are its body highs and lows")
+check(shownon(g5, fib((top, 1027), (BOTTOM, 1001.5))) == [], "not on a body top m5 doesn't have (1027)")
 line = {"kind": "line", "p1": [START + 60 * 10 + 30, 1011], "p2": [BOTTOM, 1000.5], "color": "#000000", "width": 1}
 check(shownon(g5, line) == [line], "lines need no swings")
 
