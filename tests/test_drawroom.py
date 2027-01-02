@@ -90,4 +90,16 @@ r = labelled(RectShape(QRectF(200, 100, 600, 40), "#2962ff", 2, label="box", ali
 check(PLOT.right() - 60 < r.right() <= PLOT.right(), "a box's at its right as drawn: " + str(r))
 r = labelled(LineShape(QPointF(100, 50), QPointF(200, 50), "#e53935", 2, label="lvl", align="center"))
 check(abs(r.center().x() - 150) < 1, "one all in view: as before: " + str(r))
+
+# a fib's levels and label fit in the plot: its lines end before its
+# right edge by the text's width, not before the image's (Francisco, Jan
+# 2 2027: an h1 fib on m1 showed "0.5", its label cut)
+fib = FibShape(QPointF(100, 200), QPointF(150, 260), [0, 1], "#2962ff", 2, right=385, label="H1 WICK CE")
+sc = QGraphicsScene(QRectF(0, 0, W, H))
+fib.plotfn = lambda: PLOT
+fib.roomfn = lambda: None
+sc.addItem(fib)
+left, right = fib.xs()
+check(right + fib.labelwidth() <= PLOT.right() + 0.01, "the fib's text ends inside the plot")
+sc.removeItem(fib)
 print("ALL OK")

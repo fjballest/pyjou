@@ -1,3 +1,8 @@
+	- A fib's menu checks only its own fib set: its label counts, and of
+	  several that fit, the one with most of its look (CE and H1 WICK CE
+	  were both checked). A fib's levels and label fit inside the plot
+	  of a data chart: its text was cut at the plot's right edge (an h1
+	  fib on m1 showed 0.5 without its label).
 v4.12.2 2027-01-01
 	- A day's study chip dragged onto another day's row moves the whole
 	  study there (studytoday). A capture (a week profile too) dragged

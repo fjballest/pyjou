@@ -500,6 +500,19 @@ ys = [y for _, y in near.shownys(20)]
 check(all(b - a >= 20 for a, b in zip(ys, ys[1:])), "none of those shown overlap")
 check([l for l, _ in near.shownys(4)] == [1, 0.95, 0.7, 0.35, 0.3, 0.1, 0.05, 0], "all shown when they fit")
 check(len(FibShape(QPointF(0, 0), QPointF(100, 1), [0, 1], "#000", 1).shownys(20)) == 2, "two levels always shown")
+
+# only the fib's own set is checked in its menu: the label counts, and
+# of several that fit, the one with most of its look (Francisco, Jan 2 2027)
+from util.drawbar import fibsetof
+ce = FibShape(QPointF(0, 0), QPointF(100, 100), [0.5], "#000000", 1, label="WICK")
+sets = {"CE": fibpreset({"levels": [0.5]}), "H1 WICK CE": fibpreset({"levels": [0.5], "label": "WICK", "color": "#000000"}),
+	"H4 WICK CE": fibpreset({"levels": [0.5], "label": "WICK", "color": "#ff0000"}),
+	"WICK": fibpreset({"levels": [0.5], "label": "WICK"})}
+check(fibsetof(sets, [ce]) == "H1 WICK CE", "a labelled fib: the set with its label and color, not CE")
+ce.label = ""
+check(fibsetof(sets, [ce]) == "CE", "without a label: CE")
+ce.levels = [0.62]
+check(fibsetof(sets, [ce]) is None and fibsetof(sets, []) is None, "none when none fits")
 rs = RectShape(QRectF(v.mapToScene(QPoint(200, 200)), v.mapToScene(QPoint(400, 300))), "#ff0000", 2)
 v.additem(rs)
 def rectstyle(dl):
